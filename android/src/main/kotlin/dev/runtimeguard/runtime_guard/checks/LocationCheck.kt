@@ -15,16 +15,18 @@ import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.Threat
 
 /**
- * Finds a fake location with 2 sources:
+ * Finds a fake location with 3 sources:
  *
  * - The mock mark of each recent location. The system sets this mark
  *   itself on each location from a mock provider, so a fake GPS app
  *   cannot remove it.
  * - The app that the device has selected as its mock location app.
+ * - The satellite provider of the system. A test provider that replaces
+ *   it and does not declare that it needs satellites is not the real one.
  *
  * The check never asks for a permission. The mock mark needs a location
- * permission that the app already has. The selected app is read without
- * one.
+ * permission that the app already has. The other 2 sources are read
+ * without one.
  *
  * Limits: a rooted device, a hook framework or an app-cloning host can
  * remove the mock mark inside this app. Use this check together with the
@@ -49,21 +51,22 @@ internal object LocationCheck {
      */
     @SuppressLint("MissingPermission")
     fun check(context: Context, newLocation: Location? = null): CheckResultMessage {
-        val selectedApps = selectedMockApps(context).map { "mock_app_selected:$it" }
+        val manager = context.getSystemService(LocationManager::class.java)
+        val setupSignals = listOfNotNull("satellite_provider_replaced".takeIf { isSatelliteProviderReplaced(manager) }) +
+            selectedMockApps(context).map { "mock_app_selected:$it" }
         if (!hasLocationPermission(context)) {
-            return if (selectedApps.isEmpty()) {
+            return if (setupSignals.isEmpty()) {
                 result(Threat.LOCATION_SPOOFING, CheckState.UNKNOWN, "no_location_permission")
             } else {
-                verdict(Threat.LOCATION_SPOOFING, selectedApps)
+                verdict(Threat.LOCATION_SPOOFING, setupSignals)
             }
         }
-        val manager = context.getSystemService(LocationManager::class.java)
         val lastKnown = manager.getProviders(true).mapNotNull { provider ->
             runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
         }
         // An old location can be from a mock provider that is no longer active.
         val recent = (lastKnown + listOfNotNull(newLocation)).filter(::isRecent)
-        val signals = (if (recent.any(::isMock)) listOf("mock_location") else emptyList()) + selectedApps
+        val signals = listOfNotNull("mock_location".takeIf { recent.any(::isMock) }) + setupSignals
         return when {
             signals.isNotEmpty() -> verdict(Threat.LOCATION_SPOOFING, signals)
             recent.isEmpty() -> result(Threat.LOCATION_SPOOFING, CheckState.UNKNOWN, "no_recent_location")
@@ -80,6 +83,21 @@ internal object LocationCheck {
         }
         return hasMockMark || location.extras?.getBoolean(MOCK_EXTRA, false) == true
     }
+
+    /**
+     * The real satellite provider declares that it needs satellites in
+     * each Android version. A test provider with other values has taken
+     * its place. A test provider that copies the real values is not
+     * found here. A failed read gives no signal.
+     */
+    private fun isSatelliteProviderReplaced(manager: LocationManager): Boolean = runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            manager.getProviderProperties(LocationManager.GPS_PROVIDER)?.hasSatelliteRequirement() == false
+        } else {
+            @Suppress("DEPRECATION")
+            manager.getProvider(LocationManager.GPS_PROVIDER)?.requiresSatellite() == false
+        }
+    }.getOrDefault(false)
 
     /**
      * The visible apps that request the mock location permission and that

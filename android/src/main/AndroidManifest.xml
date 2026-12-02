@@ -30,6 +30,7 @@
         <package android:name="com.evezzon.fakegps" />
         <package android:name="com.rosteam.gpsemulator" />
         <package android:name="ru.gavrikov.mocklocations" />
+        <package android:name="cl.coders.faketraveler" />
         <package android:name="fr.dvilleneuve.lockito" />
         <package android:name="com.fly.gps" />
         <package android:name="com.just4funtools.fakegpslocationprofessional" />

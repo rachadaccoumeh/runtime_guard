@@ -7,7 +7,8 @@
 - New checks on iOS: `passcode`, `secureHardwareNotAvailable`, `deviceBinding`, `deviceID`, `systemVPN`
   (a heuristic). `appIntegrity` on iOS also compares the Team ID (`IosGuardConfig.teamIds`).
 - `locationSpoofing`: on Android it now also reads the selected mock location app and the old mock
-  extra, and it listens to each new location. New on iOS: the simulation mark and the fixed values of
+  extra, it listens to each new location, and it finds a test provider that has taken the place of
+  the satellite provider. New on iOS: the simulation mark and the fixed values of
   a simulated location.
 - New call `resetDeviceBinding()`: accepts this device after the app verified the user again.
 - New configuration values: `AndroidGuardConfig.blockedPackageNames`, `riskyPermissionSets`,

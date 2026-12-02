@@ -151,6 +151,7 @@ The check has these signals. Each one is a reason of the result.
 |---|---|---|
 | `mock_location` | Android | A location of the last 5 minutes has the mock mark. The system sets the mark itself, so a fake GPS app cannot remove it. |
 | `mock_app_selected:<package>` | Android | The device permits this app to give mock locations (Developer options, "Select mock location app"). It needs no location permission. |
+| `satellite_provider_replaced` | Android | A test provider has taken the place of the satellite provider of the system and does not declare that it needs satellites. It needs no location and no location permission, so it is found before the first false location arrives. A test provider that copies the real values is not found by this signal. |
 | `simulated_location` | iOS 15+ | The system marks the location as software simulation. Computer tools that change the iPhone location use this service. |
 | `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. |
 
@@ -226,7 +227,7 @@ Read these before you set a check to `blockScreen` or `close`.
 
 **Android.** No setup. The plugin adds 4 install-time permissions (`ACCESS_NETWORK_STATE`,
 `DETECT_SCREEN_CAPTURE`, `DETECT_SCREEN_RECORDING`, `HIDE_OVERLAY_WINDOWS`) and a `<queries>` block
-with 24 package names. The user sees no permission prompt.
+with 25 package names. The user sees no permission prompt.
 
 For the `malware` check, Android must show the other apps to your app. Add this to the manifest of
 your app:
