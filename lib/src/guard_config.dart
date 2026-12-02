@@ -23,6 +23,9 @@ class AndroidGuardConfig {
     this.signingCertificateHashes = const [],
     this.packageNames = const [],
     this.allowedInstallers = const [],
+    this.blockedPackageNames = const [],
+    this.riskyPermissionSets = const [],
+    this.trustedAppSources = const [],
   });
 
   /// SHA-256 hashes of the certificates that can sign the app, as 64 hex
@@ -41,6 +44,20 @@ class AndroidGuardConfig {
   /// Installer package names that are permitted in addition to Google
   /// Play. Used by [Threat.unofficialStore].
   final List<String> allowedInstallers;
+
+  /// Package names of other apps that must not be on the device, for
+  /// example known screen-sharing or cloning tools. Used by
+  /// [Threat.malware].
+  final List<String> blockedPackageNames;
+
+  /// Sets of permission names. An other app that requests all
+  /// permissions of one set is reported. System apps and apps from
+  /// [trustedAppSources] are not reported. Used by [Threat.malware].
+  final List<List<String>> riskyPermissionSets;
+
+  /// Installer package names, for example `com.android.vending`. Apps
+  /// that came from them are exempt from [riskyPermissionSets].
+  final List<String> trustedAppSources;
 }
 
 /// Expected values for the iOS checks.

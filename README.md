@@ -140,7 +140,8 @@ Each protection call returns `false` when the device has no such protection.
 | `bootloader` | yes | no | Reads the boot state that the device reports: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
 | `passcode` | yes | yes | The device has no screen lock. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A work profile and a secondary user are normal. |
-| `deviceID`, `malware` | not yet | not yet | Always `notSupported` in this version. |
+| `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, or by a set of permissions. Needs a manifest entry, see Platform setup. Each reason ends with the package name. |
+| `deviceID` | not yet | not yet | Always `notSupported` in this version. |
 
 ## Limits
 
@@ -172,6 +173,10 @@ Read these before you set a check to `blockScreen` or `close`.
   libraries. A build from the App Store or TestFlight does not load them.
 - **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
   (key attestation or Play Integrity) proves a locked bootloader. An emulator reports `detected`.
+- **`malware`:** the check sees only the apps that Android shows to your app. An app with no launcher
+  icon and an app with a changed package name are not found. When the check sees no other app, the
+  result is `unknown`, not `clean`. The package has no built-in list: an empty configuration gives
+  `unknown`.
 - **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal.
 - **`multiInstance`:** a cloning host that keeps the normal folder layout leaves no signal. The
   system has no public way to separate a clone profile from the private space: both report
@@ -182,7 +187,25 @@ Read these before you set a check to `blockScreen` or `close`.
 
 **Android.** No setup. The plugin adds 4 install-time permissions (`ACCESS_NETWORK_STATE`,
 `DETECT_SCREEN_CAPTURE`, `DETECT_SCREEN_RECORDING`, `HIDE_OVERLAY_WINDOWS`) and a `<queries>` block
-with 9 package names. The user sees no permission prompt.
+with 13 package names. The user sees no permission prompt.
+
+For the `malware` check, Android must show the other apps to your app. Add this to the manifest of
+your app:
+
+```xml
+<queries>
+    <!-- One line for each app of blockedPackageNames. -->
+    <package android:name="com.example.blocked" />
+    <!-- For riskyPermissionSets: all apps that have a launcher icon. -->
+    <intent>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+</queries>
+```
+
+The package does not use the `QUERY_ALL_PACKAGES` permission: Google Play permits it only for some
+app types.
 
 **iOS.** For the jailbreak check, add these schemes to `Info.plist`. Without them the URL scheme
 signal is off and the other signals still work.
@@ -206,6 +229,7 @@ techniques. When one of them changes, compare it from the version in this table.
 |---|---|---|---|
 | Feature list | [talsec/Free-RASP-Flutter](https://github.com/talsec/Free-RASP-Flutter) | 9.1.0 | 2026-12-02 |
 | Root (Android) | [scottyab/rootbeer](https://github.com/scottyab/rootbeer) | 0.1.2 | 2026-12-02 |
+| Root (Android), manager ids | [tiann/KernelSU](https://github.com/tiann/KernelSU), [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next), [SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra), [bmax121/APatch](https://github.com/bmax121/APatch): manager build files | 2026-12 | 2026-12-02 |
 | Root (Android), mount signals | [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) documentation | 2026-12 | 2026-12-02 |
 | Jailbreak, hooks, debugger (iOS) | [securing/IOSSecuritySuite](https://github.com/securing/IOSSecuritySuite) | 1.9.11 | 2026-12-02 |
 | Jailbreak (iOS), rootless layout | [palera1n](https://github.com/palera1n/palera1n), [Dopamine](https://github.com/opa334/Dopamine) documentation | 2026-12 | 2026-12-02 |
@@ -216,6 +240,8 @@ techniques. When one of them changes, compare it from the version in this table.
 | Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
 | Team ID (iOS) | Apple Technote TN3125 | 2026-12 | 2026-12-02 |
 | VPN (iOS) | Apple Developer Forums threads 774636 and 786814 | 2025 | 2026-12-02 |
+| Bootloader (Android) | Android Open Source Project: system property rules (`property_contexts`, `domain.te`), Verified Boot documentation | Android 10 to 16 | 2026-12-02 |
+| Suspicious apps (Android) | Android package visibility documentation, Google Play policy for `QUERY_ALL_PACKAGES`, freeRASP malware detection documentation | 2026-12 | 2026-12-02 |
 | All other checks | Official Android and Apple API documentation | 2026-12 | 2026-12-02 |
 
 ## Development

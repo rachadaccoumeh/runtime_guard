@@ -50,8 +50,8 @@ class RuntimeGuardMessages {
         Threat.multiInstance => 'This is a copy of the app. Please open the original app to continue.',
         Threat.bootloader =>
           'The system software of this device is unlocked or changed. To keep your data safe, the app cannot run on it.',
-        Threat.deviceID ||
-        Threat.malware =>
+        Threat.malware => 'An app on this device is not safe. Please remove it to continue.',
+        Threat.deviceID =>
           'This device does not pass a security check.',
       };
 }

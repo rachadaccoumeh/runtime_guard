@@ -12,6 +12,10 @@
         <package android:name="eu.chainfire.supersu" />
         <package android:name="com.koushikdutta.superuser" />
         <package android:name="com.kingroot.kinguser" />
+        <package android:name="me.weishu.kernelsu" />
+        <package android:name="com.rifsxd.ksunext" />
+        <package android:name="com.sukisu.nova" />
+        <package android:name="me.bmax.apatch" />
         <package android:name="com.bignox.app" />
         <package android:name="com.google.android.launcher.layouts.genymotion" />
         <package android:name="io.appium.uiautomator2.server" />

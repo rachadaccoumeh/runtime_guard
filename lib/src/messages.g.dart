@@ -238,6 +238,9 @@ class NativeConfigMessage {
     required this.androidSigningCertificateHashes,
     required this.androidPackageNames,
     required this.androidAllowedInstallers,
+    required this.androidBlockedPackageNames,
+    required this.androidRiskyPermissionSets,
+    required this.androidTrustedAppSources,
     required this.iosBundleIds,
     required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
@@ -249,6 +252,12 @@ class NativeConfigMessage {
   List<String> androidPackageNames;
 
   List<String> androidAllowedInstallers;
+
+  List<String> androidBlockedPackageNames;
+
+  List<List<String>> androidRiskyPermissionSets;
+
+  List<String> androidTrustedAppSources;
 
   List<String> iosBundleIds;
 
@@ -263,6 +272,9 @@ class NativeConfigMessage {
       androidSigningCertificateHashes,
       androidPackageNames,
       androidAllowedInstallers,
+      androidBlockedPackageNames,
+      androidRiskyPermissionSets,
+      androidTrustedAppSources,
       iosBundleIds,
       iosTeamIds,
       iosAllowedMarketplaces,
@@ -279,10 +291,13 @@ class NativeConfigMessage {
       androidSigningCertificateHashes: (result[0]! as List<Object?>).cast<String>(),
       androidPackageNames: (result[1]! as List<Object?>).cast<String>(),
       androidAllowedInstallers: (result[2]! as List<Object?>).cast<String>(),
-      iosBundleIds: (result[3]! as List<Object?>).cast<String>(),
-      iosTeamIds: (result[4]! as List<Object?>).cast<String>(),
-      iosAllowedMarketplaces: (result[5]! as List<Object?>).cast<String>(),
-      timeToleranceSeconds: result[6]! as int,
+      androidBlockedPackageNames: (result[3]! as List<Object?>).cast<String>(),
+      androidRiskyPermissionSets: (result[4]! as List<Object?>).cast<List<String>>(),
+      androidTrustedAppSources: (result[5]! as List<Object?>).cast<String>(),
+      iosBundleIds: (result[6]! as List<Object?>).cast<String>(),
+      iosTeamIds: (result[7]! as List<Object?>).cast<String>(),
+      iosAllowedMarketplaces: (result[8]! as List<Object?>).cast<String>(),
+      timeToleranceSeconds: result[9]! as int,
     );
   }
 
@@ -295,7 +310,7 @@ class NativeConfigMessage {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
+    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
   }
 
   @override
@@ -304,7 +319,7 @@ class NativeConfigMessage {
 
   @override
   String toString() {
-    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, timeToleranceSeconds: $timeToleranceSeconds)';
+    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, timeToleranceSeconds: $timeToleranceSeconds)';
   }
 }
 

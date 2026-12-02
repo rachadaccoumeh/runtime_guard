@@ -26,6 +26,10 @@ internal object RootCheck {
         "eu.chainfire.supersu",
         "com.koushikdutta.superuser",
         "com.kingroot.kinguser",
+        "me.weishu.kernelsu",
+        "com.rifsxd.ksunext",
+        "com.sukisu.nova",
+        "me.bmax.apatch",
     )
 
     private val MOUNT_TABLES = listOf("/proc/self/mounts", "/proc/self/mountinfo")

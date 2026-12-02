@@ -342,6 +342,9 @@ data class NativeConfigMessage (
   val androidSigningCertificateHashes: List<String>,
   val androidPackageNames: List<String>,
   val androidAllowedInstallers: List<String>,
+  val androidBlockedPackageNames: List<String>,
+  val androidRiskyPermissionSets: List<List<String>>,
+  val androidTrustedAppSources: List<String>,
   val iosBundleIds: List<String>,
   val iosTeamIds: List<String>,
   val iosAllowedMarketplaces: List<String>,
@@ -353,11 +356,14 @@ data class NativeConfigMessage (
       val androidSigningCertificateHashes = pigeonVar_list[0] as List<String>
       val androidPackageNames = pigeonVar_list[1] as List<String>
       val androidAllowedInstallers = pigeonVar_list[2] as List<String>
-      val iosBundleIds = pigeonVar_list[3] as List<String>
-      val iosTeamIds = pigeonVar_list[4] as List<String>
-      val iosAllowedMarketplaces = pigeonVar_list[5] as List<String>
-      val timeToleranceSeconds = pigeonVar_list[6] as Long
-      return NativeConfigMessage(androidSigningCertificateHashes, androidPackageNames, androidAllowedInstallers, iosBundleIds, iosTeamIds, iosAllowedMarketplaces, timeToleranceSeconds)
+      val androidBlockedPackageNames = pigeonVar_list[3] as List<String>
+      val androidRiskyPermissionSets = pigeonVar_list[4] as List<List<String>>
+      val androidTrustedAppSources = pigeonVar_list[5] as List<String>
+      val iosBundleIds = pigeonVar_list[6] as List<String>
+      val iosTeamIds = pigeonVar_list[7] as List<String>
+      val iosAllowedMarketplaces = pigeonVar_list[8] as List<String>
+      val timeToleranceSeconds = pigeonVar_list[9] as Long
+      return NativeConfigMessage(androidSigningCertificateHashes, androidPackageNames, androidAllowedInstallers, androidBlockedPackageNames, androidRiskyPermissionSets, androidTrustedAppSources, iosBundleIds, iosTeamIds, iosAllowedMarketplaces, timeToleranceSeconds)
     }
   }
   fun toList(): List<Any?> {
@@ -365,6 +371,9 @@ data class NativeConfigMessage (
       androidSigningCertificateHashes,
       androidPackageNames,
       androidAllowedInstallers,
+      androidBlockedPackageNames,
+      androidRiskyPermissionSets,
+      androidTrustedAppSources,
       iosBundleIds,
       iosTeamIds,
       iosAllowedMarketplaces,
@@ -379,7 +388,7 @@ data class NativeConfigMessage (
       return true
     }
     val other = other as NativeConfigMessage
-    return MessagesPigeonUtils.deepEquals(this.androidSigningCertificateHashes, other.androidSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidPackageNames, other.androidPackageNames) && MessagesPigeonUtils.deepEquals(this.androidAllowedInstallers, other.androidAllowedInstallers) && MessagesPigeonUtils.deepEquals(this.iosBundleIds, other.iosBundleIds) && MessagesPigeonUtils.deepEquals(this.iosTeamIds, other.iosTeamIds) && MessagesPigeonUtils.deepEquals(this.iosAllowedMarketplaces, other.iosAllowedMarketplaces) && MessagesPigeonUtils.deepEquals(this.timeToleranceSeconds, other.timeToleranceSeconds)
+    return MessagesPigeonUtils.deepEquals(this.androidSigningCertificateHashes, other.androidSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidPackageNames, other.androidPackageNames) && MessagesPigeonUtils.deepEquals(this.androidAllowedInstallers, other.androidAllowedInstallers) && MessagesPigeonUtils.deepEquals(this.androidBlockedPackageNames, other.androidBlockedPackageNames) && MessagesPigeonUtils.deepEquals(this.androidRiskyPermissionSets, other.androidRiskyPermissionSets) && MessagesPigeonUtils.deepEquals(this.androidTrustedAppSources, other.androidTrustedAppSources) && MessagesPigeonUtils.deepEquals(this.iosBundleIds, other.iosBundleIds) && MessagesPigeonUtils.deepEquals(this.iosTeamIds, other.iosTeamIds) && MessagesPigeonUtils.deepEquals(this.iosAllowedMarketplaces, other.iosAllowedMarketplaces) && MessagesPigeonUtils.deepEquals(this.timeToleranceSeconds, other.timeToleranceSeconds)
   }
 
   override fun hashCode(): Int {
@@ -387,6 +396,9 @@ data class NativeConfigMessage (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidSigningCertificateHashes)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidPackageNames)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidAllowedInstallers)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.androidBlockedPackageNames)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.androidRiskyPermissionSets)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.androidTrustedAppSources)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosBundleIds)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosTeamIds)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosAllowedMarketplaces)
@@ -394,7 +406,7 @@ data class NativeConfigMessage (
     return result
   }
   override fun toString(): String {
-    return "NativeConfigMessage(androidSigningCertificateHashes=$androidSigningCertificateHashes, androidPackageNames=$androidPackageNames, androidAllowedInstallers=$androidAllowedInstallers, iosBundleIds=$iosBundleIds, iosTeamIds=$iosTeamIds, iosAllowedMarketplaces=$iosAllowedMarketplaces, timeToleranceSeconds=$timeToleranceSeconds)"
+    return "NativeConfigMessage(androidSigningCertificateHashes=$androidSigningCertificateHashes, androidPackageNames=$androidPackageNames, androidAllowedInstallers=$androidAllowedInstallers, androidBlockedPackageNames=$androidBlockedPackageNames, androidRiskyPermissionSets=$androidRiskyPermissionSets, androidTrustedAppSources=$androidTrustedAppSources, iosBundleIds=$iosBundleIds, iosTeamIds=$iosTeamIds, iosAllowedMarketplaces=$iosAllowedMarketplaces, timeToleranceSeconds=$timeToleranceSeconds)"
   }
 }
 private open class MessagesPigeonCodec : StandardMessageCodec() {

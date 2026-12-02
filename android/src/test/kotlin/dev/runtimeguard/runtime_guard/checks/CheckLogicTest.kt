@@ -171,4 +171,47 @@ class CheckLogicTest {
         assertTrue(BootloaderCheck.signals(partial).isEmpty())
         assertTrue(none.isEmpty)
     }
+
+    private fun installedApp(
+        name: String,
+        permissions: Set<String> = emptySet(),
+        installer: String? = null,
+        isSystemApp: Boolean = false,
+    ) = SuspiciousAppCheck.InstalledApp(name, isSystemApp, installer, permissions)
+
+    @Test
+    fun `a blocked app is reported from any source`() {
+        val apps = listOf(installedApp("com.bad.tool", installer = "com.android.vending", isSystemApp = true))
+
+        val signals = SuspiciousAppCheck.signals(apps, setOf("com.bad.tool"), emptyList(), setOf("com.android.vending"))
+
+        assertEquals(listOf("blocked_app:com.bad.tool"), signals)
+    }
+
+    @Test
+    fun `an app needs all permissions of one set to be reported`() {
+        val riskySets = listOf(setOf("READ_SMS", "SYSTEM_ALERT_WINDOW"))
+        val apps = listOf(
+            installedApp("com.partial", permissions = setOf("READ_SMS")),
+            installedApp("com.full", permissions = setOf("READ_SMS", "SYSTEM_ALERT_WINDOW", "INTERNET")),
+        )
+
+        val signals = SuspiciousAppCheck.signals(apps, emptySet(), riskySets, emptySet())
+
+        assertEquals(listOf("risky_permissions:com.full"), signals)
+    }
+
+    @Test
+    fun `the permission rule skips system apps and apps from a trusted source`() {
+        val riskySets = listOf(setOf("READ_SMS"))
+        val apps = listOf(
+            installedApp("com.system", permissions = setOf("READ_SMS"), isSystemApp = true),
+            installedApp("com.from.store", permissions = setOf("READ_SMS"), installer = "com.android.vending"),
+            installedApp("com.sideloaded", permissions = setOf("READ_SMS")),
+        )
+
+        val signals = SuspiciousAppCheck.signals(apps, emptySet(), riskySets, setOf("com.android.vending"))
+
+        assertEquals(listOf("risky_permissions:com.sideloaded"), signals)
+    }
 }
