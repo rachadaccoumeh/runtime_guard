@@ -3,6 +3,7 @@ package dev.runtimeguard.runtime_guard
 import android.app.Activity
 import android.content.Context
 import dev.runtimeguard.runtime_guard.checks.CheckRegistry
+import dev.runtimeguard.runtime_guard.checks.KeystoreCheck
 import dev.runtimeguard.runtime_guard.checks.TimeCheck
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -94,6 +95,8 @@ class RuntimeGuardPlugin :
 
     override fun setScreenControlBlocked(blocked: Boolean): Boolean =
         activity?.let { WindowProtections.setScreenControlBlocked(it, blocked) } ?: false
+
+    override fun resetDeviceBinding() = KeystoreCheck.resetDeviceBinding(applicationContext)
 
     override fun closeApp() {
         activity?.finishAndRemoveTask()

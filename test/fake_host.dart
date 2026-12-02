@@ -10,6 +10,7 @@ class FakeHost implements RuntimeGuardHostApi {
   List<Threat> monitored = [];
   int closeCalls = 0;
   int? trustedTime;
+  int bindingResets = 0;
 
   /// How long a scan takes.
   Duration scanDelay = Duration.zero;
@@ -57,6 +58,9 @@ class FakeHost implements RuntimeGuardHostApi {
 
   @override
   Future<bool> setScreenControlBlocked(bool blocked) async => false;
+
+  @override
+  Future<void> resetDeviceBinding() async => bindingResets++;
 
   @override
   Future<void> closeApp() async => closeCalls++;

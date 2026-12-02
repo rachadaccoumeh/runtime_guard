@@ -239,6 +239,7 @@ class NativeConfigMessage {
     required this.androidPackageNames,
     required this.androidAllowedInstallers,
     required this.iosBundleIds,
+    required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
     required this.timeToleranceSeconds,
   });
@@ -251,6 +252,8 @@ class NativeConfigMessage {
 
   List<String> iosBundleIds;
 
+  List<String> iosTeamIds;
+
   List<String> iosAllowedMarketplaces;
 
   int timeToleranceSeconds;
@@ -261,6 +264,7 @@ class NativeConfigMessage {
       androidPackageNames,
       androidAllowedInstallers,
       iosBundleIds,
+      iosTeamIds,
       iosAllowedMarketplaces,
       timeToleranceSeconds,
     ];
@@ -276,8 +280,9 @@ class NativeConfigMessage {
       androidPackageNames: (result[1]! as List<Object?>).cast<String>(),
       androidAllowedInstallers: (result[2]! as List<Object?>).cast<String>(),
       iosBundleIds: (result[3]! as List<Object?>).cast<String>(),
-      iosAllowedMarketplaces: (result[4]! as List<Object?>).cast<String>(),
-      timeToleranceSeconds: result[5]! as int,
+      iosTeamIds: (result[4]! as List<Object?>).cast<String>(),
+      iosAllowedMarketplaces: (result[5]! as List<Object?>).cast<String>(),
+      timeToleranceSeconds: result[6]! as int,
     );
   }
 
@@ -290,7 +295,7 @@ class NativeConfigMessage {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
+    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
   }
 
   @override
@@ -299,7 +304,7 @@ class NativeConfigMessage {
 
   @override
   String toString() {
-    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, iosBundleIds: $iosBundleIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, timeToleranceSeconds: $timeToleranceSeconds)';
+    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, timeToleranceSeconds: $timeToleranceSeconds)';
   }
 }
 
@@ -492,6 +497,24 @@ class RuntimeGuardHostApi {
     )
     ;
     return pigeonVar_replyValue! as bool;
+  }
+
+  /// Removes the device binding record. The next check records this device.
+  Future<void> resetDeviceBinding() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.resetDeviceBinding$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
   }
 
   /// Ends the app process.

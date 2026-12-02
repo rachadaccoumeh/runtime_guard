@@ -3,8 +3,25 @@ import Foundation
 import Network
 import NetworkExtension
 
-/// Proxy and Wi-Fi security of the active network.
+/// Proxy, VPN and Wi-Fi security of the active network.
 enum NetworkCheck {
+  /// Interface name starts that tunnels use.
+  private static let tunnelInterfacePrefixes = ["utun", "ipsec", "ppp", "tap", "tun"]
+
+  /// A heuristic: the system has no interface that reports a VPN. It
+  /// looks for a tunnel interface in the proxy settings of the system.
+  ///
+  /// Limits: some VPNs leave no such entry, and some system services
+  /// that are not a VPN add one.
+  static func vpn() -> CheckResultMessage {
+    guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {
+      return result(.systemVPN, .unknown, ["proxy_settings_unavailable"])
+    }
+    let scoped = settings["__SCOPED__"] as? [String: Any] ?? [:]
+    let hasTunnel = scoped.keys.contains { name in tunnelInterfacePrefixes.contains(where: name.hasPrefix) }
+    return verdict(.systemVPN, signals: hasTunnel ? ["tunnel_interface"] : [])
+  }
+
   /// Limit: a transparent proxy and a proxy inside a VPN are not visible.
   static func proxy() -> CheckResultMessage {
     guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {

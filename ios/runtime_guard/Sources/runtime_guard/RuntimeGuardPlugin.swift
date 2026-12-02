@@ -50,6 +50,10 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
 
   func setScreenControlBlocked(blocked: Bool) throws -> Bool { false }
 
+  func resetDeviceBinding() throws {
+    DeviceBindingCheck.reset()
+  }
+
   func closeApp() throws {
     exit(0)
   }

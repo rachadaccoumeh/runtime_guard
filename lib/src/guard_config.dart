@@ -49,12 +49,18 @@ class IosGuardConfig {
   /// Creates the expected values for the iOS checks.
   const IosGuardConfig({
     this.bundleIds = const [],
+    this.teamIds = const [],
     this.allowedMarketplaces = const [],
   });
 
   /// The bundle identifiers that the app can have. Used by
   /// [Threat.appIntegrity].
   final List<String> bundleIds;
+
+  /// The Apple Team IDs that can sign the app, 10 characters each. Used
+  /// by [Threat.appIntegrity]. A copy of the app that a different team
+  /// signed again has a different Team ID.
+  final List<String> teamIds;
 
   /// Identifiers of alternative marketplaces that are permitted in
   /// addition to the App Store and TestFlight. Used by

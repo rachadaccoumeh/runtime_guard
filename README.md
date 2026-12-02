@@ -55,7 +55,7 @@ await RuntimeGuard.instance.start(
     android: AndroidGuardConfig(
       signingCertificateHashes: ['<SHA-256 of your signing certificate>'],
     ),
-    ios: IosGuardConfig(bundleIds: ['com.example.app']),
+    ios: IosGuardConfig(bundleIds: ['com.example.app'], teamIds: ['ABCDE12345']),
   ),
 );
 ```
@@ -105,6 +105,7 @@ to remove the screen.
 |---|---|
 | `scan()` | Runs the selected checks now, for example before a payment. |
 | `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. |
+| `resetDeviceBinding()` | Accepts this device after `deviceBinding` reported a threat and your app verified the user again. |
 | `setScreenCaptureBlocked(bool)` | Hides the app in screenshots and recordings (Android). |
 | `setOverlayWindowsBlocked(bool)` | Protects against windows that other apps draw over the app (Android). |
 | `setScreenControlBlocked(bool)` | Lets only assistive tools read or control the screen (Android 14+). |
@@ -119,12 +120,12 @@ Each protection call returns `false` when the device has no such protection.
 | `hooks` | yes | yes | Instrumentation frameworks inside the process. |
 | `debug` | yes | yes | A debug build always reports `detected` on Android. |
 | `simulator` | yes | yes | Android uses a score of several signals. |
-| `appIntegrity` | yes | yes | Needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. iOS compares the bundle identifier only. |
+| `appIntegrity` | yes | yes | Needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. iOS compares the bundle identifier and the Team ID. |
 | `unofficialStore` | yes | iOS 17.4+ | An install with `adb` reports `detected`. |
 | `obfuscationIssues` | yes | Dart only | Detects a build without code shrinking or without `--obfuscate`. |
-| `deviceBinding` | yes | no | The app data moved to a different device. |
-| `secureHardwareNotAvailable` | yes | no | |
-| `systemVPN` | yes | no | |
+| `deviceBinding` | yes | yes | The app data moved to a different device. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
+| `secureHardwareNotAvailable` | yes | yes | `notSupported` on the iOS simulator. |
+| `systemVPN` | yes | heuristic | iOS has no interface that reports a VPN. Use `report` on iOS. |
 | `proxy` | yes | yes | Not in freeRASP. |
 | `unsecureWifi` | Android 12+ | iOS 15+ | iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
 | `devMode` | yes | no | |
@@ -137,7 +138,7 @@ Each protection call returns `false` when the device has no such protection.
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. |
 | `bootloader` | server | server | Only a server can verify it. Always `notSupported`. |
-| `passcode` | yes | no | The device has no screen lock. |
+| `passcode` | yes | yes | The device has no screen lock. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A work profile and a secondary user are normal. |
 | `deviceID`, `malware` | not yet | not yet | Always `notSupported` in this version. |
 
@@ -154,6 +155,14 @@ Read these before you set a check to `blockScreen` or `close`.
   installers to `allowedInstallers`.
 - **`deviceBinding`:** a device that loses its hardware keys also reports `device_key_missing`.
   The check cannot tell that from moved app data.
+- **`deviceBinding`** on iOS: the system does not promise what happens to Keychain items when the
+  app is deleted, and a restore to the same device can lose them. Both cases report
+  `device_key_missing`.
+- **`systemVPN`** on iOS is a heuristic. Some VPNs leave no signal, and some system services that are
+  not a VPN can give one. Do not block on it.
+- **`appIntegrity`** on iOS reads the App ID prefix. It is the Team ID for all apps but some old ones,
+  which have their own prefix: for such an app, put that prefix in `teamIds`. A simulator build with
+  no signature gives `unknown` when `teamIds` is set.
 - **`proxy`:** some mobile carriers set a proxy for their network. That also reports `detected`.
 - **`ongoingCall`:** a voice or video call inside your own app also reports `detected`.
 - **`debug`:** another protection library that traces the app can report `tracer_pid`.
@@ -202,6 +211,9 @@ techniques. When one of them changes, compare it from the version in this table.
 | Hooks (Android) | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/), [darvincisec/DetectFrida](https://github.com/darvincisec/DetectFrida) | 2026-12, 2020 | 2026-12-02 |
 | Emulator (Android) | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector), [gingo/android-emulator-detector](https://github.com/gingo/android-emulator-detector), [mofneko/EmulatorDetector](https://github.com/mofneko/EmulatorDetector), [device_info_plus](https://github.com/fluttercommunity/plus_plugins) | 2026-12 | 2026-12-02 |
 | App clones (Android) | Android Open Source Project, `UserManager` and data folder layout; "Parallel Space Traveling" (SACMAT 2020) | Android 17, 2020 | 2026-12-02 |
+| Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
+| Team ID (iOS) | Apple Technote TN3125 | 2026-12 | 2026-12-02 |
+| VPN (iOS) | Apple Developer Forums threads 774636 and 786814 | 2025 | 2026-12-02 |
 | All other checks | Official Android and Apple API documentation | 2026-12 | 2026-12-02 |
 
 ## Development

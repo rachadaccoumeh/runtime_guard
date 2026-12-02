@@ -7,14 +7,29 @@ enum AppChecks {
     verdict(.simulator, signals: Runtime.isSimulator ? ["simulator"] : [])
   }
 
-  /// Compares the bundle identifier with the expected values.
+  /// Compares the bundle identifier and the Team ID with the expected
+  /// values. Each one is compared only when the configuration gives it.
   ///
   /// Limit: it does not verify the code signature. A server-side
   /// attestation does that.
   static func integrity(config: NativeConfigMessage) -> CheckResultMessage {
-    guard !config.iosBundleIds.isEmpty else { return result(.appIntegrity, .unknown, ["not_configured"]) }
-    let matches = Bundle.main.bundleIdentifier.map(config.iosBundleIds.contains) ?? false
-    return verdict(.appIntegrity, signals: matches ? [] : ["bundle_identifier"])
+    guard !config.iosBundleIds.isEmpty || !config.iosTeamIds.isEmpty else {
+      return result(.appIntegrity, .unknown, ["not_configured"])
+    }
+    var signals: [String] = []
+    var unreadable: [String] = []
+    if !config.iosBundleIds.isEmpty {
+      let matches = Bundle.main.bundleIdentifier.map(config.iosBundleIds.contains) ?? false
+      if !matches { signals.append("bundle_identifier") }
+    }
+    if !config.iosTeamIds.isEmpty {
+      if let prefix = AppIdentity.appIdentifierPrefix() {
+        if !config.iosTeamIds.contains(prefix) { signals.append("team_identifier") }
+      } else {
+        unreadable.append("team_identifier_unavailable")
+      }
+    }
+    return verdict(.appIntegrity, signals: signals, unreadable: unreadable)
   }
 
   /// Finds a test bundle inside this process.

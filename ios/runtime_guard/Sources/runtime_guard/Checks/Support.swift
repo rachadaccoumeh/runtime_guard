@@ -9,6 +9,14 @@ func verdict(_ threat: Threat, signals: [String]) -> CheckResultMessage {
   result(threat, signals.isEmpty ? .clean : .detected, signals)
 }
 
+/// The result for a check that reads several sources: detected when a
+/// signal exists, unknown when no signal exists and a source could not be
+/// read, clean when all sources were read and gave no signal.
+func verdict(_ threat: Threat, signals: [String], unreadable: [String]) -> CheckResultMessage {
+  if !signals.isEmpty { return result(threat, .detected, signals) }
+  return unreadable.isEmpty ? result(threat, .clean) : result(threat, .unknown, unreadable)
+}
+
 /// True when something exists at the path, also for a symbolic link with
 /// no target. It reads no file timestamps.
 func pathExists(_ path: String) -> Bool {

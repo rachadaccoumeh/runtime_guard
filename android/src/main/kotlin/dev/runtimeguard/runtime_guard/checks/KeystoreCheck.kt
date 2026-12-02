@@ -67,6 +67,13 @@ internal object KeystoreCheck {
         }
     }
 
+    /** Removes the key and the marker. The next check records this device. */
+    @Synchronized
+    fun resetDeviceBinding(context: Context) {
+        keyStore().deleteEntry(KEY_ALIAS)
+        File(context.noBackupFilesDir, MARKER_FILE).delete()
+    }
+
     /** Writes through a temporary file, so a stopped process leaves no partial marker. */
     private fun writeMarker(marker: File, hash: String) {
         val temporary = File(marker.parentFile, marker.name + ".tmp")

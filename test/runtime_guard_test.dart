@@ -256,4 +256,10 @@ void main() {
 
     expect(host.trustedTime, 1234567);
   });
+
+  test('a device binding reset goes to the platform', () async {
+    await guard.resetDeviceBinding();
+
+    expect(host.bindingResets, 1);
+  });
 }

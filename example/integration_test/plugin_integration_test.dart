@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
@@ -27,4 +29,42 @@ void main() {
       Threat.values.toSet().difference(liveOnly),
     );
   });
+
+  testWidgets('app data without the device key is a threat until a reset', (tester) async {
+    final guard = RuntimeGuard.instance;
+    await guard.start(
+      const RuntimeGuardConfig(
+        enforce: false,
+        checks: {Threat.deviceBinding: ThreatAction.report},
+      ),
+    );
+    // The state after a restore on a different device: the marker file
+    // is present and the device key is absent.
+    await guard.resetDeviceBinding();
+    final marker = _deviceMarkerFile();
+    await marker.create(recursive: true);
+    await marker.writeAsString('value-from-a-different-device');
+    final moved = await guard.scan();
+    await guard.resetDeviceBinding();
+    final accepted = await guard.scan();
+    await guard.stop();
+    // ignore: avoid_print
+    print('BINDING moved data: ${moved.single.state.name} ${moved.single.reasons}');
+    // ignore: avoid_print
+    print('BINDING after reset: ${accepted.single.state.name} ${accepted.single.reasons}');
+
+    expect(moved.single.state, CheckState.detected);
+    expect(moved.single.reasons, ['device_key_missing']);
+    expect(accepted.single.state, CheckState.clean);
+  });
+}
+
+/// The marker file that the device binding check of each platform writes.
+File _deviceMarkerFile() {
+  final appData = Directory.systemTemp.parent.path;
+  return File(
+    Platform.isIOS
+        ? '$appData/Library/Application Support/runtime_guard/device_marker'
+        : '$appData/no_backup/runtime_guard_device_key.marker',
+  );
 }

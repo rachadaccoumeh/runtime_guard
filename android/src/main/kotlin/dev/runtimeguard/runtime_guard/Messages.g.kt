@@ -343,6 +343,7 @@ data class NativeConfigMessage (
   val androidPackageNames: List<String>,
   val androidAllowedInstallers: List<String>,
   val iosBundleIds: List<String>,
+  val iosTeamIds: List<String>,
   val iosAllowedMarketplaces: List<String>,
   val timeToleranceSeconds: Long
 )
@@ -353,9 +354,10 @@ data class NativeConfigMessage (
       val androidPackageNames = pigeonVar_list[1] as List<String>
       val androidAllowedInstallers = pigeonVar_list[2] as List<String>
       val iosBundleIds = pigeonVar_list[3] as List<String>
-      val iosAllowedMarketplaces = pigeonVar_list[4] as List<String>
-      val timeToleranceSeconds = pigeonVar_list[5] as Long
-      return NativeConfigMessage(androidSigningCertificateHashes, androidPackageNames, androidAllowedInstallers, iosBundleIds, iosAllowedMarketplaces, timeToleranceSeconds)
+      val iosTeamIds = pigeonVar_list[4] as List<String>
+      val iosAllowedMarketplaces = pigeonVar_list[5] as List<String>
+      val timeToleranceSeconds = pigeonVar_list[6] as Long
+      return NativeConfigMessage(androidSigningCertificateHashes, androidPackageNames, androidAllowedInstallers, iosBundleIds, iosTeamIds, iosAllowedMarketplaces, timeToleranceSeconds)
     }
   }
   fun toList(): List<Any?> {
@@ -364,6 +366,7 @@ data class NativeConfigMessage (
       androidPackageNames,
       androidAllowedInstallers,
       iosBundleIds,
+      iosTeamIds,
       iosAllowedMarketplaces,
       timeToleranceSeconds,
     )
@@ -376,7 +379,7 @@ data class NativeConfigMessage (
       return true
     }
     val other = other as NativeConfigMessage
-    return MessagesPigeonUtils.deepEquals(this.androidSigningCertificateHashes, other.androidSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidPackageNames, other.androidPackageNames) && MessagesPigeonUtils.deepEquals(this.androidAllowedInstallers, other.androidAllowedInstallers) && MessagesPigeonUtils.deepEquals(this.iosBundleIds, other.iosBundleIds) && MessagesPigeonUtils.deepEquals(this.iosAllowedMarketplaces, other.iosAllowedMarketplaces) && MessagesPigeonUtils.deepEquals(this.timeToleranceSeconds, other.timeToleranceSeconds)
+    return MessagesPigeonUtils.deepEquals(this.androidSigningCertificateHashes, other.androidSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidPackageNames, other.androidPackageNames) && MessagesPigeonUtils.deepEquals(this.androidAllowedInstallers, other.androidAllowedInstallers) && MessagesPigeonUtils.deepEquals(this.iosBundleIds, other.iosBundleIds) && MessagesPigeonUtils.deepEquals(this.iosTeamIds, other.iosTeamIds) && MessagesPigeonUtils.deepEquals(this.iosAllowedMarketplaces, other.iosAllowedMarketplaces) && MessagesPigeonUtils.deepEquals(this.timeToleranceSeconds, other.timeToleranceSeconds)
   }
 
   override fun hashCode(): Int {
@@ -385,12 +388,13 @@ data class NativeConfigMessage (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidPackageNames)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidAllowedInstallers)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosBundleIds)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.iosTeamIds)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosAllowedMarketplaces)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.timeToleranceSeconds)
     return result
   }
   override fun toString(): String {
-    return "NativeConfigMessage(androidSigningCertificateHashes=$androidSigningCertificateHashes, androidPackageNames=$androidPackageNames, androidAllowedInstallers=$androidAllowedInstallers, iosBundleIds=$iosBundleIds, iosAllowedMarketplaces=$iosAllowedMarketplaces, timeToleranceSeconds=$timeToleranceSeconds)"
+    return "NativeConfigMessage(androidSigningCertificateHashes=$androidSigningCertificateHashes, androidPackageNames=$androidPackageNames, androidAllowedInstallers=$androidAllowedInstallers, iosBundleIds=$iosBundleIds, iosTeamIds=$iosTeamIds, iosAllowedMarketplaces=$iosAllowedMarketplaces, timeToleranceSeconds=$timeToleranceSeconds)"
   }
 }
 private open class MessagesPigeonCodec : StandardMessageCodec() {
@@ -459,6 +463,8 @@ interface RuntimeGuardHostApi {
   fun setOverlayWindowsBlocked(blocked: Boolean): Boolean
   /** Returns true when the protection is applied. */
   fun setScreenControlBlocked(blocked: Boolean): Boolean
+  /** Removes the device binding record. The next check records this device. */
+  fun resetDeviceBinding()
   /** Ends the app process. */
   fun closeApp()
 
@@ -585,6 +591,22 @@ interface RuntimeGuardHostApi {
             val blockedArg = args[0] as Boolean
             val wrapped: List<Any?> = try {
               listOf(api.setScreenControlBlocked(blockedArg))
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.resetDeviceBinding$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              api.resetDeviceBinding()
+              listOf(null)
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
             }

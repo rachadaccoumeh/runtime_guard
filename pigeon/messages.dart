@@ -122,6 +122,7 @@ class NativeConfigMessage {
     required this.androidPackageNames,
     required this.androidAllowedInstallers,
     required this.iosBundleIds,
+    required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
     required this.timeToleranceSeconds,
   });
@@ -130,6 +131,7 @@ class NativeConfigMessage {
   List<String> androidPackageNames;
   List<String> androidAllowedInstallers;
   List<String> iosBundleIds;
+  List<String> iosTeamIds;
   List<String> iosAllowedMarketplaces;
   int timeToleranceSeconds;
 }
@@ -170,6 +172,9 @@ abstract class RuntimeGuardHostApi {
 
   /// Returns true when the protection is applied.
   bool setScreenControlBlocked(bool blocked);
+
+  /// Removes the device binding record. The next check records this device.
+  void resetDeviceBinding();
 
   /// Ends the app process.
   void closeApp();
