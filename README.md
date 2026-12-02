@@ -179,7 +179,8 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`hooks`** on iOS reports `detected` for a Release build that Xcode starts with its diagnostic
   libraries. A build from the App Store or TestFlight does not load them.
 - **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
-  (key attestation or Play Integrity) proves a locked bootloader. An emulator reports `detected`.
+  (key attestation or Play Integrity) proves a locked bootloader. A device that gives no boot state,
+  for example an emulator, reports `unknown`.
 - **`malware`:** the check sees only the apps that Android shows to your app. An app with no launcher
   icon and an app with a changed package name are not found. When the check sees no other app, the
   result is `unknown`, not `clean`. The package has no built-in list: an empty configuration gives
