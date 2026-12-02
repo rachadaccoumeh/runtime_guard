@@ -1,0 +1,100 @@
+package dev.runtimeguard.runtime_guard.checks
+
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.SecureRandom
+import java.security.cert.X509Certificate
+import java.security.spec.ECGenParameterSpec
+
+/**
+ * Reads the boot state that the secure hardware writes into the
+ * attestation certificate of a new key.
+ *
+ * The value is read on the device, so it is a local signal. A server
+ * that verifies the certificate chain gives the proof.
+ */
+internal object BootAttestation {
+    private const val KEYSTORE = "AndroidKeyStore"
+    private const val KEY_ALIAS = "runtime_guard_boot_probe"
+    private const val KEY_DESCRIPTION_OID = "1.3.6.1.4.1.11129.2.1.17"
+    private const val CHALLENGE_SIZE = 16
+
+    /** Position of the hardware-enforced list in the key description. */
+    private const val HARDWARE_ENFORCED_INDEX = 7
+    private const val ROOT_OF_TRUST_TAG = 704
+
+    /** The boot state value of a locked device that runs the system of its maker. */
+    private const val BOOT_STATE_VERIFIED = 0
+    private val BOOT_STATE_NAMES = mapOf(1 to "self_signed", 2 to "unverified", 3 to "failed")
+
+    data class RootOfTrust(val isDeviceLocked: Boolean, val verifiedBootState: Int)
+
+    private val lock = Any()
+    private var isRead = false
+    private var cached: RootOfTrust? = null
+
+    /**
+     * Returns null when the device gives no hardware answer. The boot
+     * state cannot change while the process runs, so it is read one time.
+     */
+    fun read(): RootOfTrust? = synchronized(lock) {
+        if (!isRead) {
+            cached = runCatching { parseRootOfTrust(attestationExtension()) }.getOrNull()
+            isRead = true
+        }
+        cached
+    }
+
+    fun signals(rootOfTrust: RootOfTrust): List<String> = buildList {
+        if (!rootOfTrust.isDeviceLocked) add("attested_bootloader_unlocked")
+        if (rootOfTrust.verifiedBootState != BOOT_STATE_VERIFIED) {
+            add("attested_boot_" + (BOOT_STATE_NAMES[rootOfTrust.verifiedBootState] ?: "unknown_state"))
+        }
+    }
+
+    /**
+     * Finds the root of trust in the hardware-enforced list only. A value
+     * in the software-enforced list is not from secure hardware.
+     *
+     * @param extension the certificate extension value, or null when the
+     *   certificate has none
+     */
+    fun parseRootOfTrust(extension: ByteArray?): RootOfTrust? {
+        if (extension == null) return null
+        return runCatching {
+            val keyDescription = DerReader(DerReader(extension).next().content).next().content
+            val hardwareEnforced = DerReader(keyDescription).all()[HARDWARE_ENFORCED_INDEX].content
+            val tagged = DerReader(hardwareEnforced).all()
+                .firstOrNull { it.isContextTag && it.tagNumber == ROOT_OF_TRUST_TAG }
+                ?: return null
+            // Fields: boot key, device locked, boot state, and from newer versions a boot hash.
+            val fields = DerReader(DerReader(tagged.content).next().content).all()
+            RootOfTrust(
+                isDeviceLocked = fields[1].content.single() != 0.toByte(),
+                verifiedBootState = fields[2].content.last().toInt(),
+            )
+        }.getOrNull()
+    }
+
+    private fun attestationExtension(): ByteArray? {
+        val keyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        try {
+            val challenge = ByteArray(CHALLENGE_SIZE).also { SecureRandom().nextBytes(it) }
+            val spec = KeyGenParameterSpec.Builder(KEY_ALIAS, KeyProperties.PURPOSE_SIGN)
+                .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+                .setDigests(KeyProperties.DIGEST_SHA256)
+                .setAttestationChallenge(challenge)
+                .build()
+            KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, KEYSTORE).run {
+                initialize(spec)
+                generateKeyPair()
+            }
+            val certificate = keyStore.getCertificateChain(KEY_ALIAS)?.firstOrNull() as? X509Certificate
+            return certificate?.getExtensionValue(KEY_DESCRIPTION_OID)
+        } finally {
+            runCatching { keyStore.deleteEntry(KEY_ALIAS) }
+        }
+    }
+}

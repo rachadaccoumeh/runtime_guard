@@ -5,11 +5,12 @@ import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.Threat
 
 /**
- * Reads the boot state that the bootloader gives to the system.
+ * Reads the boot state from 2 sources: the values that the bootloader
+ * gives to the system, and a hardware key attestation.
  *
- * Limit: this is a local signal. A rooted device can change these values,
- * so only a server check (key attestation or Play Integrity) can prove a
- * locked bootloader.
+ * Limit: this is a local signal. A rooted device can change the system
+ * values and, with more work, the attestation. Only a server check (key
+ * attestation or Play Integrity) can prove a locked bootloader.
  */
 internal object BootloaderCheck {
     private const val VERIFIED_BOOT_STATE = "ro.boot.verifiedbootstate"
@@ -25,8 +26,11 @@ internal object BootloaderCheck {
             flashLocked = systemProperty(FLASH_LOCKED),
             deviceState = systemProperty(DEVICE_STATE),
         )
-        if (values.isEmpty) return result(Threat.BOOTLOADER, CheckState.UNKNOWN, "boot_state_unreadable")
-        return verdict(Threat.BOOTLOADER, signals(values))
+        val attested = BootAttestation.read()
+        if (values.isEmpty && attested == null) {
+            return result(Threat.BOOTLOADER, CheckState.UNKNOWN, "boot_state_unreadable")
+        }
+        return verdict(Threat.BOOTLOADER, signals(values) + attested?.let(BootAttestation::signals).orEmpty())
     }
 
     data class BootValues(val verifiedBootState: String, val flashLocked: String, val deviceState: String) {

@@ -137,7 +137,7 @@ Each protection call returns `false` when the device has no such protection.
 | `locationSpoofing` | yes | no | Works only when the app already has a location permission and a location of the last 5 minutes. |
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. |
-| `bootloader` | yes | no | Reads the boot state that the device reports: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
+| `bootloader` | yes | no | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
 | `passcode` | yes | yes | The device has no screen lock. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A work profile and a secondary user are normal. |
 | `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, or by a set of permissions. Needs a manifest entry, see Platform setup. Each reason ends with the package name. |
@@ -240,7 +240,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
 | Team ID (iOS) | Apple Technote TN3125 | 2026-12 | 2026-12-02 |
 | VPN (iOS) | Apple Developer Forums threads 774636 and 786814 | 2025 | 2026-12-02 |
-| Bootloader (Android) | Android Open Source Project: system property rules (`property_contexts`, `domain.te`), Verified Boot documentation | Android 10 to 16 | 2026-12-02 |
+| Bootloader (Android) | Android Open Source Project: system property rules (`property_contexts`, `domain.te`), Verified Boot documentation, key attestation schema (`RootOfTrust`) | Android 10 to 16 | 2026-12-02 |
 | Suspicious apps (Android) | Android package visibility documentation, Google Play policy for `QUERY_ALL_PACKAGES`, freeRASP malware detection documentation | 2026-12 | 2026-12-02 |
 | All other checks | Official Android and Apple API documentation | 2026-12 | 2026-12-02 |
 

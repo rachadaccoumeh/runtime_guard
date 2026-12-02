@@ -214,4 +214,78 @@ class CheckLogicTest {
 
         assertEquals(listOf("risky_permissions:com.sideloaded"), signals)
     }
+
+    /** Encodes one DER element. The content must be shorter than 128 bytes for a 1-byte length. */
+    private fun der(tag: ByteArray, content: ByteArray): ByteArray {
+        val length = if (content.size < 128) byteArrayOf(content.size.toByte())
+        else byteArrayOf(0x81.toByte(), content.size.toByte())
+        return tag + length + content
+    }
+
+    private fun der(tag: Int, content: ByteArray) = der(byteArrayOf(tag.toByte()), content)
+
+    private val sequenceTag = 0x30
+    private val octetStringTag = 0x04
+
+    /** Context tag 704, constructed: the root of trust entry of an authorization list. */
+    private val rootOfTrustTag = byteArrayOf(0xBF.toByte(), 0x85.toByte(), 0x40)
+
+    private fun rootOfTrust(isLocked: Boolean, bootState: Int, withBootHash: Boolean = true): ByteArray {
+        val fields = der(octetStringTag, ByteArray(32)) +
+            der(0x01, byteArrayOf(if (isLocked) 0xFF.toByte() else 0)) +
+            der(0x0A, byteArrayOf(bootState.toByte())) +
+            if (withBootHash) der(octetStringTag, ByteArray(32)) else ByteArray(0)
+        return der(rootOfTrustTag, der(sequenceTag, fields))
+    }
+
+    /** A key description with its 8 fields, wrapped as a certificate extension value. */
+    private fun attestationExtension(softwareEnforced: ByteArray, hardwareEnforced: ByteArray): ByteArray {
+        val keyDescription = der(0x02, byteArrayOf(4)) + der(0x0A, byteArrayOf(1)) +
+            der(0x02, byteArrayOf(41)) + der(0x0A, byteArrayOf(1)) +
+            der(octetStringTag, ByteArray(16)) + der(octetStringTag, ByteArray(0)) +
+            der(sequenceTag, softwareEnforced) + der(sequenceTag, hardwareEnforced)
+        return der(octetStringTag, der(sequenceTag, keyDescription))
+    }
+
+    @Test
+    fun `the boot state is read from the hardware list of an attestation`() {
+        val purposeEntry = der(byteArrayOf(0xA1.toByte()), der(0x31, der(0x02, byteArrayOf(2))))
+        val extension = attestationExtension(
+            softwareEnforced = ByteArray(0),
+            hardwareEnforced = purposeEntry + rootOfTrust(isLocked = false, bootState = 2),
+        )
+
+        val rootOfTrust = BootAttestation.parseRootOfTrust(extension)
+
+        assertEquals(BootAttestation.RootOfTrust(isDeviceLocked = false, verifiedBootState = 2), rootOfTrust)
+        assertEquals(
+            listOf("attested_bootloader_unlocked", "attested_boot_unverified"),
+            BootAttestation.signals(rootOfTrust!!),
+        )
+    }
+
+    @Test
+    fun `a locked and verified attestation has no signal, also with no boot hash`() {
+        val extension = attestationExtension(
+            softwareEnforced = ByteArray(0),
+            hardwareEnforced = rootOfTrust(isLocked = true, bootState = 0, withBootHash = false),
+        )
+
+        val rootOfTrust = BootAttestation.parseRootOfTrust(extension)
+
+        assertEquals(BootAttestation.RootOfTrust(isDeviceLocked = true, verifiedBootState = 0), rootOfTrust)
+        assertTrue(BootAttestation.signals(rootOfTrust!!).isEmpty())
+    }
+
+    @Test
+    fun `a boot state that is not from secure hardware gives no answer`() {
+        val softwareOnly = attestationExtension(
+            softwareEnforced = rootOfTrust(isLocked = false, bootState = 2),
+            hardwareEnforced = ByteArray(0),
+        )
+
+        assertNull(BootAttestation.parseRootOfTrust(softwareOnly))
+        assertNull(BootAttestation.parseRootOfTrust(null))
+        assertNull(BootAttestation.parseRootOfTrust(byteArrayOf(0x04, 0x7F, 0x30)))
+    }
 }
