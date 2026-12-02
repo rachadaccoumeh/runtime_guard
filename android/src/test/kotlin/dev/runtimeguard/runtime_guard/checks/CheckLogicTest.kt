@@ -114,4 +114,34 @@ class CheckLogicTest {
         assertEquals("ab12cd", IntegrityCheck.normalizeHash("AB:12:CD"))
         assertEquals("ab12cd", IntegrityCheck.normalizeHash("ab 12 cd"))
     }
+
+    @Test
+    fun `the system data folders of the app are accepted`() {
+        val name = "com.example.app"
+
+        assertTrue(MultiInstanceCheck.isOwnDataPath("/data/data/$name", name))
+        assertTrue(MultiInstanceCheck.isOwnDataPath("/data/user/0/$name", name))
+        assertTrue(MultiInstanceCheck.isOwnDataPath("/data/user/10/$name", name))
+        assertTrue(MultiInstanceCheck.isOwnDataPath("/data/user_de/0/$name", name))
+        assertTrue(MultiInstanceCheck.isOwnDataPath("/mnt/expand/5e0c-11aa/user/0/$name", name))
+    }
+
+    @Test
+    fun `a data folder below a different app is not accepted`() {
+        val name = "com.example.app"
+
+        assertFalse(MultiInstanceCheck.isOwnDataPath("/data/data/com.host.cloner/virtual/data/user/0/$name", name))
+        assertFalse(MultiInstanceCheck.isOwnDataPath("/data/user/0/com.host.cloner/parallel/0/$name", name))
+        assertFalse(MultiInstanceCheck.isOwnDataPath("/data/user/0/com.example.application", name))
+        assertFalse(MultiInstanceCheck.isOwnDataPath("/data/user/0/comXexample.app", name))
+    }
+
+    @Test
+    fun `an app file in a private data area is found`() {
+        assertTrue(MultiInstanceCheck.isInsidePrivateData("/data/user/0/com.host.cloner/virtual/app/base.apk"))
+        assertTrue(MultiInstanceCheck.isInsidePrivateData("/data/data/com.host.cloner/app/base.apk"))
+        assertFalse(MultiInstanceCheck.isInsidePrivateData("/data/app/~~Zm9v/com.example.app-YmFy/base.apk"))
+        assertFalse(MultiInstanceCheck.isInsidePrivateData("/system/priv-app/Example/Example.apk"))
+        assertFalse(MultiInstanceCheck.isInsidePrivateData(null))
+    }
 }

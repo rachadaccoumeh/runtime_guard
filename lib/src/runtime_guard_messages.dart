@@ -45,10 +45,11 @@ class RuntimeGuardMessages {
         Threat.automation => 'An automation tool controls this device.',
         Threat.riskyAccessibilityService =>
           'An app on this device can read or control your screen. Please turn it off in the Accessibility settings.',
+        Threat.passcode =>
+          'This device has no screen lock. Please set a PIN, password or fingerprint in Settings to continue.',
+        Threat.multiInstance => 'This is a copy of the app. Please open the original app to continue.',
         Threat.bootloader ||
-        Threat.passcode ||
         Threat.deviceID ||
-        Threat.multiInstance ||
         Threat.malware =>
           'This device does not pass a security check.',
       };

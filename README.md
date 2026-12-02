@@ -137,7 +137,9 @@ Each protection call returns `false` when the device has no such protection.
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. |
 | `bootloader` | server | server | Only a server can verify it. Always `notSupported`. |
-| `passcode`, `deviceID`, `multiInstance`, `malware` | not yet | not yet | Always `notSupported` in this version. |
+| `passcode` | yes | no | The device has no screen lock. |
+| `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A work profile and a secondary user are normal. |
+| `deviceID`, `malware` | not yet | not yet | Always `notSupported` in this version. |
 
 ## Limits
 
@@ -160,6 +162,9 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`hooks`** on iOS reports `detected` for a Release build that Xcode starts with its diagnostic
   libraries. A build from the App Store or TestFlight does not load them.
 - **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal.
+- **`multiInstance`:** a cloning host that keeps the normal folder layout leaves no signal. The
+  system has no public way to separate a clone profile from the private space: both report
+  `clone_or_private_profile`.
 - **`close`** ends the process with no message for the user. Prefer `blockScreen`.
 
 ## Platform setup
@@ -196,6 +201,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | Debugger (iOS) | Apple Technical Q&A QA1361 | — | 2026-12-02 |
 | Hooks (Android) | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/), [darvincisec/DetectFrida](https://github.com/darvincisec/DetectFrida) | 2026-12, 2020 | 2026-12-02 |
 | Emulator (Android) | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector), [gingo/android-emulator-detector](https://github.com/gingo/android-emulator-detector), [mofneko/EmulatorDetector](https://github.com/mofneko/EmulatorDetector), [device_info_plus](https://github.com/fluttercommunity/plus_plugins) | 2026-12 | 2026-12-02 |
+| App clones (Android) | Android Open Source Project, `UserManager` and data folder layout; "Parallel Space Traveling" (SACMAT 2020) | Android 17, 2020 | 2026-12-02 |
 | All other checks | Official Android and Apple API documentation | 2026-12 | 2026-12-02 |
 
 ## Development
