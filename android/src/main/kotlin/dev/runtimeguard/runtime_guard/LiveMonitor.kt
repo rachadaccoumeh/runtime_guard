@@ -6,23 +6,29 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
+import dev.runtimeguard.runtime_guard.checks.LocationCheck
 import java.util.function.Consumer
 
 /**
  * Listeners for threats that are events, not a state that a scan can
- * read: screenshot, screen recording, ongoing call and clock change.
+ * read: screenshot, screen recording, ongoing call, clock change and
+ * each new location.
  *
  * All methods run on the main thread.
  */
 internal class LiveMonitor(
     private val emit: (threat: Threat, state: CheckState, reason: String) -> Unit,
     private val onClockChanged: () -> Unit,
+    private val onMockStateChanged: (Location) -> Unit,
 ) : Application.ActivityLifecycleCallbacks {
     private val handler = Handler(Looper.getMainLooper())
     private var activity: Activity? = null
@@ -33,6 +39,8 @@ internal class LiveMonitor(
     private var audioModeListener: Any? = null
     private var clockReceiver: BroadcastReceiver? = null
     private var lastCallState: Boolean? = null
+    private var locationListener: LocationListener? = null
+    private var lastMockState: Boolean? = null
     private val callPoll = object : Runnable {
         override fun run() {
             reportCall(audioManager()?.mode)
@@ -67,7 +75,7 @@ internal class LiveMonitor(
     fun unsupportedReason(threat: Threat): String? = when (threat) {
         Threat.SCREENSHOT -> if (Build.VERSION.SDK_INT < SCREENSHOT_API) "needs_android_14" else null
         Threat.SCREEN_RECORDING -> if (Build.VERSION.SDK_INT < RECORDING_API) "needs_android_15" else null
-        Threat.ONGOING_CALL, Threat.TIME_SPOOFING -> null
+        Threat.ONGOING_CALL, Threat.TIME_SPOOFING, Threat.LOCATION_SPOOFING -> null
         else -> "no_live_listener"
     }
 
@@ -76,6 +84,7 @@ internal class LiveMonitor(
         registerWindowListeners(current)
         if (Threat.ONGOING_CALL in threats) registerCallListener(current)
         if (Threat.TIME_SPOOFING in threats) registerClockReceiver(current)
+        if (Threat.LOCATION_SPOOFING in threats) registerLocationListener(current)
     }
 
     private fun unregisterAll() {
@@ -84,6 +93,7 @@ internal class LiveMonitor(
         unregisterCallListener()
         clockReceiver?.let { runCatching { current.applicationContext.unregisterReceiver(it) } }
         clockReceiver = null
+        unregisterLocationListener(current)
     }
 
     // The window listeners must not stay registered while the activity is stopped.
@@ -179,6 +189,50 @@ internal class LiveMonitor(
             current.applicationContext.registerReceiver(receiver, filter)
         }
         clockReceiver = receiver
+    }
+
+    /**
+     * Listens to each location that the device gives to an app, with no
+     * request of its own, so it uses no extra power. It needs a location
+     * permission that the app already has: without one, only the scan
+     * reports.
+     */
+    private fun registerLocationListener(current: Activity) {
+        if (locationListener != null) return
+        val manager = current.getSystemService(LocationManager::class.java) ?: return
+        lastMockState = null
+        // All methods are written out: old Android versions have no default for them.
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) = reportLocation(location)
+            override fun onProviderEnabled(provider: String) = Unit
+            override fun onProviderDisabled(provider: String) = Unit
+
+            @Deprecated("The system no longer calls it.")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) = Unit
+        }
+        val isRegistered = runCatching {
+            manager.requestLocationUpdates(LocationManager.PASSIVE_PROVIDER, 0L, 0f, listener, Looper.getMainLooper())
+        }.isSuccess
+        if (isRegistered) locationListener = listener
+    }
+
+    private fun unregisterLocationListener(current: Activity) {
+        val listener = locationListener ?: return
+        runCatching { current.getSystemService(LocationManager::class.java)?.removeUpdates(listener) }
+        locationListener = null
+    }
+
+    /**
+     * Reports only a change between a real and a mock location. At
+     * registration the system gives the last stored location, which can
+     * be old: an old location must not set the state.
+     */
+    private fun reportLocation(location: Location) {
+        if (!LocationCheck.isRecent(location)) return
+        val isMock = LocationCheck.isMock(location)
+        if (isMock == lastMockState) return
+        lastMockState = isMock
+        onMockStateChanged(location)
     }
 
     override fun onActivityStarted(started: Activity) {

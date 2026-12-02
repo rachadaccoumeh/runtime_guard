@@ -2,8 +2,10 @@ package dev.runtimeguard.runtime_guard
 
 import android.app.Activity
 import android.content.Context
+import android.location.Location
 import dev.runtimeguard.runtime_guard.checks.CheckRegistry
 import dev.runtimeguard.runtime_guard.checks.KeystoreCheck
+import dev.runtimeguard.runtime_guard.checks.LocationCheck
 import dev.runtimeguard.runtime_guard.checks.TimeCheck
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
@@ -29,6 +31,7 @@ class RuntimeGuardPlugin :
     private val liveMonitor = LiveMonitor(
         emit = { threat, state, reason -> send(CheckResultMessage(threat, state, listOfNotNull(reason.ifEmpty { null }))) },
         onClockChanged = ::recheckTime,
+        onMockStateChanged = ::recheckLocation,
     )
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -106,6 +109,13 @@ class RuntimeGuardPlugin :
     private fun recheckTime() {
         val config = lastConfig ?: return
         send(CheckRegistry.run(Threat.TIME_SPOOFING, applicationContext, config))
+    }
+
+    /** The check reads the installed apps, so it runs off the main thread. */
+    private fun recheckLocation(location: Location) {
+        scope.launch {
+            send(withContext(Dispatchers.Default) { LocationCheck.check(applicationContext, location) })
+        }
     }
 
     private fun send(result: CheckResultMessage) {

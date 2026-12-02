@@ -43,6 +43,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   static const Set<Threat> _liveThreats = {
     ..._liveOnlyThreats,
     Threat.timeSpoofing,
+    Threat.locationSpoofing,
   };
 
   final RuntimeGuardHostApi _host;

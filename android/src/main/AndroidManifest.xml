@@ -21,5 +21,17 @@
         <package android:name="io.appium.uiautomator2.server" />
         <package android:name="io.appium.uiautomator2.server.test" />
         <package android:name="io.appium.settings" />
+        <!-- Apps that give mock locations: the location check reads if the device selected one. -->
+        <package android:name="com.lexa.fakegps" />
+        <package android:name="com.incorporateapps.fakegps.fre" />
+        <package android:name="com.blogspot.newapphorizons.fakegps" />
+        <package android:name="com.theappninjas.fakegpsjoystick" />
+        <package android:name="com.gsmartstudio.fakegps" />
+        <package android:name="com.evezzon.fakegps" />
+        <package android:name="com.rosteam.gpsemulator" />
+        <package android:name="ru.gavrikov.mocklocations" />
+        <package android:name="fr.dvilleneuve.lockito" />
+        <package android:name="com.fly.gps" />
+        <package android:name="com.just4funtools.fakegpslocationprofessional" />
     </queries>
 </manifest>

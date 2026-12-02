@@ -66,6 +66,8 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>The example shows the result of the location check.</string>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>undecimus</string>

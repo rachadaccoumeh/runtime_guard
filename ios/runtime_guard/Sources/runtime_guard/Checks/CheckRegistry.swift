@@ -21,6 +21,7 @@ enum CheckRegistry {
     case .secureHardwareNotAvailable: return DeviceChecks.secureHardware()
     case .passcode: return DeviceChecks.passcode()
     case .deviceID: return await DeviceIdCheck.check()
+    case .locationSpoofing: return await LocationCheck.check()
     case .systemVPN: return NetworkCheck.vpn()
     case .proxy: return NetworkCheck.proxy()
     case .unsecureWifi: return await NetworkCheck.wifi()
