@@ -1,0 +1,83 @@
+package dev.runtimeguard.runtime_guard.checks
+
+import android.annotation.TargetApi
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
+import android.net.wifi.WifiInfo
+import android.os.Build
+import dev.runtimeguard.runtime_guard.CheckResultMessage
+import dev.runtimeguard.runtime_guard.CheckState
+import dev.runtimeguard.runtime_guard.Threat
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicReference
+
+/** VPN, proxy and Wi-Fi security of the active network. */
+internal object NetworkCheck {
+    private const val WIFI_READ_TIMEOUT_MILLISECONDS = 1500L
+
+    fun checkVpn(context: Context): CheckResultMessage {
+        val capabilities = activeCapabilities(context)
+            ?: return result(Threat.SYSTEM_VPN, CheckState.CLEAN)
+        return verdict(
+            Threat.SYSTEM_VPN,
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) listOf("vpn_transport") else emptyList(),
+        )
+    }
+
+    /** Limit: a transparent proxy and a proxy inside a VPN are not visible. */
+    fun checkProxy(context: Context): CheckResultMessage = verdict(
+        Threat.PROXY,
+        if (connectivity(context).defaultProxy != null) listOf("system_proxy") else emptyList(),
+    )
+
+    fun checkWifi(context: Context): CheckResultMessage {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return result(Threat.UNSECURE_WIFI, CheckState.NOT_SUPPORTED, "needs_android_12")
+        }
+        val capabilities = activeCapabilities(context)
+        if (capabilities == null || !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+            return result(Threat.UNSECURE_WIFI, CheckState.CLEAN)
+        }
+        return when (currentWifiSecurityType(context)) {
+            null, WifiInfo.SECURITY_TYPE_UNKNOWN -> result(Threat.UNSECURE_WIFI, CheckState.UNKNOWN, "security_type_unavailable")
+            WifiInfo.SECURITY_TYPE_OPEN -> result(Threat.UNSECURE_WIFI, CheckState.DETECTED, "open_network")
+            WifiInfo.SECURITY_TYPE_WEP -> result(Threat.UNSECURE_WIFI, CheckState.DETECTED, "wep_network")
+            else -> result(Threat.UNSECURE_WIFI, CheckState.CLEAN)
+        }
+    }
+
+    private fun connectivity(context: Context): ConnectivityManager =
+        context.getSystemService(ConnectivityManager::class.java)
+
+    private fun activeCapabilities(context: Context): NetworkCapabilities? {
+        val manager = connectivity(context)
+        return manager.getNetworkCapabilities(manager.activeNetwork ?: return null)
+    }
+
+    /** Waits a short time for the Wi-Fi details. Call it on a background thread. */
+    @TargetApi(Build.VERSION_CODES.S)
+    private fun currentWifiSecurityType(context: Context): Int? {
+        val manager = connectivity(context)
+        val securityType = AtomicReference<Int?>(null)
+        val received = CountDownLatch(1)
+        val callback = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+            override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+                val wifiInfo = capabilities.transportInfo as? WifiInfo ?: return
+                securityType.set(wifiInfo.currentSecurityType)
+                received.countDown()
+            }
+        }
+        val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+        manager.registerNetworkCallback(request, callback)
+        try {
+            received.await(WIFI_READ_TIMEOUT_MILLISECONDS, TimeUnit.MILLISECONDS)
+        } finally {
+            manager.unregisterNetworkCallback(callback)
+        }
+        return securityType.get()
+    }
+}

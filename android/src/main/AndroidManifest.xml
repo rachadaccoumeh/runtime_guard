@@ -1,0 +1,21 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- All of these are install-time permissions. The user sees no prompt. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.DETECT_SCREEN_CAPTURE" />
+    <uses-permission android:name="android.permission.DETECT_SCREEN_RECORDING" />
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+
+    <!-- The only other apps that the checks look for. -->
+    <queries>
+        <package android:name="com.topjohnwu.magisk" />
+        <package android:name="eu.chainfire.supersu" />
+        <package android:name="com.koushikdutta.superuser" />
+        <package android:name="com.kingroot.kinguser" />
+        <package android:name="com.bignox.app" />
+        <package android:name="com.google.android.launcher.layouts.genymotion" />
+        <package android:name="io.appium.uiautomator2.server" />
+        <package android:name="io.appium.uiautomator2.server.test" />
+        <package android:name="io.appium.settings" />
+    </queries>
+</manifest>

@@ -1,0 +1,208 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:runtime_guard/runtime_guard.dart';
+
+void main() {
+  runApp(const ExampleApp());
+}
+
+/// Shows each check result live, and lets a tester select the action of
+/// each check.
+class ExampleApp extends StatelessWidget {
+  const ExampleApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'runtime_guard example',
+      theme: ThemeData(colorSchemeSeed: Colors.indigo),
+      darkTheme: ThemeData(colorSchemeSeed: Colors.indigo, brightness: Brightness.dark),
+      builder: (context, child) => RuntimeGuardScope(child: child!),
+      home: const ChecksPage(),
+    );
+  }
+}
+
+class ChecksPage extends StatefulWidget {
+  const ChecksPage({super.key});
+
+  @override
+  State<ChecksPage> createState() => _ChecksPageState();
+}
+
+class _ChecksPageState extends State<ChecksPage> {
+  final RuntimeGuard _guard = RuntimeGuard.instance;
+  final Map<Threat, ThreatAction> _actions = {
+    for (final threat in Threat.values) threat: ThreatAction.report,
+  };
+  final Map<_Protection, bool> _protections = {};
+
+  StreamSubscription<ThreatResult>? _subscription;
+  bool _enforce = false;
+  bool _scanning = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscription = _guard.results.listen((_) => setState(() {}));
+    unawaited(_restart());
+  }
+
+  @override
+  void dispose() {
+    unawaited(_subscription?.cancel());
+    unawaited(_guard.stop());
+    super.dispose();
+  }
+
+  Future<void> _restart() => _run(
+        () => _guard.start(RuntimeGuardConfig(checks: Map.of(_actions), enforce: _enforce)),
+      );
+
+  Future<void> _run(Future<void> Function() work) async {
+    setState(() => _scanning = true);
+    try {
+      await work();
+    } finally {
+      if (mounted) setState(() => _scanning = false);
+    }
+  }
+
+  Future<void> _setProtection(_Protection protection, bool on) async {
+    final applied = await switch (protection) {
+      _Protection.screenCapture => _guard.setScreenCaptureBlocked(on),
+      _Protection.overlayWindows => _guard.setOverlayWindowsBlocked(on),
+      _Protection.screenControl => _guard.setScreenControlBlocked(on),
+    };
+    if (!mounted) return;
+    setState(() => _protections[protection] = applied && on);
+    if (!applied) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${protection.label} is not available on this device.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final results = _guard.latestResults;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('runtime_guard'),
+        bottom: _scanning
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(4),
+                child: LinearProgressIndicator(),
+              )
+            : null,
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _scanning ? null : () => _run(_guard.scan),
+        icon: const Icon(Icons.refresh),
+        label: const Text('Scan now'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 96),
+        children: [
+          SwitchListTile(
+            title: const Text('Enforce actions'),
+            subtitle: const Text('Off: each check only reports. On: block screen and close are active.'),
+            value: _enforce,
+            onChanged: (value) {
+              setState(() => _enforce = value);
+              unawaited(_restart());
+            },
+          ),
+          for (final protection in _Protection.values)
+            SwitchListTile(
+              title: Text(protection.label),
+              value: _protections[protection] ?? false,
+              onChanged: (on) => _setProtection(protection, on),
+            ),
+          ListTile(
+            title: const Text('Use the device time as the trusted time'),
+            subtitle: const Text('Then change the device clock and scan again.'),
+            trailing: const Icon(Icons.schedule),
+            onTap: () => _guard.setTrustedTime(DateTime.now()),
+          ),
+          const Divider(),
+          for (final threat in Threat.values)
+            _ThreatTile(
+              threat: threat,
+              result: results[threat],
+              action: _actions[threat]!,
+              onActionChanged: (action) {
+                setState(() => _actions[threat] = action);
+                unawaited(_restart());
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+enum _Protection {
+  screenCapture('Block screen capture'),
+  overlayWindows('Block overlay windows'),
+  screenControl('Block screen control');
+
+  const _Protection(this.label);
+
+  final String label;
+}
+
+class _ThreatTile extends StatelessWidget {
+  const _ThreatTile({
+    required this.threat,
+    required this.result,
+    required this.action,
+    required this.onActionChanged,
+  });
+
+  final Threat threat;
+  final ThreatResult? result;
+  final ThreatAction action;
+  final ValueChanged<ThreatAction> onActionChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = result?.state;
+    final reasons = result?.reasons ?? const [];
+    return ListTile(
+      leading: Icon(_icon(state), color: _color(context, state)),
+      title: Text(threat.name),
+      subtitle: Text(
+        [state?.name ?? 'no result yet', if (reasons.isNotEmpty) reasons.join(', ')].join(' · '),
+      ),
+      trailing: PopupMenuButton<ThreatAction>(
+        initialValue: action,
+        onSelected: onActionChanged,
+        itemBuilder: (context) => [
+          for (final option in ThreatAction.values)
+            PopupMenuItem(value: option, child: Text(option.name)),
+        ],
+        child: Chip(label: Text(action.name)),
+      ),
+    );
+  }
+
+  IconData _icon(CheckState? state) => switch (state) {
+        CheckState.clean => Icons.check_circle,
+        CheckState.detected => Icons.warning_amber_rounded,
+        CheckState.unknown => Icons.help_outline,
+        CheckState.notSupported => Icons.block,
+        null => Icons.hourglass_empty,
+      };
+
+  Color _color(BuildContext context, CheckState? state) {
+    final scheme = Theme.of(context).colorScheme;
+    return switch (state) {
+      CheckState.clean => Colors.green,
+      CheckState.detected => scheme.error,
+      CheckState.unknown => Colors.orange,
+      CheckState.notSupported || null => scheme.outline,
+    };
+  }
+}

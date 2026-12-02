@@ -1,0 +1,284 @@
+import 'package:flutter/widgets.dart';
+
+import 'runtime_guard.dart';
+import 'runtime_guard_messages.dart';
+import 'threat_result.dart';
+
+export 'runtime_guard_messages.dart';
+
+/// Builds the screen that covers the app while [threats] block it.
+typedef RuntimeGuardBlockBuilder = Widget Function(
+  BuildContext context,
+  List<ThreatResult> threats,
+);
+
+/// Covers [child] with a block screen while a threat with the action
+/// `ThreatAction.blockScreen` is present.
+///
+/// Put it above the pages of the app, for example in `MaterialApp.builder`:
+///
+/// ```dart
+/// MaterialApp(
+///   builder: (context, child) => RuntimeGuardScope(child: child!),
+/// )
+/// ```
+///
+/// [child] keeps its state while the block screen shows.
+class RuntimeGuardScope extends StatelessWidget {
+  /// Creates the scope.
+  const RuntimeGuardScope({
+    super.key,
+    required this.child,
+    this.guard,
+    this.blockBuilder,
+    this.messages = const RuntimeGuardMessages(),
+  });
+
+  /// The app content.
+  final Widget child;
+
+  /// The guard to listen to. The default is [RuntimeGuard.instance].
+  final RuntimeGuard? guard;
+
+  /// Builds your own block screen. The default is
+  /// [RuntimeGuardBlockScreen].
+  final RuntimeGuardBlockBuilder? blockBuilder;
+
+  /// The texts of the default block screen.
+  final RuntimeGuardMessages messages;
+
+  @override
+  Widget build(BuildContext context) {
+    final activeGuard = guard ?? RuntimeGuard.instance;
+    return ValueListenableBuilder<List<ThreatResult>>(
+      valueListenable: activeGuard.blockingThreats,
+      child: child,
+      builder: (context, threats, content) {
+        final blocked = threats.isNotEmpty;
+        return Directionality(
+          textDirection: Directionality.maybeOf(context) ?? TextDirection.ltr,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Offstage keeps the state of the app and removes it from
+              // the screen, from hit tests and from accessibility tools.
+              Offstage(offstage: blocked, child: content),
+              if (blocked)
+                blockBuilder?.call(context, threats) ??
+                    RuntimeGuardBlockScreen(
+                      threats: threats,
+                      messages: messages,
+                      onCheckAgain: activeGuard.isStarted ? activeGuard.scan : null,
+                    ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The default block screen. It tells the end user in plain words why the
+/// app stopped and what to do.
+class RuntimeGuardBlockScreen extends StatelessWidget {
+  /// Creates the block screen.
+  const RuntimeGuardBlockScreen({
+    super.key,
+    required this.threats,
+    this.messages = const RuntimeGuardMessages(),
+    this.onCheckAgain,
+  });
+
+  /// The threats that block the app.
+  final List<ThreatResult> threats;
+
+  /// The texts to show.
+  final RuntimeGuardMessages messages;
+
+  /// Runs the checks again. Null hides the button.
+  final Future<void> Function()? onCheckAgain;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark;
+    final colors = dark ? _BlockColors.dark : _BlockColors.light;
+    return ColoredBox(
+      color: colors.background,
+      child: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(32),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: DefaultTextStyle(
+                style: TextStyle(color: colors.text, fontSize: 16, height: 1.45),
+                textAlign: TextAlign.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _WarningBadge(colors: colors),
+                    const SizedBox(height: 24),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        messages.title,
+                        style: TextStyle(
+                          color: colors.title,
+                          fontSize: 24,
+                          height: 1.25,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    for (final result in threats)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Text(messages.describe(result.threat)),
+                      ),
+                    if (onCheckAgain != null) ...[
+                      const SizedBox(height: 12),
+                      _CheckAgainButton(
+                        label: messages.checkAgain,
+                        colors: colors,
+                        onPressed: onCheckAgain!,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _BlockColors {
+  const _BlockColors({
+    required this.background,
+    required this.title,
+    required this.text,
+    required this.accent,
+    required this.onAccent,
+    required this.badge,
+  });
+
+  final Color background;
+  final Color title;
+  final Color text;
+  final Color accent;
+  final Color onAccent;
+  final Color badge;
+
+  static const light = _BlockColors(
+    background: Color(0xFFF7F8FA),
+    title: Color(0xFF14171F),
+    text: Color(0xFF4A5160),
+    accent: Color(0xFFD7373F),
+    onAccent: Color(0xFFFFFFFF),
+    badge: Color(0xFFFBE3E4),
+  );
+
+  static const dark = _BlockColors(
+    background: Color(0xFF101217),
+    title: Color(0xFFF2F4F8),
+    text: Color(0xFFB4BAC6),
+    accent: Color(0xFFFF6B70),
+    onAccent: Color(0xFF101217),
+    badge: Color(0xFF3A1F22),
+  );
+}
+
+class _WarningBadge extends StatelessWidget {
+  const _WarningBadge({required this.colors});
+
+  final _BlockColors colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        width: 88,
+        height: 88,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: colors.badge,
+          shape: BoxShape.circle,
+        ),
+        child: Text(
+          '!',
+          style: TextStyle(
+            color: colors.accent,
+            fontSize: 44,
+            height: 1,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckAgainButton extends StatefulWidget {
+  const _CheckAgainButton({
+    required this.label,
+    required this.colors,
+    required this.onPressed,
+  });
+
+  final String label;
+  final _BlockColors colors;
+  final Future<void> Function() onPressed;
+
+  @override
+  State<_CheckAgainButton> createState() => _CheckAgainButtonState();
+}
+
+class _CheckAgainButtonState extends State<_CheckAgainButton> {
+  bool _busy = false;
+
+  Future<void> _press() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      await widget.onPressed();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      enabled: !_busy,
+      child: GestureDetector(
+        onTap: _press,
+        behavior: HitTestBehavior.opaque,
+        child: AnimatedOpacity(
+          opacity: _busy ? 0.5 : 1,
+          duration: const Duration(milliseconds: 150),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 52, minWidth: 200),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: widget.colors.accent,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Text(
+              widget.label,
+              style: TextStyle(
+                color: widget.colors.onAccent,
+                fontSize: 17,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

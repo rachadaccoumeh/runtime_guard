@@ -1,0 +1,109 @@
+package dev.runtimeguard.runtime_guard
+
+import android.app.Activity
+import android.content.Context
+import dev.runtimeguard.runtime_guard.checks.CheckRegistry
+import dev.runtimeguard.runtime_guard.checks.TimeCheck
+import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.system.exitProcess
+
+/** Connects the Dart API to the native checks, listeners and window protections. */
+class RuntimeGuardPlugin :
+    FlutterPlugin,
+    ActivityAware,
+    RuntimeGuardHostApi {
+    private lateinit var applicationContext: Context
+    private var flutterApi: RuntimeGuardFlutterApi? = null
+    private var activity: Activity? = null
+    private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var lastConfig: NativeConfigMessage? = null
+    private val liveMonitor = LiveMonitor(
+        emit = { threat, state, reason -> send(CheckResultMessage(threat, state, listOfNotNull(reason.ifEmpty { null }))) },
+        onClockChanged = ::recheckTime,
+    )
+
+    override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        applicationContext = binding.applicationContext
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        flutterApi = RuntimeGuardFlutterApi(binding.binaryMessenger)
+        RuntimeGuardHostApi.setUp(binding.binaryMessenger, this)
+    }
+
+    override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        RuntimeGuardHostApi.setUp(binding.binaryMessenger, null)
+        liveMonitor.stop()
+        flutterApi = null
+        scope.cancel()
+    }
+
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        activity = binding.activity
+        liveMonitor.attach(binding.activity)
+    }
+
+    override fun onDetachedFromActivity() {
+        liveMonitor.detach()
+        activity = null
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) =
+        onAttachedToActivity(binding)
+
+    override fun onDetachedFromActivityForConfigChanges() = onDetachedFromActivity()
+
+    override suspend fun runChecks(
+        threats: List<Threat>,
+        config: NativeConfigMessage,
+    ): List<CheckResultMessage> {
+        lastConfig = config
+        return withContext(Dispatchers.Default) {
+            threats.map { CheckRegistry.run(it, applicationContext, config) }
+        }
+    }
+
+    override fun startMonitoring(threats: List<Threat>) {
+        liveMonitor.start(threats.toSet())
+        threats.forEach { threat ->
+            liveMonitor.unsupportedReason(threat)?.let { reason ->
+                send(CheckResultMessage(threat, CheckState.NOT_SUPPORTED, listOf(reason)))
+            }
+        }
+    }
+
+    override fun stopMonitoring() = liveMonitor.stop()
+
+    override fun setTrustedTime(serverEpochMilliseconds: Long) =
+        TimeCheck.setTrustedTime(serverEpochMilliseconds)
+
+    override fun setScreenCaptureBlocked(blocked: Boolean): Boolean =
+        activity?.let { WindowProtections.setScreenCaptureBlocked(it, blocked) } ?: false
+
+    override fun setOverlayWindowsBlocked(blocked: Boolean): Boolean =
+        activity?.let { WindowProtections.setOverlayWindowsBlocked(it, blocked) } ?: false
+
+    override fun setScreenControlBlocked(blocked: Boolean): Boolean =
+        activity?.let { WindowProtections.setScreenControlBlocked(it, blocked) } ?: false
+
+    override fun closeApp() {
+        activity?.finishAndRemoveTask()
+        exitProcess(0)
+    }
+
+    private fun recheckTime() {
+        val config = lastConfig ?: return
+        send(CheckRegistry.run(Threat.TIME_SPOOFING, applicationContext, config))
+    }
+
+    private fun send(result: CheckResultMessage) {
+        val api = flutterApi ?: return
+        scope.launch { runCatching { api.onResult(result) } }
+    }
+}

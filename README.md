@@ -1,0 +1,183 @@
+# runtime_guard
+
+Runtime application self-protection (RASP) checks for Flutter apps on Android and iOS.
+
+- **Nothing is on by default.** Each app selects its own checks.
+- **One action for each check:** report, block screen, or close.
+- **No network, no telemetry, no device limit.** The package sends nothing.
+- **Honest results.** A check that cannot get an answer returns `unknown` or `notSupported`, never "clean".
+
+> A client-side check makes an attack harder. It cannot stop a prepared attacker, who can change the
+> app or hook the check. Use these checks together with a server-side attestation (Play Integrity,
+> App Attest) for any decision that must hold.
+
+## Requirements
+
+| | Minimum |
+|---|---|
+| Flutter | 3.24 |
+| Dart | 3.5 |
+| Android | 7.0 (API 24) |
+| iOS | 13.0 |
+
+Flutter 3.50 and later set iOS 15 as the minimum for every app.
+
+## Install
+
+```yaml
+dependencies:
+  runtime_guard:
+    git:
+      url: https://github.com/rachadaccoumeh/runtime_guard.git
+```
+
+## Use
+
+```dart
+import 'package:flutter/foundation.dart';
+import 'package:runtime_guard/runtime_guard.dart';
+
+await RuntimeGuard.instance.start(
+  RuntimeGuardConfig(
+    // Off in development builds: the checks report but nothing blocks.
+    enforce: kReleaseMode,
+    checks: {
+      Threat.privilegedAccess: ThreatAction.blockScreen,
+      Threat.hooks: ThreatAction.close,
+      Threat.systemVPN: ThreatAction.report,
+    },
+    android: AndroidGuardConfig(
+      signingCertificateHashes: ['<SHA-256 of your signing certificate>'],
+    ),
+    ios: IosGuardConfig(bundleIds: ['com.example.app']),
+  ),
+);
+
+RuntimeGuard.instance.results.listen((result) {
+  // Send result.threat, result.state and result.reasons to your server or log.
+});
+```
+
+Show the block screen above the pages of the app:
+
+```dart
+MaterialApp(
+  builder: (context, child) => RuntimeGuardScope(child: child!),
+);
+```
+
+### Actions
+
+| Action | Effect |
+|---|---|
+| `ThreatAction.report` | The result goes to `results`. The app decides. |
+| `ThreatAction.blockScreen` | Also covers the app with a block screen while the threat is present. |
+| `ThreatAction.close` | Also ends the app process. |
+
+`enforce: false` makes each action behave as `report`.
+
+### Result states
+
+| State | Meaning |
+|---|---|
+| `clean` | The check ran and found nothing. |
+| `detected` | The check found the threat. |
+| `unknown` | The check could not get an answer. It blocks only for the threats in `unknownIsThreat`. |
+| `notSupported` | The platform, the system version or this package version has no such check. |
+
+### Block screen
+
+The default screen tells the end user in plain words what is wrong and what to do, with a
+"Check again" button. To change the texts, extend `RuntimeGuardMessages`. To use your own screen,
+give `blockBuilder` to `RuntimeGuardScope`.
+
+A screenshot is an event with no end. With `blockScreen`, call `RuntimeGuard.instance.dismiss(Threat.screenshot)`
+to remove the screen.
+
+### Other calls
+
+| Call | Use |
+|---|---|
+| `scan()` | Runs the selected checks now, for example before a payment. |
+| `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. |
+| `setScreenCaptureBlocked(bool)` | Hides the app in screenshots and recordings (Android). |
+| `setOverlayWindowsBlocked(bool)` | Protects against windows that other apps draw over the app (Android). |
+| `setScreenControlBlocked(bool)` | Lets only assistive tools read or control the screen (Android 14+). |
+
+Each protection call returns `false` when the device has no such protection.
+
+## Checks
+
+| Threat | Android | iOS | Notes |
+|---|---|---|---|
+| `privilegedAccess` | yes | yes | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
+| `hooks` | yes | yes | Instrumentation frameworks inside the process. |
+| `debug` | yes | yes | A debug build always reports `detected` on Android. |
+| `simulator` | yes | yes | Android uses a score of several signals. |
+| `appIntegrity` | yes | yes | Needs the expected values in the configuration. iOS compares the bundle identifier only. |
+| `unofficialStore` | yes | iOS 17.4+ | An install with `adb` reports `detected`. |
+| `obfuscationIssues` | yes | Dart only | Detects a build without code shrinking or without `--obfuscate`. |
+| `deviceBinding` | yes | no | The app data moved to a different device. |
+| `secureHardwareNotAvailable` | yes | no | |
+| `systemVPN` | yes | no | |
+| `proxy` | yes | yes | Not in freeRASP. |
+| `unsecureWifi` | Android 12+ | iOS 15+ | iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
+| `devMode` | yes | no | |
+| `adbEnabled` | yes | no | USB and wireless debugging. |
+| `screenshot` | Android 14+ | yes | Live event. |
+| `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
+| `ongoingCall` | yes | no | Live event. No permission is necessary. |
+| `timeSpoofing` | yes | yes | Needs `setTrustedTime`. Android also reports automatic time off. |
+| `locationSpoofing` | yes | no | Works only when the app already has a location permission. |
+| `automation` | yes | yes | |
+| `riskyAccessibilityService` | yes | no | Not in freeRASP. |
+| `bootloader` | server | server | Only a server can verify it. Always `notSupported`. |
+| `passcode`, `deviceID`, `multiInstance`, `malware` | not yet | not yet | Always `notSupported` in this version. |
+
+## Platform setup
+
+**Android.** No setup. The plugin adds 4 install-time permissions (`ACCESS_NETWORK_STATE`,
+`DETECT_SCREEN_CAPTURE`, `DETECT_SCREEN_RECORDING`, `HIDE_OVERLAY_WINDOWS`) and a `<queries>` block
+with 9 package names. The user sees no permission prompt.
+
+**iOS.** For the jailbreak check, add these schemes to `Info.plist`. Without them the URL scheme
+signal is off and the other signals still work.
+
+```xml
+<key>LSApplicationQueriesSchemes</key>
+<array>
+  <string>undecimus</string>
+  <string>sileo</string>
+  <string>zbra</string>
+  <string>filza</string>
+</array>
+```
+
+## Sources
+
+All code in this package is written for it. The projects and documents below were studied for the
+techniques. When one of them changes, compare it from the version in this table.
+
+| Check | Reference | Version studied | Date |
+|---|---|---|---|
+| Feature list | [talsec/Free-RASP-Flutter](https://github.com/talsec/Free-RASP-Flutter) | 9.1.0 | 2026-12-02 |
+| Root (Android) | [scottyab/rootbeer](https://github.com/scottyab/rootbeer) | 0.1.2 | 2026-12-02 |
+| Root (Android), mount signals | [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) documentation | 2026-12 | 2026-12-02 |
+| Jailbreak, hooks, debugger (iOS) | [securing/IOSSecuritySuite](https://github.com/securing/IOSSecuritySuite) | 1.9.11 | 2026-12-02 |
+| Jailbreak (iOS), rootless layout | [palera1n](https://github.com/palera1n/palera1n), [Dopamine](https://github.com/opa334/Dopamine) documentation | 2026-12 | 2026-12-02 |
+| Debugger (iOS) | Apple Technical Q&A QA1361 | — | 2026-12-02 |
+| Hooks (Android) | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/), [darvincisec/DetectFrida](https://github.com/darvincisec/DetectFrida) | 2026-12, 2020 | 2026-12-02 |
+| Emulator (Android) | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector), [gingo/android-emulator-detector](https://github.com/gingo/android-emulator-detector), [mofneko/EmulatorDetector](https://github.com/mofneko/EmulatorDetector), [device_info_plus](https://github.com/fluttercommunity/plus_plugins) | 2026-12 | 2026-12-02 |
+| All other checks | Official Android and Apple API documentation | 2026-12 | 2026-12-02 |
+
+## Development
+
+```sh
+dart run pigeon --input pigeon/messages.dart   # after a change of the channel
+flutter analyze
+flutter test                                   # Dart tests
+cd example/android && ./gradlew :runtime_guard:testDebugUnitTest   # Kotlin tests
+cd example && flutter test integration_test    # on a device: prints one result for each check
+```
+
+The example app shows each result live and lets a tester select the action of each check.

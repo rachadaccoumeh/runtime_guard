@@ -1,0 +1,78 @@
+import Foundation
+import UIKit
+
+/// Jailbreak signals. A strong signal alone gives "detected". A weak
+/// signal is reported only together with a strong one.
+///
+/// Limit: a jailbreak that hides its files from the app can leave no
+/// signal. A server-side attestation is the reliable check.
+enum JailbreakCheck {
+  private static let rootfulPaths = [
+    "/Applications/Cydia.app", "/Applications/Sileo.app", "/Applications/Zebra.app",
+    "/Library/MobileSubstrate/MobileSubstrate.dylib", "/bin/bash", "/usr/sbin/sshd",
+    "/etc/apt", "/private/var/lib/apt", "/private/var/lib/cydia", "/usr/sbin/frida-server",
+    "/.installed_unc0ver", "/.bootstrapped_electra", "/var/binpack",
+  ]
+
+  /// Files of a rootless jailbreak below its `/var/jb` link.
+  private static let rootlessPaths = [
+    "/var/jb/usr/bin/apt", "/var/jb/usr/lib/TweakInject", "/var/jb/Library/MobileSubstrate",
+    "/var/jb/usr/sbin/frida-server", "/var/jb/Applications/Sileo.app", "/var/jb/basebin",
+    "/var/jb/.installed_dopamine",
+  ]
+
+  private static let rootlessLink = "/var/jb"
+  private static let prebootDirectory = "/private/preboot"
+
+  /// Each scheme must be in `LSApplicationQueriesSchemes` of the app, or
+  /// the system answers "no" for it.
+  private static let urlSchemes = ["undecimus", "sileo", "zbra", "filza"]
+
+  static func check() -> CheckResultMessage {
+    // The host file system of a simulator or a Mac has these paths.
+    if Runtime.isSimulator { return result(.privilegedAccess, .notSupported, ["simulator"]) }
+    if Runtime.isOnMac { return result(.privilegedAccess, .notSupported, ["ios_app_on_mac"]) }
+
+    var strong: [String] = []
+    strong += (rootfulPaths + rootlessPaths).filter(pathExists).map { "path:\($0)" }
+    if hasPrebootBootstrap() { strong.append("preboot_bootstrap") }
+    if canWriteOutsideSandbox() { strong.append("sandbox_write") }
+    strong += openableSchemes().map { "url_scheme:\($0)" }
+    if strong.isEmpty { return result(.privilegedAccess, .clean) }
+
+    let weak = pathExists(rootlessLink) ? ["path:\(rootlessLink)"] : []
+    return result(.privilegedAccess, .detected, strong + weak)
+  }
+
+  /// A rootless bootstrap is in `/private/preboot/<hash>/jb-<random>/procursus`.
+  private static func hasPrebootBootstrap() -> Bool {
+    let files = FileManager.default
+    guard let volumes = try? files.contentsOfDirectory(atPath: prebootDirectory) else { return false }
+    return volumes.contains { volume in
+      let entries = (try? files.contentsOfDirectory(atPath: "\(prebootDirectory)/\(volume)")) ?? []
+      return entries.contains { isBootstrapEntry($0) }
+    }
+  }
+
+  static func isBootstrapEntry(_ name: String) -> Bool {
+    name.hasPrefix("jb-") || name == "procursus"
+  }
+
+  private static func canWriteOutsideSandbox() -> Bool {
+    let probe = "/private/runtime_guard_probe_\(UUID().uuidString)"
+    guard (try? "probe".write(toFile: probe, atomically: true, encoding: .utf8)) != nil else {
+      return false
+    }
+    try? FileManager.default.removeItem(atPath: probe)
+    return true
+  }
+
+  private static func openableSchemes() -> [String] {
+    let read = {
+      urlSchemes.filter { scheme in
+        URL(string: "\(scheme)://").map(UIApplication.shared.canOpenURL) ?? false
+      }
+    }
+    return Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read)
+  }
+}

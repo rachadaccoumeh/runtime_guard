@@ -1,0 +1,182 @@
+import 'package:pigeon/pigeon.dart';
+
+// The interface between Dart and the host platforms.
+// After a change, run:
+//   dart run pigeon --input pigeon/messages.dart
+
+/// A condition of the device, the app or the session that a check can find.
+enum Threat {
+  /// Root (Android) or jailbreak (iOS).
+  privilegedAccess,
+
+  /// A hooking framework, for example Frida.
+  hooks,
+
+  /// A debugger is attached, or the app is debuggable.
+  debug,
+
+  /// The app runs on an emulator or a simulator.
+  simulator,
+
+  /// The signing certificate or the app identifier is not the expected one.
+  appIntegrity,
+
+  /// The app was not installed from an allowed store.
+  unofficialStore,
+
+  /// The build is not obfuscated.
+  obfuscationIssues,
+
+  /// The app data was moved to a different device.
+  deviceBinding,
+
+  /// The device has no hardware-backed key storage.
+  secureHardwareNotAvailable,
+
+  /// A system VPN is active.
+  systemVPN,
+
+  /// A system HTTP proxy is set.
+  proxy,
+
+  /// The current Wi-Fi network has no encryption or uses WEP.
+  unsecureWifi,
+
+  /// Developer options are on.
+  devMode,
+
+  /// USB or wireless debugging is on.
+  adbEnabled,
+
+  /// The user took a screenshot.
+  screenshot,
+
+  /// The screen is recorded or mirrored.
+  screenRecording,
+
+  /// A phone or VoIP call is active.
+  ongoingCall,
+
+  /// The device clock is not the trusted time.
+  timeSpoofing,
+
+  /// The last known location is a mock location.
+  locationSpoofing,
+
+  /// A UI automation tool controls the device.
+  automation,
+
+  /// An accessibility service that is not an assistive tool can read or
+  /// control the screen.
+  riskyAccessibilityService,
+
+  /// The bootloader is unlocked. Only a server can verify this.
+  bootloader,
+
+  /// The device has no screen lock. Not available yet.
+  passcode,
+
+  /// The device identifier changed. Not available yet.
+  deviceID,
+
+  /// The app runs in a clone or a second instance. Not available yet.
+  multiInstance,
+
+  /// A known harmful app is installed. Not available yet.
+  malware,
+}
+
+/// The result state of one check.
+enum CheckState {
+  /// The check ran and found nothing.
+  clean,
+
+  /// The check found the threat.
+  detected,
+
+  /// The check could not get an answer. This is not a "clean" result.
+  unknown,
+
+  /// The platform, the system version or this package version has no
+  /// such check.
+  notSupported,
+}
+
+class CheckResultMessage {
+  CheckResultMessage({
+    required this.threat,
+    required this.state,
+    required this.reasons,
+  });
+
+  Threat threat;
+  CheckState state;
+
+  /// Short machine-readable codes that explain the state.
+  List<String> reasons;
+}
+
+class NativeConfigMessage {
+  NativeConfigMessage({
+    required this.androidSigningCertificateHashes,
+    required this.androidPackageNames,
+    required this.androidAllowedInstallers,
+    required this.iosBundleIds,
+    required this.iosAllowedMarketplaces,
+    required this.timeToleranceSeconds,
+  });
+
+  List<String> androidSigningCertificateHashes;
+  List<String> androidPackageNames;
+  List<String> androidAllowedInstallers;
+  List<String> iosBundleIds;
+  List<String> iosAllowedMarketplaces;
+  int timeToleranceSeconds;
+}
+
+@ConfigurePigeon(
+  PigeonOptions(
+    dartPackageName: 'runtime_guard',
+    dartOut: 'lib/src/messages.g.dart',
+    kotlinOut:
+        'android/src/main/kotlin/dev/runtimeguard/runtime_guard/Messages.g.kt',
+    kotlinOptions: KotlinOptions(package: 'dev.runtimeguard.runtime_guard'),
+    swiftOut: ['ios/runtime_guard/Sources/runtime_guard/Messages.g.swift'],
+  ),
+)
+@HostApi()
+abstract class RuntimeGuardHostApi {
+  /// Runs the given checks one time and returns one result for each.
+  @async
+  List<CheckResultMessage> runChecks(
+    List<Threat> threats,
+    NativeConfigMessage config,
+  );
+
+  /// Starts the live listeners for the given threats.
+  void startMonitoring(List<Threat> threats);
+
+  /// Stops all live listeners.
+  void stopMonitoring();
+
+  /// Stores a trusted time anchor for the time check.
+  void setTrustedTime(int serverEpochMilliseconds);
+
+  /// Returns true when the protection is applied.
+  bool setScreenCaptureBlocked(bool blocked);
+
+  /// Returns true when the protection is applied.
+  bool setOverlayWindowsBlocked(bool blocked);
+
+  /// Returns true when the protection is applied.
+  bool setScreenControlBlocked(bool blocked);
+
+  /// Ends the app process.
+  void closeApp();
+}
+
+@FlutterApi()
+abstract class RuntimeGuardFlutterApi {
+  /// A live listener found a change.
+  void onResult(CheckResultMessage result);
+}

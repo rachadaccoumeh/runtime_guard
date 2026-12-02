@@ -1,0 +1,106 @@
+import 'package:flutter/foundation.dart';
+
+import 'messages.g.dart';
+
+/// What the package does when a selected check finds its threat.
+enum ThreatAction {
+  /// Sends the result to the app. The app decides what to do.
+  report,
+
+  /// Sends the result and covers the app with a block screen while the
+  /// threat is present.
+  blockScreen,
+
+  /// Sends the result and ends the app process.
+  close,
+}
+
+/// Expected values for the Android checks.
+@immutable
+class AndroidGuardConfig {
+  /// Creates the expected values for the Android checks.
+  const AndroidGuardConfig({
+    this.signingCertificateHashes = const [],
+    this.packageNames = const [],
+    this.allowedInstallers = const [],
+  });
+
+  /// SHA-256 hashes (hex) of the certificates that can sign the app. With
+  /// Play App Signing, use the app signing certificate of Google Play.
+  /// Used by [Threat.appIntegrity].
+  final List<String> signingCertificateHashes;
+
+  /// The package names that the app can have. Used by
+  /// [Threat.appIntegrity].
+  final List<String> packageNames;
+
+  /// Installer package names that are permitted in addition to Google
+  /// Play. Used by [Threat.unofficialStore].
+  final List<String> allowedInstallers;
+}
+
+/// Expected values for the iOS checks.
+@immutable
+class IosGuardConfig {
+  /// Creates the expected values for the iOS checks.
+  const IosGuardConfig({
+    this.bundleIds = const [],
+    this.allowedMarketplaces = const [],
+  });
+
+  /// The bundle identifiers that the app can have. Used by
+  /// [Threat.appIntegrity].
+  final List<String> bundleIds;
+
+  /// Identifiers of alternative marketplaces that are permitted in
+  /// addition to the App Store and TestFlight. Used by
+  /// [Threat.unofficialStore].
+  final List<String> allowedMarketplaces;
+}
+
+/// Selects the checks and their actions.
+@immutable
+class RuntimeGuardConfig {
+  /// Creates a configuration.
+  ///
+  /// A threat that is not a key of [checks] is not checked.
+  const RuntimeGuardConfig({
+    required this.checks,
+    required this.enforce,
+    this.unknownIsThreat = const {},
+    this.android = const AndroidGuardConfig(),
+    this.ios = const IosGuardConfig(),
+    this.rescanOnResume = true,
+    this.rescanInterval,
+    this.timeTolerance = const Duration(minutes: 5),
+  });
+
+  /// The selected checks, each with its action.
+  final Map<Threat, ThreatAction> checks;
+
+  /// When false, each action behaves as [ThreatAction.report]: the checks
+  /// run and report, but nothing blocks or closes the app. Set it to
+  /// false for development builds, for example `enforce: kReleaseMode`.
+  final bool enforce;
+
+  /// Threats for which a [CheckState.unknown] result counts as a threat.
+  /// For all other threats an unknown result is reported but never
+  /// blocks.
+  final Set<Threat> unknownIsThreat;
+
+  /// Expected values for the Android checks.
+  final AndroidGuardConfig android;
+
+  /// Expected values for the iOS checks.
+  final IosGuardConfig ios;
+
+  /// Runs the checks again each time the app returns to the foreground.
+  final bool rescanOnResume;
+
+  /// Runs the checks again on this interval. Null means no timer.
+  final Duration? rescanInterval;
+
+  /// The largest permitted difference between the device clock and the
+  /// trusted time. Used by [Threat.timeSpoofing].
+  final Duration timeTolerance;
+}

@@ -1,0 +1,67 @@
+import Flutter
+import UIKit
+
+/// Connects the Dart API to the native checks and listeners.
+public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
+  private let flutterApi: RuntimeGuardFlutterApi
+  private var lastConfig: NativeConfigMessage?
+  private lazy var liveMonitor = LiveMonitor(
+    emit: { [weak self] in self?.send($0) },
+    onClockChanged: { [weak self] in self?.recheckTime() })
+
+  init(messenger: FlutterBinaryMessenger) {
+    flutterApi = RuntimeGuardFlutterApi(binaryMessenger: messenger)
+  }
+
+  public static func register(with registrar: FlutterPluginRegistrar) {
+    let instance = RuntimeGuardPlugin(messenger: registrar.messenger())
+    RuntimeGuardHostApiSetup.setUp(binaryMessenger: registrar.messenger(), api: instance)
+  }
+
+  func runChecks(threats: [Threat], config: NativeConfigMessage) async throws -> [CheckResultMessage] {
+    lastConfig = config
+    // The checks read files and system state, so they run off the main thread.
+    return await Task.detached(priority: .userInitiated) {
+      var results: [CheckResultMessage] = []
+      for threat in threats {
+        results.append(await CheckRegistry.run(threat, config: config))
+      }
+      return results
+    }.value
+  }
+
+  func startMonitoring(threats: [Threat]) throws {
+    liveMonitor.start(threats: Set(threats))
+  }
+
+  func stopMonitoring() throws {
+    liveMonitor.stop()
+  }
+
+  func setTrustedTime(serverEpochMilliseconds: Int64) throws {
+    TimeCheck.setTrustedTime(serverEpochMilliseconds: serverEpochMilliseconds)
+  }
+
+  // iOS has no public API for these three protections.
+
+  func setScreenCaptureBlocked(blocked: Bool) throws -> Bool { false }
+
+  func setOverlayWindowsBlocked(blocked: Bool) throws -> Bool { false }
+
+  func setScreenControlBlocked(blocked: Bool) throws -> Bool { false }
+
+  func closeApp() throws {
+    exit(0)
+  }
+
+  private func recheckTime() {
+    guard let config = lastConfig else { return }
+    send(TimeCheck.check(config: config))
+  }
+
+  private func send(_ result: CheckResultMessage) {
+    Task { @MainActor in
+      try? await flutterApi.onResult(result: result)
+    }
+  }
+}

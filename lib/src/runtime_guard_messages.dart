@@ -1,0 +1,55 @@
+import 'package:flutter/foundation.dart';
+
+import 'messages.g.dart';
+
+/// The texts of the default block screen, in plain words for the end
+/// user. Extend this class to translate or change them.
+@immutable
+class RuntimeGuardMessages {
+  /// Creates the default English texts.
+  const RuntimeGuardMessages();
+
+  /// The headline of the block screen.
+  String get title => 'This app cannot continue';
+
+  /// The label of the button that runs the checks again.
+  String get checkAgain => 'Check again';
+
+  /// One sentence that tells the end user what is wrong and, when the
+  /// user can fix it, what to do.
+  String describe(Threat threat) => switch (threat) {
+        Threat.privilegedAccess =>
+          'This device is rooted or jailbroken. To keep your data safe, the app cannot run on it.',
+        Threat.hooks => 'A tool that changes how apps work is active on this device.',
+        Threat.debug => 'A developer tool is connected to this app.',
+        Threat.simulator => 'The app cannot run on an emulator. Please use a real phone or tablet.',
+        Threat.appIntegrity =>
+          'This copy of the app was changed. Please install the app again from the official store.',
+        Threat.unofficialStore =>
+          'This app did not come from the official store. Please install it from the official store.',
+        Threat.obfuscationIssues => 'This build of the app is not ready for use.',
+        Threat.deviceBinding => 'The app data came from a different device. Please install the app again.',
+        Threat.secureHardwareNotAvailable => 'This device cannot keep your data safe.',
+        Threat.systemVPN => 'Please turn off your VPN to continue.',
+        Threat.proxy => 'Please turn off the network proxy to continue.',
+        Threat.unsecureWifi =>
+          'This Wi-Fi network is not secure. Please use a different network or mobile data.',
+        Threat.devMode => 'Please turn off Developer options in Settings to continue.',
+        Threat.adbEnabled => 'Please turn off USB debugging in Settings to continue.',
+        Threat.screenshot => 'Screenshots are not permitted in this app.',
+        Threat.screenRecording => 'Please stop the screen recording or screen sharing to continue.',
+        Threat.ongoingCall => 'Please end your call to continue.',
+        Threat.timeSpoofing =>
+          'The date and time of this device are not correct. Please set them to automatic in Settings.',
+        Threat.locationSpoofing => 'A fake location is active. Please turn it off to continue.',
+        Threat.automation => 'An automation tool controls this device.',
+        Threat.riskyAccessibilityService =>
+          'An app on this device can read or control your screen. Please turn it off in the Accessibility settings.',
+        Threat.bootloader ||
+        Threat.passcode ||
+        Threat.deviceID ||
+        Threat.multiInstance ||
+        Threat.malware =>
+          'This device does not pass a security check.',
+      };
+}

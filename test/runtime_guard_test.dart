@@ -1,0 +1,196 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage;
+
+import 'fake_host.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late FakeHost host;
+  late RuntimeGuard guard;
+
+  setUp(() {
+    host = FakeHost();
+    guard = RuntimeGuard.withHost(host);
+  });
+
+  tearDown(() => guard.stop());
+
+  RuntimeGuardConfig config(
+    Map<Threat, ThreatAction> checks, {
+    bool enforce = true,
+    Set<Threat> unknownIsThreat = const {},
+  }) =>
+      RuntimeGuardConfig(checks: checks, enforce: enforce, unknownIsThreat: unknownIsThreat);
+
+  group('check selection', () {
+    test('no check runs when the app selects none', () async {
+      final results = await guard.start(config({}));
+
+      expect(results, isEmpty);
+      expect(host.scans, isEmpty);
+      expect(host.monitored, isEmpty);
+    });
+
+    test('only the selected checks run', () async {
+      await guard.start(config({Threat.debug: ThreatAction.report, Threat.hooks: ThreatAction.report}));
+
+      expect(host.scans.single, unorderedEquals([Threat.debug, Threat.hooks]));
+    });
+
+    test('event threats go to the live listeners and not to the scan', () async {
+      await guard.start(config({
+        Threat.screenshot: ThreatAction.report,
+        Threat.ongoingCall: ThreatAction.report,
+        Threat.debug: ThreatAction.report,
+      }));
+
+      expect(host.scans.single, [Threat.debug]);
+      expect(host.monitored, unorderedEquals([Threat.screenshot, Threat.ongoingCall]));
+    });
+
+    test('a result for a check that is not selected is ignored', () async {
+      await guard.start(config({Threat.debug: ThreatAction.report}));
+
+      final result = guard.debugHandleNativeResult(
+        CheckResultMessage(threat: Threat.hooks, state: CheckState.detected, reasons: []),
+      );
+
+      expect(result, isNull);
+      expect(guard.latestResults.keys, [Threat.debug]);
+    });
+
+    test('scan before start is an error', () {
+      expect(guard.scan, throwsStateError);
+    });
+  });
+
+  group('actions', () {
+    test('report never blocks and never closes', () async {
+      host.states[Threat.privilegedAccess] = CheckState.detected;
+
+      final results = await guard.start(config({Threat.privilegedAccess: ThreatAction.report}));
+
+      expect(results.single.isThreat, isTrue);
+      expect(guard.blockingThreats.value, isEmpty);
+      expect(host.closeCalls, 0);
+    });
+
+    test('blockScreen blocks while the threat is present', () async {
+      host.states[Threat.systemVPN] = CheckState.detected;
+      await guard.start(config({Threat.systemVPN: ThreatAction.blockScreen}));
+      expect(guard.blockingThreats.value.single.threat, Threat.systemVPN);
+
+      host.states[Threat.systemVPN] = CheckState.clean;
+      await guard.scan();
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('close ends the app', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+
+      await guard.start(config({Threat.hooks: ThreatAction.close}));
+
+      expect(host.closeCalls, 1);
+    });
+
+    test('with enforce off, no action blocks or closes', () async {
+      host.states[Threat.systemVPN] = CheckState.detected;
+      host.states[Threat.hooks] = CheckState.detected;
+
+      final results = await guard.start(
+        config(
+          {Threat.systemVPN: ThreatAction.blockScreen, Threat.hooks: ThreatAction.close},
+          enforce: false,
+        ),
+      );
+
+      expect(results.every((result) => result.isThreat), isTrue);
+      expect(guard.blockingThreats.value, isEmpty);
+      expect(host.closeCalls, 0);
+    });
+
+    test('dismiss removes an event threat from the block screen', () async {
+      await guard.start(config({Threat.screenshot: ThreatAction.blockScreen}));
+      guard.debugHandleNativeResult(
+        CheckResultMessage(threat: Threat.screenshot, state: CheckState.detected, reasons: []),
+      );
+      expect(guard.blockingThreats.value, hasLength(1));
+
+      guard.dismiss(Threat.screenshot);
+
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('stop removes the block screen', () async {
+      host.states[Threat.systemVPN] = CheckState.detected;
+      await guard.start(config({Threat.systemVPN: ThreatAction.blockScreen}));
+
+      await guard.stop();
+
+      expect(guard.blockingThreats.value, isEmpty);
+      expect(guard.isStarted, isFalse);
+    });
+  });
+
+  group('unknown state', () {
+    test('unknown is not a threat by default', () async {
+      host.states[Threat.debug] = CheckState.unknown;
+
+      final results = await guard.start(config({Threat.debug: ThreatAction.blockScreen}));
+
+      expect(results.single.state, CheckState.unknown);
+      expect(results.single.isThreat, isFalse);
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('unknown is a threat for the checks that the app lists', () async {
+      host.states[Threat.debug] = CheckState.unknown;
+
+      final results = await guard.start(
+        config({Threat.debug: ThreatAction.blockScreen}, unknownIsThreat: {Threat.debug}),
+      );
+
+      expect(results.single.isThreat, isTrue);
+      expect(guard.blockingThreats.value, hasLength(1));
+    });
+
+    test('notSupported is never a threat', () async {
+      host.states[Threat.bootloader] = CheckState.notSupported;
+
+      final results = await guard.start(
+        config({Threat.bootloader: ThreatAction.close}, unknownIsThreat: {Threat.bootloader}),
+      );
+
+      expect(results.single.isThreat, isFalse);
+      expect(host.closeCalls, 0);
+    });
+  });
+
+  test('a test build is not obfuscated, so the obfuscation check detects it', () async {
+    final results = await guard.start(config({Threat.obfuscationIssues: ThreatAction.report}));
+
+    expect(results.single.state, CheckState.detected);
+    expect(results.single.reasons, contains('dart_not_obfuscated'));
+  });
+
+  test('results stream carries each result', () async {
+    host.states[Threat.debug] = CheckState.detected;
+    final received = <ThreatResult>[];
+    final subscription = guard.results.listen(received.add);
+
+    await guard.start(config({Threat.debug: ThreatAction.report}));
+    await Future<void>.delayed(Duration.zero);
+    await subscription.cancel();
+
+    expect(received.single.threat, Threat.debug);
+    expect(received.single.reasons, ['test_signal']);
+  });
+
+  test('the trusted time goes to the platform in milliseconds', () async {
+    await guard.setTrustedTime(DateTime.fromMillisecondsSinceEpoch(1234567));
+
+    expect(host.trustedTime, 1234567);
+  });
+}
