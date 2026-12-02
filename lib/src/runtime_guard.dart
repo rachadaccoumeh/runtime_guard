@@ -55,6 +55,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   RuntimeGuardConfig? _config;
   Timer? _rescanTimer;
   Future<List<ThreatResult>>? _runningScan;
+  Future<void> _lifecycle = Future<void>.value();
 
   /// Each result, from scans and from live listeners.
   Stream<ThreatResult> get results => _results.stream;
@@ -71,34 +72,20 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   /// Starts the guard with [config], runs the first scan and returns its
   /// results. A second call replaces the configuration.
+  ///
+  /// It does not throw when the platform side fails: the checks then
+  /// report [CheckState.unknown].
   Future<List<ThreatResult>> start(RuntimeGuardConfig config) async {
-    await stop();
-    _config = config;
-    WidgetsFlutterBinding.ensureInitialized().addObserver(this);
-    RuntimeGuardFlutterApi.setUp(_ResultReceiver(_handle));
-
-    final liveThreats = config.checks.keys.where(_liveThreats.contains).toList();
-    if (liveThreats.isNotEmpty) await _host.startMonitoring(liveThreats);
-
-    final interval = config.rescanInterval;
-    if (interval != null) {
-      _rescanTimer = Timer.periodic(interval, (_) => unawaited(scan()));
-    }
-    return scan();
+    await _serialized(() async {
+      await _stop();
+      await _setUp(config);
+    });
+    // A later start() or stop() can run before this line.
+    return identical(_config, config) ? scan() : const [];
   }
 
   /// Stops the listeners and the timer, and removes the block screen.
-  Future<void> stop() async {
-    if (_config == null) return;
-    _config = null;
-    _rescanTimer?.cancel();
-    _rescanTimer = null;
-    WidgetsBinding.instance.removeObserver(this);
-    RuntimeGuardFlutterApi.setUp(null);
-    _latest.clear();
-    _blockingThreats.value = const [];
-    await _host.stopMonitoring();
-  }
+  Future<void> stop() => _serialized(_stop);
 
   /// Runs all selected checks now, for example before a sensitive
   /// action. When a scan is in progress, its results are returned.
@@ -107,7 +94,13 @@ class RuntimeGuard with WidgetsBindingObserver {
     if (config == null) {
       throw StateError('RuntimeGuard.start() must complete before scan().');
     }
-    return _runningScan ??= _scan(config).whenComplete(() => _runningScan = null);
+    final running = _runningScan;
+    if (running != null) return running;
+    final scan = _scan(config);
+    _runningScan = scan;
+    return scan.whenComplete(() {
+      if (identical(_runningScan, scan)) _runningScan = null;
+    });
   }
 
   /// Gives the time check a trusted time from your server. Call it after
@@ -120,19 +113,19 @@ class RuntimeGuard with WidgetsBindingObserver {
   void dismiss(Threat threat) => _setBlocking(threat, null);
 
   /// Hides the app content in screenshots, recordings and the recent-apps
-  /// view. Returns false when the platform has no such protection.
+  /// view. Returns false when the protection is not applied.
   Future<bool> setScreenCaptureBlocked(bool blocked) =>
-      _host.setScreenCaptureBlocked(blocked);
+      _protection(() => _host.setScreenCaptureBlocked(blocked));
 
   /// Protects the app against windows that other apps draw over it.
-  /// Returns false when the platform has no such protection.
+  /// Returns false when the protection is not applied.
   Future<bool> setOverlayWindowsBlocked(bool blocked) =>
-      _host.setOverlayWindowsBlocked(blocked);
+      _protection(() => _host.setOverlayWindowsBlocked(blocked));
 
   /// Lets only assistive tools read or control the screen. Returns false
-  /// when the platform has no such protection.
+  /// when the protection is not applied.
   Future<bool> setScreenControlBlocked(bool blocked) =>
-      _host.setScreenControlBlocked(blocked);
+      _protection(() => _host.setScreenControlBlocked(blocked));
 
   /// Handles a result as if the platform sent it. For tests only.
   @visibleForTesting
@@ -146,11 +139,92 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
+  /// Runs [action] after each earlier start() and stop() completed, so
+  /// two calls never set up or tear down the guard at the same time.
+  Future<void> _serialized(Future<void> Function() action) {
+    final result = _lifecycle.then((_) => action());
+    _lifecycle = result.catchError((Object _) {});
+    return result;
+  }
+
+  Future<void> _setUp(RuntimeGuardConfig config) async {
+    assert(
+      config.android.signingCertificateHashes.every(_isSha256Hex),
+      'signingCertificateHashes must hold SHA-256 hashes: 64 hex characters each.',
+    );
+    _config = config;
+    WidgetsFlutterBinding.ensureInitialized().addObserver(this);
+    RuntimeGuardFlutterApi.setUp(_ResultReceiver(_handle));
+
+    final liveThreats = config.checks.keys.where(_liveThreats.contains).toList();
+    if (liveThreats.isNotEmpty) {
+      try {
+        await _host.startMonitoring(liveThreats);
+      } on Exception {
+        liveThreats.where(_liveOnlyThreats.contains).map(_platformError).forEach(_handle);
+      }
+    }
+
+    final interval = config.rescanInterval;
+    if (interval != null) {
+      _rescanTimer = Timer.periodic(interval, (_) {
+        if (isStarted) unawaited(scan());
+      });
+    }
+  }
+
+  Future<void> _stop() async {
+    if (_config == null) return;
+    _config = null;
+    _runningScan = null;
+    _rescanTimer?.cancel();
+    _rescanTimer = null;
+    WidgetsBinding.instance.removeObserver(this);
+    RuntimeGuardFlutterApi.setUp(null);
+    _latest.clear();
+    _blockingThreats.value = const [];
+    try {
+      await _host.stopMonitoring();
+    } on Exception {
+      // The listeners end with the platform side. Nothing more to stop.
+    }
+  }
+
+  Future<bool> _protection(Future<bool> Function() apply) async {
+    try {
+      return await apply();
+    } on Exception {
+      return false;
+    }
+  }
+
+  Future<void> _closeApp() async {
+    try {
+      await _host.closeApp();
+    } on Exception {
+      // The result of the check is already published to the app.
+    }
+  }
+
+  static bool _isSha256Hex(String hash) =>
+      RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(hash.replaceAll(RegExp('[^0-9a-zA-Z]'), ''));
+
+  static CheckResultMessage _platformError(Threat threat, [String reason = 'platform_error']) =>
+      CheckResultMessage(threat: threat, state: CheckState.unknown, reasons: [reason]);
+
   Future<List<ThreatResult>> _scan(RuntimeGuardConfig config) async {
     final threats =
         config.checks.keys.where((t) => !_liveOnlyThreats.contains(t)).toList();
     if (threats.isEmpty) return const [];
-    final messages = await _host.runChecks(threats, _nativeConfig(config));
+    List<CheckResultMessage> messages;
+    try {
+      messages = await _host.runChecks(threats, _nativeConfig(config)).timeout(config.scanTimeout);
+    } on TimeoutException {
+      messages = [for (final threat in threats) _platformError(threat, 'scan_timeout')];
+    } on Exception {
+      // A check that did not run is "unknown". It is never "clean".
+      messages = threats.map(_platformError).toList();
+    }
     // The configuration can change while the native scan runs.
     if (!identical(config, _config)) return const [];
     return [
@@ -198,7 +272,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     final blocks = enforce && result.isThreat && result.action == ThreatAction.blockScreen;
     _setBlocking(result.threat, blocks ? result : null);
     if (enforce && result.isThreat && result.action == ThreatAction.close) {
-      unawaited(_host.closeApp());
+      unawaited(_closeApp());
     }
   }
 

@@ -15,33 +15,32 @@ internal object HookCheck {
     private val LIBRARY_NAME_PARTS = listOf("frida-agent", "frida-gadget")
     private const val INJECTOR_PIPE_NAME = "linjector"
 
-    fun check(): CheckResultMessage = verdict(
-        Threat.HOOKS,
-        buildList {
-            if (hasInstrumentationThread()) add("frida_thread")
-            if (hasInstrumentationLibrary()) add("frida_library")
-            if (hasInjectorPipe()) add("frida_pipe")
-        },
-    )
-
-    private fun hasInstrumentationThread(): Boolean =
-        File("/proc/self/task").listFiles().orEmpty().any { task ->
-            val name = runCatching { File(task, "comm").readText().trim() }.getOrDefault("")
-            isInstrumentationThreadName(name)
+    fun check(): CheckResultMessage {
+        val threadNames = File("/proc/self/task").listFiles()?.map { task ->
+            runCatching { File(task, "comm").readText().trim() }.getOrDefault("")
         }
+        val memoryMap = readLinesOrNull("/proc/self/maps")
+        val descriptors = File("/proc/self/fd").listFiles()?.map { descriptor ->
+            runCatching { descriptor.canonicalPath }.getOrDefault("")
+        }
+        return verdict(
+            Threat.HOOKS,
+            signals = buildList {
+                if (threadNames.orEmpty().any(::isInstrumentationThreadName)) add("frida_thread")
+                if (memoryMap.orEmpty().any(::isInstrumentationMapping)) add("frida_library")
+                if (descriptors.orEmpty().any { it.contains(INJECTOR_PIPE_NAME) }) add("frida_pipe")
+            },
+            unreadable = buildList {
+                if (threadNames == null) add("threads_unreadable")
+                if (memoryMap == null) add("memory_map_unreadable")
+                if (descriptors == null) add("descriptors_unreadable")
+            },
+        )
+    }
 
     internal fun isInstrumentationThreadName(name: String): Boolean =
         THREAD_NAME_PREFIXES.any(name::startsWith)
 
-    private fun hasInstrumentationLibrary(): Boolean = runCatching {
-        File("/proc/self/maps").useLines { lines -> lines.any(::isInstrumentationMapping) }
-    }.getOrDefault(false)
-
     internal fun isInstrumentationMapping(line: String): Boolean =
         LIBRARY_NAME_PARTS.any(line::contains)
-
-    private fun hasInjectorPipe(): Boolean =
-        File("/proc/self/fd").listFiles().orEmpty().any { descriptor ->
-            runCatching { descriptor.canonicalPath.contains(INJECTOR_PIPE_NAME) }.getOrDefault(false)
-        }
 }

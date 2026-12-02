@@ -20,8 +20,12 @@ internal object NetworkCheck {
     private const val WIFI_READ_TIMEOUT_MILLISECONDS = 1500L
 
     fun checkVpn(context: Context): CheckResultMessage {
-        val capabilities = activeCapabilities(context)
-            ?: return result(Threat.SYSTEM_VPN, CheckState.CLEAN)
+        val manager = connectivity(context)
+        // No active network means no VPN. An active network with no
+        // details cannot be judged.
+        val network = manager.activeNetwork ?: return result(Threat.SYSTEM_VPN, CheckState.CLEAN)
+        val capabilities = manager.getNetworkCapabilities(network)
+            ?: return result(Threat.SYSTEM_VPN, CheckState.UNKNOWN, "network_details_unavailable")
         return verdict(
             Threat.SYSTEM_VPN,
             if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) listOf("vpn_transport") else emptyList(),

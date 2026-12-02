@@ -15,7 +15,8 @@ import kotlin.math.abs
  * that also counts the time in sleep.
  *
  * Limit: the anchor is lost when the process ends. Without an anchor the
- * result is "unknown".
+ * result is "unknown". The reason "automatic_time_off" is added to any
+ * result when the user turned off automatic time.
  */
 internal object TimeCheck {
     @Volatile private var anchorServerMilliseconds = 0L
@@ -28,14 +29,14 @@ internal object TimeCheck {
 
     fun check(context: Context, config: NativeConfigMessage): CheckResultMessage {
         val skew = skewMilliseconds()
-        val signals = buildList {
-            if (skew != null && abs(skew) > config.timeToleranceSeconds * 1000) add("clock_skew")
-            if (!isAutomaticTimeOn(context)) add("automatic_time_off")
-        }
+        // "Automatic time off" alone is not a wrong clock: it explains a
+        // result, but it never decides it.
+        val setting = if (isAutomaticTimeOn(context)) emptyArray<String>() else arrayOf("automatic_time_off")
         return when {
-            signals.isNotEmpty() -> result(Threat.TIME_SPOOFING, CheckState.DETECTED, *signals.toTypedArray())
-            skew == null -> result(Threat.TIME_SPOOFING, CheckState.UNKNOWN, "no_trusted_time")
-            else -> result(Threat.TIME_SPOOFING, CheckState.CLEAN)
+            skew == null -> result(Threat.TIME_SPOOFING, CheckState.UNKNOWN, "no_trusted_time", *setting)
+            abs(skew) > config.timeToleranceSeconds * 1000 ->
+                result(Threat.TIME_SPOOFING, CheckState.DETECTED, "clock_skew", *setting)
+            else -> result(Threat.TIME_SPOOFING, CheckState.CLEAN, *setting)
         }
     }
 

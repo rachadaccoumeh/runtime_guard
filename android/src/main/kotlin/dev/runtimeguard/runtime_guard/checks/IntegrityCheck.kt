@@ -24,6 +24,10 @@ internal object IntegrityCheck {
         if (expectedHashes.isEmpty() && expectedNames.isEmpty()) {
             return result(Threat.APP_INTEGRITY, CheckState.UNKNOWN, "not_configured")
         }
+        // A wrong value in the configuration must not report every user as a threat.
+        if (!expectedHashes.all(::isSha256Hex)) {
+            return result(Threat.APP_INTEGRITY, CheckState.UNKNOWN, "bad_hash_configuration")
+        }
         return verdict(
             Threat.APP_INTEGRITY,
             buildList {
@@ -36,6 +40,9 @@ internal object IntegrityCheck {
     /** Accepts "AB:CD", "ab cd" and "abcd" forms of a SHA-256 hex hash. */
     internal fun normalizeHash(hash: String): String =
         hash.filter { it.isLetterOrDigit() }.lowercase()
+
+    internal fun isSha256Hex(normalizedHash: String): Boolean =
+        normalizedHash.length == 64 && normalizedHash.all { it in '0'..'9' || it in 'a'..'f' }
 
     private fun isSignedBy(context: Context, expected: Set<String>): Boolean {
         val packageManager = context.packageManager

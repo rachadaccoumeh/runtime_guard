@@ -84,11 +84,18 @@ internal object EmulatorCheck {
         val text = listOf(build.product, build.model, build.fingerprint, build.device)
             .joinToString("|")
             .lowercase()
-        WEAK_BUILD_WORDS.filter(text::contains).forEach { put("build:$it", WEAK) }
+        WEAK_BUILD_WORDS.filter { containsWord(text, it) }.forEach { put("build:$it", WEAK) }
         if (build.brand.startsWith("generic") && build.device.startsWith("generic")) put("generic_brand", WEAK)
         if (build.fingerprint.startsWith("generic")) put("generic_fingerprint", WEAK)
         if (build.tags.contains("test-keys")) put("test_keys", WEAK)
     }
+
+    /**
+     * True when [word] is in [text] and no letter is next to it, so that
+     * "nox" does not match "equinox" and "andy" does not match "handy".
+     */
+    internal fun containsWord(text: String, word: String): Boolean =
+        Regex("(?<![a-z])" + Regex.escape(word) + "(?![a-z])").containsMatchIn(text)
 
     internal fun isEmulatorScore(signals: Map<String, Int>): Boolean = signals.values.sum() >= THRESHOLD
 }

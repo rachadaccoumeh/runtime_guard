@@ -44,18 +44,34 @@ enum InstallSourceCheck {
   #endif
 
   /// The system call can stay without an answer, so it gets a time limit.
+  /// The two tasks are not children of this call: a call that never
+  /// returns is left behind and does not hold back the result.
   private static func withTimeout(
     _ operation: @escaping () async -> CheckResultMessage
   ) async -> CheckResultMessage? {
-    await withTaskGroup(of: CheckResultMessage?.self) { group in
-      group.addTask { await operation() }
-      group.addTask {
+    let first = FirstResult()
+    return await withCheckedContinuation { continuation in
+      Task { first.resume(continuation, with: await operation()) }
+      Task {
         try? await Task.sleep(nanoseconds: timeoutNanoseconds)
-        return nil
+        first.resume(continuation, with: nil)
       }
-      let first = await group.next() ?? nil
-      group.cancelAll()
-      return first
     }
+  }
+}
+
+/// Resumes a continuation with the first value only.
+private final class FirstResult {
+  private let lock = NSLock()
+  private var isDone = false
+
+  func resume(
+    _ continuation: CheckedContinuation<CheckResultMessage?, Never>, with value: CheckResultMessage?
+  ) {
+    lock.lock()
+    let isFirst = !isDone
+    isDone = true
+    lock.unlock()
+    if isFirst { continuation.resume(returning: value) }
   }
 }

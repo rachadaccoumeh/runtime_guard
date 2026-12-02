@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
+import android.os.SystemClock
 import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.Threat
@@ -16,9 +17,12 @@ import dev.runtimeguard.runtime_guard.Threat
  * for a permission: it works only when the app already has a location
  * permission.
  *
- * Limit: root and hook tools can clear the mock flag.
+ * Limits: root and hook tools can clear the mock flag. An external GNSS
+ * receiver that works as a mock provider also reports "detected".
  */
 internal object LocationCheck {
+    private const val MAXIMUM_AGE_NANOSECONDS = 5 * 60 * 1_000_000_000L
+
     private val LOCATION_PERMISSIONS = listOf(
         Manifest.permission.ACCESS_FINE_LOCATION,
         Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -34,12 +38,17 @@ internal object LocationCheck {
         val locations = manager.getProviders(true).mapNotNull { provider ->
             runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
         }
+        // An old fix can be from a mock provider that is no longer active.
+        val recent = locations.filter(::isRecent)
         return when {
-            locations.isEmpty() -> result(Threat.LOCATION_SPOOFING, CheckState.UNKNOWN, "no_known_location")
-            locations.any { it.isMockCompat() } -> result(Threat.LOCATION_SPOOFING, CheckState.DETECTED, "mock_location")
+            recent.isEmpty() -> result(Threat.LOCATION_SPOOFING, CheckState.UNKNOWN, "no_recent_location")
+            recent.any { it.isMockCompat() } -> result(Threat.LOCATION_SPOOFING, CheckState.DETECTED, "mock_location")
             else -> result(Threat.LOCATION_SPOOFING, CheckState.CLEAN)
         }
     }
+
+    private fun isRecent(location: Location): Boolean =
+        SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos <= MAXIMUM_AGE_NANOSECONDS
 
     private fun Location.isMockCompat(): Boolean =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

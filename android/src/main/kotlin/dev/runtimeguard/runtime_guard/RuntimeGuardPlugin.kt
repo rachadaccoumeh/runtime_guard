@@ -72,8 +72,11 @@ class RuntimeGuardPlugin :
     override fun startMonitoring(threats: List<Threat>) {
         liveMonitor.start(threats.toSet())
         threats.forEach { threat ->
-            liveMonitor.unsupportedReason(threat)?.let { reason ->
-                send(CheckResultMessage(threat, CheckState.NOT_SUPPORTED, listOf(reason)))
+            val unsupported = liveMonitor.unsupportedReason(threat)
+            when {
+                unsupported != null -> send(CheckResultMessage(threat, CheckState.NOT_SUPPORTED, listOf(unsupported)))
+                // The listeners need a visible activity. Without one, nothing is watched.
+                activity == null -> send(CheckResultMessage(threat, CheckState.UNKNOWN, listOf("no_activity")))
             }
         }
     }

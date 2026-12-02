@@ -20,7 +20,8 @@ Runtime application self-protection (RASP) checks for Flutter apps on Android an
 | Android | 7.0 (API 24) |
 | iOS | 13.0 |
 
-Flutter 3.50 and later set iOS 15 as the minimum for every app.
+Flutter 3.50 and later set iOS 15 as the minimum for every app. The package is built and tested
+with Flutter 3.50; the lower versions in the table are declared, not tested.
 
 ## Install
 
@@ -37,6 +38,11 @@ dependencies:
 import 'package:flutter/foundation.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 
+// Listen first, so the results of the first scan are not lost.
+RuntimeGuard.instance.results.listen((result) {
+  // Send result.threat, result.state and result.reasons to your server or log.
+});
+
 await RuntimeGuard.instance.start(
   RuntimeGuardConfig(
     // Off in development builds: the checks report but nothing blocks.
@@ -52,11 +58,10 @@ await RuntimeGuard.instance.start(
     ios: IosGuardConfig(bundleIds: ['com.example.app']),
   ),
 );
-
-RuntimeGuard.instance.results.listen((result) {
-  // Send result.threat, result.state and result.reasons to your server or log.
-});
 ```
+
+`start()` also returns the results of the first scan. It does not throw when the platform side
+fails: the checks then report `unknown`.
 
 Show the block screen above the pages of the app:
 
@@ -114,7 +119,7 @@ Each protection call returns `false` when the device has no such protection.
 | `hooks` | yes | yes | Instrumentation frameworks inside the process. |
 | `debug` | yes | yes | A debug build always reports `detected` on Android. |
 | `simulator` | yes | yes | Android uses a score of several signals. |
-| `appIntegrity` | yes | yes | Needs the expected values in the configuration. iOS compares the bundle identifier only. |
+| `appIntegrity` | yes | yes | Needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. iOS compares the bundle identifier only. |
 | `unofficialStore` | yes | iOS 17.4+ | An install with `adb` reports `detected`. |
 | `obfuscationIssues` | yes | Dart only | Detects a build without code shrinking or without `--obfuscate`. |
 | `deviceBinding` | yes | no | The app data moved to a different device. |
@@ -127,12 +132,35 @@ Each protection call returns `false` when the device has no such protection.
 | `screenshot` | Android 14+ | yes | Live event. |
 | `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
 | `ongoingCall` | yes | no | Live event. No permission is necessary. |
-| `timeSpoofing` | yes | yes | Needs `setTrustedTime`. Android also reports automatic time off. |
-| `locationSpoofing` | yes | no | Works only when the app already has a location permission. |
+| `timeSpoofing` | yes | yes | Needs `setTrustedTime`; without it the result is `unknown`. "Automatic time off" is a reason only, never a threat alone. |
+| `locationSpoofing` | yes | no | Works only when the app already has a location permission and a location of the last 5 minutes. |
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. |
 | `bootloader` | server | server | Only a server can verify it. Always `notSupported`. |
 | `passcode`, `deviceID`, `multiInstance`, `malware` | not yet | not yet | Always `notSupported` in this version. |
+
+## Limits
+
+Read these before you set a check to `blockScreen` or `close`.
+
+- **A source that cannot be read gives `unknown`.** List a threat in `unknownIsThreat` only when you
+  accept that some devices can be blocked for it.
+- **A scan has a time limit** (`scanTimeout`, 15 seconds by default). After it, the checks of that scan
+  report `unknown` with the reason `scan_timeout`.
+- **`unofficialStore`:** the check reads the app that started the install. A copy from a device
+  transfer tool or a preinstalled copy reports `detected` until the store updates the app. Add such
+  installers to `allowedInstallers`.
+- **`deviceBinding`:** a device that loses its hardware keys also reports `device_key_missing`.
+  The check cannot tell that from moved app data.
+- **`proxy`:** some mobile carriers set a proxy for their network. That also reports `detected`.
+- **`ongoingCall`:** a voice or video call inside your own app also reports `detected`.
+- **`debug`:** another protection library that traces the app can report `tracer_pid`.
+- **`screenRecording`** on Android reports recordings that use the system screen-capture service.
+  A recording with `adb screenrecord` is not reported.
+- **`hooks`** on iOS reports `detected` for a Release build that Xcode starts with its diagnostic
+  libraries. A build from the App Store or TestFlight does not load them.
+- **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal.
+- **`close`** ends the process with no message for the user. Prefer `blockScreen`.
 
 ## Platform setup
 
@@ -177,7 +205,10 @@ dart run pigeon --input pigeon/messages.dart   # after a change of the channel
 flutter analyze
 flutter test                                   # Dart tests
 cd example/android && ./gradlew :runtime_guard:testDebugUnitTest   # Kotlin tests
-cd example && flutter test integration_test    # on a device: prints one result for each check
+cd example
+flutter test integration_test/plugin_integration_test.dart -d <device>   # one result for each check
+flutter test integration_test/live_events_test.dart -d <device>          # listens 60 s for live events
+flutter test integration_test/close_action_test.dart -d <device>         # must end the app process
 ```
 
 The example app shows each result live and lets a tester select the action of each check.

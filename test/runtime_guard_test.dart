@@ -168,6 +168,69 @@ void main() {
     });
   });
 
+  group('restart and failure', () {
+    test('a restart during a scan still scans with the new configuration', () async {
+      host.scanDelay = const Duration(milliseconds: 50);
+      host.states[Threat.hooks] = CheckState.detected;
+
+      final first = guard.start(config({Threat.debug: ThreatAction.report}));
+      final second = guard.start(config({Threat.hooks: ThreatAction.blockScreen}));
+
+      expect(await first, isEmpty);
+      expect((await second).single.threat, Threat.hooks);
+      expect(guard.blockingThreats.value.single.threat, Threat.hooks);
+    });
+
+    test('stop during start leaves no timer and no listener', () async {
+      final started = guard.start(
+        RuntimeGuardConfig(
+          checks: const {Threat.debug: ThreatAction.report},
+          enforce: true,
+          rescanInterval: const Duration(milliseconds: 10),
+        ),
+      );
+      final stopped = guard.stop();
+      await Future.wait([started, stopped]);
+      final scansAfterStop = host.scans.length;
+
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+
+      expect(guard.isStarted, isFalse);
+      expect(host.scans.length, scansAfterStop);
+    });
+
+    test('a platform error gives unknown results and does not throw', () async {
+      host.scanError = Exception('channel failure');
+
+      final results = await guard.start(config({Threat.debug: ThreatAction.close}));
+
+      expect(results.single.state, CheckState.unknown);
+      expect(results.single.reasons, ['platform_error']);
+      expect(host.closeCalls, 0);
+    });
+
+    test('a scan that takes too long gives unknown results', () async {
+      host.scanDelay = const Duration(milliseconds: 200);
+
+      final results = await guard.start(
+        const RuntimeGuardConfig(
+          checks: {Threat.debug: ThreatAction.report},
+          enforce: true,
+          scanTimeout: Duration(milliseconds: 20),
+        ),
+      );
+
+      expect(results.single.state, CheckState.unknown);
+      expect(results.single.reasons, ['scan_timeout']);
+    });
+
+    test('a failed protection call returns false', () async {
+      host.protectionError = Exception('no activity');
+
+      expect(await guard.setScreenCaptureBlocked(true), isFalse);
+    });
+  });
+
   test('a test build is not obfuscated, so the obfuscation check detects it', () async {
     final results = await guard.start(config({Threat.obfuscationIssues: ThreatAction.report}));
 

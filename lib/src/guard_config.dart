@@ -25,9 +25,13 @@ class AndroidGuardConfig {
     this.allowedInstallers = const [],
   });
 
-  /// SHA-256 hashes (hex) of the certificates that can sign the app. With
-  /// Play App Signing, use the app signing certificate of Google Play.
-  /// Used by [Threat.appIntegrity].
+  /// SHA-256 hashes of the certificates that can sign the app, as 64 hex
+  /// characters (colons and spaces are permitted). With Play App Signing,
+  /// use the app signing certificate of Google Play, not the upload key
+  /// and not the SHA-1 value. Used by [Threat.appIntegrity].
+  ///
+  /// A value that is not a SHA-256 hash makes the check report
+  /// [CheckState.unknown].
   final List<String> signingCertificateHashes;
 
   /// The package names that the app can have. Used by
@@ -72,6 +76,7 @@ class RuntimeGuardConfig {
     this.ios = const IosGuardConfig(),
     this.rescanOnResume = true,
     this.rescanInterval,
+    this.scanTimeout = const Duration(seconds: 15),
     this.timeTolerance = const Duration(minutes: 5),
   });
 
@@ -99,6 +104,10 @@ class RuntimeGuardConfig {
 
   /// Runs the checks again on this interval. Null means no timer.
   final Duration? rescanInterval;
+
+  /// The longest time that one scan can take. After it, each check of
+  /// that scan reports [CheckState.unknown].
+  final Duration scanTimeout;
 
   /// The largest permitted difference between the device clock and the
   /// trusted time. Used by [Threat.timeSpoofing].

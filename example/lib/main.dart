@@ -45,7 +45,11 @@ class _ChecksPageState extends State<ChecksPage> {
   @override
   void initState() {
     super.initState();
-    _subscription = _guard.results.listen((_) => setState(() {}));
+    _subscription = _guard.results.listen((result) {
+      // The device log is the lab report of a release build.
+      debugPrint('RESULT ${result.threat.name}: ${result.state.name} ${result.reasons}');
+      setState(() {});
+    });
     unawaited(_restart());
   }
 

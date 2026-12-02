@@ -30,6 +30,21 @@ internal fun systemProperty(key: String): String = try {
     ""
 }
 
+/** Reads all lines of a file, or returns null when the file cannot be read. */
+internal fun readLinesOrNull(path: String): List<String>? =
+    runCatching { java.io.File(path).readLines() }.getOrNull()
+
+/**
+ * The result for a check that reads several sources: detected when a
+ * signal exists, unknown when no signal exists and a source could not be
+ * read, clean when all sources were read and gave no signal.
+ */
+internal fun verdict(threat: Threat, signals: List<String>, unreadable: List<String>) = when {
+    signals.isNotEmpty() -> CheckResultMessage(threat, CheckState.DETECTED, signals)
+    unreadable.isNotEmpty() -> CheckResultMessage(threat, CheckState.UNKNOWN, unreadable)
+    else -> CheckResultMessage(threat, CheckState.CLEAN, emptyList())
+}
+
 /** True when the package is installed and visible (see the manifest queries block). */
 internal fun PackageManager.isInstalled(packageName: String): Boolean = try {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

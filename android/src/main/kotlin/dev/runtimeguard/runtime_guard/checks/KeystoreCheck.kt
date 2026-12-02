@@ -6,7 +6,6 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyInfo
 import android.security.keystore.KeyProperties
-import android.security.keystore.StrongBoxUnavailableException
 import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.Threat
@@ -28,12 +27,19 @@ import java.security.spec.ECGenParameterSpec
  *
  * The marker is in the no-backup folder, so a normal backup and restore
  * does not report a threat.
+ *
+ * Limit: a device that loses its keys (reported for some system updates)
+ * also reports "device key missing". The check cannot tell that case from
+ * moved app data.
  */
 internal object KeystoreCheck {
     private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "runtime_guard_device_key"
     private const val MARKER_FILE = "runtime_guard_device_key.marker"
 
+    // One lock for both checks: every Flutter engine of the process shares this key.
+
+    @Synchronized
     fun checkSecureHardware(context: Context): CheckResultMessage {
         val key = privateKey() ?: createKey(context)
         return verdict(
@@ -48,14 +54,26 @@ internal object KeystoreCheck {
         val recorded = if (marker.exists()) marker.readText() else null
         val current = publicKeyHash()
         return when {
-            recorded == null -> {
+            recorded.isNullOrEmpty() -> {
                 if (current == null) createKey(context)
-                marker.writeText(publicKeyHash().orEmpty())
+                val created = publicKeyHash()
+                    ?: return result(Threat.DEVICE_BINDING, CheckState.UNKNOWN, "device_key_unavailable")
+                writeMarker(marker, created)
                 result(Threat.DEVICE_BINDING, CheckState.CLEAN)
             }
             current == null -> result(Threat.DEVICE_BINDING, CheckState.DETECTED, "device_key_missing")
             current != recorded -> result(Threat.DEVICE_BINDING, CheckState.DETECTED, "device_key_changed")
             else -> result(Threat.DEVICE_BINDING, CheckState.CLEAN)
+        }
+    }
+
+    /** Writes through a temporary file, so a stopped process leaves no partial marker. */
+    private fun writeMarker(marker: File, hash: String) {
+        val temporary = File(marker.parentFile, marker.name + ".tmp")
+        temporary.writeText(hash)
+        if (!temporary.renameTo(marker)) {
+            temporary.delete()
+            throw IllegalStateException("The device key marker cannot be written.")
         }
     }
 
@@ -76,8 +94,10 @@ internal object KeystoreCheck {
             try {
                 generator.initialize(keySpec(strongBox = true))
                 return generator.generateKeyPair().private
-            } catch (_: StrongBoxUnavailableException) {
-                // Use the trusted execution environment.
+            } catch (_: Exception) {
+                // StrongBox can fail in several ways on a device that
+                // declares it. Use the trusted execution environment.
+                runCatching { keyStore().deleteEntry(KEY_ALIAS) }
             }
         }
         generator.initialize(keySpec(strongBox = false))

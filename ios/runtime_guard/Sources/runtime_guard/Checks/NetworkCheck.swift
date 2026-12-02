@@ -1,5 +1,6 @@
 import CFNetwork
 import Foundation
+import Network
 import NetworkExtension
 
 /// Proxy and Wi-Fi security of the active network.
@@ -21,6 +22,8 @@ enum NetworkCheck {
   /// "unknown".
   static func wifi() async -> CheckResultMessage {
     guard #available(iOS 15.0, *) else { return result(.unsecureWifi, .notSupported, ["needs_ios_15"]) }
+    // A device that is not on Wi-Fi has no unsecure Wi-Fi.
+    if await !isOnWifi() { return result(.unsecureWifi, .clean) }
     guard let network = await NEHotspotNetwork.fetchCurrent() else {
       return result(.unsecureWifi, .unknown, ["wifi_details_unavailable"])
     }
@@ -30,6 +33,21 @@ enum NetworkCheck {
     case .personal, .enterprise: return result(.unsecureWifi, .clean)
     case .unknown: return result(.unsecureWifi, .unknown, ["security_type_unavailable"])
     @unknown default: return result(.unsecureWifi, .unknown, ["security_type_unavailable"])
+    }
+  }
+
+  /// Reads the current network path one time.
+  private static func isOnWifi() async -> Bool {
+    await withCheckedContinuation { continuation in
+      let monitor = NWPathMonitor()
+      monitor.pathUpdateHandler = { path in
+        // The handler can run again after cancel(). Only the first call resumes.
+        guard monitor.pathUpdateHandler != nil else { return }
+        monitor.pathUpdateHandler = nil
+        monitor.cancel()
+        continuation.resume(returning: path.usesInterfaceType(.wifi))
+      }
+      monitor.start(queue: DispatchQueue(label: "runtime_guard.network_path"))
     }
   }
 

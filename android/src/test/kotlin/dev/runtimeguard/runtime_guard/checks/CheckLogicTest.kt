@@ -1,5 +1,7 @@
 package dev.runtimeguard.runtime_guard.checks
 
+import dev.runtimeguard.runtime_guard.CheckState
+import dev.runtimeguard.runtime_guard.Threat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -50,6 +52,33 @@ class CheckLogicTest {
         )
 
         assertTrue(EmulatorCheck.isEmulatorScore(signals))
+    }
+
+    @Test
+    fun `an emulator word inside a longer word does not match`() {
+        assertFalse(EmulatorCheck.containsWord("equinox|handy|sandy", "nox"))
+        assertFalse(EmulatorCheck.containsWord("equinox|handy|sandy", "andy"))
+        assertTrue(EmulatorCheck.containsWord("google/nox/device", "nox"))
+        assertTrue(EmulatorCheck.containsWord("sdk_gphone64_arm64", "sdk_gphone"))
+        assertTrue(EmulatorCheck.containsWord("emulator64_arm64", "emulator"))
+    }
+
+    @Test
+    fun `only a full sha-256 hash is accepted as a certificate hash`() {
+        assertTrue(IntegrityCheck.isSha256Hex("ab".repeat(32)))
+        assertFalse(IntegrityCheck.isSha256Hex("ab".repeat(20)))
+        assertFalse(IntegrityCheck.isSha256Hex("zz".repeat(32)))
+    }
+
+    @Test
+    fun `a source that cannot be read gives unknown, not clean`() {
+        val unreadable = verdict(Threat.HOOKS, signals = emptyList(), unreadable = listOf("memory_map_unreadable"))
+        val readable = verdict(Threat.HOOKS, signals = emptyList(), unreadable = emptyList())
+        val found = verdict(Threat.HOOKS, signals = listOf("frida_thread"), unreadable = listOf("memory_map_unreadable"))
+
+        assertEquals(CheckState.UNKNOWN, unreadable.state)
+        assertEquals(CheckState.CLEAN, readable.state)
+        assertEquals(CheckState.DETECTED, found.state)
     }
 
     @Test

@@ -25,10 +25,11 @@ enum JailbreakCheck {
   private static let prebootDirectory = "/private/preboot"
 
   /// Each scheme must be in `LSApplicationQueriesSchemes` of the app, or
-  /// the system answers "no" for it.
+  /// the system answers "no" for it. A scheme is a weak signal: any app
+  /// can register it.
   private static let urlSchemes = ["undecimus", "sileo", "zbra", "filza"]
 
-  static func check() -> CheckResultMessage {
+  static func check() async -> CheckResultMessage {
     // The host file system of a simulator or a Mac has these paths.
     if Runtime.isSimulator { return result(.privilegedAccess, .notSupported, ["simulator"]) }
     if Runtime.isOnMac { return result(.privilegedAccess, .notSupported, ["ios_app_on_mac"]) }
@@ -37,10 +38,10 @@ enum JailbreakCheck {
     strong += (rootfulPaths + rootlessPaths).filter(pathExists).map { "path:\($0)" }
     if hasPrebootBootstrap() { strong.append("preboot_bootstrap") }
     if canWriteOutsideSandbox() { strong.append("sandbox_write") }
-    strong += openableSchemes().map { "url_scheme:\($0)" }
     if strong.isEmpty { return result(.privilegedAccess, .clean) }
 
-    let weak = pathExists(rootlessLink) ? ["path:\(rootlessLink)"] : []
+    var weak = await openableSchemes().map { "url_scheme:\($0)" }
+    if pathExists(rootlessLink) { weak.append("path:\(rootlessLink)") }
     return result(.privilegedAccess, .detected, strong + weak)
   }
 
@@ -67,12 +68,10 @@ enum JailbreakCheck {
     return true
   }
 
+  @MainActor
   private static func openableSchemes() -> [String] {
-    let read = {
-      urlSchemes.filter { scheme in
-        URL(string: "\(scheme)://").map(UIApplication.shared.canOpenURL) ?? false
-      }
+    urlSchemes.filter { scheme in
+      URL(string: "\(scheme)://").map(UIApplication.shared.canOpenURL) ?? false
     }
-    return Thread.isMainThread ? read() : DispatchQueue.main.sync(execute: read)
   }
 }

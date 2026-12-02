@@ -11,9 +11,21 @@ class FakeHost implements RuntimeGuardHostApi {
   int closeCalls = 0;
   int? trustedTime;
 
+  /// How long a scan takes.
+  Duration scanDelay = Duration.zero;
+
+  /// When set, a scan fails with this error.
+  Exception? scanError;
+
+  /// When set, a protection call fails with this error.
+  Exception? protectionError;
+
   @override
   Future<List<CheckResultMessage>> runChecks(List<Threat> threats, NativeConfigMessage config) async {
     scans.add(threats);
+    if (scanDelay > Duration.zero) await Future<void>.delayed(scanDelay);
+    final error = scanError;
+    if (error != null) throw error;
     return [
       for (final threat in threats)
         CheckResultMessage(
@@ -34,7 +46,11 @@ class FakeHost implements RuntimeGuardHostApi {
   Future<void> setTrustedTime(int serverEpochMilliseconds) async => trustedTime = serverEpochMilliseconds;
 
   @override
-  Future<bool> setScreenCaptureBlocked(bool blocked) async => true;
+  Future<bool> setScreenCaptureBlocked(bool blocked) async {
+    final error = protectionError;
+    if (error != null) throw error;
+    return true;
+  }
 
   @override
   Future<bool> setOverlayWindowsBlocked(bool blocked) async => true;

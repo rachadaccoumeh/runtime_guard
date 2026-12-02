@@ -40,7 +40,14 @@ internal object RootCheck {
                 .filter { context.packageManager.isInstalled(it) }
                 .forEach { add("package:$it") }
         }
-        if (strong.isEmpty()) return result(Threat.PRIVILEGED_ACCESS, CheckState.CLEAN)
+        if (strong.isEmpty()) {
+            // The mount tables are the only trace of some root tools.
+            return if (mountTables().isEmpty()) {
+                result(Threat.PRIVILEGED_ACCESS, CheckState.UNKNOWN, "mount_tables_unreadable")
+            } else {
+                result(Threat.PRIVILEGED_ACCESS, CheckState.CLEAN)
+            }
+        }
         val weak = if (Build.TAGS?.contains("test-keys") == true) listOf("test_keys") else emptyList()
         return result(Threat.PRIVILEGED_ACCESS, CheckState.DETECTED, *(strong + weak).toTypedArray())
     }
@@ -55,11 +62,10 @@ internal object RootCheck {
     }
 
     /** The app cannot read /data/adb, so the mount tables are the visible trace. */
-    private fun hasRootMount(): Boolean = MOUNT_TABLES.any { table ->
-        runCatching {
-            File(table).useLines { lines -> lines.any(::isRootMountLine) }
-        }.getOrDefault(false)
-    }
+    private fun hasRootMount(): Boolean = mountTables().any { lines -> lines.any(::isRootMountLine) }
+
+    /** The mount tables that can be read. */
+    private fun mountTables(): List<List<String>> = MOUNT_TABLES.mapNotNull(::readLinesOrNull)
 
     internal fun isRootMountLine(line: String): Boolean =
         line.contains("magisk", ignoreCase = true) ||

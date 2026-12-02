@@ -11,7 +11,7 @@ enum CheckRegistry {
 
   static func run(_ threat: Threat, config: NativeConfigMessage) async -> CheckResultMessage {
     switch threat {
-    case .privilegedAccess: return JailbreakCheck.check()
+    case .privilegedAccess: return await JailbreakCheck.check()
     case .hooks: return HookCheck.check()
     case .debug: return DebugCheck.check()
     case .simulator: return AppChecks.simulator()
