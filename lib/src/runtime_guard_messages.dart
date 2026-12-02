@@ -51,7 +51,6 @@ class RuntimeGuardMessages {
         Threat.bootloader =>
           'The system software of this device is unlocked or changed. To keep your data safe, the app cannot run on it.',
         Threat.malware => 'An app on this device is not safe. Please remove it to continue.',
-        Threat.deviceID =>
-          'This device does not pass a security check.',
+        Threat.deviceID => 'This app was installed again. Please sign in again to continue.',
       };
 }

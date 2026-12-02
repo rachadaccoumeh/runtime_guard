@@ -288,4 +288,52 @@ class CheckLogicTest {
         assertNull(BootAttestation.parseRootOfTrust(null))
         assertNull(BootAttestation.parseRootOfTrust(byteArrayOf(0x04, 0x7F, 0x30)))
     }
+
+    @Test
+    fun `a memory map line is parsed with and without a path`() {
+        val withPath = MemoryScan.parseMapping("7f8a1000-7f8a3000 r-xp 00000000 fd:05 1234   /memfd:jit-cache (deleted)")
+        val anonymous = MemoryScan.parseMapping("7f8a3000-7f8a4000 r--p 00000000 00:00 0")
+
+        assertEquals(MemoryScan.Mapping(0x7f8a1000, 0x7f8a3000, "r-xp", "/memfd:jit-cache (deleted)"), withPath)
+        assertEquals(MemoryScan.Mapping(0x7f8a3000, 0x7f8a4000, "r--p", ""), anonymous)
+        assertNull(MemoryScan.parseMapping("not a mapping"))
+        assertNull(MemoryScan.parseMapping("ffffffffff600000-ffffffffff601000 --xp 00000000 00:00 0 [vsyscall]"))
+    }
+
+    @Test
+    fun `only private read-only memory with no file on disk is scanned`() {
+        fun mapping(permissions: String, path: String, size: Long = 4096) =
+            MemoryScan.Mapping(0x1000, 0x1000 + size, permissions, path)
+
+        assertTrue(MemoryScan.isCandidate(mapping("r--p", "")))
+        assertTrue(MemoryScan.isCandidate(mapping("r-xp", "/memfd:jit-cache (deleted)")))
+        assertFalse(MemoryScan.isCandidate(mapping("rw-p", "")))
+        assertFalse(MemoryScan.isCandidate(mapping("r-xs", "/memfd:jit-cache (deleted)")))
+        assertFalse(MemoryScan.isCandidate(mapping("---p", "")))
+        assertFalse(MemoryScan.isCandidate(mapping("r-xp", "/data/app/~~a/com.example.app-b/lib/arm64/libapp.so")))
+        assertFalse(MemoryScan.isCandidate(mapping("r--p", "[anon:dalvik-classes.dex extracted in memory]")))
+        assertFalse(MemoryScan.isCandidate(mapping("r--p", "", size = 128L * 1024 * 1024)))
+    }
+
+    @Test
+    fun `a marker text is found at each position of a chunk, and not past its end`() {
+        val marker = "agent-text".toByteArray()
+        val data = ByteArray(64)
+
+        marker.copyInto(data, 0)
+        assertTrue(MemoryScan.containsAny(data, data.size, listOf(marker)))
+        data.fill(0)
+        marker.copyInto(data, data.size - marker.size)
+        assertTrue(MemoryScan.containsAny(data, data.size, listOf(marker)))
+        assertFalse(MemoryScan.containsAny(data, data.size - 1, listOf(marker)))
+        assertFalse(MemoryScan.containsAny(ByteArray(4), 4, listOf(marker)))
+    }
+
+    @Test
+    fun `the encoded markers decode to text`() {
+        val key = 0x5A
+        val encoded = "abc:1".map { it.code xor key }.toIntArray()
+
+        assertEquals("abc:1", String(MemoryScan.decode(encoded)))
+    }
 }

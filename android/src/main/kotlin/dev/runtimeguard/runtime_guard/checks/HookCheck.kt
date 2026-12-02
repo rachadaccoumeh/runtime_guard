@@ -7,6 +7,9 @@ import java.io.File
 /**
  * Signals of an instrumentation framework inside this process.
  *
+ * Sources: thread names, loaded library names, open pipes, and the
+ * content of the process memory.
+ *
  * Limit: these checks run in managed code, which a hook can change. They
  * find a default setup, not a prepared attacker.
  */
@@ -23,9 +26,11 @@ internal object HookCheck {
         val descriptors = File("/proc/self/fd").listFiles()?.map { descriptor ->
             runCatching { descriptor.canonicalPath }.getOrDefault("")
         }
+        val memory = memoryMap?.let(MemoryScan::scan)
         return verdict(
             Threat.HOOKS,
             signals = buildList {
+                if (memory == MemoryScan.Outcome.FOUND) add("frida_memory_marker")
                 if (threadNames.orEmpty().any(::isInstrumentationThreadName)) add("frida_thread")
                 if (memoryMap.orEmpty().any(::isInstrumentationMapping)) add("frida_library")
                 if (descriptors.orEmpty().any { it.contains(INJECTOR_PIPE_NAME) }) add("frida_pipe")
@@ -34,6 +39,7 @@ internal object HookCheck {
                 if (threadNames == null) add("threads_unreadable")
                 if (memoryMap == null) add("memory_map_unreadable")
                 if (descriptors == null) add("descriptors_unreadable")
+                if (memory == MemoryScan.Outcome.UNREADABLE) add("process_memory_unreadable")
             },
         )
     }

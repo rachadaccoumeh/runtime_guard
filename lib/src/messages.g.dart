@@ -514,7 +514,8 @@ class RuntimeGuardHostApi {
     return pigeonVar_replyValue! as bool;
   }
 
-  /// Removes the device binding record. The next check records this device.
+  /// Removes the device binding and device identifier records. The next
+  /// check records this device.
   Future<void> resetDeviceBinding() async {
     final pigeonVar_channelName = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.resetDeviceBinding$pigeonVar_messageChannelSuffix';
     final pigeonVar_channel = BasicMessageChannel<Object?>(

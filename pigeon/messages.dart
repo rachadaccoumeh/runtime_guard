@@ -179,7 +179,8 @@ abstract class RuntimeGuardHostApi {
   /// Returns true when the protection is applied.
   bool setScreenControlBlocked(bool blocked);
 
-  /// Removes the device binding record. The next check records this device.
+  /// Removes the device binding and device identifier records. The next
+  /// check records this device.
   void resetDeviceBinding();
 
   /// Ends the app process.

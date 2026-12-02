@@ -52,6 +52,7 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
 
   func resetDeviceBinding() throws {
     DeviceBindingCheck.reset()
+    DeviceIdCheck.reset()
   }
 
   func closeApp() throws {

@@ -109,9 +109,9 @@ class RuntimeGuard with WidgetsBindingObserver {
       _host.setTrustedTime(serverTime.millisecondsSinceEpoch);
 
   /// Accepts this device as the new home of the app data. Call it after
-  /// [Threat.deviceBinding] reported a threat and your app verified the
-  /// user again, for example with a new sign-in. The next scan records
-  /// this device.
+  /// [Threat.deviceBinding] or [Threat.deviceID] reported a threat and
+  /// your app verified the user again, for example with a new sign-in.
+  /// The next scan records this device.
   Future<void> resetDeviceBinding() => _host.resetDeviceBinding();
 
   /// Removes [threat] from the block screen. Use it for an event that has

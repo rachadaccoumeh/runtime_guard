@@ -105,7 +105,7 @@ to remove the screen.
 |---|---|
 | `scan()` | Runs the selected checks now, for example before a payment. |
 | `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. |
-| `resetDeviceBinding()` | Accepts this device after `deviceBinding` reported a threat and your app verified the user again. |
+| `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `deviceID` reported a threat and your app verified the user again. |
 | `setScreenCaptureBlocked(bool)` | Hides the app in screenshots and recordings (Android). |
 | `setOverlayWindowsBlocked(bool)` | Protects against windows that other apps draw over the app (Android). |
 | `setScreenControlBlocked(bool)` | Lets only assistive tools read or control the screen (Android 14+). |
@@ -117,7 +117,7 @@ Each protection call returns `false` when the device has no such protection.
 | Threat | Android | iOS | Notes |
 |---|---|---|---|
 | `privilegedAccess` | yes | yes | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
-| `hooks` | yes | yes | Instrumentation frameworks inside the process. |
+| `hooks` | yes | yes | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. |
 | `debug` | yes | yes | A debug build always reports `detected` on Android. |
 | `simulator` | yes | yes | Android uses a score of several signals. |
 | `appIntegrity` | yes | yes | Needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. iOS compares the bundle identifier and the Team ID. |
@@ -141,7 +141,7 @@ Each protection call returns `false` when the device has no such protection.
 | `passcode` | yes | yes | The device has no screen lock. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A work profile and a secondary user are normal. |
 | `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, or by a set of permissions. Needs a manifest entry, see Platform setup. Each reason ends with the package name. |
-| `deviceID` | not yet | not yet | Always `notSupported` in this version. |
+| `deviceID` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
 
 ## Limits
 
@@ -164,6 +164,13 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`appIntegrity`** on iOS reads the App ID prefix. It is the Team ID for all apps but some old ones,
   which have their own prefix: for such an app, put that prefix in `teamIds`. A simulator build with
   no signature gives `unknown` when `teamIds` is set.
+- **`deviceID`:** a development install can also change the identifier. The user gets a new
+  identifier only when no other app of the same vendor stays on the device.
+- **`hooks`** on Android: an agent that removes its known texts from memory is not found by the
+  memory search. A device that does not let the app read its own memory reports `unknown`.
+- **Not possible on iOS with a public interface:** Developer Mode state, and blocking of screenshots
+  or recordings. Location spoofing and ongoing call on iOS are not in this package: each links a
+  system framework that can cause App Store questions for apps that do not use it.
 - **`proxy`:** some mobile carriers set a proxy for their network. That also reports `detected`.
 - **`ongoingCall`:** a voice or video call inside your own app also reports `detected`.
 - **`debug`:** another protection library that traces the app can report `tracer_pid`.
@@ -235,6 +242,8 @@ techniques. When one of them changes, compare it from the version in this table.
 | Jailbreak (iOS), rootless layout | [palera1n](https://github.com/palera1n/palera1n), [Dopamine](https://github.com/opa334/Dopamine) documentation | 2026-12 | 2026-12-02 |
 | Debugger (iOS) | Apple Technical Q&A QA1361 | — | 2026-12-02 |
 | Hooks (Android) | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/), [darvincisec/DetectFrida](https://github.com/darvincisec/DetectFrida) | 2026-12, 2020 | 2026-12-02 |
+| Hooks (Android), memory texts | [frida/frida](https://github.com/frida/frida) release binary `frida-server` (texts read from the binary) | 17.10.1 | 2026-12-02 |
+| Device identifier (iOS) | Apple documentation: `UIDevice.identifierForVendor` | 2026-12 | 2026-12-02 |
 | Emulator (Android) | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector), [gingo/android-emulator-detector](https://github.com/gingo/android-emulator-detector), [mofneko/EmulatorDetector](https://github.com/mofneko/EmulatorDetector), [device_info_plus](https://github.com/fluttercommunity/plus_plugins) | 2026-12 | 2026-12-02 |
 | App clones (Android) | Android Open Source Project, `UserManager` and data folder layout; "Parallel Space Traveling" (SACMAT 2020) | Android 17, 2020 | 2026-12-02 |
 | Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
@@ -253,6 +262,7 @@ flutter test                                   # Dart tests
 cd example/android && ./gradlew :runtime_guard:testDebugUnitTest   # Kotlin tests
 cd example
 flutter test integration_test/plugin_integration_test.dart -d <device>   # one result for each check
+flutter test integration_test/check_timing_test.dart -d <device>         # time of each check
 flutter test integration_test/live_events_test.dart -d <device>          # listens 60 s for live events
 flutter test integration_test/close_action_test.dart -d <device>         # must end the app process
 ```

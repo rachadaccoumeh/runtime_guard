@@ -57,6 +57,25 @@ void main() {
     expect(moved.single.reasons, ['device_key_missing']);
     expect(accepted.single.state, CheckState.clean);
   });
+
+  testWidgets('a blocked app that is installed is reported', (tester) async {
+    final guard = RuntimeGuard.instance;
+    // The system settings app is on each Android device.
+    const settingsApp = 'com.android.settings';
+    final results = await guard.start(
+      const RuntimeGuardConfig(
+        enforce: false,
+        checks: {Threat.malware: ThreatAction.report},
+        android: AndroidGuardConfig(blockedPackageNames: [settingsApp]),
+      ),
+    );
+    await guard.stop();
+    // ignore: avoid_print
+    print('BLOCKED APP: ${results.single.state.name} ${results.single.reasons}');
+
+    expect(results.single.state, CheckState.detected);
+    expect(results.single.reasons, ['blocked_app:$settingsApp']);
+  }, skip: !Platform.isAndroid);
 }
 
 /// The marker file that the device binding check of each platform writes.

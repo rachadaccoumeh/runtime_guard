@@ -460,7 +460,8 @@ protocol RuntimeGuardHostApi {
   func setOverlayWindowsBlocked(blocked: Bool) throws -> Bool
   /// Returns true when the protection is applied.
   func setScreenControlBlocked(blocked: Bool) throws -> Bool
-  /// Removes the device binding record. The next check records this device.
+  /// Removes the device binding and device identifier records. The next
+  /// check records this device.
   func resetDeviceBinding() throws
   /// Ends the app process.
   func closeApp() throws
@@ -585,7 +586,8 @@ class RuntimeGuardHostApiSetup {
     } else {
       setScreenControlBlockedChannel.setMessageHandler(nil)
     }
-    /// Removes the device binding record. The next check records this device.
+    /// Removes the device binding and device identifier records. The next
+    /// check records this device.
     let resetDeviceBindingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.resetDeviceBinding\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       resetDeviceBindingChannel.setMessageHandler { _, reply in
