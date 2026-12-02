@@ -48,7 +48,8 @@ class RuntimeGuardMessages {
         Threat.passcode =>
           'This device has no screen lock. Please set a PIN, password or fingerprint in Settings to continue.',
         Threat.multiInstance => 'This is a copy of the app. Please open the original app to continue.',
-        Threat.bootloader ||
+        Threat.bootloader =>
+          'The system software of this device is unlocked or changed. To keep your data safe, the app cannot run on it.',
         Threat.deviceID ||
         Threat.malware =>
           'This device does not pass a security check.',

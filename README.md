@@ -137,7 +137,7 @@ Each protection call returns `false` when the device has no such protection.
 | `locationSpoofing` | yes | no | Works only when the app already has a location permission and a location of the last 5 minutes. |
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. |
-| `bootloader` | server | server | Only a server can verify it. Always `notSupported`. |
+| `bootloader` | yes | no | Reads the boot state that the device reports: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
 | `passcode` | yes | yes | The device has no screen lock. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A work profile and a secondary user are normal. |
 | `deviceID`, `malware` | not yet | not yet | Always `notSupported` in this version. |
@@ -170,6 +170,8 @@ Read these before you set a check to `blockScreen` or `close`.
   A recording with `adb screenrecord` is not reported.
 - **`hooks`** on iOS reports `detected` for a Release build that Xcode starts with its diagnostic
   libraries. A build from the App Store or TestFlight does not load them.
+- **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
+  (key attestation or Play Integrity) proves a locked bootloader. An emulator reports `detected`.
 - **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal.
 - **`multiInstance`:** a cloning host that keeps the normal folder layout leaves no signal. The
   system has no public way to separate a clone profile from the private space: both report

@@ -27,16 +27,16 @@ internal object CheckRegistry {
         Threat.LOCATION_SPOOFING to { context, _ -> LocationCheck.check(context) },
         Threat.AUTOMATION to { context, _ -> AutomationCheck.check(context) },
         Threat.RISKY_ACCESSIBILITY_SERVICE to { context, _ -> AccessibilityCheck.check(context) },
+        Threat.BOOTLOADER to { _, _ -> BootloaderCheck.check() },
         Threat.PASSCODE to { context, _ -> ScreenLockCheck.check(context) },
         Threat.MULTI_INSTANCE to { context, _ -> MultiInstanceCheck.check(context) },
     )
 
-    /** Threats that only a live listener or a server can report. */
+    /** Threats that only a live listener can report. */
     private val unsupportedReasons: Map<Threat, String> = mapOf(
         Threat.SCREENSHOT to "live_event_only",
         Threat.SCREEN_RECORDING to "live_event_only",
         Threat.ONGOING_CALL to "live_event_only",
-        Threat.BOOTLOADER to "server_side_only",
     )
 
     /**

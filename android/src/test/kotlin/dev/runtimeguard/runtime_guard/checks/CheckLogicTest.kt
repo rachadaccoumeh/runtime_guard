@@ -144,4 +144,31 @@ class CheckLogicTest {
         assertFalse(MultiInstanceCheck.isInsidePrivateData("/system/priv-app/Example/Example.apk"))
         assertFalse(MultiInstanceCheck.isInsidePrivateData(null))
     }
+
+    @Test
+    fun `a locked and verified device has no bootloader signal`() {
+        val locked = BootloaderCheck.BootValues(verifiedBootState = "green", flashLocked = "1", deviceState = "locked")
+
+        assertTrue(BootloaderCheck.signals(locked).isEmpty())
+        assertFalse(locked.isEmpty)
+    }
+
+    @Test
+    fun `an unlocked bootloader gives each of its signals`() {
+        val unlocked = BootloaderCheck.BootValues(verifiedBootState = "orange", flashLocked = "0", deviceState = "unlocked")
+
+        assertEquals(
+            listOf("verified_boot_orange", "flash_unlocked", "device_state_unlocked"),
+            BootloaderCheck.signals(unlocked),
+        )
+    }
+
+    @Test
+    fun `boot values that the device does not report give no signal`() {
+        val partial = BootloaderCheck.BootValues(verifiedBootState = "green", flashLocked = "", deviceState = "")
+        val none = BootloaderCheck.BootValues(verifiedBootState = "", flashLocked = "", deviceState = "")
+
+        assertTrue(BootloaderCheck.signals(partial).isEmpty())
+        assertTrue(none.isEmpty)
+    }
 }
