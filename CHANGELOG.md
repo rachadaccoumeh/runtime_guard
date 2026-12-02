@@ -1,3 +1,16 @@
+## Unreleased
+
+- New checks on Android: `passcode`, `multiInstance`, `bootloader` (system boot values and a hardware
+  key attestation, a local signal), `malware` (blocklist and risky permission sets from the app
+  configuration). `hooks` also searches the process memory. `privilegedAccess` knows the manager apps
+  of KernelSU, KernelSU Next, SukiSU and APatch.
+- New checks on iOS: `passcode`, `secureHardwareNotAvailable`, `deviceBinding`, `deviceID`, `systemVPN`
+  (a heuristic). `appIntegrity` on iOS also compares the Team ID (`IosGuardConfig.teamIds`).
+- New call `resetDeviceBinding()`: accepts this device after the app verified the user again.
+- New configuration values: `AndroidGuardConfig.blockedPackageNames`, `riskyPermissionSets`,
+  `trustedAppSources`.
+- New integration test `check_timing_test.dart`: the time of each check on a device.
+
 ## 0.0.1
 
 - First version: 21 checks, 3 actions for each check (report, block screen, close), a default block
