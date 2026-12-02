@@ -15,7 +15,7 @@ import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.Threat
 
 /**
- * Finds a fake location with 3 sources:
+ * Finds a fake location with 4 sources:
  *
  * - The mock mark of each recent location. The system sets this mark
  *   itself on each location from a mock provider, so a fake GPS app
@@ -23,13 +23,15 @@ import dev.runtimeguard.runtime_guard.Threat
  * - The app that the device has selected as its mock location app.
  * - The satellite provider of the system. A test provider that replaces
  *   it and does not declare that it needs satellites is not the real one.
+ * - A self-test of the location class, see [LocationSelfTest]. It finds
+ *   a hook inside this process that changes positions or hides the mark.
  *
  * The check never asks for a permission. The mock mark needs a location
- * permission that the app already has. The other 2 sources are read
+ * permission that the app already has. The other 3 sources are read
  * without one.
  *
- * Limits: a rooted device, a hook framework or an app-cloning host can
- * remove the mock mark inside this app. Use this check together with the
+ * Limits: a rooted device with a changed system, or an app-cloning host,
+ * can give a false location with no mock mark. Use this check together with the
  * root, hook, clone, emulator and integrity checks. An external
  * satellite receiver that works as a mock provider also reports
  * "detected".
@@ -52,8 +54,10 @@ internal object LocationCheck {
     @SuppressLint("MissingPermission")
     fun check(context: Context, newLocation: Location? = null): CheckResultMessage {
         val manager = context.getSystemService(LocationManager::class.java)
-        val setupSignals = listOfNotNull("satellite_provider_replaced".takeIf { isSatelliteProviderReplaced(manager) }) +
-            selectedMockApps(context).map { "mock_app_selected:$it" }
+        val setupSignals = listOfNotNull(
+            "location_class_hooked".takeIf { LocationSelfTest.isLocationClassHooked() },
+            "satellite_provider_replaced".takeIf { isSatelliteProviderReplaced(manager) },
+        ) + selectedMockApps(context).map { "mock_app_selected:$it" }
         if (!hasLocationPermission(context)) {
             return if (setupSignals.isEmpty()) {
                 result(Threat.LOCATION_SPOOFING, CheckState.UNKNOWN, "no_location_permission")

@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 
+import 'example_location.dart';
+
 void main() {
   runApp(const ExampleApp());
 }
@@ -41,6 +43,7 @@ class _ChecksPageState extends State<ChecksPage> {
   StreamSubscription<ThreatResult>? _subscription;
   bool _enforce = false;
   bool _scanning = false;
+  String? _lastLocation;
 
   @override
   void initState() {
@@ -71,6 +74,15 @@ class _ChecksPageState extends State<ChecksPage> {
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
+  }
+
+  /// The app reads the location, as an app with a check-in does. Then the
+  /// scan judges that location.
+  Future<void> _readLocation() async {
+    final location = await readExampleLocation();
+    if (!mounted) return;
+    setState(() => _lastLocation = location);
+    await _run(_guard.scan);
   }
 
   Future<void> _setProtection(_Protection protection, bool on) async {
@@ -129,6 +141,12 @@ class _ChecksPageState extends State<ChecksPage> {
             subtitle: const Text('Then change the device clock and scan again.'),
             trailing: const Icon(Icons.schedule),
             onTap: () => _guard.setTrustedTime(DateTime.now()),
+          ),
+          ListTile(
+            title: const Text('Read the device location'),
+            subtitle: Text(_lastLocation ?? 'Asks for the location permission, reads one location, then scans.'),
+            trailing: const Icon(Icons.my_location),
+            onTap: _scanning ? null : _readLocation,
           ),
           const Divider(),
           for (final threat in Threat.values)

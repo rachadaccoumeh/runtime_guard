@@ -8,7 +8,10 @@
   (a heuristic). `appIntegrity` on iOS also compares the Team ID (`IosGuardConfig.teamIds`).
 - `locationSpoofing`: on Android it now also reads the selected mock location app and the old mock
   extra, it listens to each new location, and it finds a test provider that has taken the place of
-  the satellite provider. New on iOS: the simulation mark and the fixed values of
+  the satellite provider. On both platforms it finds a hook on the location classes inside the app.
+- `multiInstance`: 2 more signals of an app-cloning host: app code loaded from the data area of an
+  app, and a process user id that belongs to a different app.
+- Example app: a control that asks for the location permission and reads one location. New on iOS: the simulation mark and the fixed values of
   a simulated location.
 - New call `resetDeviceBinding()`: accepts this device after the app verified the user again.
 - New configuration values: `AndroidGuardConfig.blockedPackageNames`, `riskyPermissionSets`,

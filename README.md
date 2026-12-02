@@ -139,7 +139,7 @@ Each protection call returns `false` when the device has no such protection.
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. |
 | `bootloader` | yes | no | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
 | `passcode` | yes | yes | The device has no screen lock. |
-| `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A work profile and a secondary user are normal. |
+| `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 4 signals: the data folder, the app file, app code that the process loaded from the data area of an app, and a process user id that belongs to a different app. A work profile and a secondary user are normal. |
 | `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, or by a set of permissions. Needs a manifest entry, see Platform setup. Each reason ends with the package name. |
 | `deviceID` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
 
@@ -152,6 +152,7 @@ The check has these signals. Each one is a reason of the result.
 | `mock_location` | Android | A location of the last 5 minutes has the mock mark. The system sets the mark itself, so a fake GPS app cannot remove it. |
 | `mock_app_selected:<package>` | Android | The device permits this app to give mock locations (Developer options, "Select mock location app"). It needs no location permission. |
 | `satellite_provider_replaced` | Android | A test provider has taken the place of the satellite provider of the system and does not declare that it needs satellites. It needs no location and no location permission, so it is found before the first false location arrives. A test provider that copies the real values is not found by this signal. |
+| `location_class_hooked` | Android, iOS | A hook inside the app has replaced code of the location classes. The check makes a location with known values and reads them back; on iOS it also checks that the code of the location methods is in a system library. Tools that change positions inside the app, or that hide the mock mark there, fail this test. It needs no location and no permission. |
 | `simulated_location` | iOS 15+ | The system marks the location as software simulation. Computer tools that change the iPhone location use this service. |
 | `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. |
 
@@ -161,9 +162,12 @@ How to use it:
   permission. Without one, the mock mark cannot be read and the result is `unknown`.
 - Call `scan()` at the moment that the location counts, for example before a check-in. On Android
   the package also listens to each new location and reports a change at once.
-- A mock mark can be removed only inside a changed environment. Select these checks together with
-  `locationSpoofing`: `privilegedAccess`, `hooks`, `multiInstance`, `simulator`, `appIntegrity` and
-  `devMode`.
+- A false location with no mock mark needs a changed environment: a rooted device with a changed
+  system, or an app-cloning host that gives its own locations to the app. The location check
+  cannot see these two. Select these checks together with `locationSpoofing`: `privilegedAccess`,
+  `bootloader`, `hooks`, `multiInstance`, `simulator`, `appIntegrity` and `devMode`.
+- Satellite data (number of satellites, raw measurements) is not used: current root tools send
+  false satellite data too, so it gives no proof.
 - Send the location to your server and check it there too: a jump that no real travel can make, and
   a position that does not agree with the network address. An attestation from your server (Play
   Integrity, App Attest) shows a changed app or device.
@@ -211,9 +215,10 @@ Read these before you set a check to `blockScreen` or `close`.
   icon and an app with a changed package name are not found. When the check sees no other app, the
   result is `unknown`, not `clean`. The package has no built-in list: an empty configuration gives
   `unknown`.
-- **`locationSpoofing`:** a rooted device, a hook framework or an app-cloning host can remove the mock
-  mark inside the app. On iOS, a tool that adds false altitude and speed values, a jailbreak tweak and
-  a hardware simulator are not found. A location from Xcode reports `detected`. An external satellite
+- **`locationSpoofing`:** a rooted device with a changed system, or an app-cloning host, can give a
+  false location with no mock mark. A hook inside the app is found only when it changes the location
+  classes themselves. On iOS, a tool that adds false altitude and speed values, a tweak that changes
+  only the location callbacks of the app and a hardware simulator are not found. A location from Xcode reports `detected`. An external satellite
   receiver that works as a mock provider on Android reports `detected`. After a mock location stops,
   the result stays `detected` for up to 5 minutes. On iOS the package links CoreLocation: App Store
   Connect can send a warning email about a missing location purpose text to an app that has none.
@@ -284,8 +289,8 @@ techniques. When one of them changes, compare it from the version in this table.
 | VPN (iOS) | Apple Developer Forums threads 774636 and 786814 | 2025 | 2026-12-02 |
 | Bootloader (Android) | Android Open Source Project: system property rules (`property_contexts`, `domain.te`), Verified Boot documentation, key attestation schema (`RootOfTrust`) | Android 10 to 16 | 2026-12-02 |
 | Suspicious apps (Android) | Android package visibility documentation, Google Play policy for `QUERY_ALL_PACKAGES`, freeRASP malware detection documentation | 2026-12 | 2026-12-02 |
-| Location spoofing (Android) | Android Open Source Project: `MockLocationProvider`, `LocationManagerService`, `AppOpsManager`; Android reference for `Location.isMock` | Android 17 | 2026-12-02 |
-| Location spoofing (iOS) | Apple documentation: `CLLocationSourceInformation`; [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) and [go-ios](https://github.com/danielpaulus/go-ios) for how the simulation service is used | 2026-12 | 2026-12-02 |
+| Location spoofing (Android) | Android Open Source Project: `MockLocationProvider`, `MockableLocationProvider`, `GnssLocationProvider` (provider properties, Android 7 to 17), `LocationManagerService`, `AppOpsManager`; Android reference for `Location.isMock`; [HideMockLocation](https://github.com/auag0/HideMockLocation) and [XposedFakeLocation](https://github.com/noobexon1/XposedFakeLocation) for which methods such tools replace | Android 17, 2026-11 | 2026-12-03 |
+| Location spoofing (iOS) | Apple documentation: `CLLocationSourceInformation`, Objective-C runtime (`method_getImplementation`), `dladdr`; [pymobiledevice3](https://github.com/doronz88/pymobiledevice3) and [go-ios](https://github.com/danielpaulus/go-ios) for how the simulation service is used | 2026-12 | 2026-12-02 |
 | All other checks | Official Android and Apple API documentation | 2026-12 | 2026-12-02 |
 
 ## Development
@@ -299,6 +304,7 @@ cd example
 flutter test integration_test/plugin_integration_test.dart -d <device>   # one result for each check
 flutter test integration_test/check_timing_test.dart -d <device>         # time of each check
 flutter test integration_test/location_spoofing_test.dart -d <device>    # manual: give a mock location from outside
+cd example/ios && xcodebuild test -workspace Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=<simulator>' -only-testing:RunnerTests   # Swift tests (run `flutter build ios --simulator --debug` first)
 flutter test integration_test/live_events_test.dart -d <device>          # listens 60 s for live events
 flutter test integration_test/close_action_test.dart -d <device>         # must end the app process
 ```

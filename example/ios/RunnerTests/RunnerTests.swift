@@ -1,24 +1,52 @@
-import Flutter
+import CoreLocation
+import ObjectiveC
 import Testing
-import UIKit
-
-// If your plugin has been explicitly set to "type: .dynamic" in the Package.swift,
-// you will need to add your plugin as a dependency of RunnerTests within Xcode.
 
 @testable import runtime_guard
 
-// This demonstrates a simple unit test of the Swift portion of this plugin's implementation.
-//
-// See https://developer.apple.com/xcode/swift-testing/ for more information about using
-// Swift Testing.
-
-struct RunnerTests {
-
-  @Test func getPlatformVersionSucceeds() throws {
-    let plugin = RuntimeGuardPlugin()
-
-    let result = try plugin.getPlatformVersion()
-    #expect(result == "iOS " + UIDevice.current.systemVersion)
+/// The tests change a method of the location class, so they run one by one.
+@Suite(.serialized) struct LocationSelfTestTests {
+  @Test func aCleanLocationClassPasses() {
+    #expect(!LocationSelfTest.hasChangedValues())
+    #expect(!LocationSelfTest.isLocationClassHooked())
   }
 
+  @Test func aReplacedCoordinateMethodIsFound() throws {
+    let selector = #selector(getter: CLLocation.coordinate)
+    let method = try #require(class_getInstanceMethod(CLLocation.self, selector))
+    let original = method_getImplementation(method)
+    let falsePosition: @convention(block) (AnyObject) -> CLLocationCoordinate2D = { _ in
+      CLLocationCoordinate2D(latitude: 1, longitude: 2)
+    }
+    method_setImplementation(method, imp_implementationWithBlock(falsePosition))
+    defer { method_setImplementation(method, original) }
+
+    #expect(LocationSelfTest.hasChangedValues())
+    #expect(LocationSelfTest.isReplaced(CLLocation.self, selector))
+    #expect(LocationSelfTest.isLocationClassHooked())
+  }
+
+  @Test func onlyASystemLibraryIsAnOwnerOfTheMethods() {
+    #expect(LocationSelfTest.isSystemLibrary("/System/Library/Frameworks/CoreLocation.framework/CoreLocation"))
+    #expect(!LocationSelfTest.isSystemLibrary("/var/jb/usr/lib/TweakInject/Position.dylib"))
+    #expect(!LocationSelfTest.isSystemLibrary("/private/var/containers/Bundle/Application/1/Runner.app/Frameworks/Added.dylib"))
+    #expect(!LocationSelfTest.isSystemLibrary("/usr/lib/libobjc-trampolines.dylib"))
+  }
+}
+
+struct LocationCheckTests {
+  private func location(accuracy: Double, altitude: Double, vertical: Double, course: Double, speed: Double) -> CLLocation {
+    CLLocation(
+      coordinate: CLLocationCoordinate2D(latitude: 33.89, longitude: 35.5), altitude: altitude,
+      horizontalAccuracy: accuracy, verticalAccuracy: vertical, course: course, speed: speed, timestamp: Date())
+  }
+
+  @Test func theFixedValuesOfASimulatedLocationAreFound() {
+    #expect(LocationCheck.hasSimulatedValues(location(accuracy: 5, altitude: 0, vertical: -1, course: -1, speed: -1)))
+  }
+
+  @Test func aLocationWithRealValuesIsNormal() {
+    #expect(!LocationCheck.hasSimulatedValues(location(accuracy: 5, altitude: 61.2, vertical: 3, course: 120, speed: 1.4)))
+    #expect(!LocationCheck.hasSimulatedValues(location(accuracy: 12, altitude: 0, vertical: -1, course: -1, speed: -1)))
+  }
 }

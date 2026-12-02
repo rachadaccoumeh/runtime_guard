@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard_example/example_location.dart';
 
 /// A manual test. Give the app a location permission and a mock location
 /// from outside while it runs. It prints what the check reports:
@@ -24,6 +25,10 @@ void main() {
     if (Platform.isIOS) _printDeveloperImageProbe();
     // Time to give the permission from outside.
     await Future<void>.delayed(const Duration(seconds: 20));
+    // The app reads one location, as an app with a check-in does.
+    final location = await readExampleLocation().timeout(const Duration(seconds: 20), onTimeout: () => 'no reply');
+    // ignore: avoid_print
+    print('LOCATION +${watch.elapsed.inSeconds}s app read: $location');
     final atStart = await guard.start(
       const RuntimeGuardConfig(
         enforce: false,

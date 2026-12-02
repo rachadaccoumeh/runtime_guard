@@ -10,12 +10,16 @@ import Foundation
 ///   sends only the position: no altitude, no speed, no course, and an
 ///   accuracy of exactly 5 meters.
 ///
-/// The check never asks for a permission and never starts the location
-/// service: it works only when the app already has a location permission
-/// and the system holds a recent location.
+/// A third signal, see `LocationSelfTest`, shows a tweak or an injected
+/// library that replaces methods of the location classes.
 ///
-/// Limits: a tool that adds false altitude and speed values, a hook
-/// inside the app and a hardware simulator are not found. A location
+/// The check never asks for a permission and never starts the location
+/// service: the first two signals work only when the app already has a
+/// location permission and the system holds a recent location.
+///
+/// Limits: a tool that adds false altitude and speed values, a hook on
+/// the location callbacks of the app and a hardware simulator are not
+/// found. A location
 /// from Xcode also reports "detected". A location from CarPlay or an
 /// external receiver is not a threat and gives no signal.
 enum LocationCheck {
@@ -29,11 +33,17 @@ enum LocationCheck {
       let isPermitted = isAuthorized(manager)
       return (isPermitted, isPermitted ? manager.location : nil)
     }
-    guard isPermitted else { return result(.locationSpoofing, .unknown, ["no_location_permission"]) }
+    let hookSignals = LocationSelfTest.isLocationClassHooked() ? ["location_class_hooked"] : []
+    guard isPermitted else { return withoutLocation(hookSignals, reason: "no_location_permission") }
     guard let location = location, -location.timestamp.timeIntervalSinceNow <= maximumAgeSeconds else {
-      return result(.locationSpoofing, .unknown, ["no_recent_location"])
+      return withoutLocation(hookSignals, reason: "no_recent_location")
     }
-    return verdict(.locationSpoofing, signals: signals(location))
+    return verdict(.locationSpoofing, signals: hookSignals + signals(location))
+  }
+
+  /// With no location to judge, only the signals that need none count.
+  private static func withoutLocation(_ signals: [String], reason: String) -> CheckResultMessage {
+    signals.isEmpty ? result(.locationSpoofing, .unknown, [reason]) : verdict(.locationSpoofing, signals: signals)
   }
 
   static func signals(_ location: CLLocation) -> [String] {

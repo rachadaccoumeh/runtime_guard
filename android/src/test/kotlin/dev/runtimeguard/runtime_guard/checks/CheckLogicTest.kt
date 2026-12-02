@@ -137,6 +137,21 @@ class CheckLogicTest {
     }
 
     @Test
+    fun `app code loaded from a private data area is found`() {
+        assertTrue(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/user/0/com.host.cloner/virtual/data/app/com.example.app/lib/libflutter.so"))
+        assertTrue(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/data/com.host.cloner/files/apps/com.example.app/base.apk"))
+    }
+
+    @Test
+    fun `app code loaded from the install area is normal`() {
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/app/~~Ab12==/com.example.app-Cd34==/lib/arm64/libflutter.so"))
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/app/~~Ab12==/com.example.app-Cd34==/base.apk"))
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/system/app/Example/base.apk"))
+        // A library that the app made itself in its own data is not app code of this rule.
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/user/0/com.example.app/files/libpatch.so"))
+    }
+
+    @Test
     fun `an app file in a private data area is found`() {
         assertTrue(MultiInstanceCheck.isInsidePrivateData("/data/user/0/com.host.cloner/virtual/app/base.apk"))
         assertTrue(MultiInstanceCheck.isInsidePrivateData("/data/data/com.host.cloner/app/base.apk"))
