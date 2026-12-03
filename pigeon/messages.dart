@@ -127,6 +127,7 @@ class NativeConfigMessage {
     required this.iosBundleIds,
     required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
+    required this.iosAccessoryLocationIsThreat,
     required this.timeToleranceSeconds,
   });
 
@@ -139,6 +140,7 @@ class NativeConfigMessage {
   List<String> iosBundleIds;
   List<String> iosTeamIds;
   List<String> iosAllowedMarketplaces;
+  bool iosAccessoryLocationIsThreat;
   int timeToleranceSeconds;
 }
 

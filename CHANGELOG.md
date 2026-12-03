@@ -35,6 +35,9 @@
 - `simulator` on Android: signs of LDPlayer (one program), Nox (3 start files) and MuMu (2 system
   properties), from public sources and not tested on those players. The reason of a property signal now
   names the property: `app_player_property:<name>`.
+- `locationSpoofing` on iOS: new option `IosGuardConfig.accessoryLocationIsThreat`. When it is on, a
+  location that an external accessory gave to the iPhone is reported with the reason
+  `accessory_location`. The simulation mark and the accessory mark are reported apart.
 - Android build: the package now builds in an app that uses a different Android Gradle Plugin version
   than the package names (found with an app on 9.0.1).
 

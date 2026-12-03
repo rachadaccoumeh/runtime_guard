@@ -13,6 +13,11 @@ import Foundation
 /// A third signal, see `LocationSelfTest`, shows a tweak or an injected
 /// library that replaces methods of the location classes.
 ///
+/// A fourth signal is an option of the app: the system mark for a
+/// location from an external accessory (iOS 15+). CarPlay and a satellite
+/// receiver set it, so it is honest in most cases. A tool that sends
+/// false positions as an accessory gets this mark and no other one.
+///
 /// The check never asks for a permission and never starts the location
 /// service: the first two signals work only when the app already has a
 /// location permission and the system holds a recent location.
@@ -21,12 +26,12 @@ import Foundation
 /// the location callbacks of the app and a hardware simulator are not
 /// found. A location
 /// from Xcode also reports "detected". A location from CarPlay or an
-/// external receiver is not a threat and gives no signal.
+/// external receiver gives a signal only when the app asks for it.
 enum LocationCheck {
   private static let maximumAgeSeconds: TimeInterval = 5 * 60
   private static let simulatedHorizontalAccuracy: CLLocationAccuracy = 5
 
-  static func check() async -> CheckResultMessage {
+  static func check(isAccessoryThreat: Bool) async -> CheckResultMessage {
     // A location manager must be made on a thread that has a run loop.
     let (isPermitted, location): (Bool, CLLocation?) = await MainActor.run {
       let manager = CLLocationManager()
@@ -38,7 +43,7 @@ enum LocationCheck {
     guard let location = location, -location.timestamp.timeIntervalSinceNow <= maximumAgeSeconds else {
       return withoutLocation(hookSignals, reason: "no_recent_location")
     }
-    return verdict(.locationSpoofing, signals: hookSignals + signals(location))
+    return verdict(.locationSpoofing, signals: hookSignals + signals(location, isAccessoryThreat: isAccessoryThreat))
   }
 
   /// With no location to judge, only the signals that need none count.
@@ -46,12 +51,23 @@ enum LocationCheck {
     signals.isEmpty ? result(.locationSpoofing, .unknown, [reason]) : verdict(.locationSpoofing, signals: signals)
   }
 
-  static func signals(_ location: CLLocation) -> [String] {
+  static func signals(_ location: CLLocation, isAccessoryThreat: Bool) -> [String] {
     var signals: [String] = []
-    if #available(iOS 15.0, *), location.sourceInformation?.isSimulatedBySoftware == true {
-      signals.append("simulated_location")
+    if #available(iOS 15.0, *), let source = location.sourceInformation {
+      signals += sourceSignals(source, isAccessoryThreat: isAccessoryThreat)
     }
     if hasSimulatedValues(location) { signals.append("simulated_values") }
+    return signals
+  }
+
+  /// The two source marks of the system are separate: a location can have
+  /// none, one or both. A location that a test makes by hand does not keep
+  /// the accessory mark, so this function takes the marks themselves.
+  @available(iOS 15.0, *)
+  static func sourceSignals(_ source: CLLocationSourceInformation, isAccessoryThreat: Bool) -> [String] {
+    var signals: [String] = []
+    if source.isSimulatedBySoftware { signals.append("simulated_location") }
+    if isAccessoryThreat && source.isProducedByAccessory { signals.append("accessory_location") }
     return signals
   }
 

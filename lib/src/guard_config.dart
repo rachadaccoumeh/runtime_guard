@@ -68,6 +68,7 @@ class IosGuardConfig {
     this.bundleIds = const [],
     this.teamIds = const [],
     this.allowedMarketplaces = const [],
+    this.accessoryLocationIsThreat = false,
   });
 
   /// The bundle identifiers that the app can have. Used by
@@ -83,6 +84,17 @@ class IosGuardConfig {
   /// addition to the App Store and TestFlight. Used by
   /// [Threat.unofficialStore].
   final List<String> allowedMarketplaces;
+
+  /// When true, [Threat.locationSpoofing] also reports a location that an
+  /// external accessory gave to the iPhone, with the reason
+  /// `accessory_location` (iOS 15+).
+  ///
+  /// The system sets this mark for CarPlay and for a satellite receiver
+  /// that connects to the iPhone, so most such locations are honest. A
+  /// tool that sends false positions as an accessory gets the same mark,
+  /// and no other mark. The default is false: decide in the app what an
+  /// accessory location means for your users.
+  final bool accessoryLocationIsThreat;
 }
 
 /// Selects the checks and their actions.

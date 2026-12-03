@@ -261,6 +261,7 @@ class RuntimeGuard with WidgetsBindingObserver {
         iosBundleIds: config.ios.bundleIds,
         iosTeamIds: config.ios.teamIds,
         iosAllowedMarketplaces: config.ios.allowedMarketplaces,
+        iosAccessoryLocationIsThreat: config.ios.accessoryLocationIsThreat,
         timeToleranceSeconds: config.timeTolerance.inSeconds,
       );
 

@@ -45,6 +45,24 @@ struct LocationCheckTests {
     #expect(LocationCheck.hasSimulatedValues(location(accuracy: 5, altitude: 0, vertical: -1, course: -1, speed: -1)))
   }
 
+  private func signals(isSimulated: Bool, isFromAccessory: Bool, isAccessoryThreat: Bool = true) -> [String] {
+    LocationCheck.sourceSignals(
+      CLLocationSourceInformation(softwareSimulationState: isSimulated, andExternalAccessoryState: isFromAccessory),
+      isAccessoryThreat: isAccessoryThreat)
+  }
+
+  @Test func theTwoSourceMarksAreReportedApart() {
+    #expect(signals(isSimulated: true, isFromAccessory: false) == ["simulated_location"])
+    #expect(signals(isSimulated: false, isFromAccessory: true) == ["accessory_location"])
+    #expect(signals(isSimulated: true, isFromAccessory: true) == ["simulated_location", "accessory_location"])
+    #expect(signals(isSimulated: false, isFromAccessory: false).isEmpty)
+  }
+
+  @Test func anAccessoryLocationIsNoSignalUnlessTheAppAsksForIt() {
+    #expect(signals(isSimulated: false, isFromAccessory: true, isAccessoryThreat: false).isEmpty)
+    #expect(signals(isSimulated: true, isFromAccessory: true, isAccessoryThreat: false) == ["simulated_location"])
+  }
+
   @Test func aLocationWithRealValuesIsNormal() {
     #expect(!LocationCheck.hasSimulatedValues(location(accuracy: 5, altitude: 61.2, vertical: 3, course: 120, speed: 1.4)))
     #expect(!LocationCheck.hasSimulatedValues(location(accuracy: 12, altitude: 0, vertical: -1, course: -1, speed: -1)))
