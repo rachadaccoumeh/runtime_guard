@@ -32,6 +32,9 @@
 - `multiInstance` and `locationSpoofing` on Android: a source that gives no answer (the memory map,
   the owners of the user id, the mock location setting of an app) now gives `unknown`, not `clean`.
 - New integration test `stress_test.dart`: start, parallel scans and stop during a scan, 15 times.
+- `simulator` on Android: signs of LDPlayer (one program), Nox (3 start files) and MuMu (2 system
+  properties), from public sources and not tested on those players. The reason of a property signal now
+  names the property: `app_player_property:<name>`.
 - Android build: the package now builds in an app that uses a different Android Gradle Plugin version
   than the package names (found with an app on 9.0.1).
 

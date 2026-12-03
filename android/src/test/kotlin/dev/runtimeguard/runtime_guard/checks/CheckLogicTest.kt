@@ -78,6 +78,22 @@ class CheckLogicTest {
     }
 
     @Test
+    fun `one file or one property of each known app player is enough`() {
+        for (path in listOf("/system/bin/ldinit", "/init.nox.rc", "/dev/bstgmd")) {
+            val signals = EmulatorCheck.fileSignals { it == path }
+
+            assertEquals(setOf("app_player_file:$path"), signals.keys)
+            assertTrue(EmulatorCheck.isEmulatorScore(signals))
+        }
+        for (key in listOf("ro.bst.ime_listener_port", "nemud.player_version", "init.svc.nemuinit")) {
+            val signals = EmulatorCheck.propertySignals { if (it == key) "1" else "" }
+
+            assertEquals(setOf("app_player_property:$key"), signals.keys)
+            assertTrue(EmulatorCheck.isEmulatorScore(signals))
+        }
+    }
+
+    @Test
     fun `an emulator word inside a longer word does not match`() {
         assertFalse(EmulatorCheck.containsWord("equinox|handy|sandy", "nox"))
         assertFalse(EmulatorCheck.containsWord("equinox|handy|sandy", "andy"))

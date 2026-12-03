@@ -119,7 +119,7 @@ Each protection call returns `false` when the device has no such protection.
 | `privilegedAccess` | yes | yes | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
 | `hooks` | yes | yes | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. |
 | `debug` | yes | yes | A debug build always reports `detected` on Android. |
-| `simulator` | yes | yes | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties. |
+| `simulator` | yes | yes | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). |
 | `appIntegrity` | yes | yes | Needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. iOS compares the bundle identifier and the Team ID. |
 | `unofficialStore` | yes | iOS 17.4+ | An install with `adb` reports `detected`. |
 | `obfuscationIssues` | yes | Dart only | Detects a build without code shrinking or without `--obfuscate`. |
@@ -162,7 +162,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `privilegedAccess` | proven | built | Android: the `su` program was found on the app player with root on; the real phone is clean. Magisk, KernelSU, APatch and tools that hide root are not tested. iOS: no jailbroken device. |
 | `hooks` | built | built | Clean on all devices. Not tested with Frida. No signs for Xposed, LSPosed or Zygisk. |
 | `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
-| `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. Other app players are not tested. iOS: found on the simulator. |
+| `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. |
 | `appIntegrity` | built | built | Never run with a real certificate hash, a real Team ID or a re-signed app. |
 | `unofficialStore` | proven | built | Android: an install with `adb` is found. An install from a store is not tested. iOS: 17.4 and later, not tested on a device. |
 | `obfuscationIssues` | proven | proven | Found in a debug build. Android: clean in an obfuscated release build. iOS: a release build is not tested. |
@@ -201,8 +201,11 @@ Not built:
 
 - Signs of Xposed, LSPosed and Zygisk: no sign was verified.
 - A hash rule for `malware`.
-- Signs of other desktop app players (LDPlayer, MEmu, MuMu, Nox): only BlueStacks Air was examined.
-  The CPU type is not a signal.
+- Signs of MEmu: no public source gave a sign that passed verification.
+- The CPU type as an emulator signal: a real Chromebook and old phones with an x86 chip give the same
+  values as an app player.
+- A test of the location control of each app player: no source says if such a position has the mock
+  mark. BlueStacks Air gives none (own test).
 - `ongoingCall` on iOS.
 - The Developer Mode state on iOS and a block of screenshots or recordings on iOS: the system has no
   public interface for them.
@@ -356,6 +359,9 @@ techniques. When one of them changes, compare it from the version in this table.
 | Device identifier (iOS) | Apple documentation: `UIDevice.identifierForVendor` | 2026-12 | 2026-12-02 |
 | Emulator (Android) | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector), [gingo/android-emulator-detector](https://github.com/gingo/android-emulator-detector), [mofneko/EmulatorDetector](https://github.com/mofneko/EmulatorDetector), [device_info_plus](https://github.com/fluttercommunity/plus_plugins) | 2026-12 | 2026-12-02 |
 | Emulator (Android), desktop app player | Own test on BlueStacks Air with root on (Android 13): its device files, kernel modules, programs, shared folder and system properties | 5.21 | 2026-12-03 |
+| Emulator (Android), LDPlayer | [reveny/Android-Emulator-Detection](https://github.com/reveny/Android-Emulator-Detection) (`/system/bin/ldinit`); [Jordan231111/LDPlayerRoot](https://github.com/Jordan231111/LDPlayerRoot) shows the file in LDPlayer 14. Not tested on the player | data of 2024-11-02; 14.0.9.2 | 2026-12-03 |
+| Emulator (Android), Nox, Genymotion | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector) (start files and build word of Nox, sockets of Genymotion). Old sources; not tested on the players | 2026-12, 2020 | 2026-12-03 |
+| Emulator (Android), MuMu | [Absurdity233/mumu-mcp](https://github.com/Absurdity233/mumu-mcp) (system properties of MuMu 6.8). One source; not tested on the player | 2026-11 | 2026-12-03 |
 | App clones (Android) | Android Open Source Project, `UserManager` and data folder layout; "Parallel Space Traveling" (SACMAT 2020) | Android 17, 2020 | 2026-12-02 |
 | Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
 | Team ID (iOS) | Apple Technote TN3125 | 2026-12 | 2026-12-02 |

@@ -26,10 +26,14 @@ internal object EmulatorCheck {
     )
 
     /**
-     * Drivers, kernel modules, programs and shared folders of a desktop
-     * app player that shows the build values of a real phone. Exact names
-     * only: real phones have sensor drivers with names that start the
-     * same way.
+     * Drivers, kernel modules, programs, start files and shared folders of
+     * a desktop app player. Such a player can show the build values of a
+     * real phone, so the build values are no help. Exact names only: real
+     * phones have sensor drivers with names that start the same way.
+     *
+     * The first group is from a test on the player. The second group is
+     * from public sources only (see the README) and is not tested on a
+     * player: a player version that has no such file gives no signal.
      */
     private val APP_PLAYER_FILES = listOf(
         "/dev/bst_ime", "/dev/bstvmsg", "/dev/bstgmd", "/dev/bstpgaipc",
@@ -37,14 +41,24 @@ internal object EmulatorCheck {
         "/system/bin/bstshutdown", "/system/bin/bstime",
         "/data/.bluestacks.prop", "/boot/bstsetup.env",
         "/mnt/macos/BstSharedFolder", "/mnt/windows/BstSharedFolder",
+    ) + listOf(
+        "/system/bin/ldinit",
+        "/fstab.nox", "/init.nox.rc", "/ueventd.nox.rc",
     )
 
     /** The graphics driver of an emulator. A real phone names its chip maker's driver. */
     private const val GRAPHICS_PROPERTY = "ro.hardware.egl"
     private const val EMULATED_GRAPHICS = "emulation"
 
-    /** A property that only the system image of a desktop app player has. */
-    private const val APP_PLAYER_PROPERTY = "ro.bst.ime_listener_port"
+    /**
+     * Properties that only the system image of a desktop app player has.
+     * The first one is from a test on the player. The others are from a
+     * public source only and are not tested on a player.
+     */
+    private val APP_PLAYER_PROPERTIES = listOf(
+        "ro.bst.ime_listener_port",
+        "nemud.player_version", "init.svc.nemuinit",
+    )
 
     private val EMULATOR_PACKAGES = listOf(
         "com.bignox.app",
@@ -103,7 +117,7 @@ internal object EmulatorCheck {
     internal fun propertySignals(read: (String) -> String): Map<String, Int> = buildMap {
         if (read("ro.kernel.qemu") == "1") put("qemu_property", STRONG)
         if (read(GRAPHICS_PROPERTY) == EMULATED_GRAPHICS) put("emulated_graphics", STRONG)
-        if (read(APP_PLAYER_PROPERTY).isNotEmpty()) put("app_player_property", STRONG)
+        APP_PLAYER_PROPERTIES.firstOrNull { read(it).isNotEmpty() }?.let { put("app_player_property:$it", STRONG) }
     }
 
     /** Returns each matched build signal with its weight. */
