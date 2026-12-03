@@ -143,6 +143,65 @@ Each protection call returns `false` when the device has no such protection.
 | `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, or by a set of permissions. Needs a manifest entry, see Platform setup. Each reason ends with the package name. |
 | `deviceID` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
 
+## Status
+
+State on 2026-12-03. Read this before you rely on a check.
+
+| Word | Meaning |
+|---|---|
+| **proven** | The threat was produced on a device and the check reported it. |
+| **built** | The code exists and runs clean on the test devices. The threat was not produced yet, so the check is not tested against it. |
+| **no** | The package has no such check on this platform. |
+
+Test devices: Android emulators (Android 12, 14 and 17), a real phone with Android 17, a desktop app
+player with root on (Android 13), and the iOS 27 simulator. Not available: a real iPhone, a jailbroken
+device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or LSPosed.
+
+| Threat | Android | iOS | Tested, and what is open |
+|---|---|---|---|
+| `privilegedAccess` | proven | built | Android: the `su` program was found on the app player with root on; the real phone is clean. Magisk, KernelSU, APatch and tools that hide root are not tested. iOS: no jailbroken device. |
+| `hooks` | built | built | Clean on all devices. Not tested with Frida. No signs for Xposed, LSPosed or Zygisk. |
+| `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
+| `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. Other app players are not tested. iOS: found on the simulator. |
+| `appIntegrity` | built | built | Never run with a real certificate hash, a real Team ID or a re-signed app. |
+| `unofficialStore` | proven | built | Android: an install with `adb` is found. An install from a store is not tested. iOS: 17.4 and later, not tested on a device. |
+| `obfuscationIssues` | proven | proven | Found in a debug build. Android: clean in an obfuscated release build. iOS: a release build is not tested. |
+| `deviceBinding` | proven | proven | Moved app data is found and accepted again after the reset call. iOS: on the simulator only. |
+| `secureHardwareNotAvailable` | proven | built | Android: found on emulators, clean on the real phone. iOS: needs a real iPhone. |
+| `systemVPN` | built | built | No VPN test. iOS is a heuristic. |
+| `proxy` | proven | built | Android: a system proxy is found and cleared. |
+| `unsecureWifi` | proven | built | Android: an open network is found. A network with weak security is not tested. |
+| `devMode` | proven | no | Found on the real phone. The app player hides the setting. |
+| `adbEnabled` | proven | no | USB and wireless debugging found on the real phone. The app player hides the setting. |
+| `screenshot` | proven | built | Android 14 and later. |
+| `screenRecording` | built | built | Not confirmed on a device. |
+| `ongoingCall` | proven | no | An incoming call is found and cleared. |
+| `timeSpoofing` | proven | built | Android: a clock change is found and cleared. |
+| `locationSpoofing` | proven | proven | Android: found with a real fake GPS app on the real phone (mock mark, selected mock app, replaced satellite provider) and on the emulator; a real satellite fix is clean. iOS: a simulated location is found on the simulator; a tool on a real iPhone is not tested. The hook self-test of the location classes is proven by a test on iOS only. See "Limits" for the methods that leave no sign. |
+| `automation` | built | built | No Appium run. |
+| `riskyAccessibilityService` | built | no | No test service. |
+| `bootloader` | built | no | Clean on the real phone with a locked bootloader. An unlocked device is not tested. The app player reports a locked state. |
+| `passcode` | proven | built | Android: a device with no screen lock is found. |
+| `multiInstance` | built | no | Clean on the real phone. Not tested with a cloning app. |
+| `malware` | proven | no | An app from the blocklist is found. The permission rule has unit tests only. |
+| `deviceID` | no | built | A changed identifier is not tested. |
+
+Also built and not tested on a device: the 3 window protections for Android (`setScreenCaptureBlocked`,
+`setOverlayWindowsBlocked`, `setScreenControlBlocked`). The actions `blockScreen` and `close` work
+on devices.
+
+Not built:
+
+- Signs of Xposed, LSPosed and Zygisk: no sign was verified.
+- A hash rule for `malware`.
+- `ongoingCall` on iOS.
+- The Developer Mode state on iOS and a block of screenshots or recordings on iOS: the system has no
+  public interface for them.
+- A cross-check of the location with satellite data: tools with root send false satellite data too.
+
+Not part of a package inside the app: a server check of the device (Play Integrity, App Attest).
+Only that gives proof against a changed app or a changed system.
+
 ## Location spoofing
 
 The check has these signals. Each one is a reason of the result.
