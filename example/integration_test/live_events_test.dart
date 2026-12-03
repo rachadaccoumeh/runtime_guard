@@ -9,17 +9,24 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 
-const _listenTime = Duration(seconds: 60);
+// To give a person more time: --dart-define=LISTEN_SECONDS=300
+const _listenTime = Duration(
+  seconds: int.fromEnvironment('LISTEN_SECONDS', defaultValue: 60),
+);
 const _scanInterval = Duration(seconds: 4);
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('live results arrive while events happen on the device', (tester) async {
+  testWidgets('live results arrive while events happen on the device', (
+    tester,
+  ) async {
     final guard = RuntimeGuard.instance;
     final subscription = guard.results.listen((result) {
       // ignore: avoid_print
-      print('LIVE ${result.threat.name}: ${result.state.name} ${result.reasons}');
+      print(
+        'LIVE ${result.threat.name}: ${result.state.name} ${result.reasons}',
+      );
     });
 
     await tester.runAsync(() async {
@@ -27,7 +34,9 @@ void main() {
         RuntimeGuardConfig(
           enforce: false,
           rescanInterval: _scanInterval,
-          checks: {for (final threat in Threat.values) threat: ThreatAction.report},
+          checks: {
+            for (final threat in Threat.values) threat: ThreatAction.report,
+          },
         ),
       );
       await guard.setTrustedTime(DateTime.now());
@@ -65,7 +74,9 @@ void main() {
     await tester.pump();
 
     // ignore: avoid_print
-    print('BLOCKING ${guard.blockingThreats.value.map((r) => r.threat.name).toList()}');
+    print(
+      'BLOCKING ${guard.blockingThreats.value.map((r) => r.threat.name).toList()}',
+    );
     expect(guard.blockingThreats.value, isNotEmpty);
     expect(find.byType(RuntimeGuardBlockScreen), findsOneWidget);
     expect(find.text('app content'), findsNothing);

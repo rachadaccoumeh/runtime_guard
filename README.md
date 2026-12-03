@@ -175,7 +175,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `adbEnabled` | proven | no | USB and wireless debugging found on the real phone. The app player hides the setting. |
 | `screenshot` | proven | built | Android 14 and later. |
 | `screenRecording` | built | built | Not confirmed on a device. |
-| `ongoingCall` | proven | no | An incoming call is found and cleared. |
+| `ongoingCall` | proven | no | A real call on the real phone is found, and an incoming call on an emulator is found and cleared. The system stops a background app after some seconds, so the end of a call can arrive late: the package reads the call state again when the app comes back to the front (this last part is not tested with a call yet). |
 | `timeSpoofing` | proven | built | Android: a clock change is found and cleared. |
 | `locationSpoofing` | proven | proven | Android: found with a real fake GPS app on the real phone (mock mark, selected mock app, replaced satellite provider) and on the emulator; a real satellite fix is clean. iOS: a simulated location is found on the simulator; a tool on a real iPhone is not tested. The hook self-test of the location classes is proven by a test on iOS only. See "Limits" for the methods that leave no sign. |
 | `automation` | built | built | No Appium run. |

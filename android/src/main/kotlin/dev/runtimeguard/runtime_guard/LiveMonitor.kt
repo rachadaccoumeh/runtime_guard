@@ -236,7 +236,12 @@ internal class LiveMonitor(
     }
 
     override fun onActivityStarted(started: Activity) {
-        if (started === activity) registerWindowListeners(started)
+        if (started !== activity) return
+        registerWindowListeners(started)
+        // The system stops an app in the background after some seconds, and a
+        // change of the call state in that time can get lost. Read the state
+        // again when the app comes back: only a change is reported.
+        if (Threat.ONGOING_CALL in threats) reportCall(audioManager()?.mode)
     }
 
     override fun onActivityStopped(stopped: Activity) {

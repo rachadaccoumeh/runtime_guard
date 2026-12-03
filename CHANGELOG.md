@@ -19,6 +19,8 @@
 - New integration test `check_timing_test.dart`: the time of each check on a device.
 - `simulator` on Android: finds a desktop app player that shows the build values of a real phone, by
   its own files, its system property and the emulated graphics driver. Tested on BlueStacks Air.
+- `ongoingCall`: the call state is read again when the app comes back to the front, because the
+  system can stop a background app and a change can get lost.
 - Android build: the package now builds in an app that uses a different Android Gradle Plugin version
   than the package names (found with an app on 9.0.1).
 
