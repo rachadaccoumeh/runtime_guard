@@ -17,6 +17,8 @@
 - New configuration values: `AndroidGuardConfig.blockedPackageNames`, `riskyPermissionSets`,
   `trustedAppSources`.
 - New integration test `check_timing_test.dart`: the time of each check on a device.
+- Android build: the package now builds in an app that uses a different Android Gradle Plugin version
+  than the package names (found with an app on 9.0.1).
 
 ## 0.0.1
 
