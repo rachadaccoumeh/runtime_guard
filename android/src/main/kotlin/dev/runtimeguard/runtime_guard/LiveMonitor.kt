@@ -15,6 +15,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import dev.runtimeguard.runtime_guard.checks.LocationCheck
 import java.util.function.Consumer
 
@@ -32,6 +34,7 @@ internal class LiveMonitor(
 ) : Application.ActivityLifecycleCallbacks {
     private val handler = Handler(Looper.getMainLooper())
     private var activity: Activity? = null
+    private var isActivityStarted = false
     private var threats: Set<Threat> = emptySet()
 
     private var screenshotCallback: Any? = null
@@ -51,6 +54,7 @@ internal class LiveMonitor(
 
     fun attach(newActivity: Activity) {
         activity = newActivity
+        isActivityStarted = isStarted(newActivity)
         newActivity.application.registerActivityLifecycleCallbacks(this)
         if (threats.isNotEmpty()) registerAll()
     }
@@ -59,6 +63,7 @@ internal class LiveMonitor(
         unregisterAll()
         activity?.application?.unregisterActivityLifecycleCallbacks(this)
         activity = null
+        isActivityStarted = false
     }
 
     fun start(newThreats: Set<Threat>) {
@@ -83,26 +88,34 @@ internal class LiveMonitor(
 
     private fun registerAll() {
         val current = activity ?: return
-        registerWindowListeners(current)
-        registerCallListener(current)
         if (Threat.TIME_SPOOFING in threats) registerClockReceiver(current)
-        if (Threat.LOCATION_SPOOFING in threats) registerLocationListener(current)
+        if (isActivityStarted) registerScreenListeners(current)
     }
 
     private fun unregisterAll() {
         val current = activity ?: return
-        unregisterWindowListeners(current)
-        unregisterCallListener()
+        unregisterScreenListeners(current)
         clockReceiver?.let { runCatching { current.applicationContext.unregisterReceiver(it) } }
         clockReceiver = null
-        unregisterLocationListener(current)
     }
 
-    // The window listeners and the call listener are registered only while
-    // the activity is started. The window listeners must not stay registered
-    // longer. The call state is no business of an app that is not on the
-    // screen, and the system stops a background app after some seconds, so
-    // a listener there loses changes.
+    // The window, call and location listeners are registered only while the
+    // activity is started. The window listeners must not stay registered
+    // longer. The calls and the locations are no business of an app that is
+    // not on the screen, and the system stops a background app after some
+    // seconds, so a listener there loses changes.
+
+    private fun registerScreenListeners(current: Activity) {
+        registerWindowListeners(current)
+        registerCallListener(current)
+        registerLocationListener(current)
+    }
+
+    private fun unregisterScreenListeners(current: Activity) {
+        unregisterWindowListeners(current)
+        unregisterCallListener()
+        unregisterLocationListener(current)
+    }
 
     private fun registerWindowListeners(current: Activity) {
         if (Threat.SCREENSHOT in threats && Build.VERSION.SDK_INT >= SCREENSHOT_API && screenshotCallback == null) {
@@ -207,7 +220,7 @@ internal class LiveMonitor(
      * reports.
      */
     private fun registerLocationListener(current: Activity) {
-        if (locationListener != null) return
+        if (Threat.LOCATION_SPOOFING !in threats || locationListener != null) return
         val manager = current.getSystemService(LocationManager::class.java) ?: return
         lastMockState = null
         // All methods are written out: old Android versions have no default for them.
@@ -246,18 +259,26 @@ internal class LiveMonitor(
 
     override fun onActivityStarted(started: Activity) {
         if (started !== activity) return
-        registerWindowListeners(started)
-        registerCallListener(started)
+        isActivityStarted = true
+        registerScreenListeners(started)
     }
 
     override fun onActivityStopped(stopped: Activity) {
         if (stopped !== activity) return
-        unregisterWindowListeners(stopped)
-        unregisterCallListener()
+        isActivityStarted = false
+        unregisterScreenListeners(stopped)
+    }
+
+    /**
+     * The location listener needs a location permission. The permission
+     * window pauses the activity and does not stop it, so a permission
+     * that the user gives after the start is seen here.
+     */
+    override fun onActivityResumed(resumed: Activity) {
+        if (resumed === activity && isActivityStarted) registerLocationListener(resumed)
     }
 
     override fun onActivityCreated(created: Activity, savedInstanceState: Bundle?) = Unit
-    override fun onActivityResumed(resumed: Activity) = Unit
     override fun onActivityPaused(paused: Activity) = Unit
     override fun onActivitySaveInstanceState(saved: Activity, outState: Bundle) = Unit
     override fun onActivityDestroyed(destroyed: Activity) = Unit
@@ -266,6 +287,14 @@ internal class LiveMonitor(
         private const val SCREENSHOT_API = 34
         private const val RECORDING_API = 35
         private const val CALL_POLL_MILLISECONDS = 2000L
+
+        /**
+         * The plugin can get an activity that is already on the screen. An
+         * activity that cannot tell its state counts as not started: its
+         * next start registers the listeners.
+         */
+        private fun isStarted(activity: Activity): Boolean =
+            (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
 
         fun isCallMode(mode: Int): Boolean =
             mode == AudioManager.MODE_IN_CALL ||

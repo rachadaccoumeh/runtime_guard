@@ -175,6 +175,25 @@ class CheckLogicTest {
     }
 
     @Test
+    fun `a cloning source that gives no answer is named, a source with an answer is not`() {
+        assertEquals(emptyList(), MultiInstanceCheck.unreadableSources(listOf("/system/lib64/libc.so"), listOf("com.example.app")))
+        assertEquals(emptyList(), MultiInstanceCheck.unreadableSources(emptyList(), emptyList()))
+        assertEquals(
+            listOf("loaded_files_unreadable", "user_id_owners_unreadable"),
+            MultiInstanceCheck.unreadableSources(null, null),
+        )
+    }
+
+    @Test
+    fun `a location source that gives no answer is named`() {
+        assertEquals(emptyList(), LocationCheck.unreadableSources(hasNoRecentLocation = false, isMockAppSettingUnreadable = false))
+        assertEquals(
+            listOf("no_recent_location", "mock_app_setting_unreadable"),
+            LocationCheck.unreadableSources(hasNoRecentLocation = true, isMockAppSettingUnreadable = true),
+        )
+    }
+
+    @Test
     fun `an app file in a private data area is found`() {
         assertTrue(MultiInstanceCheck.isInsidePrivateData("/data/user/0/com.host.cloner/virtual/app/base.apk"))
         assertTrue(MultiInstanceCheck.isInsidePrivateData("/data/data/com.host.cloner/app/base.apk"))

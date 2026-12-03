@@ -54,10 +54,11 @@ internal object LocationCheck {
     @SuppressLint("MissingPermission")
     fun check(context: Context, newLocation: Location? = null): CheckResultMessage {
         val manager = context.getSystemService(LocationManager::class.java)
+        val mockApps = mockAppSetting(context)
         val setupSignals = listOfNotNull(
             "location_class_hooked".takeIf { LocationSelfTest.isLocationClassHooked() },
             "satellite_provider_replaced".takeIf { isSatelliteProviderReplaced(manager) },
-        ) + selectedMockApps(context).map { "mock_app_selected:$it" }
+        ) + mockApps.selected.map { "mock_app_selected:$it" }
         if (!hasLocationPermission(context)) {
             return if (setupSignals.isEmpty()) {
                 result(Threat.LOCATION_SPOOFING, CheckState.UNKNOWN, "no_location_permission")
@@ -71,12 +72,15 @@ internal object LocationCheck {
         // An old location can be from a mock provider that is no longer active.
         val recent = (lastKnown + listOfNotNull(newLocation)).filter(::isRecent)
         val signals = listOfNotNull("mock_location".takeIf { recent.any(::isMock) }) + setupSignals
-        return when {
-            signals.isNotEmpty() -> verdict(Threat.LOCATION_SPOOFING, signals)
-            recent.isEmpty() -> result(Threat.LOCATION_SPOOFING, CheckState.UNKNOWN, "no_recent_location")
-            else -> result(Threat.LOCATION_SPOOFING, CheckState.CLEAN)
-        }
+        return verdict(Threat.LOCATION_SPOOFING, signals, unreadableSources(recent.isEmpty(), mockApps.isUnreadable))
     }
+
+    /** A source that gives no answer is not a clean answer. */
+    fun unreadableSources(hasNoRecentLocation: Boolean, isMockAppSettingUnreadable: Boolean): List<String> =
+        listOfNotNull(
+            "no_recent_location".takeIf { hasNoRecentLocation },
+            "mock_app_setting_unreadable".takeIf { isMockAppSettingUnreadable },
+        )
 
     fun isMock(location: Location): Boolean {
         val hasMockMark = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -109,16 +113,23 @@ internal object LocationCheck {
      * permits one app. The system shows this app only when the manifest
      * makes it visible (see the README).
      */
-    private fun selectedMockApps(context: Context): List<String> {
-        val appOps = context.getSystemService(AppOpsManager::class.java) ?: return emptyList()
-        return context.packageManager.packagesWithMockPermission()
+    private fun mockAppSetting(context: Context): MockAppSetting {
+        val appOps = context.getSystemService(AppOpsManager::class.java)
+            ?: return MockAppSetting(emptyList(), isUnreadable = true)
+        val answers = context.packageManager.packagesWithMockPermission()
             .filter { it.packageName != context.packageName }
-            .filter { info -> info.applicationInfo?.uid?.let { isMockPermitted(appOps, it, info.packageName) } == true }
-            .map { it.packageName }
+            .associate { info -> info.packageName to info.applicationInfo?.uid?.let { isMockPermitted(appOps, it, info.packageName) } }
+        return MockAppSetting(
+            selected = answers.filterValues { it == true }.keys.toList(),
+            isUnreadable = answers.values.any { it == null },
+        )
     }
 
-    /** A system that does not let the app read the setting gives "not permitted". */
-    private fun isMockPermitted(appOps: AppOpsManager, uid: Int, packageName: String): Boolean = runCatching {
+    /** [isUnreadable] is true when the system did not let the app read the setting of an app. */
+    private class MockAppSetting(val selected: List<String>, val isUnreadable: Boolean)
+
+    /** Null when the system does not let the app read the setting. */
+    private fun isMockPermitted(appOps: AppOpsManager, uid: Int, packageName: String): Boolean? = runCatching {
         val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_MOCK_LOCATION, uid, packageName)
         } else {
@@ -126,7 +137,7 @@ internal object LocationCheck {
             appOps.checkOpNoThrow(AppOpsManager.OPSTR_MOCK_LOCATION, uid, packageName)
         }
         mode == AppOpsManager.MODE_ALLOWED
-    }.getOrDefault(false)
+    }.getOrNull()
 
     private fun PackageManager.packagesWithMockPermission(): List<PackageInfo> {
         val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

@@ -134,7 +134,7 @@ Each protection call returns `false` when the device has no such protection.
 | `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
 | `ongoingCall` | yes | no | Live event, only while the app is on the screen: the package does not watch calls of an app in the background. When the app comes back, it reads the call state again. No permission is necessary. |
 | `timeSpoofing` | yes | yes | Needs `setTrustedTime`; without it the result is `unknown`. "Automatic time off" is a reason only, never a threat alone. |
-| `locationSpoofing` | yes | yes | A mock or simulated location, or a selected mock location app. Scan and live event on Android, scan on iOS. See "Location spoofing" below. |
+| `locationSpoofing` | yes | yes | A mock or simulated location, or a selected mock location app. Scan and live event on Android (the live listener works only while the app is on the screen), scan on iOS. See "Location spoofing" below. |
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. |
 | `bootloader` | yes | no | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
@@ -188,12 +188,21 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 
 Also built and not tested on a device: the 3 window protections for Android (`setScreenCaptureBlocked`,
 `setOverlayWindowsBlocked`, `setScreenControlBlocked`). The actions `blockScreen` and `close` work
-on devices.
+on devices. Also not tested on a device: Android 7 to 11 (the lowest test device has Android 12), the
+registration of the location listener after a late location permission, and a `start()` that runs
+while the app is in the background.
+
+Found in the tests: a desktop app player gives the app its own position with no mock mark. On
+BlueStacks Air, `locationSpoofing` is `clean` for such a position. Only `simulator` and
+`privilegedAccess` report this device, so an app that must trust the position must use them together
+with `locationSpoofing`.
 
 Not built:
 
 - Signs of Xposed, LSPosed and Zygisk: no sign was verified.
 - A hash rule for `malware`.
+- Signs of other desktop app players (LDPlayer, MEmu, MuMu, Nox): only BlueStacks Air was examined.
+  The CPU type is not a signal.
 - `ongoingCall` on iOS.
 - The Developer Mode state on iOS and a block of screenshots or recordings on iOS: the system has no
   public interface for them.
@@ -211,7 +220,7 @@ The check has these signals. Each one is a reason of the result.
 | `mock_location` | Android | A location of the last 5 minutes has the mock mark. The system sets the mark itself, so a fake GPS app cannot remove it. |
 | `mock_app_selected:<package>` | Android | The device permits this app to give mock locations (Developer options, "Select mock location app"). It needs no location permission. |
 | `satellite_provider_replaced` | Android | A test provider has taken the place of the satellite provider of the system and does not declare that it needs satellites. It needs no location and no location permission, so it is found before the first false location arrives. A test provider that copies the real values is not found by this signal. |
-| `location_class_hooked` | Android, iOS | A hook inside the app has replaced code of the location classes. The check makes a location with known values and reads them back; on iOS it also checks that the code of the location methods is in a system library. Tools that change positions inside the app, or that hide the mock mark there, fail this test. It needs no location and no permission. |
+| `location_class_hooked` | Android, iOS | A hook inside the app has replaced code of the location classes. The check makes a location with known values and reads them back; on iOS it also checks that the code of the location methods is in a system library. Tools that change positions inside the app fail this test. A tool that hides the mock mark fails it on Android 12 and later; on Android 7 to 11 the app cannot set the mark on its test location, so there only the old mock extra is tested. On iOS the value of the simulation mark cannot be tested, only the place of its code. It needs no location and no permission. |
 | `simulated_location` | iOS 15+ | The system marks the location as software simulation. Computer tools that change the iPhone location use this service. |
 | `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. |
 
@@ -239,8 +248,8 @@ Read these before you set a check to `blockScreen` or `close`.
 
 - **A source that cannot be read gives `unknown`.** List a threat in `unknownIsThreat` only when you
   accept that some devices can be blocked for it.
-- **A scan has a time limit** (`scanTimeout`, 15 seconds by default). After it, the checks of that scan
-  report `unknown` with the reason `scan_timeout`.
+- **Each check of a scan has a time limit** (`scanTimeout`, 15 seconds by default). A check that is not
+  ready after it reports `unknown` with the reason `scan_timeout`. The other checks keep their results.
 - **`unofficialStore`:** the check reads the app that started the install. A copy from a device
   transfer tool or a preinstalled copy reports `detected` until the store updates the app. Add such
   installers to `allowedInstallers`.
@@ -274,12 +283,16 @@ Read these before you set a check to `blockScreen` or `close`.
   icon and an app with a changed package name are not found. When the check sees no other app, the
   result is `unknown`, not `clean`. The package has no built-in list: an empty configuration gives
   `unknown`.
-- **`locationSpoofing`:** a rooted device with a changed system, or an app-cloning host, can give a
-  false location with no mock mark. A hook inside the app is found only when it changes the location
+- **`locationSpoofing`:** a rooted device with a changed system, an app-cloning host or a desktop app
+  player can give a false location with no mock mark. A hook inside the app is found only when it changes the location
   classes themselves. On iOS, a tool that adds false altitude and speed values, a tweak that changes
   only the location callbacks of the app and a hardware simulator are not found. A location from Xcode reports `detected`. An external satellite
   receiver that works as a mock provider on Android reports `detected`. After a mock location stops,
-  the result stays `detected` for up to 5 minutes. On iOS the package links CoreLocation: App Store
+  the result stays `detected` for up to 5 minutes. On Android, when the system does not let the app
+  read the mock location setting of an app and no other signal is found, the result is `unknown` with
+  the reason `mock_app_setting_unreadable`: this read is proven on Android 12 to 17 and is not tested
+  on Android 7 to 11. On iOS the age of a location is measured with the device clock, so a changed
+  clock can make a location look old (`unknown`); use `timeSpoofing` with it. On iOS the package links CoreLocation: App Store
   Connect can send a warning email about a missing location purpose text to an app that has none.
 - **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal.
 - **`multiInstance`:** a cloning host that keeps the normal folder layout leaves no signal. The
@@ -363,6 +376,7 @@ cd example/android && ./gradlew :runtime_guard:testDebugUnitTest   # Kotlin test
 cd example
 flutter test integration_test/plugin_integration_test.dart -d <device>   # one result for each check
 flutter test integration_test/check_timing_test.dart -d <device>         # time of each check
+flutter test integration_test/stress_test.dart -d <device>               # start, parallel scans, stop during a scan, 15 times
 flutter test integration_test/location_spoofing_test.dart -d <device>    # manual: give a mock location from outside
 cd example/ios && xcodebuild test -workspace Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=<simulator>' -only-testing:RunnerTests   # Swift tests (run `flutter build ios --simulator --debug` first)
 flutter test integration_test/live_events_test.dart -d <device>          # listens 60 s for live events

@@ -29,15 +29,23 @@ internal object MultiInstanceCheck {
 
     fun check(context: Context): CheckResultMessage {
         val packageName = context.packageName
+        val loadedFiles = loadedFilePaths()
+        val userIdOwners = userIdOwners(context)
         val signals = buildList {
             if (!isOwnDataPath(context.dataDir.path, packageName)) add("data_folder_outside_app")
             if (isInsidePrivateData(context.applicationInfo.sourceDir)) add("app_file_inside_other_app")
-            if (loadedFilePaths().any(::isAppCodeInsidePrivateData)) add("app_code_inside_other_app")
-            if (isUserIdOfOtherApp(context)) add("user_id_of_other_app")
+            if (loadedFiles?.any(::isAppCodeInsidePrivateData) == true) add("app_code_inside_other_app")
+            if (userIdOwners != null && packageName !in userIdOwners) add("user_id_of_other_app")
             if (isCloneOrPrivateProfile(context)) add("clone_or_private_profile")
         }
-        return verdict(Threat.MULTI_INSTANCE, signals)
+        return verdict(Threat.MULTI_INSTANCE, signals, unreadableSources(loadedFiles, userIdOwners))
     }
+
+    /** A source that gives no answer is not a clean answer. */
+    fun unreadableSources(loadedFiles: List<String>?, userIdOwners: List<String>?): List<String> = listOfNotNull(
+        "loaded_files_unreadable".takeIf { loadedFiles == null },
+        "user_id_owners_unreadable".takeIf { userIdOwners == null },
+    )
 
     /**
      * True for the folder layouts that the system gives to an app:
@@ -62,15 +70,17 @@ internal object MultiInstanceCheck {
     fun isAppCodeInsidePrivateData(loadedFilePath: String): Boolean =
         appCodeFileNames.any(loadedFilePath::endsWith) && isInsidePrivateData(loadedFilePath)
 
-    /** The files that this process has loaded, from the memory map. An unreadable map gives no signal. */
-    private fun loadedFilePaths(): List<String> =
-        readLinesOrNull("/proc/self/maps").orEmpty().mapNotNull { MemoryScan.parseMapping(it)?.path }.distinct()
+    /** The files that this process has loaded, from the memory map. Null when the map cannot be read. */
+    private fun loadedFilePaths(): List<String>? =
+        readLinesOrNull("/proc/self/maps")?.mapNotNull { MemoryScan.parseMapping(it)?.path }?.distinct()
 
-    /** In a cloning host, the user id of this process is the one of the host. */
-    private fun isUserIdOfOtherApp(context: Context): Boolean = runCatching {
-        val owners = context.packageManager.getPackagesForUid(Process.myUid()) ?: return false
-        context.packageName !in owners
-    }.getOrDefault(false)
+    /**
+     * The apps that own the user id of this process, or null when the
+     * system gives no answer. In a cloning host, the user id is the one
+     * of the host, so this app is not in the list.
+     */
+    private fun userIdOwners(context: Context): List<String>? =
+        runCatching { context.packageManager.getPackagesForUid(Process.myUid())?.toList() }.getOrNull()
 
     private fun isCloneOrPrivateProfile(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false

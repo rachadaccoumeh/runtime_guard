@@ -128,8 +128,10 @@ class RuntimeGuardConfig {
   /// Runs the checks again on this interval. Null means no timer.
   final Duration? rescanInterval;
 
-  /// The longest time that one scan can take. After it, each check of
-  /// that scan reports [CheckState.unknown].
+  /// The longest time that one check of a scan can take. The checks run
+  /// at the same time, so this is also the longest time of a scan. A
+  /// check that is not ready after it reports [CheckState.unknown]; the
+  /// other checks keep their results.
   final Duration scanTimeout;
 
   /// The largest permitted difference between the device clock and the

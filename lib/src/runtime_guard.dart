@@ -219,25 +219,36 @@ class RuntimeGuard with WidgetsBindingObserver {
   static CheckResultMessage _platformError(Threat threat, [String reason = 'platform_error']) =>
       CheckResultMessage(threat: threat, state: CheckState.unknown, reasons: [reason]);
 
+  /// Each check is a call of its own with its own time limit: a slow
+  /// check loses only its own result, not the results of the others.
   Future<List<ThreatResult>> _scan(RuntimeGuardConfig config) async {
-    final threats =
-        config.checks.keys.where((t) => !_liveOnlyThreats.contains(t)).toList();
-    if (threats.isEmpty) return const [];
-    List<CheckResultMessage> messages;
-    try {
-      messages = await _host.runChecks(threats, _nativeConfig(config)).timeout(config.scanTimeout);
-    } on TimeoutException {
-      messages = [for (final threat in threats) _platformError(threat, 'scan_timeout')];
-    } on Exception {
-      // A check that did not run is "unknown". It is never "clean".
-      messages = threats.map(_platformError).toList();
-    }
+    final threats = config.checks.keys.where((t) => !_liveOnlyThreats.contains(t));
+    final nativeConfig = _nativeConfig(config);
+    final messages = await Future.wait([
+      for (final threat in threats) _runCheck(threat, nativeConfig, config.scanTimeout),
+    ]);
     // The configuration can change while the native scan runs.
     if (!identical(config, _config)) return const [];
     return [
       for (final message in messages)
         if (_handle(message) case final result?) result,
     ];
+  }
+
+  /// A check that did not run is "unknown". It is never "clean".
+  Future<CheckResultMessage> _runCheck(
+    Threat threat,
+    NativeConfigMessage nativeConfig,
+    Duration timeout,
+  ) async {
+    try {
+      final messages = await _host.runChecks([threat], nativeConfig).timeout(timeout);
+      return messages.firstWhere((m) => m.threat == threat, orElse: () => _platformError(threat));
+    } on TimeoutException {
+      return _platformError(threat, 'scan_timeout');
+    } on Exception {
+      return _platformError(threat);
+    }
   }
 
   NativeConfigMessage _nativeConfig(RuntimeGuardConfig config) => NativeConfigMessage(

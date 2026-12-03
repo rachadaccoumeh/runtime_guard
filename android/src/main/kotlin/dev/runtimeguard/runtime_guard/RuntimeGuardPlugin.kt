@@ -111,10 +111,25 @@ class RuntimeGuardPlugin :
         send(CheckRegistry.run(Threat.TIME_SPOOFING, applicationContext, config))
     }
 
-    /** The check reads the installed apps, so it runs off the main thread. */
+    /**
+     * The check reads the installed apps, so it runs off the main thread.
+     * A check that throws gives "unknown": an error in a listener must
+     * never stop the app.
+     */
     private fun recheckLocation(location: Location) {
         scope.launch {
-            send(withContext(Dispatchers.Default) { LocationCheck.check(applicationContext, location) })
+            val result = withContext(Dispatchers.Default) {
+                try {
+                    LocationCheck.check(applicationContext, location)
+                } catch (error: Throwable) {
+                    CheckResultMessage(
+                        Threat.LOCATION_SPOOFING,
+                        CheckState.UNKNOWN,
+                        listOf("error:${error.javaClass.simpleName}"),
+                    )
+                }
+            }
+            send(result)
         }
     }
 

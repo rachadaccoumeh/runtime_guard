@@ -36,7 +36,7 @@ void main() {
     test('only the selected checks run', () async {
       await guard.start(config({Threat.debug: ThreatAction.report, Threat.hooks: ThreatAction.report}));
 
-      expect(host.scans.single, unorderedEquals([Threat.debug, Threat.hooks]));
+      expect(host.scannedThreats, unorderedEquals([Threat.debug, Threat.hooks]));
     });
 
     test('event threats go to the live listeners and not to the scan', () async {
@@ -46,7 +46,7 @@ void main() {
         Threat.debug: ThreatAction.report,
       }));
 
-      expect(host.scans.single, [Threat.debug]);
+      expect(host.scannedThreats, [Threat.debug]);
       expect(host.monitored, unorderedEquals([Threat.screenshot, Threat.ongoingCall]));
     });
 
@@ -222,6 +222,24 @@ void main() {
 
       expect(results.single.state, CheckState.unknown);
       expect(results.single.reasons, ['scan_timeout']);
+    });
+
+    test('a slow check loses only its own result', () async {
+      host.scanDelay = const Duration(milliseconds: 200);
+      host.slowThreats.add(Threat.debug);
+      host.states[Threat.locationSpoofing] = CheckState.detected;
+
+      final results = await guard.start(
+        const RuntimeGuardConfig(
+          checks: {Threat.debug: ThreatAction.report, Threat.locationSpoofing: ThreatAction.report},
+          enforce: false,
+          scanTimeout: Duration(milliseconds: 20),
+        ),
+      );
+      final states = {for (final result in results) result.threat: result.state};
+
+      expect(states[Threat.debug], CheckState.unknown);
+      expect(states[Threat.locationSpoofing], CheckState.detected);
     });
 
     test('a failed protection call returns false', () async {

@@ -22,6 +22,16 @@
 - `ongoingCall`: the package listens for calls only while the app is on the screen, and reads the
   call state again when the app comes back. Before, a listener in the background lost changes when
   the system stopped the app, and it watched calls that the app has no use for.
+- A scan now makes one call for each check, and the checks run at the same time. `scanTimeout` is the
+  limit of each check: a slow check reports `unknown` and the other checks keep their results. Before,
+  one slow check made all results of the scan `unknown`. A scan is also faster.
+- Android live listeners: an error in the location check of the live listener can no longer stop the
+  app. The window, call and location listeners are registered only for an activity that is on the
+  screen, also when `start()` runs in the background. The location listener is registered when the
+  user gives the location permission after `start()`.
+- `multiInstance` and `locationSpoofing` on Android: a source that gives no answer (the memory map,
+  the owners of the user id, the mock location setting of an app) now gives `unknown`, not `clean`.
+- New integration test `stress_test.dart`: start, parallel scans and stop during a scan, 15 times.
 - Android build: the package now builds in an app that uses a different Android Gradle Plugin version
   than the package names (found with an app on 9.0.1).
 

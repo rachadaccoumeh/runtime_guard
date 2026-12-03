@@ -6,14 +6,21 @@ class FakeHost implements RuntimeGuardHostApi {
   /// The state that a scan returns for each threat. The default is clean.
   final Map<Threat, CheckState> states = {};
 
+  /// The threats of each call, in call order. A scan makes one call for each check.
   final List<List<Threat>> scans = [];
+
+  /// All threats that the scans asked for.
+  List<Threat> get scannedThreats => scans.expand((threats) => threats).toList();
   List<Threat> monitored = [];
   int closeCalls = 0;
   int? trustedTime;
   int bindingResets = 0;
 
-  /// How long a scan takes.
+  /// How long a check takes.
   Duration scanDelay = Duration.zero;
+
+  /// When not empty, only these checks take [scanDelay].
+  final Set<Threat> slowThreats = {};
 
   /// When set, a scan fails with this error.
   Exception? scanError;
@@ -24,7 +31,8 @@ class FakeHost implements RuntimeGuardHostApi {
   @override
   Future<List<CheckResultMessage>> runChecks(List<Threat> threats, NativeConfigMessage config) async {
     scans.add(threats);
-    if (scanDelay > Duration.zero) await Future<void>.delayed(scanDelay);
+    final isSlow = slowThreats.isEmpty || threats.any(slowThreats.contains);
+    if (isSlow && scanDelay > Duration.zero) await Future<void>.delayed(scanDelay);
     final error = scanError;
     if (error != null) throw error;
     return [
