@@ -1,4 +1,4 @@
-## Unreleased
+## 0.1.0
 
 - New checks on Android: `passcode`, `multiInstance`, `bootloader` (system boot values and a hardware
   key attestation, a local signal), `malware` (blocklist and risky permission sets from the app
@@ -40,6 +40,9 @@
   `accessory_location`. The simulation mark and the accessory mark are reported apart.
 - Android build: the package now builds in an app that uses a different Android Gradle Plugin version
   than the package names (found with an app on 9.0.1).
+- `devMode` on iOS: finds the developer disk image that a computer mounts on the device before it can
+  debug an app or simulate a location (`developer_image_mounted`). It reads no private value and it
+  does not read the Developer Mode setting. Not tested on a real iPhone.
 
 ## 0.0.1
 

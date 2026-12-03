@@ -128,7 +128,7 @@ Each protection call returns `false` when the device has no such protection.
 | `systemVPN` | yes | heuristic | iOS has no interface that reports a VPN. Use `report` on iOS. |
 | `proxy` | yes | yes | Not in freeRASP. |
 | `unsecureWifi` | Android 12+ | iOS 15+ | iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
-| `devMode` | yes | no | |
+| `devMode` | yes | partly | iOS finds only the developer disk image that a computer mounts on the device (`developer_image_mounted`). The Developer Mode setting has no public value. |
 | `adbEnabled` | yes | no | USB and wireless debugging. |
 | `screenshot` | Android 14+ | yes | Live event. |
 | `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
@@ -171,7 +171,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `systemVPN` | built | built | No VPN test. iOS is a heuristic. |
 | `proxy` | proven | built | Android: a system proxy is found and cleared. |
 | `unsecureWifi` | proven | built | Android: an open network is found. A network with weak security is not tested. |
-| `devMode` | proven | no | Found on the real phone. The app player hides the setting. |
+| `devMode` | proven | built | Android: found on the real phone. The app player hides the setting. iOS: not tested on a real iPhone, so it is not known if the system lets an app see the image. `notSupported` on the simulator. |
 | `adbEnabled` | proven | no | USB and wireless debugging found on the real phone. The app player hides the setting. |
 | `screenshot` | proven | built | Android 14 and later. |
 | `screenRecording` | built | built | Not confirmed on a device. |
@@ -207,8 +207,8 @@ Not built:
 - A test of the location control of each app player: no source says if such a position has the mock
   mark. BlueStacks Air gives none (own test).
 - `ongoingCall` on iOS.
-- The Developer Mode state on iOS and a block of screenshots or recordings on iOS: the system has no
-  public interface for them.
+- The Developer Mode setting on iOS and a block of screenshots or recordings on iOS: the system has no
+  public interface for them. `devMode` on iOS reads only if the developer disk image is mounted.
 - A cross-check of the location with satellite data: tools with root send false satellite data too.
 
 Not part of a package inside the app: a server check of the device (Play Integrity, App Attest).
@@ -271,8 +271,12 @@ Read these before you set a check to `blockScreen` or `close`.
   identifier only when no other app of the same vendor stays on the device.
 - **`hooks`** on Android: an agent that removes its known texts from memory is not found by the
   memory search. A device that does not let the app read its own memory reports `unknown`.
-- **Not possible on iOS with a public interface:** Developer Mode state, and blocking of screenshots
-  or recordings. Ongoing call on iOS is not in this package.
+- **Not possible on iOS with a public interface:** the Developer Mode setting, and blocking of
+  screenshots or recordings. Ongoing call on iOS is not in this package.
+- **`devMode`** on iOS: a computer mounts the developer disk image before it can debug an app or
+  simulate a location, and a restart of the device removes it. A developer or a tester has the image
+  for an honest reason, so use `report`. A system that does not show the folders gives `unknown`
+  (`developer_image_unreadable`) or `clean`: this is not tested on a real iPhone.
 - **`proxy`:** some mobile carriers set a proxy for their network. That also reports `detected`.
 - **`ongoingCall`:** a voice or video call inside your own app also reports `detected`.
 - **`debug`:** another protection library that traces the app can report `tracer_pid`.
@@ -355,6 +359,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | Jailbreak, hooks, debugger (iOS) | [securing/IOSSecuritySuite](https://github.com/securing/IOSSecuritySuite) | 1.9.11 | 2026-12-02 |
 | Jailbreak (iOS), rootless layout | [palera1n](https://github.com/palera1n/palera1n), [Dopamine](https://github.com/opa334/Dopamine) documentation | 2026-12 | 2026-12-02 |
 | Debugger (iOS) | Apple Technical Q&A QA1361 | — | 2026-12-02 |
+| Developer disk image (iOS) | [danielpaulus/go-ios](https://github.com/danielpaulus/go-ios) pull request 848 (mount path `/System/Developer` on iOS 17 and later), [doronz88/pymobiledevice3](https://github.com/doronz88/pymobiledevice3) guide (a restart removes the image). Not tested on a real iPhone | iOS 26.6, 2026-11 | 2026-12-03 |
 | Hooks (Android) | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/), [darvincisec/DetectFrida](https://github.com/darvincisec/DetectFrida) | 2026-12, 2020 | 2026-12-02 |
 | Hooks (Android), memory texts | [frida/frida](https://github.com/frida/frida) release binary `frida-server` (texts read from the binary) | 17.10.1 | 2026-12-02 |
 | Device identifier (iOS) | Apple documentation: `UIDevice.identifierForVendor` | 2026-12 | 2026-12-02 |

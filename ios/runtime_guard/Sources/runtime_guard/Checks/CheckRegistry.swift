@@ -14,6 +14,7 @@ enum CheckRegistry {
     case .privilegedAccess: return await JailbreakCheck.check()
     case .hooks: return HookCheck.check()
     case .debug: return DebugCheck.check()
+    case .devMode: return DeveloperImageCheck.check()
     case .simulator: return AppChecks.simulator()
     case .appIntegrity: return AppChecks.integrity(config: config)
     case .unofficialStore: return await InstallSourceCheck.check(config: config)

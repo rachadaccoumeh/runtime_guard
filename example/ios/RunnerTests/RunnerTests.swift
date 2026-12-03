@@ -68,3 +68,28 @@ struct LocationCheckTests {
     #expect(!LocationCheck.hasSimulatedValues(location(accuracy: 12, altitude: 0, vertical: -1, course: -1, speed: -1)))
   }
 }
+
+struct DeveloperImageCheckTests {
+  @Test func aFolderOfTheImageIsASignal() {
+    let found = DeveloperImageCheck.verdict([.absent, .present, .unreadable])
+
+    #expect(found.state == .detected)
+    #expect(found.reasons == ["developer_image_mounted"])
+  }
+
+  @Test func aFolderThatTheSystemHidesGivesNoCleanResult() {
+    let hidden = DeveloperImageCheck.verdict([.absent, .unreadable])
+
+    #expect(hidden.state == .unknown)
+    #expect(hidden.reasons == ["developer_image_unreadable"])
+  }
+
+  @Test func noFolderOfTheImageIsClean() {
+    #expect(DeveloperImageCheck.verdict([.absent, .absent]).state == .clean)
+  }
+
+  @Test func aPathIsPresentOrAbsent() {
+    #expect(DeveloperImageCheck.pathState(NSTemporaryDirectory()) == .present)
+    #expect(DeveloperImageCheck.pathState("/no_such_folder/usr") == .absent)
+  }
+}
