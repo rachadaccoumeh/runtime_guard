@@ -55,6 +55,29 @@ class CheckLogicTest {
     }
 
     @Test
+    fun `a phone with no emulator file and no emulator property has no signal`() {
+        assertTrue(EmulatorCheck.fileSignals { false }.isEmpty())
+        assertTrue(EmulatorCheck.propertySignals { key -> if (key == "ro.hardware.egl") "mali" else "" }.isEmpty())
+    }
+
+    @Test
+    fun `one file of an app player is enough, also with the build values of a real phone`() {
+        val signals = EmulatorCheck.buildSignals(realPhone) +
+            EmulatorCheck.fileSignals { path -> path == "/system/bin/bstshutdown" }
+
+        assertEquals(setOf("app_player_file:/system/bin/bstshutdown"), signals.keys)
+        assertTrue(EmulatorCheck.isEmulatorScore(signals))
+    }
+
+    @Test
+    fun `the graphics driver of an emulator is enough`() {
+        val signals = EmulatorCheck.propertySignals { key -> if (key == "ro.hardware.egl") "emulation" else "" }
+
+        assertEquals(setOf("emulated_graphics"), signals.keys)
+        assertTrue(EmulatorCheck.isEmulatorScore(signals))
+    }
+
+    @Test
     fun `an emulator word inside a longer word does not match`() {
         assertFalse(EmulatorCheck.containsWord("equinox|handy|sandy", "nox"))
         assertFalse(EmulatorCheck.containsWord("equinox|handy|sandy", "andy"))

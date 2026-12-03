@@ -119,7 +119,7 @@ Each protection call returns `false` when the device has no such protection.
 | `privilegedAccess` | yes | yes | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
 | `hooks` | yes | yes | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. |
 | `debug` | yes | yes | A debug build always reports `detected` on Android. |
-| `simulator` | yes | yes | Android uses a score of several signals. |
+| `simulator` | yes | yes | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties. |
 | `appIntegrity` | yes | yes | Needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. iOS compares the bundle identifier and the Team ID. |
 | `unofficialStore` | yes | iOS 17.4+ | An install with `adb` reports `detected`. |
 | `obfuscationIssues` | yes | Dart only | Detects a build without code shrinking or without `--obfuscate`. |
@@ -283,6 +283,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | Hooks (Android), memory texts | [frida/frida](https://github.com/frida/frida) release binary `frida-server` (texts read from the binary) | 17.10.1 | 2026-12-02 |
 | Device identifier (iOS) | Apple documentation: `UIDevice.identifierForVendor` | 2026-12 | 2026-12-02 |
 | Emulator (Android) | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector), [gingo/android-emulator-detector](https://github.com/gingo/android-emulator-detector), [mofneko/EmulatorDetector](https://github.com/mofneko/EmulatorDetector), [device_info_plus](https://github.com/fluttercommunity/plus_plugins) | 2026-12 | 2026-12-02 |
+| Emulator (Android), desktop app player | Own test on BlueStacks Air with root on (Android 13): its device files, kernel modules, programs, shared folder and system properties | 5.21 | 2026-12-03 |
 | App clones (Android) | Android Open Source Project, `UserManager` and data folder layout; "Parallel Space Traveling" (SACMAT 2020) | Android 17, 2020 | 2026-12-02 |
 | Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
 | Team ID (iOS) | Apple Technote TN3125 | 2026-12 | 2026-12-02 |

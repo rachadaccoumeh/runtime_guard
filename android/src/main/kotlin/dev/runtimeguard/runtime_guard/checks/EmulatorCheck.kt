@@ -25,6 +25,27 @@ internal object EmulatorCheck {
         "/sys/qemu_trace", "/dev/socket/genyd", "/dev/socket/baseband_genyd",
     )
 
+    /**
+     * Drivers, kernel modules, programs and shared folders of a desktop
+     * app player that shows the build values of a real phone. Exact names
+     * only: real phones have sensor drivers with names that start the
+     * same way.
+     */
+    private val APP_PLAYER_FILES = listOf(
+        "/dev/bst_ime", "/dev/bstvmsg", "/dev/bstgmd", "/dev/bstpgaipc",
+        "/sys/module/bstvmsg", "/sys/module/bstgmd", "/sys/module/bstpgaipc",
+        "/system/bin/bstshutdown", "/system/bin/bstime",
+        "/data/.bluestacks.prop", "/boot/bstsetup.env",
+        "/mnt/macos/BstSharedFolder", "/mnt/windows/BstSharedFolder",
+    )
+
+    /** The graphics driver of an emulator. A real phone names its chip maker's driver. */
+    private const val GRAPHICS_PROPERTY = "ro.hardware.egl"
+    private const val EMULATED_GRAPHICS = "emulation"
+
+    /** A property that only the system image of a desktop app player has. */
+    private const val APP_PLAYER_PROPERTY = "ro.bst.ime_listener_port"
+
     private val EMULATOR_PACKAGES = listOf(
         "com.bignox.app",
         "com.google.android.launcher.layouts.genymotion",
@@ -49,10 +70,8 @@ internal object EmulatorCheck {
 
     fun check(context: Context): CheckResultMessage {
         val signals = buildSignals(currentBuildValues()).toMutableMap()
-        if (EMULATOR_DEVICE_FILES.any { runCatching { File(it).exists() }.getOrDefault(false) }) {
-            signals["emulator_device_file"] = STRONG
-        }
-        if (systemProperty("ro.kernel.qemu") == "1") signals["qemu_property"] = STRONG
+        signals += fileSignals { path -> runCatching { File(path).exists() }.getOrDefault(false) }
+        signals += propertySignals(::systemProperty)
         EMULATOR_PACKAGES
             .filter { context.packageManager.isInstalled(it) }
             .forEach { signals["package:$it"] = STRONG }
@@ -73,6 +92,19 @@ internal object EmulatorCheck {
         brand = Build.BRAND.orEmpty(),
         tags = Build.TAGS.orEmpty(),
     )
+
+    /** Returns each matched file signal with its weight. [exists] tells if a path exists. */
+    internal fun fileSignals(exists: (String) -> Boolean): Map<String, Int> = buildMap {
+        if (EMULATOR_DEVICE_FILES.any(exists)) put("emulator_device_file", STRONG)
+        APP_PLAYER_FILES.firstOrNull(exists)?.let { put("app_player_file:$it", STRONG) }
+    }
+
+    /** Returns each matched property signal with its weight. [read] gives "" for a property that is not set. */
+    internal fun propertySignals(read: (String) -> String): Map<String, Int> = buildMap {
+        if (read("ro.kernel.qemu") == "1") put("qemu_property", STRONG)
+        if (read(GRAPHICS_PROPERTY) == EMULATED_GRAPHICS) put("emulated_graphics", STRONG)
+        if (read(APP_PLAYER_PROPERTY).isNotEmpty()) put("app_player_property", STRONG)
+    }
 
     /** Returns each matched build signal with its weight. */
     internal fun buildSignals(build: BuildValues): Map<String, Int> = buildMap {
