@@ -39,6 +39,7 @@ internal class LiveMonitor(
     private var audioModeListener: Any? = null
     private var clockReceiver: BroadcastReceiver? = null
     private var lastCallState: Boolean? = null
+    private var isCallListenerActive = false
     private var locationListener: LocationListener? = null
     private var lastMockState: Boolean? = null
     private val callPoll = object : Runnable {
@@ -63,6 +64,7 @@ internal class LiveMonitor(
     fun start(newThreats: Set<Threat>) {
         unregisterAll()
         threats = newThreats
+        lastCallState = null
         registerAll()
     }
 
@@ -82,7 +84,7 @@ internal class LiveMonitor(
     private fun registerAll() {
         val current = activity ?: return
         registerWindowListeners(current)
-        if (Threat.ONGOING_CALL in threats) registerCallListener(current)
+        registerCallListener(current)
         if (Threat.TIME_SPOOFING in threats) registerClockReceiver(current)
         if (Threat.LOCATION_SPOOFING in threats) registerLocationListener(current)
     }
@@ -96,7 +98,11 @@ internal class LiveMonitor(
         unregisterLocationListener(current)
     }
 
-    // The window listeners must not stay registered while the activity is stopped.
+    // The window listeners and the call listener are registered only while
+    // the activity is started. The window listeners must not stay registered
+    // longer. The call state is no business of an app that is not on the
+    // screen, and the system stops a background app after some seconds, so
+    // a listener there loses changes.
 
     private fun registerWindowListeners(current: Activity) {
         if (Threat.SCREENSHOT in threats && Build.VERSION.SDK_INT >= SCREENSHOT_API && screenshotCallback == null) {
@@ -138,9 +144,11 @@ internal class LiveMonitor(
 
     private fun audioManager(): AudioManager? = activity?.getSystemService(AudioManager::class.java)
 
+    /** Reads the call state now, then listens for changes. */
     private fun registerCallListener(current: Activity) {
+        if (Threat.ONGOING_CALL !in threats || isCallListenerActive) return
         val manager = audioManager() ?: return
-        lastCallState = null
+        isCallListenerActive = true
         reportCall(manager.mode)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val listener = AudioManager.OnModeChangedListener { mode -> reportCall(mode) }
@@ -159,6 +167,7 @@ internal class LiveMonitor(
             }
         }
         audioModeListener = null
+        isCallListenerActive = false
     }
 
     /** Reports only a change, so a poll does not repeat the same state. */
@@ -238,14 +247,13 @@ internal class LiveMonitor(
     override fun onActivityStarted(started: Activity) {
         if (started !== activity) return
         registerWindowListeners(started)
-        // The system stops an app in the background after some seconds, and a
-        // change of the call state in that time can get lost. Read the state
-        // again when the app comes back: only a change is reported.
-        if (Threat.ONGOING_CALL in threats) reportCall(audioManager()?.mode)
+        registerCallListener(started)
     }
 
     override fun onActivityStopped(stopped: Activity) {
-        if (stopped === activity) unregisterWindowListeners(stopped)
+        if (stopped !== activity) return
+        unregisterWindowListeners(stopped)
+        unregisterCallListener()
     }
 
     override fun onActivityCreated(created: Activity, savedInstanceState: Bundle?) = Unit

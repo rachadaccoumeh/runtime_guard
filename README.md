@@ -132,7 +132,7 @@ Each protection call returns `false` when the device has no such protection.
 | `adbEnabled` | yes | no | USB and wireless debugging. |
 | `screenshot` | Android 14+ | yes | Live event. |
 | `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
-| `ongoingCall` | yes | no | Live event. No permission is necessary. |
+| `ongoingCall` | yes | no | Live event, only while the app is on the screen: the package does not watch calls of an app in the background. When the app comes back, it reads the call state again. No permission is necessary. |
 | `timeSpoofing` | yes | yes | Needs `setTrustedTime`; without it the result is `unknown`. "Automatic time off" is a reason only, never a threat alone. |
 | `locationSpoofing` | yes | yes | A mock or simulated location, or a selected mock location app. Scan and live event on Android, scan on iOS. See "Location spoofing" below. |
 | `automation` | yes | yes | |
@@ -175,7 +175,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `adbEnabled` | proven | no | USB and wireless debugging found on the real phone. The app player hides the setting. |
 | `screenshot` | proven | built | Android 14 and later. |
 | `screenRecording` | built | built | Not confirmed on a device. |
-| `ongoingCall` | proven | no | A real call on the real phone is found, and an incoming call on an emulator is found and cleared. The system stops a background app after some seconds, so the end of a call can arrive late: the package reads the call state again when the app comes back to the front (this last part is not tested with a call yet). |
+| `ongoingCall` | proven | no | Real calls on the real phone: found when the app opens during the call, cleared after the call ends, and nothing is reported while the app is in the background. An incoming call on an emulator is found and cleared. An internet call (for example in a chat app) is not tested. |
 | `timeSpoofing` | proven | built | Android: a clock change is found and cleared. |
 | `locationSpoofing` | proven | proven | Android: found with a real fake GPS app on the real phone (mock mark, selected mock app, replaced satellite provider) and on the emulator; a real satellite fix is clean. iOS: a simulated location is found on the simulator; a tool on a real iPhone is not tested. The hook self-test of the location classes is proven by a test on iOS only. See "Limits" for the methods that leave no sign. |
 | `automation` | built | built | No Appium run. |
