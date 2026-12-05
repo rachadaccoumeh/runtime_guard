@@ -9,6 +9,8 @@ enum HookCheck {
   private static let libraryNameParts = [
     "frida", "cynject", "cycript", "substrate", "substitute", "libhooker", "ellekit",
     "sslkillswitch", "tweakinject",
+    // The libraries that 2 current jailbreaks load into each app.
+    "systemhook", "roothideinit",
   ]
 
   /// Places that system libraries load from. `/private/preboot/Cryptexes/`

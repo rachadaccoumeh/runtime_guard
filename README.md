@@ -121,7 +121,7 @@ Each protection call returns `false` when the device has no such protection.
 | `debug` | yes | yes | A debug build always reports `detected` on Android. |
 | `simulator` | yes | yes | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). |
 | `appIntegrity` | yes | yes | Needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. iOS compares the bundle identifier and the Team ID. |
-| `unofficialStore` | yes | iOS 17.4+ | An install with `adb` reports `detected`. |
+| `unofficialStore` | yes | yes | An install with `adb` reports `detected`. iOS: a build with a provisioning profile reports `detected` on each version; the answer of the system about the distributor needs iOS 17.4. |
 | `obfuscationIssues` | yes | Dart only | Detects a build without code shrinking or without `--obfuscate`. |
 | `deviceBinding` | yes | yes | The app data moved to a different device. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
 | `secureHardwareNotAvailable` | yes | yes | `notSupported` on the iOS simulator. |
@@ -164,7 +164,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
 | `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. Also built from public documents and not tested: the system feature of Google Play Games on a computer, and system properties of a cloud phone service and of the container system that such services use. |
 | `appIntegrity` | built | built | Never run with a real certificate hash, a real Team ID or a re-signed app. |
-| `unofficialStore` | proven | built | Android: an install with `adb` is found. An install from a store is not tested. iOS: 17.4 and later, not tested on a device. |
+| `unofficialStore` | proven | built | Android: an install with `adb` is found. An install from a store is not tested. iOS: the distributor answer (17.4 and later) and the provisioning profile sign are not tested on a device. |
 | `obfuscationIssues` | proven | proven | Found in a debug build. Android: clean in an obfuscated release build. iOS: a release build is not tested. |
 | `deviceBinding` | proven | proven | Moved app data is found and accepted again after the reset call. iOS: on the simulator only. |
 | `secureHardwareNotAvailable` | proven | built | Android: found on emulators, clean on the real phone. iOS: needs a real iPhone. |
@@ -272,6 +272,15 @@ Read these before you set a check to `blockScreen` or `close`.
   accept that some devices can be blocked for it.
 - **Each check of a scan has a time limit** (`scanTimeout`, 15 seconds by default). A check that is not
   ready after it reports `unknown` with the reason `scan_timeout`. The other checks keep their results.
+- **`unofficialStore`** on iOS: a development, ad hoc or enterprise build has a provisioning
+  profile and reports `detected` (`provisioning_profile`), the same as a copy that a tool signed
+  again. An install from the store or from TestFlight has no profile. A tool can delete the profile
+  and some install tools need none, so a missing profile on a system before iOS 17.4 gives
+  `unknown`, not `clean`. Apple gives an app no supported way to check its own signer: App Attest
+  on a server is the proof.
+- **`privilegedAccess`** on iOS: a rootless jailbreak does not use the old paths and does not let
+  the app write outside its folder. One of them keeps its files in a folder with a random name. For
+  such a device the loaded libraries (`hooks`) are the sign that stays.
 - **`unofficialStore`:** the check reads the app that started the install. A copy from a device
   transfer tool or a preinstalled copy reports `detected` until the store updates the app. Add such
   installers to `allowedInstallers`.
@@ -377,6 +386,8 @@ signal is off and the other signals still work.
   <string>sileo</string>
   <string>zbra</string>
   <string>filza</string>
+  <string>dopamine</string>
+  <string>palera1n</string>
 </array>
 ```
 
@@ -392,6 +403,8 @@ techniques. When one of them changes, compare it from the version in this table.
 | Root (Android), manager ids | [tiann/KernelSU](https://github.com/tiann/KernelSU), [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next), [SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra), [bmax121/APatch](https://github.com/bmax121/APatch): manager build files | 2026-12 | 2026-12-02 |
 | Root (Android), mount signals | [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) documentation | 2026-12 | 2026-12-02 |
 | Jailbreak, hooks, debugger (iOS) | [securing/IOSSecuritySuite](https://github.com/securing/IOSSecuritySuite) | 1.9.11 | 2026-12-02 |
+| Jailbreak (iOS), schemes and loader libraries | [securing/IOSSecuritySuite](https://github.com/securing/IOSSecuritySuite) `JailbreakChecker.swift` (schemes `dopamine` and `palera1n`, libraries `systemhook.dylib` and `roothideinit.dylib`; `cydia` and `/cores` removed there because of false alarms), [RootHide/Developer](https://github.com/RootHide/Developer) (folder with a random name) | 2.3.0 | 2026-12-05 |
+| Install source (iOS), provisioning profile | Apple Developer Forums threads 711877 and 767609, Apple Technote TN3125; Apple documentation "Validating apps that connect to your server" (App Attest) | 2026-12 | 2026-12-05 |
 | Jailbreak (iOS), rootless layout | [palera1n](https://github.com/palera1n/palera1n), [Dopamine](https://github.com/opa334/Dopamine) documentation | 2026-12 | 2026-12-02 |
 | Debugger (iOS) | Apple Technical Q&A QA1361 | — | 2026-12-02 |
 | Developer disk image (iOS) | [danielpaulus/go-ios](https://github.com/danielpaulus/go-ios) pull request 848 (mount path `/System/Developer` on iOS 17 and later), [doronz88/pymobiledevice3](https://github.com/doronz88/pymobiledevice3) guide (a restart removes the image). Not tested on a real iPhone | iOS 26.6, 2026-11 | 2026-12-03 |

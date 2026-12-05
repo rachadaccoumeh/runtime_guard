@@ -93,3 +93,27 @@ struct DeveloperImageCheckTests {
     #expect(DeveloperImageCheck.pathState("/no_such_folder/usr") == .absent)
   }
 }
+
+struct InstallSourceTests {
+  @Test func aProvisioningProfileMakesTheResultDetected() {
+    let clean = result(.unofficialStore, .clean)
+    let unknown = result(.unofficialStore, .unknown, ["needs_ios_17_4"])
+    let other = result(.unofficialStore, .detected, ["other_distribution"])
+
+    #expect(InstallSourceCheck.withProfileSignal(clean, hasProfile: false) == clean)
+    #expect(InstallSourceCheck.withProfileSignal(unknown, hasProfile: false) == unknown)
+    #expect(InstallSourceCheck.withProfileSignal(clean, hasProfile: true).reasons == ["provisioning_profile"])
+    #expect(InstallSourceCheck.withProfileSignal(unknown, hasProfile: true).state == .detected)
+    #expect(
+      InstallSourceCheck.withProfileSignal(other, hasProfile: true).reasons
+        == ["provisioning_profile", "other_distribution"])
+  }
+}
+
+struct JailbreakLibraryTests {
+  @Test func theLoaderLibrariesOfCurrentJailbreaksAreFoundByName() {
+    #expect(HookCheck.hasInstrumentationName("/var/jb/usr/lib/systemhook.dylib"))
+    #expect(HookCheck.hasInstrumentationName("/var/containers/Bundle/Application/x/roothideinit.dylib"))
+    #expect(!HookCheck.hasInstrumentationName("/System/Library/Frameworks/UIKit.framework/UIKit"))
+  }
+}

@@ -6,12 +6,34 @@ import Foundation
 
 /// Finds how the app was installed.
 ///
-/// Limit: the system gives an answer only on iOS 17.4 and later.
+/// Two sources:
+/// - The provisioning profile in the app bundle. An install from the
+///   store or from TestFlight has none, because the store signs the app
+///   again without it. A development, ad hoc or enterprise build has
+///   one, and so has a copy that a tool signed again.
+/// - The answer of the system about the distributor, on iOS 17.4 and
+///   later.
+///
+/// Limits: a tool can delete the profile from a copy, and some install
+/// tools need none. So a missing profile is not a clean answer.
 enum InstallSourceCheck {
   private static let timeoutNanoseconds: UInt64 = 3_000_000_000
 
   static func check(config: NativeConfigMessage) async -> CheckResultMessage {
     if Runtime.isSimulator { return result(.unofficialStore, .unknown, ["simulator"]) }
+    let hasProfile = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") != nil
+    return withProfileSignal(await distributorAnswer(config: config), hasProfile: hasProfile)
+  }
+
+  /// A profile makes the result "detected". The reasons of the distributor
+  /// stay when they also report a threat.
+  static func withProfileSignal(_ answer: CheckResultMessage, hasProfile: Bool) -> CheckResultMessage {
+    guard hasProfile else { return answer }
+    let otherReasons = answer.state == .detected ? answer.reasons : []
+    return result(.unofficialStore, .detected, ["provisioning_profile"] + otherReasons)
+  }
+
+  private static func distributorAnswer(config: NativeConfigMessage) async -> CheckResultMessage {
     #if canImport(MarketplaceKit)
       if #available(iOS 17.4, *) {
         return await withTimeout { await distributor(allowedMarketplaces: config.iosAllowedMarketplaces) }

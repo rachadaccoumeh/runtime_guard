@@ -27,7 +27,7 @@ enum JailbreakCheck {
   /// Each scheme must be in `LSApplicationQueriesSchemes` of the app, or
   /// the system answers "no" for it. A scheme is a weak signal: any app
   /// can register it.
-  private static let urlSchemes = ["undecimus", "sileo", "zbra", "filza"]
+  private static let urlSchemes = ["undecimus", "sileo", "zbra", "filza", "dopamine", "palera1n"]
 
   static func check() async -> CheckResultMessage {
     // The host file system of a simulator or a Mac has these paths.
