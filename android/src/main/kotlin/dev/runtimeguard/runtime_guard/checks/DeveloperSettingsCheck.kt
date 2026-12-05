@@ -1,6 +1,7 @@
 package dev.runtimeguard.runtime_guard.checks
 
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
 import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.Threat
@@ -9,6 +10,13 @@ import dev.runtimeguard.runtime_guard.Threat
 internal object DeveloperSettingsCheck {
     /** Not a public constant. The key is readable by its name. */
     private const val WIRELESS_DEBUGGING_KEY = "adb_wifi_enabled"
+
+    /**
+     * Android 17. From this version the system can give the value 0 to
+     * all apps for these settings, whatever the real value is. So a 0 is
+     * no answer there.
+     */
+    private const val FIRST_VERSION_THAT_HIDES_VALUES = 37
 
     fun checkAdb(context: Context): CheckResultMessage {
         val usb = isOn(context, Settings.Global.ADB_ENABLED)
@@ -36,6 +44,16 @@ internal object DeveloperSettingsCheck {
     }
 
     /** Returns null when the system does not let the app read the setting. */
-    private fun isOn(context: Context, key: String): Boolean? =
-        runCatching { Settings.Global.getInt(context.contentResolver, key, 0) == 1 }.getOrNull()
+    private fun isOn(context: Context, key: String): Boolean? = answer(
+        value = runCatching { Settings.Global.getInt(context.contentResolver, key, 0) }.getOrNull(),
+        androidVersion = Build.VERSION.SDK_INT,
+    )
+
+    /** The meaning of a setting [value]. Null means that the value is no answer. */
+    internal fun answer(value: Int?, androidVersion: Int): Boolean? = when {
+        value == null -> null
+        value == 1 -> true
+        androidVersion >= FIRST_VERSION_THAT_HIDES_VALUES -> null
+        else -> false
+    }
 }

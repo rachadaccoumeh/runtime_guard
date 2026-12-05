@@ -7,8 +7,8 @@ import java.io.File
 /**
  * Signals of an instrumentation framework inside this process.
  *
- * Sources: thread names, loaded library names, open pipes, and the
- * content of the process memory.
+ * Sources: thread names, loaded library names, open pipes, the content
+ * of the process memory, and the mount table.
  *
  * Limit: these checks run in managed code, which a hook can change. They
  * find a default setup, not a prepared attacker.
@@ -27,6 +27,7 @@ internal object HookCheck {
             runCatching { descriptor.canonicalPath }.getOrDefault("")
         }
         val memory = memoryMap?.let(MemoryScan::scan)
+        val mounts = MountTraces.read()
         return verdict(
             Threat.HOOKS,
             signals = buildList {
@@ -34,11 +35,13 @@ internal object HookCheck {
                 if (threadNames.orEmpty().any(::isInstrumentationThreadName)) add("frida_thread")
                 if (memoryMap.orEmpty().any(::isInstrumentationMapping)) add("frida_library")
                 if (descriptors.orEmpty().any { it.contains(INJECTOR_PIPE_NAME) }) add("frida_pipe")
+                if (mounts.orEmpty().any(MountTraces::isRuntimeCompilerMount)) add("runtime_compiler_replaced")
             },
             unreadable = buildList {
                 if (threadNames == null) add("threads_unreadable")
                 if (memoryMap == null) add("memory_map_unreadable")
                 if (descriptors == null) add("descriptors_unreadable")
+                if (mounts == null) add("mount_table_unreadable")
                 if (memory == MemoryScan.Outcome.UNREADABLE) add("process_memory_unreadable")
             },
         )

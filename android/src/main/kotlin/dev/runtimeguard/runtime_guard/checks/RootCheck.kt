@@ -35,9 +35,12 @@ internal object RootCheck {
     private val MOUNT_TABLES = listOf("/proc/self/mounts", "/proc/self/mountinfo")
 
     fun check(context: Context): CheckResultMessage {
+        val mounts = MountTraces.read().orEmpty()
         val strong = buildList {
             if (hasSuBinary()) add("su_binary")
             if (hasRootMount()) add("root_mount")
+            if (mounts.any(MountTraces::isModuleMount)) add("module_mount")
+            if (mounts.any(MountTraces::isSystemServicesMount)) add("system_services_replaced")
             if (systemProperty("ro.debuggable") == "1") add("ro_debuggable")
             if (systemProperty("ro.secure") == "0") add("ro_secure_off")
             ROOT_MANAGER_PACKAGES

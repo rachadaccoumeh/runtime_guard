@@ -4,6 +4,8 @@ import android.location.Location
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcel
+import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
 /**
  * Finds a hook on the location class inside this process.
@@ -25,6 +27,26 @@ internal object LocationSelfTest {
     private const val LONGITUDE = -98.765432
     private const val ACCURACY = 7.5f
     private const val MOCK_EXTRA = "mockLocation"
+
+    /** The methods that a tool replaces to change a position or to hide the mock mark. */
+    private val GUARDED_METHODS = setOf(
+        "isMock", "isFromMockProvider", "getExtras", "getProvider",
+        "getLatitude", "getLongitude", "getAccuracy",
+    )
+
+    /**
+     * True when the system reports one of the guarded methods as native.
+     * The system has all of them in managed code. Some old hook frameworks
+     * mark a method as native when they replace it.
+     *
+     * Limit: a current hook framework does not set this mark.
+     */
+    fun hasNativeLocationMethod(): Boolean = runCatching {
+        hasNativeMethod(Location::class.java.declaredMethods.asList(), GUARDED_METHODS)
+    }.getOrDefault(false)
+
+    internal fun hasNativeMethod(methods: List<Method>, names: Set<String>): Boolean =
+        methods.any { it.name in names && Modifier.isNative(it.modifiers) }
 
     fun isLocationClassHooked(): Boolean = runCatching {
         val probe = Location(PROVIDER).apply {

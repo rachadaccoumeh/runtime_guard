@@ -145,7 +145,7 @@ Each protection call returns `false` when the device has no such protection.
 
 ## Status
 
-State on 2026-12-03. Read this before you rely on a check.
+State on 2026-12-05. Read this before you rely on a check.
 
 | Word | Meaning |
 |---|---|
@@ -159,8 +159,8 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 
 | Threat | Android | iOS | Tested, and what is open |
 |---|---|---|---|
-| `privilegedAccess` | proven | built | Android: the `su` program was found on the app player with root on; the real phone is clean. Magisk, KernelSU, APatch and tools that hide root are not tested. iOS: no jailbroken device. |
-| `hooks` | built | built | Clean on all devices. Not tested with Frida. No signs for Xposed, LSPosed or Zygisk. |
+| `privilegedAccess` | proven | built | Android: the `su` program was found on the app player with root on; the real phone is clean. Magisk, KernelSU, APatch and tools that hide root are not tested. The mount table signs (`module_mount`, `system_services_replaced`) are built and give no false sign on the Android 12 and 17 emulators; they are not tested with a root tool. iOS: no jailbroken device. |
+| `hooks` | built | built | Clean on all devices. Not tested with Frida. The mount of a hook framework over the runtime compiler (`runtime_compiler_replaced`, LSPosed and its forks) is built and not tested with the tool. No sign for Zygisk. |
 | `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
 | `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. |
 | `appIntegrity` | built | built | Never run with a real certificate hash, a real Team ID or a re-signed app. |
@@ -171,8 +171,8 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `systemVPN` | built | built | No VPN test. iOS is a heuristic. |
 | `proxy` | proven | built | Android: a system proxy is found and cleared. |
 | `unsecureWifi` | proven | built | Android: an open network is found. A network with weak security is not tested. |
-| `devMode` | proven | built | Android: found on the real phone. The app player hides the setting. iOS: not tested on a real iPhone, so it is not known if the system lets an app see the image. `notSupported` on the simulator. |
-| `adbEnabled` | proven | no | USB and wireless debugging found on the real phone. The app player hides the setting. |
+| `devMode` | proven | built | Android: found on the real phone. The app player hides the setting. On Android 17 and later a setting that reads as off gives `unknown`, see Limits. iOS: not tested on a real iPhone, so it is not known if the system lets an app see the image. `notSupported` on the simulator. |
+| `adbEnabled` | proven | no | USB and wireless debugging found on the real phone. The app player hides the setting. On Android 17 and later a setting that reads as off gives `unknown`, see Limits. |
 | `screenshot` | proven | built | Android 14 and later. |
 | `screenRecording` | built | built | Not confirmed on a device. |
 | `ongoingCall` | proven | no | Real calls on the real phone: found when the app opens during the call, cleared after the call ends, and nothing is reported while the app is in the background. An incoming call on an emulator is found and cleared. An internet call (for example in a chat app) is not tested. |
@@ -199,7 +199,15 @@ with `locationSpoofing`.
 
 Not built:
 
-- Signs of Xposed, LSPosed and Zygisk: no sign was verified.
+- A read of the internal start address of the location methods. It finds a current hook framework
+  (LSPosed and its forks) that hides the mock mark. It needs native code and a table of values for
+  each Android version.
+- A sign of Zygisk. The one method that does not depend on names compares the list of the system
+  loader with the memory map. It needs native code, and no test shows that it finds the current
+  Zygisk versions.
+- A sign of a false location that a tool makes inside the system process (a module that hooks the
+  system server, or a changed system services file with hidden mounts). The app process has no
+  trace of it.
 - A hash rule for `malware`.
 - Signs of MEmu: no public source gave a sign that passed verification.
 - The CPU type as an emulator signal: a real Chromebook and old phones with an x86 chip give the same
@@ -212,7 +220,11 @@ Not built:
 - A cross-check of the location with satellite data: tools with root send false satellite data too.
 
 Not part of a package inside the app: a server check of the device (Play Integrity, App Attest).
-Only that gives proof against a changed app or a changed system.
+Only that gives proof against a changed app or a changed system. A server that reads a key
+attestation itself must check the certificate chain up to a Google root, the list of revoked keys,
+its own challenge value, and the app name and signing certificate inside the attestation. A check
+of the attestation inside the app can be changed on a rooted device. A leaked key passes until it
+is revoked.
 
 ## Location spoofing
 
@@ -224,6 +236,7 @@ The check has these signals. Each one is a reason of the result.
 | `mock_app_selected:<package>` | Android | The device permits this app to give mock locations (Developer options, "Select mock location app"). It needs no location permission. |
 | `satellite_provider_replaced` | Android | A test provider has taken the place of the satellite provider of the system and does not declare that it needs satellites. It needs no location and no location permission, so it is found before the first false location arrives. A test provider that copies the real values is not found by this signal. |
 | `location_class_hooked` | Android, iOS | A hook inside the app has replaced code of the location classes. The check makes a location with known values and reads them back; on iOS it also checks that the code of the location methods is in a system library. Tools that change positions inside the app fail this test. A tool that hides the mock mark fails it on Android 12 and later; on Android 7 to 11 the app cannot set the mark on its test location, so there only the old mock extra is tested. On iOS the value of the simulation mark cannot be tested, only the place of its code. It needs no location and no permission. |
+| `location_method_native` | Android | The system reports a method of the location class as native code. The system has these methods in managed code, and some old hook frameworks set this mark on a method that they replace. A current hook framework does not set it. From one source, not tested with a tool. It needs no location and no permission. |
 | `simulated_location` | iOS 15+ | The system marks the location as software simulation. Computer tools that change the iPhone location use this service. |
 | `accessory_location` | iOS 15+, only with `IosGuardConfig(accessoryLocationIsThreat: true)` | The system marks the location as given by an external accessory. CarPlay and a satellite receiver that connects to the iPhone set this mark, so most such locations are honest. A tool that sends false positions as an accessory gets this mark and not the simulation mark. Off by default: decide in the app what it means for your users, for example record it and do not block. |
 | `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. |
@@ -302,7 +315,18 @@ Read these before you set a check to `blockScreen` or `close`.
   on Android 7 to 11. On iOS the age of a location is measured with the device clock, so a changed
   clock can make a location look old (`unknown`); use `timeSpoofing` with it. On iOS the package links CoreLocation: App Store
   Connect can send a warning email about a missing location purpose text to an app that has none.
-- **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal.
+- **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal. On
+  Android, the signs from the mount table (`module_mount`, `system_services_replaced`, and
+  `runtime_compiler_replaced` of `hooks`) find a default setup. A root tool that hides its mounts
+  from apps removes them.
+- **`devMode` and `adbEnabled`** on Android 17 and later: the system can give the value "off" to all
+  apps for developer options, USB debugging and wireless debugging, whatever the real value is.
+  The Android reference states this; the first system version that does it is not in an official
+  page. So on these versions "off" gives `unknown` (`developer_options_unreadable`,
+  `usb_debugging_unreadable`, `wireless_debugging_unreadable`) and only `detected` is an answer.
+- **`multiInstance`:** the dual app features of phone makers and the clone profile of Android run
+  the second copy of an app under another user of the same device. They report `detected`, and they
+  are a normal function of the phone.
 - **`multiInstance`:** a cloning host that keeps the normal folder layout leaves no signal. The
   system has no public way to separate a clone profile from the private space: both report
   `clone_or_private_profile`.
@@ -361,6 +385,10 @@ techniques. When one of them changes, compare it from the version in this table.
 | Debugger (iOS) | Apple Technical Q&A QA1361 | — | 2026-12-02 |
 | Developer disk image (iOS) | [danielpaulus/go-ios](https://github.com/danielpaulus/go-ios) pull request 848 (mount path `/System/Developer` on iOS 17 and later), [doronz88/pymobiledevice3](https://github.com/doronz88/pymobiledevice3) guide (a restart removes the image). Not tested on a real iPhone | iOS 26.6, 2026-11 | 2026-12-03 |
 | Hooks (Android) | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/), [darvincisec/DetectFrida](https://github.com/darvincisec/DetectFrida) | 2026-12, 2020 | 2026-12-02 |
+| Root and hooks (Android), mount table | LSPosed daemon source (`dex2oat.cpp`: mount over the runtime compiler from the module folder), [JingMatrix/Vector](https://github.com/JingMatrix/Vector) issue 843 (detector apps report this mount on Android 16), [xdreizein666/smalipatcherex-cli](https://github.com/xdreizein666/smalipatcherex-cli) (module with a changed `services.jar`), SUSFS kernel patch source (how the mounts are hidden). Not tested with the tools | 2026-12 | 2026-12-05 |
+| Location spoofing (Android), native mark | [OWASP MASTG-KNOW-0032](https://mas.owasp.org/MASTG/), [LSPosed/LSPlant](https://github.com/LSPosed/LSPlant) `art_method` source (a current framework does not set the mark). Not tested with a tool | 2026-12 | 2026-12-05 |
+| Developer settings (Android 17) | Android reference for `Settings.Global.ADB_ENABLED` and `DEVELOPMENT_SETTINGS_ENABLED` ("will always return 0 for all third-party apps") | 2026-12 | 2026-12-05 |
+| Server check of a key attestation | Android documentation "Verify hardware-backed key pairs with key attestation", [android/keyattestation](https://github.com/android/keyattestation) | 2026-12 | 2026-12-05 |
 | Hooks (Android), memory texts | [frida/frida](https://github.com/frida/frida) release binary `frida-server` (texts read from the binary) | 17.10.1 | 2026-12-02 |
 | Device identifier (iOS) | Apple documentation: `UIDevice.identifierForVendor` | 2026-12 | 2026-12-02 |
 | Emulator (Android) | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector), [gingo/android-emulator-detector](https://github.com/gingo/android-emulator-detector), [mofneko/EmulatorDetector](https://github.com/mofneko/EmulatorDetector), [device_info_plus](https://github.com/fluttercommunity/plus_plugins) | 2026-12 | 2026-12-02 |

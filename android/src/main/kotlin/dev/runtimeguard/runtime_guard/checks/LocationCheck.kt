@@ -57,6 +57,7 @@ internal object LocationCheck {
         val mockApps = mockAppSetting(context)
         val setupSignals = listOfNotNull(
             "location_class_hooked".takeIf { LocationSelfTest.isLocationClassHooked() },
+            "location_method_native".takeIf { LocationSelfTest.hasNativeLocationMethod() },
             "satellite_provider_replaced".takeIf { isSatelliteProviderReplaced(manager) },
         ) + mockApps.selected.map { "mock_app_selected:$it" }
         if (!hasLocationPermission(context)) {

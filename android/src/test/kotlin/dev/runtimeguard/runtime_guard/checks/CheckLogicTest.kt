@@ -409,4 +409,81 @@ class CheckLogicTest {
 
         assertEquals("abc:1", String(MemoryScan.decode(encoded)))
     }
+
+    private fun mount(line: String) = MountTraces.parse(line)!!
+
+    @Test
+    fun `a mount table line gives its source and its mount point`() {
+        val mount = mount("36 35 253:5 /app /data/app rw,noatime shared:1 - f2fs /dev/block/dm-5 rw,lazytime")
+
+        assertEquals(MountTraces.Mount(source = "/app", mountPoint = "/data/app"), mount)
+        assertNull(MountTraces.parse("overlay /system overlay ro 0 0"))
+        assertNull(MountTraces.parse(""))
+    }
+
+    @Test
+    fun `a mount from the module folder of a root tool is found`() {
+        val module = mount(
+            "5021 131 253:5 /adb/modules/example/system/etc/hosts /system/etc/hosts ro,relatime - f2fs /dev/block/dm-5 rw",
+        )
+        val normal = mount("131 30 253:0 / /system ro,relatime shared:2 - ext4 /dev/block/dm-0 ro,seclabel")
+
+        assertTrue(MountTraces.isModuleMount(module))
+        assertFalse(MountTraces.isModuleMount(normal))
+        // A folder of an app with the same words is not the module folder.
+        assertFalse(
+            MountTraces.isModuleMount(mount("9 8 253:5 /data/com.example/adb/modules /mnt/x rw - f2fs /dev/block/dm-5 rw")),
+        )
+    }
+
+    @Test
+    fun `a mount over the runtime compiler is found, the folder above it is normal`() {
+        val replaced = mount(
+            "5022 97 253:5 /adb/modules/example/bin/dex2oat64 /apex/com.android.art/bin/dex2oat64 ro - f2fs /dev/block/dm-5 rw",
+        )
+        val hiddenSource = mount("5023 97 7:64 /bin/dex2oat32 /apex/com.android.art/bin/dex2oat32 ro - ext4 /dev/block/loop8 ro")
+        val system = mount("97 30 7:120 / /apex/com.android.art ro,nodev,noatime shared:40 - erofs /dev/block/loop15 ro")
+
+        assertTrue(MountTraces.isRuntimeCompilerMount(replaced))
+        assertTrue(MountTraces.isRuntimeCompilerMount(hiddenSource))
+        assertFalse(MountTraces.isRuntimeCompilerMount(system))
+    }
+
+    @Test
+    fun `a mount over the system services file is found, the framework folder is normal`() {
+        val replaced = mount(
+            "5024 131 253:5 /adb/modules/example/system/framework/services.jar /system/framework/services.jar ro - f2fs /dev/block/dm-5 rw",
+        )
+        val folder = mount("140 131 253:1 /framework /system/framework ro - ext4 /dev/block/dm-1 ro")
+
+        assertTrue(MountTraces.isSystemServicesMount(replaced))
+        assertFalse(MountTraces.isSystemServicesMount(folder))
+    }
+
+    @Suppress("unused")
+    private class MethodSamples {
+        external fun isMock(): Boolean
+
+        external fun otherName(): Boolean
+
+        fun getProvider(): String = "x"
+    }
+
+    @Test
+    fun `only a native method with a guarded name is reported`() {
+        val methods = MethodSamples::class.java.declaredMethods.asList()
+
+        assertTrue(LocationSelfTest.hasNativeMethod(methods, setOf("isMock", "getProvider")))
+        assertFalse(LocationSelfTest.hasNativeMethod(methods, setOf("getProvider")))
+        assertFalse(LocationSelfTest.hasNativeMethod(methods, setOf("missing")))
+    }
+
+    @Test
+    fun `a setting value of 0 is an answer only on a version that does not hide the value`() {
+        assertEquals(true, DeveloperSettingsCheck.answer(value = 1, androidVersion = 34))
+        assertEquals(true, DeveloperSettingsCheck.answer(value = 1, androidVersion = 37))
+        assertEquals(false, DeveloperSettingsCheck.answer(value = 0, androidVersion = 36))
+        assertNull(DeveloperSettingsCheck.answer(value = 0, androidVersion = 37))
+        assertNull(DeveloperSettingsCheck.answer(value = null, androidVersion = 34))
+    }
 }
