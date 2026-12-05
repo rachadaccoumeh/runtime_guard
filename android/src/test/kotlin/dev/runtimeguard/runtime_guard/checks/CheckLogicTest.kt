@@ -192,11 +192,16 @@ class CheckLogicTest {
 
     @Test
     fun `a cloning source that gives no answer is named, a source with an answer is not`() {
-        assertEquals(emptyList(), MultiInstanceCheck.unreadableSources(listOf("/system/lib64/libc.so"), listOf("com.example.app")))
-        assertEquals(emptyList(), MultiInstanceCheck.unreadableSources(emptyList(), emptyList()))
+        val starter = String::class.java
+
         assertEquals(
-            listOf("loaded_files_unreadable", "user_id_owners_unreadable"),
-            MultiInstanceCheck.unreadableSources(null, null),
+            emptyList(),
+            MultiInstanceCheck.unreadableSources(listOf("/system/lib64/libc.so"), listOf("com.example.app"), starter),
+        )
+        assertEquals(emptyList(), MultiInstanceCheck.unreadableSources(emptyList(), emptyList(), starter))
+        assertEquals(
+            listOf("loaded_files_unreadable", "user_id_owners_unreadable", "screen_starter_unreadable"),
+            MultiInstanceCheck.unreadableSources(null, null, null),
         )
     }
 
@@ -485,5 +490,31 @@ class CheckLogicTest {
         assertEquals(false, DeveloperSettingsCheck.answer(value = 0, androidVersion = 36))
         assertNull(DeveloperSettingsCheck.answer(value = 0, androidVersion = 37))
         assertNull(DeveloperSettingsCheck.answer(value = null, androidVersion = 34))
+    }
+
+    @Test
+    fun `a class from the system or from the app is normal, a class from other code is not`() {
+        val system = ClassLoader.getSystemClassLoader()
+        val app = java.net.URLClassLoader(emptyArray(), system)
+        val host = java.net.URLClassLoader(emptyArray(), system)
+
+        assertFalse(MultiInstanceCheck.isFromOtherCode(app, app))
+        assertFalse(MultiInstanceCheck.isFromOtherCode(system, app))
+        assertFalse(MultiInstanceCheck.isFromOtherCode(null, app))
+        assertTrue(MultiInstanceCheck.isFromOtherCode(host, app))
+    }
+
+    @Test
+    fun `a variable of a cloning host is found by its exact name`() {
+        assertTrue(MultiInstanceCheck.hasHostVariable(setOf("PATH", "V_SO_PATH")))
+        assertFalse(MultiInstanceCheck.hasHostVariable(setOf("PATH", "ANDROID_ROOT", "V_OTHER")))
+    }
+
+    @Test
+    fun `one property of a cloud phone is enough`() {
+        val signals = EmulatorCheck.propertySignals { key -> if (key == "ro.boot.redroid_net_ndns") "1" else "" }
+
+        assertEquals(setOf("cloud_phone_property:ro.boot.redroid_net_ndns"), signals.keys)
+        assertTrue(EmulatorCheck.isEmulatorScore(signals))
     }
 }

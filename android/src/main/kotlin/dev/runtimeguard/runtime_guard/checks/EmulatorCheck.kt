@@ -60,6 +60,19 @@ internal object EmulatorCheck {
         "nemud.player_version", "init.svc.nemuinit",
     )
 
+    /**
+     * Properties of a phone that runs in a data center and of the
+     * container system that such services build on. From the public
+     * documents of one service and of the container system; not tested.
+     */
+    private val CLOUD_PHONE_PROPERTIES = listOf(
+        "ro.sys.cloud.android_id", "ro.sys.cloud.boot_id", "persist.sys.cloud.gps.lat",
+        "ro.boot.redroid_net_ndns", "ro.boot.redroid_width", "ro.boot.redroid_gpu_mode",
+    )
+
+    /** The system feature that Google Play Games on a computer declares. */
+    private const val COMPUTER_PLAYER_FEATURE = "com.google.android.play.feature.HPE_EXPERIENCE"
+
     private val EMULATOR_PACKAGES = listOf(
         "com.bignox.app",
         "com.google.android.launcher.layouts.genymotion",
@@ -89,6 +102,7 @@ internal object EmulatorCheck {
         EMULATOR_PACKAGES
             .filter { context.packageManager.isInstalled(it) }
             .forEach { signals["package:$it"] = STRONG }
+        if (context.packageManager.hasSystemFeature(COMPUTER_PLAYER_FEATURE)) signals["computer_player_feature"] = STRONG
         return if (isEmulatorScore(signals)) {
             result(Threat.SIMULATOR, CheckState.DETECTED, *signals.keys.toTypedArray())
         } else {
@@ -118,6 +132,7 @@ internal object EmulatorCheck {
         if (read("ro.kernel.qemu") == "1") put("qemu_property", STRONG)
         if (read(GRAPHICS_PROPERTY) == EMULATED_GRAPHICS) put("emulated_graphics", STRONG)
         APP_PLAYER_PROPERTIES.firstOrNull { read(it).isNotEmpty() }?.let { put("app_player_property:$it", STRONG) }
+        CLOUD_PHONE_PROPERTIES.firstOrNull { read(it).isNotEmpty() }?.let { put("cloud_phone_property:$it", STRONG) }
     }
 
     /** Returns each matched build signal with its weight. */

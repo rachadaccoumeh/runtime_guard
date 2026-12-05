@@ -18,6 +18,9 @@ internal object HookCheck {
     private val LIBRARY_NAME_PARTS = listOf("frida-agent", "frida-gadget")
     private const val INJECTOR_PIPE_NAME = "linjector"
 
+    /** The class through which the modules of the Xposed family replace methods. */
+    private const val XPOSED_BRIDGE_CLASS = "de.robv.android.xposed.XposedBridge"
+
     fun check(): CheckResultMessage {
         val threadNames = File("/proc/self/task").listFiles()?.map { task ->
             runCatching { File(task, "comm").readText().trim() }.getOrDefault("")
@@ -36,6 +39,7 @@ internal object HookCheck {
                 if (memoryMap.orEmpty().any(::isInstrumentationMapping)) add("frida_library")
                 if (descriptors.orEmpty().any { it.contains(INJECTOR_PIPE_NAME) }) add("frida_pipe")
                 if (mounts.orEmpty().any(MountTraces::isRuntimeCompilerMount)) add("runtime_compiler_replaced")
+                if (isClassLoadable(XPOSED_BRIDGE_CLASS)) add("xposed_bridge_class")
             },
             unreadable = buildList {
                 if (threadNames == null) add("threads_unreadable")
@@ -46,6 +50,14 @@ internal object HookCheck {
             },
         )
     }
+
+    /**
+     * True when the system loader of this process knows the class. A
+     * framework that puts its classes in each app process puts them there.
+     * A framework that keeps them in a loader of its own is not found.
+     */
+    private fun isClassLoadable(name: String): Boolean =
+        runCatching { Class.forName(name, false, ClassLoader.getSystemClassLoader()) }.isSuccess
 
     internal fun isInstrumentationThreadName(name: String): Boolean =
         THREAD_NAME_PREFIXES.any(name::startsWith)

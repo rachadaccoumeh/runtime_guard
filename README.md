@@ -160,9 +160,9 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | Threat | Android | iOS | Tested, and what is open |
 |---|---|---|---|
 | `privilegedAccess` | proven | built | Android: the `su` program was found on the app player with root on; the real phone is clean. Magisk, KernelSU, APatch and tools that hide root are not tested. The mount table signs (`module_mount`, `system_services_replaced`) are built and give no false sign on the Android 12 and 17 emulators; they are not tested with a root tool. iOS: no jailbroken device. |
-| `hooks` | built | built | Clean on all devices. Not tested with Frida. The mount of a hook framework over the runtime compiler (`runtime_compiler_replaced`, LSPosed and its forks) is built and not tested with the tool. No sign for Zygisk. |
+| `hooks` | built | built | Clean on all devices. Not tested with Frida. The mount of a hook framework over the runtime compiler (`runtime_compiler_replaced`, LSPosed and its forks) is built and not tested with the tool. The bridge class of the Xposed family (`xposed_bridge_class`) is built and not tested with the tool. No sign for Zygisk. |
 | `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
-| `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. |
+| `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. Also built from public documents and not tested: the system feature of Google Play Games on a computer, and system properties of a cloud phone service and of the container system that such services use. |
 | `appIntegrity` | built | built | Never run with a real certificate hash, a real Team ID or a re-signed app. |
 | `unofficialStore` | proven | built | Android: an install with `adb` is found. An install from a store is not tested. iOS: 17.4 and later, not tested on a device. |
 | `obfuscationIssues` | proven | proven | Found in a debug build. Android: clean in an obfuscated release build. iOS: a release build is not tested. |
@@ -182,7 +182,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `riskyAccessibilityService` | built | no | No test service. |
 | `bootloader` | built | no | Clean on the real phone with a locked bootloader. An unlocked device is not tested. The app player reports a locked state. |
 | `passcode` | proven | built | Android: a device with no screen lock is found. |
-| `multiInstance` | built | no | Clean on the real phone. Not tested with a cloning app. |
+| `multiInstance` | built | no | Clean on the real phone. Not tested with a cloning app. The signs of a cloning host inside the process (`host_screen_starter`, `host_environment_variable`) give no false sign on the Android 12 and 17 emulators. |
 | `malware` | proven | no | An app from the blocklist is found. The permission rule has unit tests only. |
 | `deviceID` | no | built | A changed identifier is not tested. |
 
@@ -210,6 +210,11 @@ Not built:
   trace of it.
 - A hash rule for `malware`.
 - Signs of MEmu: no public source gave a sign that passed verification.
+- Signs of a virtual Android system that runs inside an app on the phone, of most cloud phone
+  services, of the current versions of the desktop app players, and of an app that a tool builds
+  again with a new name: research found no sign that passed verification.
+- A read of the memory map from native code with direct system calls. A cloning host can give
+  false answers to the file reads of managed code; the native read is harder to change.
 - The CPU type as an emulator signal: a real Chromebook and old phones with an x86 chip give the same
   values as an app player.
 - A test of the location control of each app player: no source says if such a position has the mock
@@ -327,7 +332,13 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`multiInstance`:** the dual app features of phone makers and the clone profile of Android run
   the second copy of an app under another user of the same device. They report `detected`, and they
   are a normal function of the phone.
-- **`multiInstance`:** a cloning host that keeps the normal folder layout leaves no signal. The
+- **`multiInstance`:** `host_screen_starter` reports a class that is not from the system and not
+  from the app in the place of the object that starts the screens. The cloning hosts of the common
+  open-source families put their class there. A test tool that runs the app from its own package
+  does the same. The reason has the class name, so a record shows what it was.
+- **`multiInstance`:** a cloning host that keeps the normal folder layout and hides its objects
+  leaves no signal. Published tests show that a prepared host can give false answers to each
+  check that an app makes in managed code. The
   system has no public way to separate a clone profile from the private space: both report
   `clone_or_private_profile`.
 - **`close`** ends the process with no message for the user. Prefer `blockScreen`.
@@ -396,6 +407,9 @@ techniques. When one of them changes, compare it from the version in this table.
 | Emulator (Android), LDPlayer | [reveny/Android-Emulator-Detection](https://github.com/reveny/Android-Emulator-Detection) (`/system/bin/ldinit`); [Jordan231111/LDPlayerRoot](https://github.com/Jordan231111/LDPlayerRoot) shows the file in LDPlayer 14. Not tested on the player | data of 2024-11-02; 14.0.9.2 | 2026-12-03 |
 | Emulator (Android), Nox, Genymotion | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector) (start files and build word of Nox, sockets of Genymotion). Old sources; not tested on the players | 2026-12, 2020 | 2026-12-03 |
 | Emulator (Android), MuMu | [Absurdity233/mumu-mcp](https://github.com/Absurdity233/mumu-mcp) (system properties of MuMu 6.8). One source; not tested on the player | 2026-11 | 2026-12-03 |
+| App clones (Android), host inside the process | "Parallel Space Traveling" (SACMAT 2020, call path check on 11 hosts), source of [asLody/VirtualApp](https://github.com/asLody/VirtualApp) and its forks (their own class in the place of the system object, environment variables `V_SO_PATH`, `V_API_LEVEL`, `V_PREVIEW_API_LEVEL`), "Mascara" (arXiv 2010.10639, how a host defeats app checks). Not tested with a host | 2019 to 2026 | 2026-12-05 |
+| Hooks (Android), Xposed bridge class | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/) | 2026-12 | 2026-12-05 |
+| Emulator (Android), computer player and cloud phone | Android documentation "PC compatibility" of Google Play Games (system feature `com.google.android.play.feature.HPE_EXPERIENCE`), [remote-android/redroid-doc](https://github.com/remote-android/redroid-doc) (`androidboot.redroid_*` values), VMOS Cloud document "Instance Android property list" (`ro.sys.cloud.*`, `persist.sys.cloud.*`). Not tested on these systems; it is not confirmed that an app can read the properties there | 2026-12 | 2026-12-05 |
 | App clones (Android) | Android Open Source Project, `UserManager` and data folder layout; "Parallel Space Traveling" (SACMAT 2020) | Android 17, 2020 | 2026-12-02 |
 | Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
 | Team ID (iOS) | Apple Technote TN3125 | 2026-12 | 2026-12-02 |
