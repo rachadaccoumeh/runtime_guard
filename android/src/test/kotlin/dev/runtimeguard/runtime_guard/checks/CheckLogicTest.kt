@@ -517,4 +517,16 @@ class CheckLogicTest {
         assertEquals(setOf("cloud_phone_property:ro.boot.redroid_net_ndns"), signals.keys)
         assertTrue(EmulatorCheck.isEmulatorScore(signals))
     }
+
+    @Test
+    fun `one signer matches by its history, several signers must all match`() {
+        val expected = setOf("aa", "bb")
+        fun signers(vararg hashes: String, all: Boolean) = IntegrityCheck.Signers(hashes.toList(), mustAllMatch = all)
+
+        assertTrue(IntegrityCheck.isExpected(signers("old", "aa", all = false), expected))
+        assertFalse(IntegrityCheck.isExpected(signers("old", "new", all = false), expected))
+        assertTrue(IntegrityCheck.isExpected(signers("aa", "bb", all = true), expected))
+        assertFalse(IntegrityCheck.isExpected(signers("aa", "other", all = true), expected))
+        assertFalse(IntegrityCheck.isExpected(signers(all = true), expected))
+    }
 }

@@ -163,7 +163,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `hooks` | built | built | Clean on all devices. Not tested with Frida. The mount of a hook framework over the runtime compiler (`runtime_compiler_replaced`, LSPosed and its forks) is built and not tested with the tool. The bridge class of the Xposed family (`xposed_bridge_class`) is built and not tested with the tool. No sign for Zygisk. |
 | `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
 | `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. Also built from public documents and not tested: the system feature of Google Play Games on a computer, and system properties of a cloud phone service and of the container system that such services use. |
-| `appIntegrity` | built | built | Never run with a real certificate hash, a real Team ID or a re-signed app. |
+| `appIntegrity` | proven | built | Android: with the real certificate of the test build the result is `clean`, and with a different certificate both reads report it (Android 12 and 17 emulators). Not tested with an app that a tool signed again, or with a tool that gives a false certificate. iOS: never run with a real Team ID. |
 | `unofficialStore` | proven | built | Android: an install with `adb` is found. An install from a store is not tested. iOS: the distributor answer (17.4 and later) and the provisioning profile sign are not tested on a device. |
 | `obfuscationIssues` | proven | proven | Found in a debug build. Android: clean in an obfuscated release build. iOS: a release build is not tested. |
 | `deviceBinding` | proven | proven | Moved app data is found and accepted again after the reset call. iOS: on the simulator only. |
@@ -225,7 +225,10 @@ Not built:
 - A cross-check of the location with satellite data: tools with root send false satellite data too.
 
 Not part of a package inside the app: a server check of the device (Play Integrity, App Attest).
-Only that gives proof against a changed app or a changed system. A server that reads a key
+Only that gives proof against a changed app or a changed system. With Play Integrity the server
+must accept only the value "recognized by Play" for the app, must check that the answer belongs to
+its own request and is new, and must expect other values for an honest user with a build from
+another store. A server that reads a key
 attestation itself must check the certificate chain up to a Google root, the list of revoked keys,
 its own challenge value, and the app name and signing certificate inside the attestation. A check
 of the attestation inside the app can be changed on a rooted device. A leaked key passes until it
@@ -291,11 +294,24 @@ Read these before you set a check to `blockScreen` or `close`.
   `device_key_missing`.
 - **`systemVPN`** on iOS is a heuristic. Some VPNs leave no signal, and some system services that are
   not a VPN can give one. Do not block on it.
+- **`appIntegrity`** on Android reads the certificate from the record of the installed app and from
+  the app file. `app_file_certificate` alone means that the two reads do not agree: a tool that
+  signs the app again and gives the old certificate for the first read is the known cause. A system
+  that gives no certificate for a read reports `unknown` (`app_file_certificate_unreadable`,
+  `signing_certificate_unreadable`): the read of the app file is proven on Android 12 and 17 only.
+  The first read of the app file verifies the full file one time for each start of the app. A tool
+  that changes both reads is not found. Give all certificates of the app in the configuration: the
+  one of each store, and with a key change the old one or the new one (one match in the history of
+  the app is enough).
 - **`appIntegrity`** on iOS reads the App ID prefix. It is the Team ID for all apps but some old ones,
   which have their own prefix: for such an app, put that prefix in `teamIds`. A simulator build with
   no signature gives `unknown` when `teamIds` is set.
 - **`deviceID`:** a development install can also change the identifier. The user gets a new
   identifier only when no other app of the same vendor stays on the device.
+- **`hooks`** on Android: the default port, the thread names and the socket name of an
+  instrumentation server are weak signs. Its changed builds give them other names, and a thread
+  name such as `gmain` is also in apps that use the same base library. So the package uses the
+  thread names that only the tool has, and no port check.
 - **`hooks`** on Android: an agent that removes its known texts from memory is not found by the
   memory search. A device that does not let the app read its own memory reports `unknown`.
 - **Not possible on iOS with a public interface:** the Developer Mode setting, and blocking of
@@ -431,6 +447,9 @@ techniques. When one of them changes, compare it from the version in this table.
 | Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
 | Team ID (iOS) | Apple Technote TN3125 | 2026-12 | 2026-12-02 |
 | VPN (iOS) | Apple Developer Forums threads 774636 and 786814 | 2025 | 2026-12-02 |
+| App integrity (Android), second read and key change | Android reference for `PackageManager` and `SigningInfo` (the history of the signing certificates must be searched), Android Open Source Project documentation of APK Signature Scheme v2 and v3, [JingMatrix/LSPatch](https://github.com/JingMatrix/LSPatch) release notes of version 1.2 (the default level does not change a read of the app file). Not tested with the tool | 2026-08, 2026-12 | 2026-12-05 |
+| Server check with Play Integrity | Android documentation "Integrity verdicts" and "Remediation"; [OWASP MASTG](https://mas.owasp.org/MASTG/0x05j-Testing-Resiliency-Against-Reverse-Engineering/) | 2026-12 | 2026-12-05 |
+| Hooks (Android), weak signs | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0030/) (port, thread names and socket name are weak signals) | 2026-12 | 2026-12-05 |
 | Bootloader (Android) | Android Open Source Project: system property rules (`property_contexts`, `domain.te`), Verified Boot documentation, key attestation schema (`RootOfTrust`) | Android 10 to 16 | 2026-12-02 |
 | Suspicious apps (Android) | Android package visibility documentation, Google Play policy for `QUERY_ALL_PACKAGES`, freeRASP malware detection documentation | 2026-12 | 2026-12-02 |
 | Location spoofing (Android) | Android Open Source Project: `MockLocationProvider`, `MockableLocationProvider`, `GnssLocationProvider` (provider properties, Android 7 to 17), `LocationManagerService`, `AppOpsManager`; Android reference for `Location.isMock`; [HideMockLocation](https://github.com/auag0/HideMockLocation) and [XposedFakeLocation](https://github.com/noobexon1/XposedFakeLocation) for which methods such tools replace | Android 17, 2026-11 | 2026-12-03 |
@@ -452,6 +471,7 @@ flutter test integration_test/location_spoofing_test.dart -d <device>    # manua
 cd example/ios && xcodebuild test -workspace Runner.xcworkspace -scheme Runner -destination 'platform=iOS Simulator,name=<simulator>' -only-testing:RunnerTests   # Swift tests (run `flutter build ios --simulator --debug` first)
 flutter test integration_test/live_events_test.dart -d <device>          # listens 60 s for live events
 flutter test integration_test/close_action_test.dart -d <device>         # must end the app process
+flutter test integration_test/app_integrity_test.dart -d <device> --dart-define=CERT_SHA256=<hash of the build certificate>   # Android: the 2 certificate reads
 ```
 
 The example app shows each result live and lets a tester select the action of each check.
