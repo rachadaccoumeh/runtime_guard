@@ -29,6 +29,8 @@ internal object RootCheck {
         "me.weishu.kernelsu",
         "com.rifsxd.ksunext",
         "com.sukisu.nova",
+        // The name of the same manager before its version 3.0.0.
+        "com.sukisu.ultra",
         "me.bmax.apatch",
     )
 

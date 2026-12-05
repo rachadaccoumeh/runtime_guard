@@ -329,6 +329,9 @@ Read these before you set a check to `blockScreen` or `close`.
   on Android 7 to 11. On iOS the age of a location is measured with the device clock, so a changed
   clock can make a location look old (`unknown`); use `timeSpoofing` with it. On iOS the package links CoreLocation: App Store
   Connect can send a warning email about a missing location purpose text to an app that has none.
+- **`privilegedAccess`:** the manager app of a root tool is one of the signs. Magisk 31.1 and later
+  has no hidden copy of its app with another name, but it lets the user remove the app and keep
+  root. A manager that is built with another package name is not found by its name.
 - **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal. On
   Android, the signs from the mount table (`module_mount`, `system_services_replaced`, and
   `runtime_compiler_replaced` of `hooks`) find a default setup. A root tool that hides its mounts
@@ -401,6 +404,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | Feature list | [talsec/Free-RASP-Flutter](https://github.com/talsec/Free-RASP-Flutter) | 9.1.0 | 2026-12-02 |
 | Root (Android) | [scottyab/rootbeer](https://github.com/scottyab/rootbeer) | 0.1.2 | 2026-12-02 |
 | Root (Android), manager ids | [tiann/KernelSU](https://github.com/tiann/KernelSU), [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next), [SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra), [bmax121/APatch](https://github.com/bmax121/APatch): manager build files | 2026-12 | 2026-12-02 |
+| Root (Android), changes of the tools | [SukiSU-Ultra](https://github.com/SukiSU-Ultra/SukiSU-Ultra) releases (version 3.0.0 changes the manager name from `com.sukisu.ultra` to `com.sukisu.nova`; the old name is from a monthly review report and is not confirmed in the build file), [Magisk changelog](https://github.com/topjohnwu/Magisk/blob/master/docs/changes.md) (31.1 removes the hidden app copy) | 3.0.0, 31.1 | 2026-12-05 |
 | Root (Android), mount signals | [topjohnwu/Magisk](https://github.com/topjohnwu/Magisk) documentation | 2026-12 | 2026-12-02 |
 | Jailbreak, hooks, debugger (iOS) | [securing/IOSSecuritySuite](https://github.com/securing/IOSSecuritySuite) | 1.9.11 | 2026-12-02 |
 | Jailbreak (iOS), schemes and loader libraries | [securing/IOSSecuritySuite](https://github.com/securing/IOSSecuritySuite) `JailbreakChecker.swift` (schemes `dopamine` and `palera1n`, libraries `systemhook.dylib` and `roothideinit.dylib`; `cydia` and `/cores` removed there because of false alarms), [RootHide/Developer](https://github.com/RootHide/Developer) (folder with a random name) | 2.3.0 | 2026-12-05 |
