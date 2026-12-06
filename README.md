@@ -145,7 +145,7 @@ Each protection call returns `false` when the device has no such protection.
 
 ## Status
 
-State on 2026-12-05. Read this before you rely on a check.
+State on 2026-12-06. Read this before you rely on a check.
 
 | Word | Meaning |
 |---|---|
@@ -160,7 +160,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | Threat | Android | iOS | Tested, and what is open |
 |---|---|---|---|
 | `privilegedAccess` | proven | built | Android: the `su` program was found on the app player with root on; the real phone is clean. Magisk, KernelSU, APatch and tools that hide root are not tested. The mount table signs (`module_mount`, `system_services_replaced`) are built and give no false sign on the Android 12 and 17 emulators; they are not tested with a root tool. iOS: no jailbroken device. |
-| `hooks` | built | built | Clean on all devices. Not tested with Frida. The mount of a hook framework over the runtime compiler (`runtime_compiler_replaced`, LSPosed and its forks) is built and not tested with the tool. The bridge class of the Xposed family (`xposed_bridge_class`) is built and not tested with the tool. No sign for Zygisk. |
+| `hooks` | built | built | Clean on all devices. Not tested with Frida. The mount of a hook framework over the runtime compiler (`runtime_compiler_replaced`, LSPosed and its forks) is built and not tested with the tool. The bridge class of the Xposed family (`xposed_bridge_class`) is built and not tested with the tool. Executable memory from a memory file with an empty name (`unnamed_executable_memory`, where the hook engine of LSPosed and its forks keeps its code) is proven with a test that makes such memory on Android 12, on Android 17 and on a real phone; it is not tested with the tool. No sign for Zygisk. |
 | `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
 | `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. Also built from public documents and not tested: the system feature of Google Play Games on a computer, and system properties of a cloud phone service and of the container system that such services use. |
 | `appIntegrity` | proven | built | Android: with the real certificate of the test build the result is `clean`, and with a different certificate both reads report it (Android 12 and 17 emulators). Not tested with an app that a tool signed again, or with a tool that gives a false certificate. iOS: never run with a real Team ID. |
@@ -200,8 +200,11 @@ with `locationSpoofing`.
 Not built:
 
 - A read of the internal start address of the location methods. It finds a current hook framework
-  (LSPosed and its forks) that hides the mock mark. It needs native code and a table of values for
-  each Android version.
+  (LSPosed and its forks) that replaces a method, also when the self-test of the location class
+  does not see a changed value. It needs no native code on most Android versions, because the
+  place of the value can be found at run time. But it reads the memory of the process through
+  interfaces that are not public, and a read of a wrong address stops the app. It needs tests on a
+  rooted device before it is safe to use.
 - A sign of Zygisk. The one method that does not depend on names compares the list of the system
   loader with the memory map. It needs native code, and no test shows that it finds the current
   Zygisk versions.
@@ -243,7 +246,7 @@ The check has these signals. Each one is a reason of the result.
 | `mock_location` | Android | A location of the last 5 minutes has the mock mark. The system sets the mark itself, so a fake GPS app cannot remove it. |
 | `mock_app_selected:<package>` | Android | The device permits this app to give mock locations (Developer options, "Select mock location app"). It needs no location permission. |
 | `satellite_provider_replaced` | Android | A test provider has taken the place of the satellite provider of the system and does not declare that it needs satellites. It needs no location and no location permission, so it is found before the first false location arrives. A test provider that copies the real values is not found by this signal. |
-| `location_class_hooked` | Android, iOS | A hook inside the app has replaced code of the location classes. The check makes a location with known values and reads them back; on iOS it also checks that the code of the location methods is in a system library. Tools that change positions inside the app fail this test. A tool that hides the mock mark fails it on Android 12 and later; on Android 7 to 11 the app cannot set the mark on its test location, so there only the old mock extra is tested. On iOS the value of the simulation mark cannot be tested, only the place of its code. It needs no location and no permission. |
+| `location_class_hooked` | Android, iOS | A hook inside the app has replaced code of the location classes. The check makes a location with known values and reads them back; on iOS it also checks that the code of the location methods is in a system library. It makes one test location with a provider name of its own and one with the name of the satellite provider, and it reads the position, altitude, accuracy, speed, bearing, the old mock extra and both methods that give the mock mark. Tools that change positions inside the app fail this test: the source code of 5 current tools (HideMockLocation, UnMockGPS, LocationSpoofer, GpsSetter, XposedFakeLocation) shows that each one changes a value that the test reads, while the tool is active inside the app. Not tested with the tools. A tool that hides the mock mark fails it on Android 12 and later; on Android 7 to 11 the app cannot set the mark on its test location, so there only the old mock extra is tested. On iOS the value of the simulation mark cannot be tested, only the place of its code. It needs no location and no permission. |
 | `location_method_native` | Android | The system reports a method of the location class as native code. The system has these methods in managed code, and some old hook frameworks set this mark on a method that they replace. A current hook framework does not set it. From one source, not tested with a tool. It needs no location and no permission. |
 | `simulated_location` | iOS 15+ | The system marks the location as software simulation. Computer tools that change the iPhone location use this service. |
 | `accessory_location` | iOS 15+, only with `IosGuardConfig(accessoryLocationIsThreat: true)` | The system marks the location as given by an external accessory. CarPlay and a satellite receiver that connects to the iPhone set this mark, so most such locations are honest. A tool that sends false positions as an accessory gets this mark and not the simulation mark. Off by default: decide in the app what it means for your users, for example record it and do not block. |
@@ -352,6 +355,15 @@ Read these before you set a check to `blockScreen` or `close`.
   Android, the signs from the mount table (`module_mount`, `system_services_replaced`, and
   `runtime_compiler_replaced` of `hooks`) find a default setup. A root tool that hides its mounts
   from apps removes them.
+- **`hooks`:** the sign `xposed_bridge_class` depends on a class name. A current fork of LSPosed
+  can give its classes a new random name at each start of the device. The sign
+  `unnamed_executable_memory` does not depend on a name, but it has 2 holes: on a Samsung device and
+  below Android 10 the hook engine uses memory that normal code also uses, and a tool that changes
+  what the app reads from its memory map hides the sign. A hook framework is in the app process only
+  when one of its modules is set for this app.
+- **`locationSpoofing`:** the tools that change a location can also work only inside the system
+  process. Then the app process has no changed code and no sign; only the root signs can show the
+  device state.
 - **`devMode` and `adbEnabled`** on Android 17 and later: the system can give the value "off" to all
   apps for developer options, USB debugging and wireless debugging, whatever the real value is.
   The Android reference states this; the first system version that does it is not in an official
@@ -441,6 +453,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | Emulator (Android), Nox, Genymotion | [OWASP MASTG-KNOW-0031](https://mas.owasp.org/MASTG/knowledge/android/MASVS-RESILIENCE/MASTG-KNOW-0031/), [framgia/android-emulator-detector](https://github.com/framgia/android-emulator-detector) (start files and build word of Nox, sockets of Genymotion). Old sources; not tested on the players | 2026-12, 2020 | 2026-12-03 |
 | Emulator (Android), MuMu | [Absurdity233/mumu-mcp](https://github.com/Absurdity233/mumu-mcp) (system properties of MuMu 6.8). One source; not tested on the player | 2026-11 | 2026-12-03 |
 | App clones (Android), host inside the process | "Parallel Space Traveling" (SACMAT 2020, call path check on 11 hosts), source of [asLody/VirtualApp](https://github.com/asLody/VirtualApp) and its forks (their own class in the place of the system object, environment variables `V_SO_PATH`, `V_API_LEVEL`, `V_PREVIEW_API_LEVEL`), "Mascara" (arXiv 2010.10639, how a host defeats app checks). Not tested with a host | 2019 to 2026 | 2026-12-05 |
+| Hooks and location spoofing (Android), hook engine and current tools | [LSPosed/LSPlant](https://github.com/LSPosed/LSPlant) `lsplant.cc` and `art_method.cxx` (a hook changes the start address and 3 marks of the method; the code is kept in a memory file with an empty name, or in plain memory on Samsung and old versions), [JingMatrix/Vector](https://github.com/JingMatrix/Vector) `module.cpp` (default memory, class names changed by a name map), Android Open Source Project `Location.java` of Android 12 and 14 (the old mock method calls the new one). Tools, which methods they replace and under which condition: [ThePieMonster/HideMockLocation](https://github.com/ThePieMonster/HideMockLocation), [Android1500/GpsSetter](https://github.com/Android1500/GpsSetter), [noobexon1/XposedFakeLocation](https://github.com/noobexon1/XposedFakeLocation), [HuangZhuoRui/LocationSpoofer](https://github.com/HuangZhuoRui/LocationSpoofer), UnMockGPS in the LSPosed module store. Not tested with the tools | 2026-12 | 2026-12-06 |
 | Hooks (Android), Xposed bridge class | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/) | 2026-12 | 2026-12-05 |
 | Emulator (Android), computer player and cloud phone | Android documentation "PC compatibility" of Google Play Games (system feature `com.google.android.play.feature.HPE_EXPERIENCE`), [remote-android/redroid-doc](https://github.com/remote-android/redroid-doc) (`androidboot.redroid_*` values), VMOS Cloud document "Instance Android property list" (`ro.sys.cloud.*`, `persist.sys.cloud.*`). Not tested on these systems; it is not confirmed that an app can read the properties there | 2026-12 | 2026-12-05 |
 | App clones (Android) | Android Open Source Project, `UserManager` and data folder layout; "Parallel Space Traveling" (SACMAT 2020) | Android 17, 2020 | 2026-12-02 |
@@ -472,6 +485,7 @@ cd example/ios && xcodebuild test -workspace Runner.xcworkspace -scheme Runner -
 flutter test integration_test/live_events_test.dart -d <device>          # listens 60 s for live events
 flutter test integration_test/close_action_test.dart -d <device>         # must end the app process
 flutter test integration_test/app_integrity_test.dart -d <device> --dart-define=CERT_SHA256=<hash of the build certificate>   # Android: the 2 certificate reads
+flutter test integration_test/hook_memory_test.dart -d <device>          # Android: makes executable memory with an empty name
 ```
 
 The example app shows each result live and lets a tester select the action of each check.

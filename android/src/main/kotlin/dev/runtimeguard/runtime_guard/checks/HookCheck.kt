@@ -7,8 +7,9 @@ import java.io.File
 /**
  * Signals of an instrumentation framework inside this process.
  *
- * Sources: thread names, loaded library names, open pipes, the content
- * of the process memory, and the mount table.
+ * Sources: thread names, the memory map (library names and executable
+ * memory with no name), open pipes, the content of the process memory,
+ * and the mount table.
  *
  * Limit: these checks run in managed code, which a hook can change. They
  * find a default setup, not a prepared attacker.
@@ -20,6 +21,9 @@ internal object HookCheck {
 
     /** The class through which the modules of the Xposed family replace methods. */
     private const val XPOSED_BRIDGE_CLASS = "de.robv.android.xposed.XposedBridge"
+
+    /** How the memory map shows a memory file that its maker gave an empty name. */
+    private const val UNNAMED_MEMORY_FILE = "/memfd: (deleted)"
 
     fun check(): CheckResultMessage {
         val threadNames = File("/proc/self/task").listFiles()?.map { task ->
@@ -37,6 +41,7 @@ internal object HookCheck {
                 if (memory == MemoryScan.Outcome.FOUND) add("frida_memory_marker")
                 if (threadNames.orEmpty().any(::isInstrumentationThreadName)) add("frida_thread")
                 if (memoryMap.orEmpty().any(::isInstrumentationMapping)) add("frida_library")
+                if (memoryMap.orEmpty().any(::isUnnamedExecutableMemory)) add("unnamed_executable_memory")
                 if (descriptors.orEmpty().any { it.contains(INJECTOR_PIPE_NAME) }) add("frida_pipe")
                 if (mounts.orEmpty().any(MountTraces::isRuntimeCompilerMount)) add("runtime_compiler_replaced")
                 if (isClassLoadable(XPOSED_BRIDGE_CLASS)) add("xposed_bridge_class")
@@ -64,4 +69,20 @@ internal object HookCheck {
 
     internal fun isInstrumentationMapping(line: String): Boolean =
         LIBRARY_NAME_PARTS.any(line::contains)
+
+    /**
+     * True for executable memory from a memory file with an empty name.
+     * The runtime gives a name to each memory file of its own compiled
+     * code. The hook engine of LSPosed and its forks keeps the code that
+     * redirects a method in a memory file with an empty name. The sign
+     * does not depend on a class name or a file name of the tool.
+     *
+     * Limits: on a Samsung device and below Android 10 that engine uses
+     * memory that normal code also uses, so there is no sign. A tool that
+     * changes what this process reads from its memory map hides the sign.
+     */
+    internal fun isUnnamedExecutableMemory(line: String): Boolean {
+        val mapping = MemoryScan.parseMapping(line) ?: return false
+        return 'x' in mapping.permissions && mapping.path == UNNAMED_MEMORY_FILE
+    }
 }

@@ -149,6 +149,20 @@ class CheckLogicTest {
     }
 
     @Test
+    fun `only executable memory from a memory file with an empty name is reported`() {
+        fun line(permissions: String, path: String) = "7f8a1000-7f8a2000 $permissions 00000000 00:01 4321   $path"
+
+        assertTrue(HookCheck.isUnnamedExecutableMemory(line("r-xs", "/memfd: (deleted)")))
+        assertTrue(HookCheck.isUnnamedExecutableMemory(line("r-xp", "/memfd: (deleted)")))
+        assertFalse(HookCheck.isUnnamedExecutableMemory(line("rw-s", "/memfd: (deleted)")))
+        assertFalse(HookCheck.isUnnamedExecutableMemory(line("r-xs", "/memfd:jit-cache (deleted)")))
+        assertFalse(HookCheck.isUnnamedExecutableMemory(line("r-xs", "/memfd:jit-zygote-cache (deleted)")))
+        assertFalse(HookCheck.isUnnamedExecutableMemory(line("r-xp", "/apex/com.android.art/lib64/libart.so")))
+        assertFalse(HookCheck.isUnnamedExecutableMemory("7f8a3000-7f8a4000 r-xp 00000000 00:00 0"))
+        assertFalse(HookCheck.isUnnamedExecutableMemory("not a mapping"))
+    }
+
+    @Test
     fun `certificate hashes are compared without separators and case`() {
         assertEquals("ab12cd", IntegrityCheck.normalizeHash("AB:12:CD"))
         assertEquals("ab12cd", IntegrityCheck.normalizeHash("ab 12 cd"))
