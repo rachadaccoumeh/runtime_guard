@@ -221,11 +221,47 @@ class CheckLogicTest {
 
     @Test
     fun `a location source that gives no answer is named`() {
-        assertEquals(emptyList(), LocationCheck.unreadableSources(hasNoRecentLocation = false, isMockAppSettingUnreadable = false))
         assertEquals(
-            listOf("no_recent_location", "mock_app_setting_unreadable"),
-            LocationCheck.unreadableSources(hasNoRecentLocation = true, isMockAppSettingUnreadable = true),
+            emptyList(),
+            LocationCheck.unreadableSources(
+                hasNoRecentLocation = false,
+                isMockAppSettingUnreadable = false,
+                isLocationServiceUnreadable = false,
+            ),
         )
+        assertEquals(
+            listOf("no_recent_location", "mock_app_setting_unreadable", "location_service_unreadable"),
+            LocationCheck.unreadableSources(
+                hasNoRecentLocation = true,
+                isMockAppSettingUnreadable = true,
+                isLocationServiceUnreadable = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `only the object of the system with no local interface is a normal location service`() {
+        assertFalse(LocationCheck.isServiceObjectReplaced("android.os.BinderProxy", hasLocalInterface = false))
+        assertTrue(LocationCheck.isServiceObjectReplaced("android.os.BinderProxy", hasLocalInterface = true))
+        assertTrue(LocationCheck.isServiceObjectReplaced("com.example.host.BinderInvocationStub", hasLocalInterface = true))
+        assertTrue(LocationCheck.isServiceObjectReplaced("com.example.host.BinderInvocationStub", hasLocalInterface = false))
+    }
+
+    @Test
+    fun `a provider list without the passive provider is found, no list gives no signal`() {
+        assertTrue(LocationCheck.isPassiveProviderMissing(listOf("gps", "network")))
+        assertFalse(LocationCheck.isPassiveProviderMissing(listOf("passive", "network", "fused", "gps")))
+        assertFalse(LocationCheck.isPassiveProviderMissing(listOf("passive")))
+        assertFalse(LocationCheck.isPassiveProviderMissing(emptyList()))
+        assertFalse(LocationCheck.isPassiveProviderMissing(null))
+    }
+
+    @Test
+    fun `a creation time in the first second after the device start is not valid`() {
+        assertTrue(LocationCheck.isCreationTimeInvalid(0))
+        assertTrue(LocationCheck.isCreationTimeInvalid(277_000_000))
+        assertFalse(LocationCheck.isCreationTimeInvalid(1_000_000_000))
+        assertFalse(LocationCheck.isCreationTimeInvalid(86_400_000_000_000))
     }
 
     @Test

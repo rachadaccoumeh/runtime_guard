@@ -177,7 +177,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `screenRecording` | built | built | Not confirmed on a device. |
 | `ongoingCall` | proven | no | Real calls on the real phone: found when the app opens during the call, cleared after the call ends, and nothing is reported while the app is in the background. An incoming call on an emulator is found and cleared. An internet call (for example in a chat app) is not tested. |
 | `timeSpoofing` | proven | built | Android: a clock change is found and cleared. |
-| `locationSpoofing` | proven | proven | Android: found with a real fake GPS app on the real phone (mock mark, selected mock app, replaced satellite provider) and on the emulator; a real satellite fix is clean. iOS: a simulated location is found on the simulator; a tool on a real iPhone is not tested. The accessory mark is tested on the mark object only: no test device can make an accessory location. The hook self-test of the location classes is proven by a test on iOS only. See "Limits" for the methods that leave no sign. |
+| `locationSpoofing` | proven | proven | Android: found with a real fake GPS app on the real phone (mock mark, selected mock app, replaced satellite provider) and on the emulator; a real satellite fix is clean. iOS: a simulated location is found on the simulator; a tool on a real iPhone is not tested. The accessory mark is tested on the mark object only: no test device can make an accessory location. The hook self-test of the location classes is proven by a test on iOS only. The 3 signs of a location that an app-cloning host makes (`location_service_replaced`, `passive_provider_missing`, `location_creation_time_invalid`) are built from the source code of the hosts and give no false sign on the real phone and on the Android 12 and 17 emulators, with a real fix; they are not tested with a host. See "Limits" for the methods that leave no sign. |
 | `automation` | built | built | No Appium run. |
 | `riskyAccessibilityService` | built | no | No test service. |
 | `bootloader` | built | no | Clean on the real phone with a locked bootloader. An unlocked device is not tested. The app player reports a locked state. |
@@ -248,6 +248,9 @@ The check has these signals. Each one is a reason of the result.
 | `satellite_provider_replaced` | Android | A test provider has taken the place of the satellite provider of the system and does not declare that it needs satellites. It needs no location and no location permission, so it is found before the first false location arrives. A test provider that copies the real values is not found by this signal. |
 | `location_class_hooked` | Android, iOS | A hook inside the app has replaced code of the location classes. The check makes a location with known values and reads them back; on iOS it also checks that the code of the location methods is in a system library. It makes one test location with a provider name of its own and one with the name of the satellite provider, and it reads the position, altitude, accuracy, speed, bearing, the old mock extra and both methods that give the mock mark. Tools that change positions inside the app fail this test: the source code of 5 current tools (HideMockLocation, UnMockGPS, LocationSpoofer, GpsSetter, XposedFakeLocation) shows that each one changes a value that the test reads, while the tool is active inside the app. Not tested with the tools. A tool that hides the mock mark fails it on Android 12 and later; on Android 7 to 11 the app cannot set the mark on its test location, so there only the old mock extra is tested. On iOS the value of the simulation mark cannot be tested, only the place of its code. It needs no location and no permission. |
 | `location_method_native` | Android | The system reports a method of the location class as native code. The system has these methods in managed code, and some old hook frameworks set this mark on a method that they replace. A current hook framework does not set it. From one source, not tested with a tool. It needs no location and no permission. |
+| `location_service_replaced` | Android | The object through which the app talks to the location service is not the object of the system. An app-cloning host with a location function puts its own object there, so that it can answer in the place of the system. The common open-source families (VirtualApp, BlackBox and its forks) do it. It needs no location and no permission. Not tested with a host. |
+| `passive_provider_missing` | Android | The provider list of the location service has no passive provider. The system has it on each device. The BlackBox family answers with a fixed list that does not have it. It needs no location and no permission. Not tested with a host. |
+| `location_creation_time_invalid` | Android | A location has a creation time (counted from the device start) inside the first second. The system gives each location a real creation time. The BlackBox family leaves the value at 0, and VirtualApp uses one fixed small value; their locations have no mock mark. It needs a location permission. Not tested with a host. |
 | `simulated_location` | iOS 15+ | The system marks the location as software simulation. Computer tools that change the iPhone location use this service. |
 | `accessory_location` | iOS 15+, only with `IosGuardConfig(accessoryLocationIsThreat: true)` | The system marks the location as given by an external accessory. CarPlay and a satellite receiver that connects to the iPhone set this mark, so most such locations are honest. A tool that sends false positions as an accessory gets this mark and not the simulation mark. Off by default: decide in the app what it means for your users, for example record it and do not block. |
 | `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. |
@@ -376,6 +379,11 @@ Read these before you set a check to `blockScreen` or `close`.
   from the app in the place of the object that starts the screens. The cloning hosts of the common
   open-source families put their class there. A test tool that runs the app from its own package
   does the same. The reason has the class name, so a record shows what it was.
+- **`locationSpoofing`:** the open-source app-cloning hosts make their false location inside the app
+  process and do not set the mock mark. The 3 signs for them come from their source code. A paid
+  host states that it no longer puts its own objects in the app, and no public source shows the
+  locations of the closed-source hosts: these can pass with no sign. On Android 12 and later the
+  BlackBox family changes only the last known location; a new location comes from the system.
 - **`multiInstance`:** a cloning host that keeps the normal folder layout and hides its objects
   leaves no signal. Published tests show that a prepared host can give false answers to each
   check that an app makes in managed code. The
@@ -388,6 +396,14 @@ Read these before you set a check to `blockScreen` or `close`.
 **Android.** No setup. The plugin adds 4 install-time permissions (`ACCESS_NETWORK_STATE`,
 `DETECT_SCREEN_CAPTURE`, `DETECT_SCREEN_RECORDING`, `HIDE_OVERLAY_WINDOWS`) and a `<queries>` block
 with 25 package names. The user sees no permission prompt.
+
+To tell the app-cloning hosts of Google Play that they must not load your app, add this property
+inside `<application>` in the manifest of your app. Google Play requires such hosts to obey it; a
+host from another source can ignore it. The package does not add it for you:
+
+```xml
+<property android:name="REQUIRE_SECURE_ENV" android:value="1" />
+```
 
 For the `malware` check, Android must show the other apps to your app. Add this to the manifest of
 your app:
@@ -456,6 +472,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | Hooks and location spoofing (Android), hook engine and current tools | [LSPosed/LSPlant](https://github.com/LSPosed/LSPlant) `lsplant.cc` and `art_method.cxx` (a hook changes the start address and 3 marks of the method; the code is kept in a memory file with an empty name, or in plain memory on Samsung and old versions), [JingMatrix/Vector](https://github.com/JingMatrix/Vector) `module.cpp` (default memory, class names changed by a name map), Android Open Source Project `Location.java` of Android 12 and 14 (the old mock method calls the new one). Tools, which methods they replace and under which condition: [ThePieMonster/HideMockLocation](https://github.com/ThePieMonster/HideMockLocation), [Android1500/GpsSetter](https://github.com/Android1500/GpsSetter), [noobexon1/XposedFakeLocation](https://github.com/noobexon1/XposedFakeLocation), [HuangZhuoRui/LocationSpoofer](https://github.com/HuangZhuoRui/LocationSpoofer), UnMockGPS in the LSPosed module store. Not tested with the tools | 2026-12 | 2026-12-06 |
 | Hooks (Android), Xposed bridge class | [OWASP MASTG-KNOW-0030](https://mas.owasp.org/MASTG/) | 2026-12 | 2026-12-05 |
 | Emulator (Android), computer player and cloud phone | Android documentation "PC compatibility" of Google Play Games (system feature `com.google.android.play.feature.HPE_EXPERIENCE`), [remote-android/redroid-doc](https://github.com/remote-android/redroid-doc) (`androidboot.redroid_*` values), VMOS Cloud document "Instance Android property list" (`ro.sys.cloud.*`, `persist.sys.cloud.*`). Not tested on these systems; it is not confirmed that an app can read the properties there | 2026-12 | 2026-12-05 |
+| Location spoofing (Android), app-cloning hosts | Source code of [asLody/VirtualApp](https://github.com/asLody/VirtualApp) (`VLocation.java`, `BinderInvocationStub.java`), [ALEX5402/NewBlackbox](https://github.com/ALEX5402/NewBlackbox), [cold4u/CCore](https://github.com/cold4u/CCore) and [pedrohlsa/DualSpaceLivre](https://github.com/pedrohlsa/DualSpaceLivre) (`BLocation.java`, `ILocationManagerProxy.java`, `BinderInvocationStub.java`); Android documentation "Limit loading in on-device Android containers" (`REQUIRE_SECURE_ENV`). Not tested with a host | 2017, 2026-07 to 2026-11 | 2026-12-06 |
 | App clones (Android) | Android Open Source Project, `UserManager` and data folder layout; "Parallel Space Traveling" (SACMAT 2020) | Android 17, 2020 | 2026-12-02 |
 | Passcode, Secure Enclave, device binding (iOS) | Apple documentation: `LAError.Code.passcodeNotSet`, `SecureEnclave.isAvailable`, Keychain item accessibility values, Apple Platform Security guide | 2026-12 | 2026-12-02 |
 | Team ID (iOS) | Apple Technote TN3125 | 2026-12 | 2026-12-02 |
