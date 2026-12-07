@@ -30,6 +30,14 @@ void main() {
     );
   });
 
+  testWidgets('the platform answers the install source call with no started guard', (tester) async {
+    final source = await RuntimeGuard.instance.installSource();
+    // ignore: avoid_print
+    print('INSTALL_SOURCE ${source.kind.name}: ${source.installer} ${source.signals}');
+
+    expect(source.signals, isNot(contains('platform_error')));
+  });
+
   testWidgets('app data without the device key is a threat until a reset', (tester) async {
     final guard = RuntimeGuard.instance;
     await guard.start(

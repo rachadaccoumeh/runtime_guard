@@ -55,6 +55,10 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
     DeviceIdCheck.reset()
   }
 
+  func installSource() async throws -> InstallSourceMessage {
+    await Task.detached(priority: .userInitiated) { await InstallSourceReader.read() }.value
+  }
+
   func closeApp() throws {
     exit(0)
   }

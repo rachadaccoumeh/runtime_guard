@@ -1,6 +1,8 @@
 package dev.runtimeguard.runtime_guard.checks
 
+import android.content.pm.PackageInstaller
 import dev.runtimeguard.runtime_guard.CheckState
+import dev.runtimeguard.runtime_guard.InstallSourceKind
 import dev.runtimeguard.runtime_guard.Threat
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -578,5 +580,100 @@ class CheckLogicTest {
         assertTrue(IntegrityCheck.isExpected(signers("aa", "bb", all = true), expected))
         assertFalse(IntegrityCheck.isExpected(signers("aa", "other", all = true), expected))
         assertFalse(IntegrityCheck.isExpected(signers(all = true), expected))
+    }
+
+    private fun installFacts(
+        initiating: String? = null,
+        ofRecord: String? = initiating,
+        packageSource: Int? = null,
+        knowsInitiator: Boolean = true,
+    ) = InstallSourceReader.Facts(initiating, ofRecord, packageSource, knowsInitiator = knowsInitiator)
+
+    @Test
+    fun `an install with adb is a development install`() {
+        val source = InstallSourceReader.classify(
+            installFacts("com.android.shell", ofRecord = null, packageSource = PackageInstaller.PACKAGE_SOURCE_OTHER),
+        )
+
+        assertEquals(InstallSourceKind.DEVELOPMENT, source.kind)
+        assertEquals("com.android.shell", source.installer)
+        assertEquals(listOf("package_source:other"), source.signals)
+    }
+
+    @Test
+    fun `a store name that a tool wrote does not hide the real installer`() {
+        val source = InstallSourceReader.classify(installFacts("com.android.shell", ofRecord = "com.android.vending"))
+
+        assertEquals(InstallSourceKind.DEVELOPMENT, source.kind)
+        assertEquals(listOf("installer_of_record:com.android.vending"), source.signals)
+    }
+
+    @Test
+    fun `google play is found on each android version`() {
+        val current = InstallSourceReader.classify(
+            installFacts("com.android.vending", packageSource = PackageInstaller.PACKAGE_SOURCE_STORE),
+        )
+        val beforeAndroid11 = InstallSourceReader.classify(
+            installFacts(ofRecord = "com.android.vending", knowsInitiator = false),
+        )
+
+        assertEquals(InstallSourceKind.GOOGLE_PLAY, current.kind)
+        assertEquals(listOf("package_source:store"), current.signals)
+        assertEquals(InstallSourceKind.GOOGLE_PLAY, beforeAndroid11.kind)
+        assertEquals(listOf("installer_of_record_only"), beforeAndroid11.signals)
+    }
+
+    @Test
+    fun `no installer name is a tool install since android 11, and unknown before`() {
+        val current = InstallSourceReader.classify(installFacts())
+        val beforeAndroid11 = InstallSourceReader.classify(installFacts(knowsInitiator = false))
+        val systemApp = InstallSourceReader.classify(installFacts(), isSystemApp = true)
+
+        assertEquals(InstallSourceKind.DEVELOPMENT, current.kind)
+        assertNull(current.installer)
+        assertEquals(listOf("no_installer"), current.signals)
+        assertEquals(InstallSourceKind.UNKNOWN, beforeAndroid11.kind)
+        assertEquals(InstallSourceKind.UNKNOWN, systemApp.kind)
+    }
+
+    @Test
+    fun `a store name that the system does not confirm has a signal`() {
+        val source = InstallSourceReader.classify(installFacts(initiating = null, ofRecord = "com.android.vending"))
+
+        assertEquals(InstallSourceKind.GOOGLE_PLAY, source.kind)
+        assertEquals(listOf("installer_of_record_only"), source.signals)
+    }
+
+    @Test
+    fun `a package file is found by the system installer or by the declared source`() {
+        val systemScreen = InstallSourceReader.classify(installFacts("com.google.android.packageinstaller"))
+        val declared = InstallSourceReader.classify(
+            installFacts("com.example.files", packageSource = PackageInstaller.PACKAGE_SOURCE_DOWNLOADED_FILE),
+        )
+
+        assertEquals(InstallSourceKind.PACKAGE_FILE, systemScreen.kind)
+        assertEquals(InstallSourceKind.PACKAGE_FILE, declared.kind)
+        assertEquals(listOf("package_source:downloaded_file"), declared.signals)
+    }
+
+    @Test
+    fun `a store that is not google play is found by its name or by the declared source`() {
+        val known = InstallSourceReader.classify(installFacts("com.huawei.appmarket"))
+        val declared = InstallSourceReader.classify(
+            installFacts("com.example.store", packageSource = PackageInstaller.PACKAGE_SOURCE_STORE),
+        )
+
+        assertEquals(InstallSourceKind.OTHER_STORE, known.kind)
+        assertEquals(InstallSourceKind.OTHER_STORE, declared.kind)
+    }
+
+    @Test
+    fun `an installer app that declares nothing is not a store`() {
+        val source = InstallSourceReader.classify(
+            installFacts("com.example.tester", packageSource = PackageInstaller.PACKAGE_SOURCE_UNSPECIFIED),
+        )
+
+        assertEquals(InstallSourceKind.OTHER_INSTALLER, source.kind)
+        assertEquals("com.example.tester", source.installer)
     }
 }

@@ -258,6 +258,35 @@ enum CheckState: Int, CaseIterable {
   case notSupported = 3
 }
 
+/// How the app came to the device.
+enum InstallSourceKind: Int, CaseIterable {
+  /// iOS: the App Store.
+  case appStore = 0
+  /// iOS: TestFlight. App Review can give the same answer.
+  case testFlight = 1
+  /// iOS: an alternative app marketplace.
+  case marketplace = 2
+  /// iOS: the web site of the developer.
+  case web = 3
+  /// Android: Google Play.
+  case googlePlay = 4
+  /// Android: a store app that is not Google Play.
+  case otherStore = 5
+  /// Android: the user opened a package file.
+  case packageFile = 6
+  /// Android: an app that is not a known store installed the app.
+  case otherInstaller = 7
+  /// A developer tool installed the app: `adb`, Xcode, or the app runs
+  /// on a simulator.
+  case development = 8
+  /// iOS: a build for a list of registered devices.
+  case adHoc = 9
+  /// iOS: an in-house build of an enterprise account.
+  case enterprise = 10
+  /// The platform gives no answer.
+  case unknown = 11
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct CheckResultMessage: Hashable, CustomStringConvertible {
   var threat: Threat
@@ -301,6 +330,54 @@ struct CheckResultMessage: Hashable, CustomStringConvertible {
 
   public var description: String {
     return "CheckResultMessage(threat: \(String(describing: threat)), state: \(String(describing: state)), reasons: \(String(describing: reasons)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct InstallSourceMessage: Hashable, CustomStringConvertible {
+  var kind: InstallSourceKind
+  /// Android: the package name of the installer. iOS: the identifier of
+  /// the marketplace.
+  var installer: String? = nil
+  /// Short machine-readable codes that explain the kind.
+  var signals: [String]
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> InstallSourceMessage? {
+    let kind = pigeonVar_list[0] as! InstallSourceKind
+    let installer: String? = nilOrValue(pigeonVar_list[1])
+    let signals = pigeonVar_list[2] as! [String]
+
+    return InstallSourceMessage(
+      kind: kind,
+      installer: installer,
+      signals: signals
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      kind,
+      installer,
+      signals,
+    ]
+  }
+  static func == (lhs: InstallSourceMessage, rhs: InstallSourceMessage) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MessagesPigeonInternal.deepEquals(lhs.installer, rhs.installer) && MessagesPigeonInternal.deepEquals(lhs.signals, rhs.signals)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("InstallSourceMessage")
+    MessagesPigeonInternal.deepHash(value: kind, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: installer, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: signals, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "InstallSourceMessage(kind: \(String(describing: kind)), installer: \(String(describing: installer)), signals: \(String(describing: signals)))"
   }
 }
 
@@ -405,8 +482,16 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 131:
-      return CheckResultMessage.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return InstallSourceKind(rawValue: enumResultAsInt)
+      }
+      return nil
     case 132:
+      return CheckResultMessage.fromList(self.readValue() as! [Any?])
+    case 133:
+      return InstallSourceMessage.fromList(self.readValue() as! [Any?])
+    case 134:
       return NativeConfigMessage.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -422,11 +507,17 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? CheckState {
       super.writeByte(130)
       super.writeValue(value.rawValue)
-    } else if let value = value as? CheckResultMessage {
+    } else if let value = value as? InstallSourceKind {
       super.writeByte(131)
+      super.writeValue(value.rawValue)
+    } else if let value = value as? CheckResultMessage {
+      super.writeByte(132)
+      super.writeValue(value.toList())
+    } else if let value = value as? InstallSourceMessage {
+      super.writeByte(133)
       super.writeValue(value.toList())
     } else if let value = value as? NativeConfigMessage {
-      super.writeByte(132)
+      super.writeByte(134)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -470,6 +561,8 @@ protocol RuntimeGuardHostApi {
   func resetDeviceBinding() throws
   /// Ends the app process.
   func closeApp() throws
+  /// Reads how the app came to the device.
+  func installSource() async throws -> InstallSourceMessage
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -619,6 +712,22 @@ class RuntimeGuardHostApiSetup {
       }
     } else {
       closeAppChannel.setMessageHandler(nil)
+    }
+    /// Reads how the app came to the device.
+    let installSourceChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.installSource\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      installSourceChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.installSource()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      installSourceChannel.setMessageHandler(nil)
     }
   }
 }

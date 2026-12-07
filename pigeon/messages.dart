@@ -116,6 +116,63 @@ class CheckResultMessage {
   List<String> reasons;
 }
 
+/// How the app came to the device.
+enum InstallSourceKind {
+  /// iOS: the App Store.
+  appStore,
+
+  /// iOS: TestFlight. App Review can give the same answer.
+  testFlight,
+
+  /// iOS: an alternative app marketplace.
+  marketplace,
+
+  /// iOS: the web site of the developer.
+  web,
+
+  /// Android: Google Play.
+  googlePlay,
+
+  /// Android: a store app that is not Google Play.
+  otherStore,
+
+  /// Android: the user opened a package file.
+  packageFile,
+
+  /// Android: an app that is not a known store installed the app.
+  otherInstaller,
+
+  /// A developer tool installed the app: `adb`, Xcode, or the app runs
+  /// on a simulator.
+  development,
+
+  /// iOS: a build for a list of registered devices.
+  adHoc,
+
+  /// iOS: an in-house build of an enterprise account.
+  enterprise,
+
+  /// The platform gives no answer.
+  unknown,
+}
+
+class InstallSourceMessage {
+  InstallSourceMessage({
+    required this.kind,
+    required this.signals,
+    this.installer,
+  });
+
+  InstallSourceKind kind;
+
+  /// Android: the package name of the installer. iOS: the identifier of
+  /// the marketplace.
+  String? installer;
+
+  /// Short machine-readable codes that explain the kind.
+  List<String> signals;
+}
+
 class NativeConfigMessage {
   NativeConfigMessage({
     required this.androidSigningCertificateHashes,
@@ -187,6 +244,10 @@ abstract class RuntimeGuardHostApi {
 
   /// Ends the app process.
   void closeApp();
+
+  /// Reads how the app came to the device.
+  @async
+  InstallSourceMessage installSource();
 }
 
 @FlutterApi()

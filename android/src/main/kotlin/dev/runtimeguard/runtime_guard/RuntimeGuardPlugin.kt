@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.location.Location
 import dev.runtimeguard.runtime_guard.checks.CheckRegistry
+import dev.runtimeguard.runtime_guard.checks.InstallSourceReader
 import dev.runtimeguard.runtime_guard.checks.KeystoreCheck
 import dev.runtimeguard.runtime_guard.checks.LocationCheck
 import dev.runtimeguard.runtime_guard.checks.TimeCheck
@@ -100,6 +101,9 @@ class RuntimeGuardPlugin :
         activity?.let { WindowProtections.setScreenControlBlocked(it, blocked) } ?: false
 
     override fun resetDeviceBinding() = KeystoreCheck.resetDeviceBinding(applicationContext)
+
+    override suspend fun installSource(): InstallSourceMessage =
+        withContext(Dispatchers.Default) { InstallSourceReader.read(applicationContext) }
 
     override fun closeApp() {
         activity?.finishAndRemoveTask()

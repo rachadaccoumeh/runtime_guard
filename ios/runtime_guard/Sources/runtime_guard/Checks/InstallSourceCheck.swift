@@ -1,9 +1,5 @@
 import Foundation
 
-#if canImport(MarketplaceKit)
-  import MarketplaceKit
-#endif
-
 /// Finds how the app was installed.
 ///
 /// Two sources on an iPhone or iPad:
@@ -22,19 +18,16 @@ import Foundation
 /// tools need none. So a missing profile is not a clean answer. A copy
 /// can also contain a receipt file.
 enum InstallSourceCheck {
-  private static let timeoutNanoseconds: UInt64 = 3_000_000_000
-
-  /// The receipt file of an install from TestFlight has this name.
-  private static let testReceiptName = "sandboxReceipt"
   private static let testFlightReason = "testflight"
   private static let appStoreReason = "app_store"
-  private static let profileReason = "provisioning_profile"
+  private static let profileReason = InstallSourceReader.profileSignal
 
   static func check(config: NativeConfigMessage) async -> CheckResultMessage {
     if Runtime.isSimulator { return result(.unofficialStore, .unknown, ["simulator"]) }
-    let hasProfile = Bundle.main.path(forResource: "embedded", ofType: "mobileprovision") != nil
+    let hasProfile = InstallSourceReader.profilePath != nil
     if Runtime.isOnMac { return onMac(hasProfile: hasProfile, receiptName: storeReceiptName()) }
-    return withProfileSignal(await distributorAnswer(config: config), hasProfile: hasProfile)
+    let answer = fromDistributor(await Distributor.current(), allowedMarketplaces: config.iosAllowedMarketplaces)
+    return withProfileSignal(answer, hasProfile: hasProfile)
   }
 
   /// The result for an iPhone or iPad app on a Mac. A profile makes it
@@ -47,16 +40,15 @@ enum InstallSourceCheck {
     guard let receiptName else {
       return result(.unofficialStore, .unknown, [Runtime.onMacReason, "no_store_receipt"])
     }
-    let source = receiptName == testReceiptName ? testFlightReason : appStoreReason
+    let source = receiptName == InstallSourceReader.testReceiptName ? testFlightReason : appStoreReason
     return result(.unofficialStore, .clean, [Runtime.onMacReason, source])
   }
 
   /// The file name of the store receipt, nil when the app has no receipt
-  /// file. This read shows no sign-in window.
+  /// file.
   private static func storeReceiptName() -> String? {
-    guard let url = Bundle.main.appStoreReceiptURL, FileManager.default.fileExists(atPath: url.path)
-    else { return nil }
-    return url.lastPathComponent
+    guard let receipt = InstallSourceReader.storeReceipt(), receipt.fileExists else { return nil }
+    return receipt.name
   }
 
   /// A profile makes the result "detected". The reasons of the distributor
@@ -67,69 +59,19 @@ enum InstallSourceCheck {
     return result(.unofficialStore, .detected, [profileReason] + otherReasons)
   }
 
-  private static func distributorAnswer(config: NativeConfigMessage) async -> CheckResultMessage {
-    #if canImport(MarketplaceKit)
-      if #available(iOS 17.4, *) {
-        return await withTimeout { await distributor(allowedMarketplaces: config.iosAllowedMarketplaces) }
-          ?? result(.unofficialStore, .unknown, ["no_answer"])
-      }
-    #endif
-    return result(.unofficialStore, .unknown, ["needs_ios_17_4"])
-  }
-
-  #if canImport(MarketplaceKit)
-    @available(iOS 17.4, *)
-    private static func distributor(allowedMarketplaces: [String]) async -> CheckResultMessage {
-      do {
-        switch try await AppDistributor.current {
-        case .appStore:
-          return result(.unofficialStore, .clean, [appStoreReason])
-        case .testFlight:
-          return result(.unofficialStore, .clean, [testFlightReason])
-        case .marketplace(let identifier):
-          return verdict(
-            .unofficialStore,
-            signals: allowedMarketplaces.contains(identifier) ? [] : ["marketplace:\(identifier)"])
-        case .other:
-          return result(.unofficialStore, .detected, ["other_distribution"])
-        default:
-          return result(.unofficialStore, .detected, ["web_or_new_distribution"])
-        }
-      } catch {
-        return result(.unofficialStore, .unknown, ["distributor_error"])
-      }
+  static func fromDistributor(_ distributor: Distributor, allowedMarketplaces: [String]) -> CheckResultMessage {
+    switch distributor {
+    case .appStore: return result(.unofficialStore, .clean, [appStoreReason])
+    case .testFlight: return result(.unofficialStore, .clean, [testFlightReason])
+    case .marketplace(let identifier):
+      return verdict(
+        .unofficialStore,
+        signals: allowedMarketplaces.contains(identifier) ? [] : ["marketplace:\(identifier)"])
+    case .other: return result(.unofficialStore, .detected, ["other_distribution"])
+    case .web, .newKind: return result(.unofficialStore, .detected, ["web_or_new_distribution"])
+    case .failed: return result(.unofficialStore, .unknown, ["distributor_error"])
+    case .noAnswer: return result(.unofficialStore, .unknown, ["no_answer"])
+    case .notAvailable: return result(.unofficialStore, .unknown, ["needs_ios_17_4"])
     }
-  #endif
-
-  /// The system call can stay without an answer, so it gets a time limit.
-  /// The two tasks are not children of this call: a call that never
-  /// returns is left behind and does not hold back the result.
-  private static func withTimeout(
-    _ operation: @escaping () async -> CheckResultMessage
-  ) async -> CheckResultMessage? {
-    let first = FirstResult()
-    return await withCheckedContinuation { continuation in
-      Task { first.resume(continuation, with: await operation()) }
-      Task {
-        try? await Task.sleep(nanoseconds: timeoutNanoseconds)
-        first.resume(continuation, with: nil)
-      }
-    }
-  }
-}
-
-/// Resumes a continuation with the first value only.
-private final class FirstResult {
-  private let lock = NSLock()
-  private var isDone = false
-
-  func resume(
-    _ continuation: CheckedContinuation<CheckResultMessage?, Never>, with value: CheckResultMessage?
-  ) {
-    lock.lock()
-    let isFirst = !isDone
-    isDone = true
-    lock.unlock()
-    if isFirst { continuation.resume(returning: value) }
   }
 }

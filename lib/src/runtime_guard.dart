@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import 'guard_config.dart';
+import 'install_source.dart';
 import 'messages.g.dart';
 import 'obfuscation_canary.dart';
 import 'threat_result.dart';
@@ -114,6 +115,25 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// your app verified the user again, for example with a new sign-in.
   /// The next scan records this device.
   Future<void> resetDeviceBinding() => _host.resetDeviceBinding();
+
+  /// Reads how the app came to the device: a store, a test channel, a
+  /// package file or a developer tool. The guard does not need to be
+  /// started. The answer does not change while the app runs.
+  ///
+  /// It does not throw: when the platform side fails, the kind is
+  /// [InstallSourceKind.unknown].
+  Future<InstallSource> installSource() async {
+    try {
+      final source = await _host.installSource();
+      return InstallSource(
+        kind: source.kind,
+        installer: source.installer,
+        signals: List.unmodifiable(source.signals),
+      );
+    } on Exception {
+      return const InstallSource(kind: InstallSourceKind.unknown, signals: ['platform_error']);
+    }
+  }
 
   /// Removes [threat] from the block screen. Use it for an event that has
   /// no end, for example [Threat.screenshot].

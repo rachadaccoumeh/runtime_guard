@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
-import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage;
+import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, InstallSourceMessage;
 
 import 'fake_host.dart';
 
@@ -279,5 +279,41 @@ void main() {
     await guard.resetDeviceBinding();
 
     expect(host.bindingResets, 1);
+  });
+
+  group('install source', () {
+    test('the answer of the platform goes to the app, also before start', () async {
+      host.installSourceAnswer = InstallSourceMessage(
+        kind: InstallSourceKind.otherStore,
+        installer: 'com.example.store',
+        signals: ['package_source:store'],
+      );
+
+      final source = await guard.installSource();
+
+      expect(guard.isStarted, isFalse);
+      expect(source.kind, InstallSourceKind.otherStore);
+      expect(source.installer, 'com.example.store');
+      expect(source.signals, ['package_source:store']);
+      expect(source.isIosAppOnMac, isFalse);
+    });
+
+    test('an iphone app on a mac is visible to the app', () async {
+      host.installSourceAnswer = InstallSourceMessage(
+        kind: InstallSourceKind.testFlight,
+        signals: ['ios_app_on_mac', 'receipt_name'],
+      );
+
+      expect((await guard.installSource()).isIosAppOnMac, isTrue);
+    });
+
+    test('a platform error gives unknown and does not throw', () async {
+      host.installSourceError = Exception('no platform side');
+
+      final source = await guard.installSource();
+
+      expect(source.kind, InstallSourceKind.unknown);
+      expect(source.signals, ['platform_error']);
+    });
   });
 }

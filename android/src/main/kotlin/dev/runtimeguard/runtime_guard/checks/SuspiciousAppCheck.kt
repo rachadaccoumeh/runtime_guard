@@ -85,12 +85,6 @@ internal object SuspiciousAppCheck {
         requestedPermissions = requestedPermissions?.toSet().orEmpty(),
     )
 
-    private fun PackageManager.installerOf(packageName: String): String? = runCatching {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getInstallSourceInfo(packageName).let { it.initiatingPackageName ?: it.installingPackageName }
-        } else {
-            @Suppress("DEPRECATION")
-            getInstallerPackageName(packageName)
-        }
-    }.getOrNull()
+    private fun PackageManager.installerOf(packageName: String): String? =
+        runCatching { InstallSourceReader.facts(this, packageName).installer }.getOrNull()
 }

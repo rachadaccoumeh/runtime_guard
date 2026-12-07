@@ -1,3 +1,12 @@
+## Unreleased
+
+- New call `installSource()`: tells the app how it came to the device (`appStore`, `testFlight`,
+  `marketplace`, `web`, `adHoc`, `enterprise`, `googlePlay`, `otherStore`, `packageFile`,
+  `otherInstaller`, `development`, `unknown`), with the installer name and signals. It is
+  information for the app, not a check. On Android 11 and later it reads the app that did the
+  install, which a tool cannot change. On iOS it reads the provisioning profile content, then the
+  answer of the system, then the name of the store receipt path.
+
 ## 0.1.1
 
 - Fix: an iPhone or iPad app that runs on a Mac stopped at the first scan. `unofficialStore` on iOS no

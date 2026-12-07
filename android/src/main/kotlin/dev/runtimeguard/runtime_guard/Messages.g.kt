@@ -291,6 +291,45 @@ enum class CheckState(val raw: Int) {
   }
 }
 
+/** How the app came to the device. */
+enum class InstallSourceKind(val raw: Int) {
+  /** iOS: the App Store. */
+  APP_STORE(0),
+  /** iOS: TestFlight. App Review can give the same answer. */
+  TEST_FLIGHT(1),
+  /** iOS: an alternative app marketplace. */
+  MARKETPLACE(2),
+  /** iOS: the web site of the developer. */
+  WEB(3),
+  /** Android: Google Play. */
+  GOOGLE_PLAY(4),
+  /** Android: a store app that is not Google Play. */
+  OTHER_STORE(5),
+  /** Android: the user opened a package file. */
+  PACKAGE_FILE(6),
+  /** Android: an app that is not a known store installed the app. */
+  OTHER_INSTALLER(7),
+  /**
+   * A developer tool installed the app: `adb`, Xcode, or the app runs
+   * on a simulator.
+   */
+  DEVELOPMENT(8),
+  /** iOS: a build for a list of registered devices. */
+  AD_HOC(9),
+  /** iOS: an in-house build of an enterprise account. */
+  ENTERPRISE(10),
+  /** The platform gives no answer. */
+  UNKNOWN(11);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): InstallSourceKind? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
 data class CheckResultMessage (
   val threat: Threat,
@@ -334,6 +373,56 @@ data class CheckResultMessage (
   }
   override fun toString(): String {
     return "CheckResultMessage(threat=$threat, state=$state, reasons=$reasons)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class InstallSourceMessage (
+  val kind: InstallSourceKind,
+  /**
+   * Android: the package name of the installer. iOS: the identifier of
+   * the marketplace.
+   */
+  val installer: String? = null,
+  /** Short machine-readable codes that explain the kind. */
+  val signals: List<String>
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): InstallSourceMessage {
+      val kind = pigeonVar_list[0] as InstallSourceKind
+      val installer = pigeonVar_list[1] as String?
+      val signals = pigeonVar_list[2] as List<String>
+      return InstallSourceMessage(kind, installer, signals)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      kind,
+      installer,
+      signals,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as InstallSourceMessage
+    return MessagesPigeonUtils.deepEquals(this.kind, other.kind) && MessagesPigeonUtils.deepEquals(this.installer, other.installer) && MessagesPigeonUtils.deepEquals(this.signals, other.signals)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.kind)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.installer)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.signals)
+    return result
+  }
+  override fun toString(): String {
+    return "InstallSourceMessage(kind=$kind, installer=$installer, signals=$signals)"
   }
 }
 
@@ -427,11 +516,21 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         }
       }
       131.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          InstallSourceKind.ofRaw(it.toInt())
+        }
+      }
+      132.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           CheckResultMessage.fromList(it)
         }
       }
-      132.toByte() -> {
+      133.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          InstallSourceMessage.fromList(it)
+        }
+      }
+      134.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           NativeConfigMessage.fromList(it)
         }
@@ -449,12 +548,20 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(130)
         writeValue(stream, value.raw.toLong())
       }
-      is CheckResultMessage -> {
+      is InstallSourceKind -> {
         stream.write(131)
+        writeValue(stream, value.raw.toLong())
+      }
+      is CheckResultMessage -> {
+        stream.write(132)
+        writeValue(stream, value.toList())
+      }
+      is InstallSourceMessage -> {
+        stream.write(133)
         writeValue(stream, value.toList())
       }
       is NativeConfigMessage -> {
-        stream.write(132)
+        stream.write(134)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -486,6 +593,8 @@ interface RuntimeGuardHostApi {
   fun resetDeviceBinding()
   /** Ends the app process. */
   fun closeApp()
+  /** Reads how the app came to the device. */
+  suspend fun installSource(): InstallSourceMessage
 
   companion object {
     /** The codec used by RuntimeGuardHostApi. */
@@ -646,6 +755,23 @@ interface RuntimeGuardHostApi {
               MessagesPigeonUtils.wrapError(exception)
             }
             reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.installSource$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.installSource())
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
           }
         } else {
           channel.setMessageHandler(null)

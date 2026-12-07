@@ -123,6 +123,91 @@ struct InstallSourceTests {
       InstallSourceCheck.onMac(hasProfile: true, receiptName: "sandboxReceipt")
         == result(.unofficialStore, .detected, ["ios_app_on_mac", "provisioning_profile"]))
   }
+
+  @Test func theCheckKeepsItsReasonsForEachAnswerOfTheSystem() {
+    func answer(_ distributor: Distributor) -> CheckResultMessage {
+      InstallSourceCheck.fromDistributor(distributor, allowedMarketplaces: ["allowed.market"])
+    }
+    #expect(answer(.appStore) == result(.unofficialStore, .clean, ["app_store"]))
+    #expect(answer(.testFlight) == result(.unofficialStore, .clean, ["testflight"]))
+    #expect(answer(.marketplace("allowed.market")) == result(.unofficialStore, .clean))
+    #expect(answer(.marketplace("other.market")) == result(.unofficialStore, .detected, ["marketplace:other.market"]))
+    #expect(answer(.web) == result(.unofficialStore, .detected, ["web_or_new_distribution"]))
+    #expect(answer(.other) == result(.unofficialStore, .detected, ["other_distribution"]))
+    #expect(answer(.noAnswer) == result(.unofficialStore, .unknown, ["no_answer"]))
+    #expect(answer(.notAvailable) == result(.unofficialStore, .unknown, ["needs_ios_17_4"]))
+  }
+}
+
+struct InstallSourceReaderTests {
+  private func source(
+    _ kind: InstallSourceKind, _ signals: [String] = [], installer: String? = nil
+  ) -> InstallSourceMessage {
+    InstallSourceMessage(kind: kind, installer: installer, signals: signals)
+  }
+
+  private func profileFile(_ content: String) -> Data {
+    let list =
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><dict>\(content)</dict></plist>"
+    return Data([0x30, 0x82, 0x01]) + Data(list.utf8) + Data([0xA0, 0x82])
+  }
+
+  @Test func theProfileContentTellsTheBuildKind() {
+    let development = profileFile(
+      "<key>Entitlements</key><dict><key>get-task-allow</key><true/></dict>"
+        + "<key>ProvisionedDevices</key><array><string>device</string></array>")
+    let adHoc = profileFile(
+      "<key>Entitlements</key><dict><key>get-task-allow</key><false/></dict>"
+        + "<key>ProvisionedDevices</key><array><string>device</string></array>")
+    let enterprise = profileFile("<key>ProvisionsAllDevices</key><true/>")
+
+    #expect(
+      InstallSourceReader.profile(from: development)
+        == InstallSourceReader.Profile(allowsDebugger: true, hasDeviceList: true))
+    #expect(InstallSourceReader.profile(from: adHoc) == InstallSourceReader.Profile(hasDeviceList: true))
+    #expect(InstallSourceReader.profile(from: enterprise) == InstallSourceReader.Profile(provisionsAllDevices: true))
+    #expect(InstallSourceReader.profile(from: Data([0x30, 0x82])) == nil)
+  }
+
+  @Test func aProfileGivesDevelopmentAdHocOrEnterprise() {
+    typealias Profile = InstallSourceReader.Profile
+    #expect(
+      InstallSourceReader.fromProfile(Profile(allowsDebugger: true, hasDeviceList: true))
+        == source(.development, ["provisioning_profile"]))
+    #expect(InstallSourceReader.fromProfile(Profile(hasDeviceList: true)) == source(.adHoc, ["provisioning_profile"]))
+    #expect(
+      InstallSourceReader.fromProfile(Profile(provisionsAllDevices: true))
+        == source(.enterprise, ["provisioning_profile"]))
+    #expect(InstallSourceReader.fromProfile(Profile()) == source(.unknown, ["provisioning_profile"]))
+    #expect(InstallSourceReader.fromProfile(nil) == source(.unknown, ["provisioning_profile", "profile_not_read"]))
+  }
+
+  @Test func theReceiptNameTellsTestFlightFromTheStore() {
+    typealias Receipt = InstallSourceReader.Receipt
+    #expect(
+      InstallSourceReader.fromReceipt(Receipt(name: "sandboxReceipt", fileExists: true))
+        == source(.testFlight, ["receipt_name"]))
+    #expect(
+      InstallSourceReader.fromReceipt(Receipt(name: "sandboxReceipt", fileExists: false))
+        == source(.testFlight, ["receipt_name", "receipt_file_missing"]))
+    #expect(InstallSourceReader.fromReceipt(Receipt(name: "receipt", fileExists: true)) == source(.appStore, ["receipt_name"]))
+    #expect(InstallSourceReader.fromReceipt(nil) == source(.unknown, ["no_store_receipt"]))
+  }
+
+  @Test func theAnswerOfTheSystemComesBeforeTheReceipt() {
+    let testReceipt = InstallSourceReader.Receipt(name: "sandboxReceipt", fileExists: true)
+    func read(_ distributor: Distributor) -> InstallSourceMessage {
+      InstallSourceReader.fromDistributor(distributor, receipt: testReceipt)
+    }
+    #expect(read(.appStore) == source(.appStore))
+    #expect(read(.testFlight) == source(.testFlight))
+    #expect(read(.marketplace("some.market")) == source(.marketplace, installer: "some.market"))
+    #expect(read(.web) == source(.web))
+    #expect(read(.other) == source(.unknown, ["other_distribution"]))
+    #expect(read(.notAvailable) == source(.testFlight, ["receipt_name"]))
+    #expect(read(.failed) == source(.testFlight, ["distributor_error", "receipt_name"]))
+    #expect(read(.noAnswer) == source(.testFlight, ["no_answer", "receipt_name"]))
+  }
 }
 
 struct JailbreakLibraryTests {

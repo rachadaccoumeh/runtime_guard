@@ -177,6 +177,35 @@ enum CheckState {
   notSupported;
 }
 
+/// How the app came to the device.
+enum InstallSourceKind {
+  /// iOS: the App Store.
+  appStore,
+  /// iOS: TestFlight. App Review can give the same answer.
+  testFlight,
+  /// iOS: an alternative app marketplace.
+  marketplace,
+  /// iOS: the web site of the developer.
+  web,
+  /// Android: Google Play.
+  googlePlay,
+  /// Android: a store app that is not Google Play.
+  otherStore,
+  /// Android: the user opened a package file.
+  packageFile,
+  /// Android: an app that is not a known store installed the app.
+  otherInstaller,
+  /// A developer tool installed the app: `adb`, Xcode, or the app runs
+  /// on a simulator.
+  development,
+  /// iOS: a build for a list of registered devices.
+  adHoc,
+  /// iOS: an in-house build of an enterprise account.
+  enterprise,
+  /// The platform gives no answer.
+  unknown;
+}
+
 class CheckResultMessage {
   CheckResultMessage({
     required this.threat,
@@ -230,6 +259,64 @@ class CheckResultMessage {
   @override
   String toString() {
     return 'CheckResultMessage(threat: $threat, state: $state, reasons: $reasons)';
+  }
+}
+
+class InstallSourceMessage {
+  InstallSourceMessage({
+    required this.kind,
+    this.installer,
+    required this.signals,
+  });
+
+  InstallSourceKind kind;
+
+  /// Android: the package name of the installer. iOS: the identifier of
+  /// the marketplace.
+  String? installer;
+
+  /// Short machine-readable codes that explain the kind.
+  List<String> signals;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      kind,
+      installer,
+      signals,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static InstallSourceMessage decode(Object result) {
+    result as List<Object?>;
+    return InstallSourceMessage(
+      kind: result[0]! as InstallSourceKind,
+      installer: result[1] as String?,
+      signals: (result[2]! as List<Object?>).cast<String>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! InstallSourceMessage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(kind, other.kind) && _deepEquals(installer, other.installer) && _deepEquals(signals, other.signals);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'InstallSourceMessage(kind: $kind, installer: $installer, signals: $signals)';
   }
 }
 
@@ -342,11 +429,17 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is CheckState) {
       buffer.putUint8(130);
       writeValue(buffer, value.index);
-    }    else if (value is CheckResultMessage) {
+    }    else if (value is InstallSourceKind) {
       buffer.putUint8(131);
+      writeValue(buffer, value.index);
+    }    else if (value is CheckResultMessage) {
+      buffer.putUint8(132);
+      writeValue(buffer, value.encode());
+    }    else if (value is InstallSourceMessage) {
+      buffer.putUint8(133);
       writeValue(buffer, value.encode());
     }    else if (value is NativeConfigMessage) {
-      buffer.putUint8(132);
+      buffer.putUint8(134);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -363,8 +456,13 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : CheckState.values[value];
       case 131:
-        return CheckResultMessage.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : InstallSourceKind.values[value];
       case 132:
+        return CheckResultMessage.decode(readValue(buffer)!);
+      case 133:
+        return InstallSourceMessage.decode(readValue(buffer)!);
+      case 134:
         return NativeConfigMessage.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -554,6 +652,25 @@ class RuntimeGuardHostApi {
         isNullValid: true,
     )
     ;
+  }
+
+  /// Reads how the app came to the device.
+  Future<InstallSourceMessage> installSource() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.installSource$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as InstallSourceMessage;
   }
 }
 

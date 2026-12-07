@@ -28,6 +28,12 @@ class FakeHost implements RuntimeGuardHostApi {
   /// When set, a protection call fails with this error.
   Exception? protectionError;
 
+  /// What the install source call returns.
+  InstallSourceMessage installSourceAnswer = InstallSourceMessage(kind: InstallSourceKind.unknown, signals: []);
+
+  /// When set, the install source call fails with this error.
+  Exception? installSourceError;
+
   @override
   Future<List<CheckResultMessage>> runChecks(List<Threat> threats, NativeConfigMessage config) async {
     scans.add(threats);
@@ -72,6 +78,13 @@ class FakeHost implements RuntimeGuardHostApi {
 
   @override
   Future<void> closeApp() async => closeCalls++;
+
+  @override
+  Future<InstallSourceMessage> installSource() async {
+    final error = installSourceError;
+    if (error != null) throw error;
+    return installSourceAnswer;
+  }
 
   @override
   // ignore: non_constant_identifier_names

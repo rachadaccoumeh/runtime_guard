@@ -44,10 +44,12 @@ class _ChecksPageState extends State<ChecksPage> {
   bool _enforce = false;
   bool _scanning = false;
   String? _lastLocation;
+  InstallSource? _installSource;
 
   @override
   void initState() {
     super.initState();
+    unawaited(_readInstallSource());
     _subscription = _guard.results.listen((result) {
       // The device log is the lab report of a release build.
       debugPrint('RESULT ${result.threat.name}: ${result.state.name} ${result.reasons}');
@@ -61,6 +63,18 @@ class _ChecksPageState extends State<ChecksPage> {
     unawaited(_subscription?.cancel());
     unawaited(_guard.stop());
     super.dispose();
+  }
+
+  String get _installSourceText {
+    final source = _installSource;
+    if (source == null) return 'Reading';
+    return [source.kind.name, if (source.installer != null) source.installer!, ...source.signals].join(' · ');
+  }
+
+  Future<void> _readInstallSource() async {
+    final source = await _guard.installSource();
+    debugPrint('INSTALL_SOURCE ${source.kind.name}: ${source.installer} ${source.signals}');
+    if (mounted) setState(() => _installSource = source);
   }
 
   Future<void> _restart() => _run(
@@ -147,6 +161,11 @@ class _ChecksPageState extends State<ChecksPage> {
             subtitle: Text(_lastLocation ?? 'Asks for the location permission, reads one location, then scans.'),
             trailing: const Icon(Icons.my_location),
             onTap: _scanning ? null : _readLocation,
+          ),
+          ListTile(
+            title: const Text('Install source'),
+            subtitle: Text(_installSourceText),
+            trailing: const Icon(Icons.storefront),
           ),
           const Divider(),
           for (final threat in Threat.values)
