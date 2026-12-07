@@ -32,7 +32,7 @@ enum JailbreakCheck {
   static func check() async -> CheckResultMessage {
     // The host file system of a simulator or a Mac has these paths.
     if Runtime.isSimulator { return result(.privilegedAccess, .notSupported, ["simulator"]) }
-    if Runtime.isOnMac { return result(.privilegedAccess, .notSupported, ["ios_app_on_mac"]) }
+    if Runtime.isOnMac { return result(.privilegedAccess, .notSupported, [Runtime.onMacReason]) }
 
     var strong: [String] = []
     strong += (rootfulPaths + rootlessPaths).filter(pathExists).map { "path:\($0)" }

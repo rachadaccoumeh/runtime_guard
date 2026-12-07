@@ -19,8 +19,9 @@ enum DeveloperImageCheck {
   }
 
   static func check() -> CheckResultMessage {
-    // A simulator uses the files of the Mac, so it gives no device result.
+    // A simulator and an app on a Mac use the files of the Mac, so they give no device result.
     if Runtime.isSimulator { return result(.devMode, .notSupported, ["simulator"]) }
+    if Runtime.isOnMac { return result(.devMode, .notSupported, [Runtime.onMacReason]) }
     let paths = mountPoints.flatMap { mountPoint in imageFolders.map { "\(mountPoint)/\($0)" } }
     return verdict(paths.map(pathState))
   }

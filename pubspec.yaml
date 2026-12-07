@@ -1,6 +1,6 @@
 name: runtime_guard
 description: "Runtime application self-protection checks for Flutter apps on Android and iOS."
-version: 0.1.0
+version: 0.1.1
 publish_to: none
 
 environment:

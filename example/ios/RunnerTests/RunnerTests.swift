@@ -108,6 +108,21 @@ struct InstallSourceTests {
       InstallSourceCheck.withProfileSignal(other, hasProfile: true).reasons
         == ["provisioning_profile", "other_distribution"])
   }
+
+  @Test func onAMacTheProfileAndTheReceiptGiveTheResult() {
+    #expect(
+      InstallSourceCheck.onMac(hasProfile: false, receiptName: "sandboxReceipt")
+        == result(.unofficialStore, .clean, ["ios_app_on_mac", "testflight"]))
+    #expect(
+      InstallSourceCheck.onMac(hasProfile: false, receiptName: "receipt")
+        == result(.unofficialStore, .clean, ["ios_app_on_mac", "app_store"]))
+    #expect(
+      InstallSourceCheck.onMac(hasProfile: false, receiptName: nil)
+        == result(.unofficialStore, .unknown, ["ios_app_on_mac", "no_store_receipt"]))
+    #expect(
+      InstallSourceCheck.onMac(hasProfile: true, receiptName: "sandboxReceipt")
+        == result(.unofficialStore, .detected, ["ios_app_on_mac", "provisioning_profile"]))
+  }
 }
 
 struct JailbreakLibraryTests {
