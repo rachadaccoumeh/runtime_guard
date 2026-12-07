@@ -34,6 +34,9 @@ enum Runtime {
     #endif
   }
 
+  /// The reason code of a result that an iPhone or iPad app gives on a Mac.
+  static let onMacReason = "ios_app_on_mac"
+
   /// True for an iPhone or iPad app that runs on a Mac.
   static var isOnMac: Bool {
     if #available(iOS 14.0, *) { return ProcessInfo.processInfo.isiOSAppOnMac }

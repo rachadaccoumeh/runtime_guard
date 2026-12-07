@@ -93,3 +93,42 @@ struct DeveloperImageCheckTests {
     #expect(DeveloperImageCheck.pathState("/no_such_folder/usr") == .absent)
   }
 }
+
+struct InstallSourceTests {
+  @Test func aProvisioningProfileMakesTheResultDetected() {
+    let clean = result(.unofficialStore, .clean)
+    let unknown = result(.unofficialStore, .unknown, ["needs_ios_17_4"])
+    let other = result(.unofficialStore, .detected, ["other_distribution"])
+
+    #expect(InstallSourceCheck.withProfileSignal(clean, hasProfile: false) == clean)
+    #expect(InstallSourceCheck.withProfileSignal(unknown, hasProfile: false) == unknown)
+    #expect(InstallSourceCheck.withProfileSignal(clean, hasProfile: true).reasons == ["provisioning_profile"])
+    #expect(InstallSourceCheck.withProfileSignal(unknown, hasProfile: true).state == .detected)
+    #expect(
+      InstallSourceCheck.withProfileSignal(other, hasProfile: true).reasons
+        == ["provisioning_profile", "other_distribution"])
+  }
+
+  @Test func onAMacTheProfileAndTheReceiptGiveTheResult() {
+    #expect(
+      InstallSourceCheck.onMac(hasProfile: false, receiptName: "sandboxReceipt")
+        == result(.unofficialStore, .clean, ["ios_app_on_mac", "testflight"]))
+    #expect(
+      InstallSourceCheck.onMac(hasProfile: false, receiptName: "receipt")
+        == result(.unofficialStore, .clean, ["ios_app_on_mac", "app_store"]))
+    #expect(
+      InstallSourceCheck.onMac(hasProfile: false, receiptName: nil)
+        == result(.unofficialStore, .unknown, ["ios_app_on_mac", "no_store_receipt"]))
+    #expect(
+      InstallSourceCheck.onMac(hasProfile: true, receiptName: "sandboxReceipt")
+        == result(.unofficialStore, .detected, ["ios_app_on_mac", "provisioning_profile"]))
+  }
+}
+
+struct JailbreakLibraryTests {
+  @Test func theLoaderLibrariesOfCurrentJailbreaksAreFoundByName() {
+    #expect(HookCheck.hasInstrumentationName("/var/jb/usr/lib/systemhook.dylib"))
+    #expect(HookCheck.hasInstrumentationName("/var/containers/Bundle/Application/x/roothideinit.dylib"))
+    #expect(!HookCheck.hasInstrumentationName("/System/Library/Frameworks/UIKit.framework/UIKit"))
+  }
+}

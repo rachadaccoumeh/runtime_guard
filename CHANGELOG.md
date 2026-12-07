@@ -1,3 +1,16 @@
+## 0.1.1
+
+- Fix: an iPhone or iPad app that runs on a Mac stopped at the first scan. `unofficialStore` on iOS no
+  longer asks the system about the distributor on a Mac. There it reads the provisioning profile and
+  the store receipt, and reports `ios_app_on_mac` with `provisioning_profile` (`detected`),
+  `testflight` or `app_store` (`clean`), or `no_store_receipt` (`unknown`).
+- `unofficialStore` on iOS: a build with a provisioning profile reports `detected`
+  (`provisioning_profile`) on each iOS version. A clean answer of the system has the reason
+  `app_store` or `testflight`.
+- `privilegedAccess` and `hooks` on iOS: signs of 2 current rootless jailbreaks (2 URL schemes and 2
+  loader libraries).
+- `devMode` on iOS: `notSupported` on a Mac.
+
 ## 0.1.0
 
 - New checks on Android: `passcode`, `multiInstance`, `bootloader` (system boot values and a hardware
