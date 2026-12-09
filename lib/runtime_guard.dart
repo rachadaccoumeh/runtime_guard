@@ -4,9 +4,10 @@
 /// action for it in [RuntimeGuardConfig].
 library;
 
+export 'src/device_id.dart';
 export 'src/guard_config.dart';
 export 'src/install_source.dart';
-export 'src/messages.g.dart' show CheckState, InstallSourceKind, Threat;
+export 'src/messages.g.dart' show CheckState, DeviceIdKind, InstallSourceKind, Threat;
 export 'src/runtime_guard.dart';
 export 'src/runtime_guard_scope.dart';
 export 'src/threat_result.dart';

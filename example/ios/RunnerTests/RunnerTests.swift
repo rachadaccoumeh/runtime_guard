@@ -210,6 +210,74 @@ struct InstallSourceReaderTests {
   }
 }
 
+struct DeviceIdReaderTests {
+  private func resolve(
+    _ stored: DeviceOnlyKeychainItem.ReadResult, existingId: String? = nil, canWrite: Bool = true
+  ) -> (answer: DeviceIdMessage, written: [String]) {
+    var written: [String] = []
+    let answer = DeviceIdReader.resolve(
+      stored: stored, existingId: existingId, makeIdentifier: { "new-id" },
+      write: {
+        written.append($0)
+        return canWrite
+      })
+    return (answer, written)
+  }
+
+  private func identifier(_ value: String, _ signals: [String] = []) -> DeviceIdMessage {
+    DeviceIdMessage(kind: .keychain, value: value, signals: signals)
+  }
+
+  private func noIdentifier(_ signal: String) -> DeviceIdMessage {
+    DeviceIdMessage(kind: .unknown, value: nil, signals: [signal])
+  }
+
+  @Test func theFirstCallMakesAndStoresAnIdentifier() {
+    let first = resolve(.missing)
+    #expect(first.answer == identifier("new-id", ["new_identifier"]))
+    #expect(first.written == ["new-id"])
+  }
+
+  @Test func aLaterCallReturnsTheStoredIdentifierAndWritesNothing() {
+    let later = resolve(.value("stored-id", accessGroup: nil))
+    #expect(later.answer == identifier("stored-id"))
+    #expect(later.written.isEmpty)
+  }
+
+  @Test func theIdentifierOfTheAppIsStoredWhenThePackageHasNone() {
+    let taken = resolve(.missing, existingId: " old-id ")
+    #expect(taken.answer == identifier("old-id", ["existing_id_stored"]))
+    #expect(taken.written == ["old-id"])
+  }
+
+  @Test func theStoredIdentifierWinsOverADifferentOneOfTheApp() {
+    let same = resolve(.value("stored-id", accessGroup: nil), existingId: "stored-id")
+    let other = resolve(.value("stored-id", accessGroup: nil), existingId: "old-id")
+    #expect(same.answer == identifier("stored-id"))
+    #expect(other.answer == identifier("stored-id", ["existing_id_differs"]))
+    #expect(other.written.isEmpty)
+  }
+
+  @Test func anEmptyOrTooLongIdentifierOfTheAppIsRejected() {
+    let tooLong = String(repeating: "a", count: DeviceIdReader.maximumLength + 1)
+    for bad in ["", "   ", tooLong] {
+      #expect(
+        resolve(.missing, existingId: bad).answer
+          == identifier("new-id", ["existing_id_rejected", "new_identifier"]))
+    }
+  }
+
+  @Test func aKeychainThatGivesNoAnswerGivesNoIdentifier() {
+    let locked = resolve(.unavailable, existingId: "old-id")
+    #expect(locked.answer == noIdentifier("keychain_unavailable"))
+    #expect(locked.written.isEmpty)
+  }
+
+  @Test func anIdentifierThatIsNotStoredIsNotAnAnswer() {
+    #expect(resolve(.missing, canWrite: false).answer == noIdentifier("identifier_not_stored"))
+  }
+}
+
 struct JailbreakLibraryTests {
   @Test func theLoaderLibrariesOfCurrentJailbreaksAreFoundByName() {
     #expect(HookCheck.hasInstrumentationName("/var/jb/usr/lib/systemhook.dylib"))

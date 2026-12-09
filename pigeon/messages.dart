@@ -173,6 +173,35 @@ class InstallSourceMessage {
   List<String> signals;
 }
 
+/// Where the device identifier comes from.
+enum DeviceIdKind {
+  /// Android: the identifier that the system gives to this app.
+  androidId,
+
+  /// iOS: an identifier that the package keeps in the Keychain of this
+  /// device.
+  keychain,
+
+  /// No identifier. The signals give the reason.
+  unknown,
+}
+
+class DeviceIdMessage {
+  DeviceIdMessage({
+    required this.kind,
+    required this.signals,
+    this.value,
+  });
+
+  DeviceIdKind kind;
+
+  /// The identifier. Null when the kind is unknown.
+  String? value;
+
+  /// Short machine-readable codes that explain the answer.
+  List<String> signals;
+}
+
 class NativeConfigMessage {
   NativeConfigMessage({
     required this.androidSigningCertificateHashes,
@@ -248,6 +277,11 @@ abstract class RuntimeGuardHostApi {
   /// Reads how the app came to the device.
   @async
   InstallSourceMessage installSource();
+
+  /// Gives one identifier for this app on this device. iOS stores
+  /// [existingId] when the package has no identifier yet.
+  @async
+  DeviceIdMessage deviceId(String? existingId);
 }
 
 @FlutterApi()

@@ -45,11 +45,13 @@ class _ChecksPageState extends State<ChecksPage> {
   bool _scanning = false;
   String? _lastLocation;
   InstallSource? _installSource;
+  DeviceId? _deviceId;
 
   @override
   void initState() {
     super.initState();
     unawaited(_readInstallSource());
+    unawaited(_readDeviceId());
     _subscription = _guard.results.listen((result) {
       // The device log is the lab report of a release build.
       debugPrint('RESULT ${result.threat.name}: ${result.state.name} ${result.reasons}');
@@ -75,6 +77,18 @@ class _ChecksPageState extends State<ChecksPage> {
     final source = await _guard.installSource();
     debugPrint('INSTALL_SOURCE ${source.kind.name}: ${source.installer} ${source.signals}');
     if (mounted) setState(() => _installSource = source);
+  }
+
+  String get _deviceIdText {
+    final id = _deviceId;
+    if (id == null) return 'Reading';
+    return [id.kind.name, if (id.value != null) id.value!, ...id.signals].join(' · ');
+  }
+
+  Future<void> _readDeviceId() async {
+    final id = await _guard.deviceId();
+    debugPrint('DEVICE_ID ${id.kind.name}: ${id.value} ${id.signals}');
+    if (mounted) setState(() => _deviceId = id);
   }
 
   Future<void> _restart() => _run(
@@ -166,6 +180,11 @@ class _ChecksPageState extends State<ChecksPage> {
             title: const Text('Install source'),
             subtitle: Text(_installSourceText),
             trailing: const Icon(Icons.storefront),
+          ),
+          ListTile(
+            title: const Text('Device id'),
+            subtitle: Text(_deviceIdText),
+            trailing: const Icon(Icons.fingerprint),
           ),
           const Divider(),
           for (final threat in Threat.values)

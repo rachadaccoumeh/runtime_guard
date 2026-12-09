@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import 'device_id.dart';
 import 'guard_config.dart';
 import 'install_source.dart';
 import 'messages.g.dart';
@@ -132,6 +133,25 @@ class RuntimeGuard with WidgetsBindingObserver {
       );
     } on Exception {
       return const InstallSource(kind: InstallSourceKind.unknown, signals: ['platform_error']);
+    }
+  }
+
+  /// Gives one identifier for this app on this device. It stays the same
+  /// when the user removes the app and installs it again. The guard does
+  /// not need to be started.
+  ///
+  /// An app that already has an identifier gives it as [existingId]. iOS
+  /// stores it when the package has no identifier yet, so the users keep
+  /// their identifier. Android always gives the identifier of the system.
+  ///
+  /// It does not throw: when the platform side fails, the kind is
+  /// [DeviceIdKind.unknown].
+  Future<DeviceId> deviceId({String? existingId}) async {
+    try {
+      final id = await _host.deviceId(existingId);
+      return DeviceId(kind: id.kind, value: id.value, signals: List.unmodifiable(id.signals));
+    } on Exception {
+      return const DeviceId(kind: DeviceIdKind.unknown, signals: ['platform_error']);
     }
   }
 

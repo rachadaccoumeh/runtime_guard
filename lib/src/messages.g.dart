@@ -206,6 +206,17 @@ enum InstallSourceKind {
   unknown;
 }
 
+/// Where the device identifier comes from.
+enum DeviceIdKind {
+  /// Android: the identifier that the system gives to this app.
+  androidId,
+  /// iOS: an identifier that the package keeps in the Keychain of this
+  /// device.
+  keychain,
+  /// No identifier. The signals give the reason.
+  unknown;
+}
+
 class CheckResultMessage {
   CheckResultMessage({
     required this.threat,
@@ -317,6 +328,63 @@ class InstallSourceMessage {
   @override
   String toString() {
     return 'InstallSourceMessage(kind: $kind, installer: $installer, signals: $signals)';
+  }
+}
+
+class DeviceIdMessage {
+  DeviceIdMessage({
+    required this.kind,
+    this.value,
+    required this.signals,
+  });
+
+  DeviceIdKind kind;
+
+  /// The identifier. Null when the kind is unknown.
+  String? value;
+
+  /// Short machine-readable codes that explain the answer.
+  List<String> signals;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      kind,
+      value,
+      signals,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static DeviceIdMessage decode(Object result) {
+    result as List<Object?>;
+    return DeviceIdMessage(
+      kind: result[0]! as DeviceIdKind,
+      value: result[1] as String?,
+      signals: (result[2]! as List<Object?>).cast<String>(),
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! DeviceIdMessage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(kind, other.kind) && _deepEquals(value, other.value) && _deepEquals(signals, other.signals);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'DeviceIdMessage(kind: $kind, value: $value, signals: $signals)';
   }
 }
 
@@ -432,14 +500,20 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is InstallSourceKind) {
       buffer.putUint8(131);
       writeValue(buffer, value.index);
-    }    else if (value is CheckResultMessage) {
+    }    else if (value is DeviceIdKind) {
       buffer.putUint8(132);
-      writeValue(buffer, value.encode());
-    }    else if (value is InstallSourceMessage) {
+      writeValue(buffer, value.index);
+    }    else if (value is CheckResultMessage) {
       buffer.putUint8(133);
       writeValue(buffer, value.encode());
-    }    else if (value is NativeConfigMessage) {
+    }    else if (value is InstallSourceMessage) {
       buffer.putUint8(134);
+      writeValue(buffer, value.encode());
+    }    else if (value is DeviceIdMessage) {
+      buffer.putUint8(135);
+      writeValue(buffer, value.encode());
+    }    else if (value is NativeConfigMessage) {
+      buffer.putUint8(136);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -459,10 +533,15 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : InstallSourceKind.values[value];
       case 132:
-        return CheckResultMessage.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : DeviceIdKind.values[value];
       case 133:
-        return InstallSourceMessage.decode(readValue(buffer)!);
+        return CheckResultMessage.decode(readValue(buffer)!);
       case 134:
+        return InstallSourceMessage.decode(readValue(buffer)!);
+      case 135:
+        return DeviceIdMessage.decode(readValue(buffer)!);
+      case 136:
         return NativeConfigMessage.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -671,6 +750,26 @@ class RuntimeGuardHostApi {
     )
     ;
     return pigeonVar_replyValue! as InstallSourceMessage;
+  }
+
+  /// Gives one identifier for this app on this device. iOS stores
+  /// [existingId] when the package has no identifier yet.
+  Future<DeviceIdMessage> deviceId(String? existingId) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.deviceId$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[existingId]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as DeviceIdMessage;
   }
 }
 

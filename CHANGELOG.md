@@ -6,6 +6,11 @@
   information for the app, not a check. On Android 11 and later it reads the app that did the
   install, which a tool cannot change. On iOS it reads the provisioning profile content, then the
   answer of the system, then the name of the store receipt path.
+- New call `deviceId()`: gives one identifier for this app on this device, which stays the same when
+  the app is removed and installed again. Android gives the identifier of the system
+  (`ANDROID_ID`). iOS gives a random value that the package keeps in a Keychain item of this device.
+  With `existingId`, an iOS app keeps the identifier that it already uses. The call needs no
+  permission. It is information for the app, not a check and not a proof.
 
 ## 0.1.1
 

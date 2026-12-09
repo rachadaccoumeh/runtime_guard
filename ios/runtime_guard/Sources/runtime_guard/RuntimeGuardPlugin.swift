@@ -59,6 +59,10 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
     await Task.detached(priority: .userInitiated) { await InstallSourceReader.read() }.value
   }
 
+  func deviceId(existingId: String?) async throws -> DeviceIdMessage {
+    await Task.detached(priority: .userInitiated) { DeviceIdReader.read(existingId: existingId) }.value
+  }
+
   func closeApp() throws {
     exit(0)
   }

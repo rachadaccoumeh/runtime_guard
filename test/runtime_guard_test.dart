@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
-import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, InstallSourceMessage;
+import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, DeviceIdMessage, InstallSourceMessage;
 
 import 'fake_host.dart';
 
@@ -314,6 +314,60 @@ void main() {
 
       expect(source.kind, InstallSourceKind.unknown);
       expect(source.signals, ['platform_error']);
+    });
+  });
+
+  group('device id', () {
+    test('the identifier of the platform goes to the app, also before start', () async {
+      host.deviceIdAnswer = DeviceIdMessage(
+        kind: DeviceIdKind.keychain,
+        value: 'stored-id',
+        signals: ['new_identifier'],
+      );
+
+      final id = await guard.deviceId();
+
+      expect(guard.isStarted, isFalse);
+      expect(host.deviceIdRequests, [null]);
+      expect(id.kind, DeviceIdKind.keychain);
+      expect(id.value, 'stored-id');
+      expect(id.isNew, isTrue);
+      expect(id.canRetry, isFalse);
+      expect(id.isIosAppOnMac, isFalse);
+    });
+
+    test('the identifier that the app already uses goes to the platform', () async {
+      host.deviceIdAnswer = DeviceIdMessage(
+        kind: DeviceIdKind.keychain,
+        value: 'old-id',
+        signals: ['existing_id_stored'],
+      );
+
+      final id = await guard.deviceId(existingId: 'old-id');
+
+      expect(host.deviceIdRequests, ['old-id']);
+      expect(id.value, 'old-id');
+      expect(id.isNew, isFalse);
+    });
+
+    test('an identifier that the device cannot read now can be read later', () async {
+      host.deviceIdAnswer = DeviceIdMessage(kind: DeviceIdKind.unknown, signals: ['keychain_unavailable']);
+
+      final id = await guard.deviceId();
+
+      expect(id.value, isNull);
+      expect(id.canRetry, isTrue);
+    });
+
+    test('a platform error gives unknown and does not throw', () async {
+      host.deviceIdError = Exception('no platform side');
+
+      final id = await guard.deviceId();
+
+      expect(id.kind, DeviceIdKind.unknown);
+      expect(id.value, isNull);
+      expect(id.signals, ['platform_error']);
+      expect(id.canRetry, isFalse);
     });
   });
 }

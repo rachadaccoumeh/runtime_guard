@@ -2,6 +2,7 @@ package dev.runtimeguard.runtime_guard.checks
 
 import android.content.pm.PackageInstaller
 import dev.runtimeguard.runtime_guard.CheckState
+import dev.runtimeguard.runtime_guard.DeviceIdKind
 import dev.runtimeguard.runtime_guard.InstallSourceKind
 import dev.runtimeguard.runtime_guard.Threat
 import kotlin.test.Test
@@ -675,5 +676,40 @@ class CheckLogicTest {
 
         assertEquals(InstallSourceKind.OTHER_INSTALLER, source.kind)
         assertEquals("com.example.tester", source.installer)
+    }
+
+    @Test
+    fun `the device id is the value of the system, with no signal since android 8`() {
+        val id = DeviceIdReader.classify("a1b2c3d4e5f60718", sdk = 34)
+
+        assertEquals(DeviceIdKind.ANDROID_ID, id.kind)
+        assertEquals("a1b2c3d4e5f60718", id.value)
+        assertTrue(id.signals.isEmpty())
+    }
+
+    @Test
+    fun `before android 8 the device id has the signal that all apps share it`() {
+        assertEquals(listOf("shared_by_all_apps"), DeviceIdReader.classify("a1b2c3d4e5f60718", sdk = 25).signals)
+    }
+
+    @Test
+    fun `a missing value of the system gives no device id`() {
+        for (missing in listOf(null, "", "  ")) {
+            val id = DeviceIdReader.classify(missing, sdk = 34)
+
+            assertEquals(DeviceIdKind.UNKNOWN, id.kind)
+            assertNull(id.value)
+            assertEquals(listOf("android_id_unavailable"), id.signals)
+        }
+    }
+
+    @Test
+    fun `an identifier from the app is not used, and a different one has a signal`() {
+        val same = DeviceIdReader.classify("a1b2c3d4e5f60718", sdk = 34, existingId = "a1b2c3d4e5f60718")
+        val other = DeviceIdReader.classify("a1b2c3d4e5f60718", sdk = 34, existingId = "old-id-of-the-app")
+
+        assertTrue(same.signals.isEmpty())
+        assertEquals("a1b2c3d4e5f60718", other.value)
+        assertEquals(listOf("existing_id_differs"), other.signals)
     }
 }

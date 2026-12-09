@@ -330,6 +330,27 @@ enum class InstallSourceKind(val raw: Int) {
   }
 }
 
+/** Where the device identifier comes from. */
+enum class DeviceIdKind(val raw: Int) {
+  /** Android: the identifier that the system gives to this app. */
+  ANDROID_ID(0),
+  /**
+   * iOS: an identifier that the package keeps in the Keychain of this
+   * device.
+   */
+  KEYCHAIN(1),
+  /** No identifier. The signals give the reason. */
+  UNKNOWN(2);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): DeviceIdKind? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
 data class CheckResultMessage (
   val threat: Threat,
@@ -423,6 +444,53 @@ data class InstallSourceMessage (
   }
   override fun toString(): String {
     return "InstallSourceMessage(kind=$kind, installer=$installer, signals=$signals)"
+  }
+}
+
+/** Generated class from Pigeon that represents data sent in messages. */
+data class DeviceIdMessage (
+  val kind: DeviceIdKind,
+  /** The identifier. Null when the kind is unknown. */
+  val value: String? = null,
+  /** Short machine-readable codes that explain the answer. */
+  val signals: List<String>
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): DeviceIdMessage {
+      val kind = pigeonVar_list[0] as DeviceIdKind
+      val value = pigeonVar_list[1] as String?
+      val signals = pigeonVar_list[2] as List<String>
+      return DeviceIdMessage(kind, value, signals)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      kind,
+      value,
+      signals,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as DeviceIdMessage
+    return MessagesPigeonUtils.deepEquals(this.kind, other.kind) && MessagesPigeonUtils.deepEquals(this.value, other.value) && MessagesPigeonUtils.deepEquals(this.signals, other.signals)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.kind)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.value)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.signals)
+    return result
+  }
+  override fun toString(): String {
+    return "DeviceIdMessage(kind=$kind, value=$value, signals=$signals)"
   }
 }
 
@@ -521,16 +589,26 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         }
       }
       132.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let {
-          CheckResultMessage.fromList(it)
+        (readValue(buffer) as Long?)?.let {
+          DeviceIdKind.ofRaw(it.toInt())
         }
       }
       133.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
-          InstallSourceMessage.fromList(it)
+          CheckResultMessage.fromList(it)
         }
       }
       134.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          InstallSourceMessage.fromList(it)
+        }
+      }
+      135.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          DeviceIdMessage.fromList(it)
+        }
+      }
+      136.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           NativeConfigMessage.fromList(it)
         }
@@ -552,16 +630,24 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(131)
         writeValue(stream, value.raw.toLong())
       }
-      is CheckResultMessage -> {
+      is DeviceIdKind -> {
         stream.write(132)
-        writeValue(stream, value.toList())
+        writeValue(stream, value.raw.toLong())
       }
-      is InstallSourceMessage -> {
+      is CheckResultMessage -> {
         stream.write(133)
         writeValue(stream, value.toList())
       }
-      is NativeConfigMessage -> {
+      is InstallSourceMessage -> {
         stream.write(134)
+        writeValue(stream, value.toList())
+      }
+      is DeviceIdMessage -> {
+        stream.write(135)
+        writeValue(stream, value.toList())
+      }
+      is NativeConfigMessage -> {
+        stream.write(136)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -595,6 +681,11 @@ interface RuntimeGuardHostApi {
   fun closeApp()
   /** Reads how the app came to the device. */
   suspend fun installSource(): InstallSourceMessage
+  /**
+   * Gives one identifier for this app on this device. iOS stores
+   * [existingId] when the package has no identifier yet.
+   */
+  suspend fun deviceId(existingId: String?): DeviceIdMessage
 
   companion object {
     /** The codec used by RuntimeGuardHostApi. */
@@ -767,6 +858,25 @@ interface RuntimeGuardHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.installSource())
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.deviceId$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val existingIdArg = args[0] as String?
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.deviceId(existingIdArg))
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)
               }

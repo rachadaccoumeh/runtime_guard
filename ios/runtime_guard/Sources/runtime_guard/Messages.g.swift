@@ -287,6 +287,17 @@ enum InstallSourceKind: Int, CaseIterable {
   case unknown = 11
 }
 
+/// Where the device identifier comes from.
+enum DeviceIdKind: Int, CaseIterable {
+  /// Android: the identifier that the system gives to this app.
+  case androidId = 0
+  /// iOS: an identifier that the package keeps in the Keychain of this
+  /// device.
+  case keychain = 1
+  /// No identifier. The signals give the reason.
+  case unknown = 2
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct CheckResultMessage: Hashable, CustomStringConvertible {
   var threat: Threat
@@ -378,6 +389,53 @@ struct InstallSourceMessage: Hashable, CustomStringConvertible {
 
   public var description: String {
     return "InstallSourceMessage(kind: \(String(describing: kind)), installer: \(String(describing: installer)), signals: \(String(describing: signals)))"
+  }
+}
+
+/// Generated class from Pigeon that represents data sent in messages.
+struct DeviceIdMessage: Hashable, CustomStringConvertible {
+  var kind: DeviceIdKind
+  /// The identifier. Null when the kind is unknown.
+  var value: String? = nil
+  /// Short machine-readable codes that explain the answer.
+  var signals: [String]
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> DeviceIdMessage? {
+    let kind = pigeonVar_list[0] as! DeviceIdKind
+    let value: String? = nilOrValue(pigeonVar_list[1])
+    let signals = pigeonVar_list[2] as! [String]
+
+    return DeviceIdMessage(
+      kind: kind,
+      value: value,
+      signals: signals
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      kind,
+      value,
+      signals,
+    ]
+  }
+  static func == (lhs: DeviceIdMessage, rhs: DeviceIdMessage) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.kind, rhs.kind) && MessagesPigeonInternal.deepEquals(lhs.value, rhs.value) && MessagesPigeonInternal.deepEquals(lhs.signals, rhs.signals)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("DeviceIdMessage")
+    MessagesPigeonInternal.deepHash(value: kind, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: value, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: signals, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "DeviceIdMessage(kind: \(String(describing: kind)), value: \(String(describing: value)), signals: \(String(describing: signals)))"
   }
 }
 
@@ -488,10 +546,18 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 132:
-      return CheckResultMessage.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return DeviceIdKind(rawValue: enumResultAsInt)
+      }
+      return nil
     case 133:
-      return InstallSourceMessage.fromList(self.readValue() as! [Any?])
+      return CheckResultMessage.fromList(self.readValue() as! [Any?])
     case 134:
+      return InstallSourceMessage.fromList(self.readValue() as! [Any?])
+    case 135:
+      return DeviceIdMessage.fromList(self.readValue() as! [Any?])
+    case 136:
       return NativeConfigMessage.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -510,14 +576,20 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? InstallSourceKind {
       super.writeByte(131)
       super.writeValue(value.rawValue)
-    } else if let value = value as? CheckResultMessage {
+    } else if let value = value as? DeviceIdKind {
       super.writeByte(132)
-      super.writeValue(value.toList())
-    } else if let value = value as? InstallSourceMessage {
+      super.writeValue(value.rawValue)
+    } else if let value = value as? CheckResultMessage {
       super.writeByte(133)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeConfigMessage {
+    } else if let value = value as? InstallSourceMessage {
       super.writeByte(134)
+      super.writeValue(value.toList())
+    } else if let value = value as? DeviceIdMessage {
+      super.writeByte(135)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeConfigMessage {
+      super.writeByte(136)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -563,6 +635,9 @@ protocol RuntimeGuardHostApi {
   func closeApp() throws
   /// Reads how the app came to the device.
   func installSource() async throws -> InstallSourceMessage
+  /// Gives one identifier for this app on this device. iOS stores
+  /// [existingId] when the package has no identifier yet.
+  func deviceId(existingId: String?) async throws -> DeviceIdMessage
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -728,6 +803,25 @@ class RuntimeGuardHostApiSetup {
       }
     } else {
       installSourceChannel.setMessageHandler(nil)
+    }
+    /// Gives one identifier for this app on this device. iOS stores
+    /// [existingId] when the package has no identifier yet.
+    let deviceIdChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.deviceId\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      deviceIdChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let existingIdArg: String? = nilOrValue(args[0])
+        Task { @MainActor in
+          do {
+            let result = try await api.deviceId(existingId: existingIdArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      deviceIdChannel.setMessageHandler(nil)
     }
   }
 }

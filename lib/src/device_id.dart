@@ -1,0 +1,47 @@
+import 'package:flutter/foundation.dart';
+
+import 'messages.g.dart';
+
+/// One identifier for this app on this device.
+///
+/// It stays the same when the user removes the app and installs it again.
+/// It changes after the user erases the device, and a different device
+/// has a different value.
+///
+/// It is information for the app, not a check and not a proof: a changed
+/// app can send any value. On the server, use it together with a device
+/// and app proof.
+@immutable
+class DeviceId {
+  /// Creates a device identifier answer.
+  const DeviceId({
+    required this.kind,
+    required this.signals,
+    this.value,
+  });
+
+  /// Where [value] comes from.
+  final DeviceIdKind kind;
+
+  /// The identifier. Null when [kind] is [DeviceIdKind.unknown].
+  final String? value;
+
+  /// Short machine-readable codes that explain the answer, for example
+  /// `new_identifier`. Send them to your server or your log. Do not show
+  /// them to the end user.
+  final List<String> signals;
+
+  /// True when this call made the identifier: the first call on this
+  /// device, or the first call after the stored value was lost.
+  bool get isNew => signals.contains('new_identifier');
+
+  /// True when the device cannot read the stored identifier now, for
+  /// example before the first unlock after a restart. Call again later.
+  bool get canRetry => signals.contains('keychain_unavailable');
+
+  /// True for an iPhone or iPad app that runs on a Mac.
+  bool get isIosAppOnMac => signals.contains('ios_app_on_mac');
+
+  @override
+  String toString() => 'DeviceId(${kind.name}, value: $value, signals: $signals)';
+}

@@ -38,6 +38,20 @@ void main() {
     expect(source.signals, isNot(contains('platform_error')));
   });
 
+  testWidgets('the platform gives the same device id on each call', (tester) async {
+    final guard = RuntimeGuard.instance;
+    final first = await guard.deviceId();
+    final second = await guard.deviceId(existingId: 'an-id-of-the-app');
+    // ignore: avoid_print
+    print('DEVICE_ID ${first.kind.name}: ${first.value} ${first.signals}');
+
+    expect(first.kind, isNot(DeviceIdKind.unknown));
+    expect(first.value, isNotEmpty);
+    expect(second.value, first.value);
+    expect(second.isNew, isFalse);
+    expect(second.signals, contains('existing_id_differs'));
+  });
+
   testWidgets('app data without the device key is a threat until a reset', (tester) async {
     final guard = RuntimeGuard.instance;
     await guard.start(

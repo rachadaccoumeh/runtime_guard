@@ -34,6 +34,15 @@ class FakeHost implements RuntimeGuardHostApi {
   /// When set, the install source call fails with this error.
   Exception? installSourceError;
 
+  /// What the device id call returns.
+  DeviceIdMessage deviceIdAnswer = DeviceIdMessage(kind: DeviceIdKind.unknown, signals: []);
+
+  /// When set, the device id call fails with this error.
+  Exception? deviceIdError;
+
+  /// The identifier that the app gave on each device id call.
+  final List<String?> deviceIdRequests = [];
+
   @override
   Future<List<CheckResultMessage>> runChecks(List<Threat> threats, NativeConfigMessage config) async {
     scans.add(threats);
@@ -84,6 +93,14 @@ class FakeHost implements RuntimeGuardHostApi {
     final error = installSourceError;
     if (error != null) throw error;
     return installSourceAnswer;
+  }
+
+  @override
+  Future<DeviceIdMessage> deviceId(String? existingId) async {
+    deviceIdRequests.add(existingId);
+    final error = deviceIdError;
+    if (error != null) throw error;
+    return deviceIdAnswer;
   }
 
   @override
