@@ -27,9 +27,7 @@ with Flutter 3.50; the lower versions in the table are declared, not tested.
 
 ```yaml
 dependencies:
-  runtime_guard:
-    git:
-      url: https://github.com/rachadaccoumeh/runtime_guard.git
+  runtime_guard: ^0.2.1
 ```
 
 ## Use

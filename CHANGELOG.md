@@ -1,3 +1,8 @@
+## 0.2.1
+
+- First release on pub.dev, under the MIT license. The code and the checks are the same as in 0.2.0.
+- `meta` is now a direct dependency (`^1.15.0`), because the generated platform code imports it.
+
 ## 0.2.0
 
 An app that blocks on each reason of a check gets the new reasons of this version as block
