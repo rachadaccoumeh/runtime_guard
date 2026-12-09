@@ -1,5 +1,35 @@
-## Unreleased
+## 0.2.0
 
+An app that blocks on each reason of a check gets the new reasons of this version as block
+reasons. Read this list before you update.
+
+- `locationSpoofing` on Android: 4 new reasons. `location_service_replaced`,
+  `passive_provider_missing` and `location_creation_time_invalid` find a location that an
+  app-cloning host makes; the first 2 need no location and no permission.
+  `location_method_native` reports a method of the location class that is marked as native code.
+- `locationSpoofing` on Android: when the system does not let the app read the object of the
+  location service and no sign is found, the result is `unknown` (`location_service_unreadable`).
+- `locationSpoofing` on Android: the self-test behind `location_class_hooked` also reads the
+  altitude, the speed, the bearing and the old method for the mock mark, and it makes a second test
+  location with the name of the satellite provider.
+- `simulator` on Android: 2 new strong signs. `computer_player_feature` is the system feature of
+  Google Play Games on a computer. `cloud_phone_property:<name>` is a system property of a cloud
+  phone service or of the container system that such services use. From public documents, not
+  tested on those systems.
+- `privilegedAccess` on Android: 2 signs from the mount table, `module_mount` and
+  `system_services_replaced`. The manager app of SukiSU is found by its name before version 3.0.0.
+- `hooks` on Android: `runtime_compiler_replaced` (a mount over the runtime compiler),
+  `xposed_bridge_class` and `unnamed_executable_memory` (executable memory from a memory file with
+  an empty name).
+- `multiInstance` on Android: 2 more signs of a cloning host inside the process,
+  `host_screen_starter` and `host_environment_variable`.
+- `appIntegrity` on Android: the signing certificate is also read from the app file
+  (`app_file_certificate`). A read that gives no certificate reports `unknown`
+  (`app_file_certificate_unreadable`, `signing_certificate_unreadable`).
+- `devMode` and `adbEnabled` on Android 17 and later: a setting that reads as off gives `unknown`
+  (`developer_options_unreadable`, `usb_debugging_unreadable`, `wireless_debugging_unreadable`),
+  because the system can hide the real value from apps. Only `detected` is an answer there.
+- Android manifest of the package: one more package name in `<queries>`. No new permission.
 - New call `installSource()`: tells the app how it came to the device (`appStore`, `testFlight`,
   `marketplace`, `web`, `adHoc`, `enterprise`, `googlePlay`, `otherStore`, `packageFile`,
   `otherInstaller`, `development`, `unknown`), with the installer name and signals. It is
