@@ -2,6 +2,7 @@
 
 - `RuntimeGuardConfig.beforeClose`: the app can store and send the result before `ThreatAction.close` ends the app. The close waits for it, for a maximum of 3 seconds. Before, the close could end the app before an app listener sent the result.
 - `ThreatAction.close` now also shows the block screen until the app process ends. If the close fails, the app stays covered.
+- iOS `privilegedAccess` and `hooks`: new signs of tweaks that hide a jailbreak. Reason `hider_class:<name>` (Shadow, FlyJB, A-Bypass, VnodeBypass, HideJB, Choicy), new library names (`libblackjack`, `abypass`, `flyjb`, `vnodebypass`, `hidejb`), and `roothide_link` (the RootHide link `.jbroot-<hex>`). Not tested on a jailbroken device.
 
 ## 0.2.1
 

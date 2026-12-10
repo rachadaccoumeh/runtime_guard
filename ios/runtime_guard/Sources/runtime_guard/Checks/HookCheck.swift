@@ -10,8 +10,14 @@ enum HookCheck {
     "frida", "cynject", "cycript", "substrate", "substitute", "libhooker", "ellekit",
     "sslkillswitch", "tweakinject",
     // The libraries that 2 current jailbreaks load into each app.
-    "systemhook", "roothideinit",
+    "systemhook", "roothideinit", "libblackjack",
+    // Tweaks that hide a jailbreak from apps.
+    "abypass", "flyjb", "vnodebypass", "hidejb",
   ]
+
+  /// Classes of tweaks that hide a jailbreak from apps. Each name belongs
+  /// to one tool, so an app class with the same name is unlikely.
+  private static let hiderClassNames = ["FlyJB", "ABypass", "VnodeBypass", "HideJB", "Choicy"]
 
   /// Places that system libraries load from. `/private/preboot/Cryptexes/`
   /// holds system libraries on iOS 16 and later.
@@ -21,6 +27,7 @@ enum HookCheck {
   static func check() -> CheckResultMessage {
     let images = loadedImages()
     var signals = images.filter(hasInstrumentationName).map { "library:\(fileName($0))" }
+    signals += loadedHiderClasses().map { "hider_class:\($0)" }
     // A simulator and a Mac load system libraries from other places.
     if !Runtime.isSimulator && !Runtime.isOnMac {
       let bundlePath = Bundle.main.bundlePath
@@ -29,6 +36,19 @@ enum HookCheck {
         .map { "untrusted_location:\(fileName($0))" }
     }
     return verdict(.hooks, signals: signals)
+  }
+
+  /// The hider classes that are loaded in this process. A hider can
+  /// change the paths of its library, but it cannot rename its classes.
+  static func loadedHiderClasses() -> [String] {
+    var found = hiderClassNames.filter { NSClassFromString($0) != nil }
+    // "ShadowRuleset" alone is a common name, so its method must also exist.
+    if let shadow = NSClassFromString("ShadowRuleset"),
+      class_getInstanceMethod(shadow, NSSelectorFromString("internalDictionary")) != nil
+    {
+      found.append("ShadowRuleset")
+    }
+    return found
   }
 
   static func hasInstrumentationName(_ imagePath: String) -> Bool {

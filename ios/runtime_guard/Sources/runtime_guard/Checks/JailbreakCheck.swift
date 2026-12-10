@@ -24,6 +24,10 @@ enum JailbreakCheck {
   private static let rootlessLink = "/var/jb"
   private static let prebootDirectory = "/private/preboot"
 
+  /// RootHide uses a link with a random name, `.jbroot-<hex>`, in place of
+  /// `/var/jb`. Not tested on a device: the folder can be closed to apps.
+  private static let rootHideLinkFolders = ["/var", "/var/containers/Bundle/Application"]
+
   /// Each scheme must be in `LSApplicationQueriesSchemes` of the app, or
   /// the system answers "no" for it. A scheme is a weak signal: any app
   /// can register it.
@@ -37,6 +41,8 @@ enum JailbreakCheck {
     var strong: [String] = []
     strong += (rootfulPaths + rootlessPaths).filter(pathExists).map { "path:\($0)" }
     if hasPrebootBootstrap() { strong.append("preboot_bootstrap") }
+    if hasRootHideLink() { strong.append("roothide_link") }
+    strong += HookCheck.loadedHiderClasses().map { "hider_class:\($0)" }
     if canWriteOutsideSandbox() { strong.append("sandbox_write") }
     if strong.isEmpty { return result(.privilegedAccess, .clean) }
 
@@ -52,6 +58,13 @@ enum JailbreakCheck {
     return volumes.contains { volume in
       let entries = (try? files.contentsOfDirectory(atPath: "\(prebootDirectory)/\(volume)")) ?? []
       return entries.contains { isBootstrapEntry($0) }
+    }
+  }
+
+  private static func hasRootHideLink() -> Bool {
+    rootHideLinkFolders.contains { folder in
+      let entries = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+      return entries.contains { $0.hasPrefix(".jbroot-") }
     }
   }
 
