@@ -75,7 +75,7 @@ MaterialApp(
 |---|---|
 | `ThreatAction.report` | The result goes to `results`. The app decides. |
 | `ThreatAction.blockScreen` | Also covers the app with a block screen while the threat is present. |
-| `ThreatAction.close` | Also ends the app process. |
+| `ThreatAction.close` | Also covers the app with the block screen, calls `beforeClose` (max 3 s), then ends the app process. |
 
 `enforce: false` makes each action behave as `report`.
 
@@ -587,7 +587,8 @@ Read these before you set a check to `blockScreen` or `close`.
   check that an app makes in managed code. The
   system has no public way to separate a clone profile from the private space: both report
   `clone_or_private_profile`.
-- **`close`** ends the process with no message for the user. Prefer `blockScreen`.
+- **`close`** ends the process with no message for the user. Prefer `blockScreen`. To send the
+  result to your server first, give `beforeClose`: store the result, then send it.
 
 ## Platform setup
 

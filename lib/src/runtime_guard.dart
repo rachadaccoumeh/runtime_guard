@@ -59,6 +59,11 @@ class RuntimeGuard with WidgetsBindingObserver {
   Timer? _rescanTimer;
   Future<List<ThreatResult>>? _runningScan;
   Future<void> _lifecycle = Future<void>.value();
+  bool _closing = false;
+
+  /// The longest time that [RuntimeGuardConfig.beforeClose] can delay the
+  /// close action.
+  static const Duration _beforeCloseLimit = Duration(seconds: 3);
 
   /// Each result, from scans and from live listeners.
   Stream<ThreatResult> get results => _results.stream;
@@ -245,11 +250,25 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _closeApp() async {
+  /// Calls the hook of the app, then ends the process. A second close
+  /// result while the hook runs does not call it again.
+  Future<void> _close(ThreatResult result, RuntimeGuardConfig config) async {
+    if (_closing) return;
+    _closing = true;
+    final beforeClose = config.beforeClose;
+    if (beforeClose != null) {
+      try {
+        await beforeClose(result).timeout(_beforeCloseLimit);
+      } on Object {
+        // The app must close also when its hook fails or is too slow.
+      }
+    }
     try {
       await _host.closeApp();
     } on Exception {
       // The result of the check is already published to the app.
+    } finally {
+      _closing = false;
     }
   }
 
@@ -327,16 +346,16 @@ class RuntimeGuard with WidgetsBindingObserver {
     );
     _latest[result.threat] = result;
     _results.add(result);
-    _apply(result, enforce: config.enforce);
+    _apply(result, config);
     return result;
   }
 
-  void _apply(ThreatResult result, {required bool enforce}) {
-    final blocks = enforce && result.isThreat && result.action == ThreatAction.blockScreen;
+  void _apply(ThreatResult result, RuntimeGuardConfig config) {
+    final acts = config.enforce && result.isThreat;
+    // The close action also blocks: the app stays covered until the process ends.
+    final blocks = acts && result.action != ThreatAction.report;
     _setBlocking(result.threat, blocks ? result : null);
-    if (enforce && result.isThreat && result.action == ThreatAction.close) {
-      unawaited(_closeApp());
-    }
+    if (acts && result.action == ThreatAction.close) unawaited(_close(result, config));
   }
 
   void _setBlocking(Threat threat, ThreatResult? result) {

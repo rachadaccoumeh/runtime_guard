@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'messages.g.dart';
+import 'threat_result.dart';
 
 /// What the package does when a selected check finds its threat.
 enum ThreatAction {
@@ -11,7 +12,8 @@ enum ThreatAction {
   /// threat is present.
   blockScreen,
 
-  /// Sends the result and ends the app process.
+  /// Sends the result, covers the app with the block screen, calls
+  /// [RuntimeGuardConfig.beforeClose] and ends the app process.
   close,
 }
 
@@ -113,6 +115,7 @@ class RuntimeGuardConfig {
     this.rescanInterval,
     this.scanTimeout = const Duration(seconds: 15),
     this.timeTolerance = const Duration(minutes: 5),
+    this.beforeClose,
   });
 
   /// The selected checks, each with its action.
@@ -149,4 +152,14 @@ class RuntimeGuardConfig {
   /// The largest permitted difference between the device clock and the
   /// trusted time. Used by [Threat.timeSpoofing].
   final Duration timeTolerance;
+
+  /// Called once before [ThreatAction.close] ends the app, with the result
+  /// that caused it. Use it to keep a record of the result, for example in
+  /// local storage, and to send it to your server.
+  ///
+  /// The app closes when the returned future completes, fails, or after 3
+  /// seconds, whichever is first. The block screen covers the app while
+  /// it waits. Store the result first: a slow network can use all 3
+  /// seconds.
+  final Future<void> Function(ThreatResult result)? beforeClose;
 }

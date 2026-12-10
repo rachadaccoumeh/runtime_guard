@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, DeviceIdMessage, InstallSourceMessage;
@@ -91,6 +93,42 @@ void main() {
       host.states[Threat.hooks] = CheckState.detected;
 
       await guard.start(config({Threat.hooks: ThreatAction.close}));
+
+      expect(host.closeCalls, 1);
+      expect(guard.blockingThreats.value.single.threat, Threat.hooks);
+    });
+
+    test('close waits for beforeClose, which gets the result', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      host.states[Threat.debug] = CheckState.detected;
+      final hookDone = Completer<void>();
+      final seen = <ThreatResult>[];
+
+      await guard.start(RuntimeGuardConfig(
+        checks: const {Threat.hooks: ThreatAction.close, Threat.debug: ThreatAction.close},
+        enforce: true,
+        beforeClose: (result) {
+          seen.add(result);
+          return hookDone.future;
+        },
+      ));
+      expect(seen, hasLength(1), reason: 'a second close result must not call the hook again');
+      expect(host.closeCalls, 0);
+
+      hookDone.complete();
+      await pumpEventQueue();
+      expect(host.closeCalls, 1);
+    });
+
+    test('close goes on when beforeClose fails', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+
+      await guard.start(RuntimeGuardConfig(
+        checks: const {Threat.hooks: ThreatAction.close},
+        enforce: true,
+        beforeClose: (_) => Future.error(StateError('no network')),
+      ));
+      await pumpEventQueue();
 
       expect(host.closeCalls, 1);
     });

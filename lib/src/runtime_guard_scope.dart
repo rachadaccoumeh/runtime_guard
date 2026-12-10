@@ -13,7 +13,8 @@ typedef RuntimeGuardBlockBuilder = Widget Function(
 );
 
 /// Covers [child] with a block screen while a threat with the action
-/// `ThreatAction.blockScreen` is present.
+/// `ThreatAction.blockScreen` is present, and before a
+/// `ThreatAction.close` ends the app.
 ///
 /// Put it above the pages of the app, for example in `MaterialApp.builder`:
 ///

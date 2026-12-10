@@ -1,3 +1,8 @@
+## Unreleased
+
+- `RuntimeGuardConfig.beforeClose`: the app can store and send the result before `ThreatAction.close` ends the app. The close waits for it, for a maximum of 3 seconds. Before, the close could end the app before an app listener sent the result.
+- `ThreatAction.close` now also shows the block screen until the app process ends. If the close fails, the app stays covered.
+
 ## 0.2.1
 
 - First release on pub.dev, under the MIT license. The code and the checks are the same as in 0.2.0.
