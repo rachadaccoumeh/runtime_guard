@@ -43,8 +43,12 @@ class FakeHost implements RuntimeGuardHostApi {
   /// The identifier that the app gave on each device id call.
   final List<String?> deviceIdRequests = [];
 
+  /// The configuration of the last scan.
+  NativeConfigMessage? lastConfig;
+
   @override
   Future<List<CheckResultMessage>> runChecks(List<Threat> threats, NativeConfigMessage config) async {
+    lastConfig = config;
     scans.add(threats);
     final isSlow = slowThreats.isEmpty || threats.any(slowThreats.contains);
     if (isSlow && scanDelay > Duration.zero) await Future<void>.delayed(scanDelay);

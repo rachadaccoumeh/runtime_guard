@@ -73,16 +73,16 @@ enum Threat {
   /// The bootloader is unlocked. Only a server can verify this.
   bootloader,
 
-  /// The device has no screen lock. Not available yet.
+  /// The device has no screen lock.
   passcode,
 
-  /// The device identifier changed. Not available yet.
+  /// The device identifier changed.
   deviceID,
 
-  /// The app runs in a clone or a second instance. Not available yet.
+  /// The app runs in a clone or a second instance.
   multiInstance,
 
-  /// A known harmful app is installed. Not available yet.
+  /// A known harmful app is installed.
   malware,
 }
 
@@ -228,6 +228,7 @@ class NativeConfigMessage {
     required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
     required this.iosAccessoryLocationIsThreat,
+    required this.iosDenyDebugger,
     required this.timeToleranceSeconds,
   });
 
@@ -242,6 +243,7 @@ class NativeConfigMessage {
   List<String> iosTeamIds;
   List<String> iosAllowedMarketplaces;
   bool iosAccessoryLocationIsThreat;
+  bool iosDenyDebugger;
   int timeToleranceSeconds;
 }
 

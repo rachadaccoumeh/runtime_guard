@@ -509,6 +509,16 @@ void main() {
     });
   });
 
+  test('the iOS debugger block is off in a build that is not a release build', () async {
+    await guard.start(RuntimeGuardConfig(
+      checks: const {Threat.debug: ThreatAction.report},
+      enforce: true,
+      ios: const IosGuardConfig(denyDebugger: true),
+    ));
+
+    expect(host.lastConfig?.iosDenyDebugger, isFalse);
+  });
+
   test('a permission set that an app only requests is a weak malware reason', () async {
     await guard.start(config({Threat.malware: ThreatAction.blockScreen}));
 

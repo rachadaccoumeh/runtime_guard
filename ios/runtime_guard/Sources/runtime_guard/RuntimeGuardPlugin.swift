@@ -20,6 +20,8 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
 
   func runChecks(threats: [Threat], config: NativeConfigMessage) async throws -> [CheckResultMessage] {
     lastConfig = config
+    // A second call changes nothing.
+    if config.iosDenyDebugger { DebugCheck.denyAttach() }
     // The checks read files and system state, so they run off the main thread.
     return await Task.detached(priority: .userInitiated) {
       var results: [CheckResultMessage] = []

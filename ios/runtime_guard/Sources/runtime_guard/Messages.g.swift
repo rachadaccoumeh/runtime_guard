@@ -235,13 +235,13 @@ enum Threat: Int, CaseIterable {
   case riskyAccessibilityService = 20
   /// The bootloader is unlocked. Only a server can verify this.
   case bootloader = 21
-  /// The device has no screen lock. Not available yet.
+  /// The device has no screen lock.
   case passcode = 22
-  /// The device identifier changed. Not available yet.
+  /// The device identifier changed.
   case deviceID = 23
-  /// The app runs in a clone or a second instance. Not available yet.
+  /// The app runs in a clone or a second instance.
   case multiInstance = 24
-  /// A known harmful app is installed. Not available yet.
+  /// A known harmful app is installed.
   case malware = 25
 }
 
@@ -501,6 +501,7 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
   var iosTeamIds: [String]
   var iosAllowedMarketplaces: [String]
   var iosAccessoryLocationIsThreat: Bool
+  var iosDenyDebugger: Bool
   var timeToleranceSeconds: Int64
 
 
@@ -517,7 +518,8 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
     let iosTeamIds = pigeonVar_list[8] as! [String]
     let iosAllowedMarketplaces = pigeonVar_list[9] as! [String]
     let iosAccessoryLocationIsThreat = pigeonVar_list[10] as! Bool
-    let timeToleranceSeconds = pigeonVar_list[11] as! Int64
+    let iosDenyDebugger = pigeonVar_list[11] as! Bool
+    let timeToleranceSeconds = pigeonVar_list[12] as! Int64
 
     return NativeConfigMessage(
       androidSigningCertificateHashes: androidSigningCertificateHashes,
@@ -531,6 +533,7 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
       iosTeamIds: iosTeamIds,
       iosAllowedMarketplaces: iosAllowedMarketplaces,
       iosAccessoryLocationIsThreat: iosAccessoryLocationIsThreat,
+      iosDenyDebugger: iosDenyDebugger,
       timeToleranceSeconds: timeToleranceSeconds
     )
   }
@@ -547,6 +550,7 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
       iosTeamIds,
       iosAllowedMarketplaces,
       iosAccessoryLocationIsThreat,
+      iosDenyDebugger,
       timeToleranceSeconds,
     ]
   }
@@ -554,7 +558,7 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.androidSigningCertificateHashes, rhs.androidSigningCertificateHashes) && MessagesPigeonInternal.deepEquals(lhs.androidPackageNames, rhs.androidPackageNames) && MessagesPigeonInternal.deepEquals(lhs.androidAllowedInstallers, rhs.androidAllowedInstallers) && MessagesPigeonInternal.deepEquals(lhs.androidBlockedPackageNames, rhs.androidBlockedPackageNames) && MessagesPigeonInternal.deepEquals(lhs.androidBlockedSigningCertificateHashes, rhs.androidBlockedSigningCertificateHashes) && MessagesPigeonInternal.deepEquals(lhs.androidRiskyPermissionSets, rhs.androidRiskyPermissionSets) && MessagesPigeonInternal.deepEquals(lhs.androidTrustedAppSources, rhs.androidTrustedAppSources) && MessagesPigeonInternal.deepEquals(lhs.iosBundleIds, rhs.iosBundleIds) && MessagesPigeonInternal.deepEquals(lhs.iosTeamIds, rhs.iosTeamIds) && MessagesPigeonInternal.deepEquals(lhs.iosAllowedMarketplaces, rhs.iosAllowedMarketplaces) && MessagesPigeonInternal.deepEquals(lhs.iosAccessoryLocationIsThreat, rhs.iosAccessoryLocationIsThreat) && MessagesPigeonInternal.deepEquals(lhs.timeToleranceSeconds, rhs.timeToleranceSeconds)
+    return MessagesPigeonInternal.deepEquals(lhs.androidSigningCertificateHashes, rhs.androidSigningCertificateHashes) && MessagesPigeonInternal.deepEquals(lhs.androidPackageNames, rhs.androidPackageNames) && MessagesPigeonInternal.deepEquals(lhs.androidAllowedInstallers, rhs.androidAllowedInstallers) && MessagesPigeonInternal.deepEquals(lhs.androidBlockedPackageNames, rhs.androidBlockedPackageNames) && MessagesPigeonInternal.deepEquals(lhs.androidBlockedSigningCertificateHashes, rhs.androidBlockedSigningCertificateHashes) && MessagesPigeonInternal.deepEquals(lhs.androidRiskyPermissionSets, rhs.androidRiskyPermissionSets) && MessagesPigeonInternal.deepEquals(lhs.androidTrustedAppSources, rhs.androidTrustedAppSources) && MessagesPigeonInternal.deepEquals(lhs.iosBundleIds, rhs.iosBundleIds) && MessagesPigeonInternal.deepEquals(lhs.iosTeamIds, rhs.iosTeamIds) && MessagesPigeonInternal.deepEquals(lhs.iosAllowedMarketplaces, rhs.iosAllowedMarketplaces) && MessagesPigeonInternal.deepEquals(lhs.iosAccessoryLocationIsThreat, rhs.iosAccessoryLocationIsThreat) && MessagesPigeonInternal.deepEquals(lhs.iosDenyDebugger, rhs.iosDenyDebugger) && MessagesPigeonInternal.deepEquals(lhs.timeToleranceSeconds, rhs.timeToleranceSeconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -570,11 +574,12 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: iosTeamIds, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: iosAllowedMarketplaces, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: iosAccessoryLocationIsThreat, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: iosDenyDebugger, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: timeToleranceSeconds, hasher: &hasher)
   }
 
   public var description: String {
-    return "NativeConfigMessage(androidSigningCertificateHashes: \(String(describing: androidSigningCertificateHashes)), androidPackageNames: \(String(describing: androidPackageNames)), androidAllowedInstallers: \(String(describing: androidAllowedInstallers)), androidBlockedPackageNames: \(String(describing: androidBlockedPackageNames)), androidBlockedSigningCertificateHashes: \(String(describing: androidBlockedSigningCertificateHashes)), androidRiskyPermissionSets: \(String(describing: androidRiskyPermissionSets)), androidTrustedAppSources: \(String(describing: androidTrustedAppSources)), iosBundleIds: \(String(describing: iosBundleIds)), iosTeamIds: \(String(describing: iosTeamIds)), iosAllowedMarketplaces: \(String(describing: iosAllowedMarketplaces)), iosAccessoryLocationIsThreat: \(String(describing: iosAccessoryLocationIsThreat)), timeToleranceSeconds: \(String(describing: timeToleranceSeconds)))"
+    return "NativeConfigMessage(androidSigningCertificateHashes: \(String(describing: androidSigningCertificateHashes)), androidPackageNames: \(String(describing: androidPackageNames)), androidAllowedInstallers: \(String(describing: androidAllowedInstallers)), androidBlockedPackageNames: \(String(describing: androidBlockedPackageNames)), androidBlockedSigningCertificateHashes: \(String(describing: androidBlockedSigningCertificateHashes)), androidRiskyPermissionSets: \(String(describing: androidRiskyPermissionSets)), androidTrustedAppSources: \(String(describing: androidTrustedAppSources)), iosBundleIds: \(String(describing: iosBundleIds)), iosTeamIds: \(String(describing: iosTeamIds)), iosAllowedMarketplaces: \(String(describing: iosAllowedMarketplaces)), iosAccessoryLocationIsThreat: \(String(describing: iosAccessoryLocationIsThreat)), iosDenyDebugger: \(String(describing: iosDenyDebugger)), timeToleranceSeconds: \(String(describing: timeToleranceSeconds)))"
   }
 }
 

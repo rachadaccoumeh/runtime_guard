@@ -250,13 +250,13 @@ enum class Threat(val raw: Int) {
   RISKY_ACCESSIBILITY_SERVICE(20),
   /** The bootloader is unlocked. Only a server can verify this. */
   BOOTLOADER(21),
-  /** The device has no screen lock. Not available yet. */
+  /** The device has no screen lock. */
   PASSCODE(22),
-  /** The device identifier changed. Not available yet. */
+  /** The device identifier changed. */
   DEVICE_ID(23),
-  /** The app runs in a clone or a second instance. Not available yet. */
+  /** The app runs in a clone or a second instance. */
   MULTI_INSTANCE(24),
-  /** A known harmful app is installed. Not available yet. */
+  /** A known harmful app is installed. */
   MALWARE(25);
 
   companion object {
@@ -558,6 +558,7 @@ data class NativeConfigMessage (
   val iosTeamIds: List<String>,
   val iosAllowedMarketplaces: List<String>,
   val iosAccessoryLocationIsThreat: Boolean,
+  val iosDenyDebugger: Boolean,
   val timeToleranceSeconds: Long
 )
  {
@@ -574,8 +575,9 @@ data class NativeConfigMessage (
       val iosTeamIds = pigeonVar_list[8] as List<String>
       val iosAllowedMarketplaces = pigeonVar_list[9] as List<String>
       val iosAccessoryLocationIsThreat = pigeonVar_list[10] as Boolean
-      val timeToleranceSeconds = pigeonVar_list[11] as Long
-      return NativeConfigMessage(androidSigningCertificateHashes, androidPackageNames, androidAllowedInstallers, androidBlockedPackageNames, androidBlockedSigningCertificateHashes, androidRiskyPermissionSets, androidTrustedAppSources, iosBundleIds, iosTeamIds, iosAllowedMarketplaces, iosAccessoryLocationIsThreat, timeToleranceSeconds)
+      val iosDenyDebugger = pigeonVar_list[11] as Boolean
+      val timeToleranceSeconds = pigeonVar_list[12] as Long
+      return NativeConfigMessage(androidSigningCertificateHashes, androidPackageNames, androidAllowedInstallers, androidBlockedPackageNames, androidBlockedSigningCertificateHashes, androidRiskyPermissionSets, androidTrustedAppSources, iosBundleIds, iosTeamIds, iosAllowedMarketplaces, iosAccessoryLocationIsThreat, iosDenyDebugger, timeToleranceSeconds)
     }
   }
   fun toList(): List<Any?> {
@@ -591,6 +593,7 @@ data class NativeConfigMessage (
       iosTeamIds,
       iosAllowedMarketplaces,
       iosAccessoryLocationIsThreat,
+      iosDenyDebugger,
       timeToleranceSeconds,
     )
   }
@@ -602,7 +605,7 @@ data class NativeConfigMessage (
       return true
     }
     val other = other as NativeConfigMessage
-    return MessagesPigeonUtils.deepEquals(this.androidSigningCertificateHashes, other.androidSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidPackageNames, other.androidPackageNames) && MessagesPigeonUtils.deepEquals(this.androidAllowedInstallers, other.androidAllowedInstallers) && MessagesPigeonUtils.deepEquals(this.androidBlockedPackageNames, other.androidBlockedPackageNames) && MessagesPigeonUtils.deepEquals(this.androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidRiskyPermissionSets, other.androidRiskyPermissionSets) && MessagesPigeonUtils.deepEquals(this.androidTrustedAppSources, other.androidTrustedAppSources) && MessagesPigeonUtils.deepEquals(this.iosBundleIds, other.iosBundleIds) && MessagesPigeonUtils.deepEquals(this.iosTeamIds, other.iosTeamIds) && MessagesPigeonUtils.deepEquals(this.iosAllowedMarketplaces, other.iosAllowedMarketplaces) && MessagesPigeonUtils.deepEquals(this.iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && MessagesPigeonUtils.deepEquals(this.timeToleranceSeconds, other.timeToleranceSeconds)
+    return MessagesPigeonUtils.deepEquals(this.androidSigningCertificateHashes, other.androidSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidPackageNames, other.androidPackageNames) && MessagesPigeonUtils.deepEquals(this.androidAllowedInstallers, other.androidAllowedInstallers) && MessagesPigeonUtils.deepEquals(this.androidBlockedPackageNames, other.androidBlockedPackageNames) && MessagesPigeonUtils.deepEquals(this.androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidRiskyPermissionSets, other.androidRiskyPermissionSets) && MessagesPigeonUtils.deepEquals(this.androidTrustedAppSources, other.androidTrustedAppSources) && MessagesPigeonUtils.deepEquals(this.iosBundleIds, other.iosBundleIds) && MessagesPigeonUtils.deepEquals(this.iosTeamIds, other.iosTeamIds) && MessagesPigeonUtils.deepEquals(this.iosAllowedMarketplaces, other.iosAllowedMarketplaces) && MessagesPigeonUtils.deepEquals(this.iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && MessagesPigeonUtils.deepEquals(this.iosDenyDebugger, other.iosDenyDebugger) && MessagesPigeonUtils.deepEquals(this.timeToleranceSeconds, other.timeToleranceSeconds)
   }
 
   override fun hashCode(): Int {
@@ -618,11 +621,12 @@ data class NativeConfigMessage (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosTeamIds)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosAllowedMarketplaces)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosAccessoryLocationIsThreat)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.iosDenyDebugger)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.timeToleranceSeconds)
     return result
   }
   override fun toString(): String {
-    return "NativeConfigMessage(androidSigningCertificateHashes=$androidSigningCertificateHashes, androidPackageNames=$androidPackageNames, androidAllowedInstallers=$androidAllowedInstallers, androidBlockedPackageNames=$androidBlockedPackageNames, androidBlockedSigningCertificateHashes=$androidBlockedSigningCertificateHashes, androidRiskyPermissionSets=$androidRiskyPermissionSets, androidTrustedAppSources=$androidTrustedAppSources, iosBundleIds=$iosBundleIds, iosTeamIds=$iosTeamIds, iosAllowedMarketplaces=$iosAllowedMarketplaces, iosAccessoryLocationIsThreat=$iosAccessoryLocationIsThreat, timeToleranceSeconds=$timeToleranceSeconds)"
+    return "NativeConfigMessage(androidSigningCertificateHashes=$androidSigningCertificateHashes, androidPackageNames=$androidPackageNames, androidAllowedInstallers=$androidAllowedInstallers, androidBlockedPackageNames=$androidBlockedPackageNames, androidBlockedSigningCertificateHashes=$androidBlockedSigningCertificateHashes, androidRiskyPermissionSets=$androidRiskyPermissionSets, androidTrustedAppSources=$androidTrustedAppSources, iosBundleIds=$iosBundleIds, iosTeamIds=$iosTeamIds, iosAllowedMarketplaces=$iosAllowedMarketplaces, iosAccessoryLocationIsThreat=$iosAccessoryLocationIsThreat, iosDenyDebugger=$iosDenyDebugger, timeToleranceSeconds=$timeToleranceSeconds)"
   }
 }
 private open class MessagesPigeonCodec : StandardMessageCodec() {

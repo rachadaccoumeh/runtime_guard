@@ -142,6 +142,19 @@ to remove the screen.
 
 Each protection call returns `false` when the device has no such protection.
 
+### Block the debugger on iOS
+
+`IosGuardConfig(denyDebugger: true)` tells iOS to refuse a debugger for this run of the app
+(`ptrace` with `PT_DENY_ATTACH`). This is a protection, not a check: `Threat.debug` stays as it is.
+
+- The package makes the call at the first scan, only in a release build, on a real device, and
+  only while no debugger is attached.
+- A debugger that is attached before the first scan is not blocked. `Threat.debug` reports it.
+- On a jailbroken device, a hook on `ptrace` removes the block.
+- `ptrace` is not a public iOS API. The package finds it at run time. App Store review can ask
+  about it, so the switch is off by default.
+- Not tested on a real iPhone.
+
 ## Checks
 
 | Threat | Android | iOS | Notes |

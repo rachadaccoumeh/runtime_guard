@@ -154,13 +154,13 @@ enum Threat {
   riskyAccessibilityService,
   /// The bootloader is unlocked. Only a server can verify this.
   bootloader,
-  /// The device has no screen lock. Not available yet.
+  /// The device has no screen lock.
   passcode,
-  /// The device identifier changed. Not available yet.
+  /// The device identifier changed.
   deviceID,
-  /// The app runs in a clone or a second instance. Not available yet.
+  /// The app runs in a clone or a second instance.
   multiInstance,
-  /// A known harmful app is installed. Not available yet.
+  /// A known harmful app is installed.
   malware;
 }
 
@@ -459,6 +459,7 @@ class NativeConfigMessage {
     required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
     required this.iosAccessoryLocationIsThreat,
+    required this.iosDenyDebugger,
     required this.timeToleranceSeconds,
   });
 
@@ -484,6 +485,8 @@ class NativeConfigMessage {
 
   bool iosAccessoryLocationIsThreat;
 
+  bool iosDenyDebugger;
+
   int timeToleranceSeconds;
 
   List<Object?> _toList() {
@@ -499,6 +502,7 @@ class NativeConfigMessage {
       iosTeamIds,
       iosAllowedMarketplaces,
       iosAccessoryLocationIsThreat,
+      iosDenyDebugger,
       timeToleranceSeconds,
     ];
   }
@@ -520,7 +524,8 @@ class NativeConfigMessage {
       iosTeamIds: (result[8]! as List<Object?>).cast<String>(),
       iosAllowedMarketplaces: (result[9]! as List<Object?>).cast<String>(),
       iosAccessoryLocationIsThreat: result[10]! as bool,
-      timeToleranceSeconds: result[11]! as int,
+      iosDenyDebugger: result[11]! as bool,
+      timeToleranceSeconds: result[12]! as int,
     );
   }
 
@@ -533,7 +538,7 @@ class NativeConfigMessage {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
+    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && _deepEquals(iosDenyDebugger, other.iosDenyDebugger) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
   }
 
   @override
@@ -542,7 +547,7 @@ class NativeConfigMessage {
 
   @override
   String toString() {
-    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidBlockedSigningCertificateHashes: $androidBlockedSigningCertificateHashes, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, iosAccessoryLocationIsThreat: $iosAccessoryLocationIsThreat, timeToleranceSeconds: $timeToleranceSeconds)';
+    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidBlockedSigningCertificateHashes: $androidBlockedSigningCertificateHashes, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, iosAccessoryLocationIsThreat: $iosAccessoryLocationIsThreat, iosDenyDebugger: $iosDenyDebugger, timeToleranceSeconds: $timeToleranceSeconds)';
   }
 }
 

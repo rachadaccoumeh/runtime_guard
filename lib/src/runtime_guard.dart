@@ -346,6 +346,8 @@ class RuntimeGuard with WidgetsBindingObserver {
         iosTeamIds: config.ios.teamIds,
         iosAllowedMarketplaces: config.ios.allowedMarketplaces,
         iosAccessoryLocationIsThreat: config.ios.accessoryLocationIsThreat,
+        // A development build must stay open for the debugger.
+        iosDenyDebugger: config.ios.denyDebugger && kReleaseMode,
         timeToleranceSeconds: config.timeTolerance.inSeconds,
       );
 

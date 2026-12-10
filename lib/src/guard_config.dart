@@ -82,6 +82,7 @@ class IosGuardConfig {
     this.teamIds = const [],
     this.allowedMarketplaces = const [],
     this.accessoryLocationIsThreat = false,
+    this.denyDebugger = false,
   });
 
   /// The bundle identifiers that the app can have. Used by
@@ -108,6 +109,19 @@ class IosGuardConfig {
   /// and no other mark. The default is false: decide in the app what an
   /// accessory location means for your users.
   final bool accessoryLocationIsThreat;
+
+  /// When true, the package tells iOS to refuse a debugger for this run
+  /// of the app (`ptrace` with `PT_DENY_ATTACH`). This is a protection,
+  /// not a check: [Threat.debug] stays as it is.
+  ///
+  /// The package makes the call at the first scan, and only in a release
+  /// build, on a real device, while no debugger is attached. A debugger
+  /// that is attached before the first scan is not blocked, only reported
+  /// by [Threat.debug].
+  ///
+  /// `ptrace` is not a public iOS API, so App Store review can ask about
+  /// it. The default is false.
+  final bool denyDebugger;
 }
 
 /// Selects the checks and their actions.
