@@ -101,6 +101,7 @@ Weak by default:
 | `privilegedAccess` | `test_keys` | Android: a custom system build has test keys. |
 | `privilegedAccess` | `url_scheme:<name>` | iOS: an app can register the scheme of a jailbreak tool. |
 | `privilegedAccess` | `rootless_link` | iOS: the `/var/jb` link can stay after a jailbreak is removed. |
+| `proxy` | `user_certificate` | Android: the user added a certificate authority. A tool that reads HTTPS traffic needs one, but a company device and some filter apps add one too. |
 | `malware` | `risky_permissions:<package>` | Android: the app requests all permissions of a set, but does not have all of them. With all of them, the reason is `risky_permissions_granted:<package>`, which is strong. |
 
 All other reasons are strong. The app can change this:
@@ -169,7 +170,7 @@ Each protection call returns `false` when the device has no such protection.
 | `deviceBinding` | yes | yes | The app data moved to a different device. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
 | `secureHardwareNotAvailable` | yes | yes | `notSupported` on the iOS simulator. |
 | `systemVPN` | yes | heuristic | iOS has no interface that reports a VPN. Use `report` on iOS. |
-| `proxy` | yes | yes | Not in freeRASP. |
+| `proxy` | yes | yes | Not in freeRASP. Android also reports a certificate authority that the user added, as the weak reason `user_certificate`. |
 | `unsecureWifi` | Android 12+ | iOS 15+ | iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
 | `devMode` | yes | partly | iOS finds only the developer disk image that a computer mounts on the device (`developer_image_mounted`). The Developer Mode setting has no public value. `notSupported` on the iOS simulator and on a Mac. |
 | `adbEnabled` | yes | no | USB and wireless debugging. |
@@ -386,8 +387,8 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 
 | Threat | Android | iOS | Tested, and what is open |
 |---|---|---|---|
-| `privilegedAccess` | proven | built | Android: the `su` program was found on the app player with root on; the real phone is clean. Magisk, KernelSU, APatch and tools that hide root are not tested. The mount table signs (`module_mount`, `system_services_replaced`) are built and give no false sign on the Android 12 and 17 emulators; they are not tested with a root tool. iOS: no jailbroken device. |
-| `hooks` | proven | built | Android: found with Frida 17.10.1 on a desktop app player with root (Android 13). Attached to the running app and when Frida starts the app, the check reports `frida_memory_marker`, `frida_thread` and `frida_library`; after Frida detaches, the first and the last stay, because its library stays in the process. `frida_pipe` did not fire in these runs. With the Frida server on and not attached, and on all other devices, the result is clean. Not tested: Frida as a library inside a changed app, and a Frida build with changed names. iOS: not tested with Frida. The mount of a hook framework over the runtime compiler (`runtime_compiler_replaced`, LSPosed and its forks) is built and not tested with the tool. The bridge class of the Xposed family (`xposed_bridge_class`) is built and not tested with the tool. Executable memory from a memory file with an empty name (`unnamed_executable_memory`, where the hook engine of LSPosed and its forks keeps its code) is proven with a test that makes such memory on Android 12, on Android 17 and on a real phone; it is not tested with the tool. No sign for Zygisk. |
+| `privilegedAccess` | proven | built | Android: the `su` program was found on the app player with root on; the real phone is clean. Magisk, KernelSU, APatch and tools that hide root are not tested. The mount table signs (`module_mount`, `system_services_replaced`) are built and give no false sign on the Android 12 and 17 emulators; they are not tested with a root tool. The KernelSU device name and the module layer of an overlay (`root_mount`, `module_mount`) and the `magisk` program (`magisk_binary`) have unit tests only. iOS: no jailbroken device. |
+| `hooks` | proven | built | Android: found with Frida 17.10.1 on a desktop app player with root (Android 13). Attached to the running app and when Frida starts the app, the check reports `frida_memory_marker`, `frida_thread` and `frida_library`; after Frida detaches, the first and the last stay, because its library stays in the process. `frida_pipe` did not fire in these runs. With the Frida server on and not attached, and on all other devices, the result is clean. Not tested: Frida as a library inside a changed app, and a Frida build with changed names. iOS: not tested with Frida. The mount of a hook framework over the runtime compiler (`runtime_compiler_replaced`, LSPosed and its forks) is built and not tested with the tool. The bridge class of the Xposed family (`xposed_bridge_class`) is built and not tested with the tool. A library of Zygisk, Riru, LSPosed or Xposed in the memory map (`hook_framework_library`) has a unit test only. Executable memory from a memory file with an empty name (`unnamed_executable_memory`, where the hook engine of LSPosed and its forks keeps its code) is proven with a test that makes such memory on Android 12, on Android 17 and on a real phone; it is not tested with the tool. No sign for Zygisk. |
 | `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
 | `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. Also built from public documents and not tested: the system feature of Google Play Games on a computer, and system properties of a cloud phone service and of the container system that such services use. |
 | `appIntegrity` | proven | built | Android: with the real certificate of the test build the result is `clean`, and with a different certificate both reads report it (Android 12 and 17 emulators). Not tested with an app that a tool signed again, or with a tool that gives a false certificate. iOS: never run with a real Team ID. |
@@ -396,7 +397,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `deviceBinding` | proven | proven | Moved app data is found and accepted again after the reset call. iOS: on the simulator only. |
 | `secureHardwareNotAvailable` | proven | built | Android: found on emulators, clean on the real phone. iOS: needs a real iPhone. |
 | `systemVPN` | built | built | No VPN test. iOS is a heuristic. |
-| `proxy` | proven | built | Android: a system proxy is found and cleared. |
+| `proxy` | proven | built | Android: a system proxy is found and cleared. `user_certificate` is not tested on a device. |
 | `unsecureWifi` | proven | built | Android: an open network is found. A network with weak security is not tested. |
 | `devMode` | proven | built | Android: found on the real phone. The app player hides the setting. On Android 17 and later a setting that reads as off gives `unknown`, see Limits. iOS: not tested on a real iPhone, so it is not known if the system lets an app see the image. `notSupported` on the simulator and on a Mac. |
 | `adbEnabled` | proven | no | USB and wireless debugging found on the real phone. The app player hides the setting. On Android 17 and later a setting that reads as off gives `unknown`, see Limits. |
@@ -670,6 +671,11 @@ your app:
 </queries>
 ```
 
+For the common remote control apps, the package has a start list:
+`blockedPackageNames: AndroidGuardConfig.remoteAccessApps`. Add one `<package>` line for each name
+of the list. The names are not checked against the stores by this package, and the list is not
+complete. `riskyAccessibilityService` reports the same apps when their control service is on.
+
 The second `<intent>` entry is important: an app that hides its icon and takes control through an
 accessibility service is the usual form of banking malware. Not tested on a device with such an app.
 
@@ -691,6 +697,7 @@ signal is off and the other signals still work.
 ```xml
 <key>LSApplicationQueriesSchemes</key>
 <array>
+  <string>cydia</string>
   <string>undecimus</string>
   <string>sileo</string>
   <string>zbra</string>

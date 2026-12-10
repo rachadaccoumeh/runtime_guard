@@ -502,9 +502,34 @@ class CheckLogicTest {
     fun `a mount table line gives its source and its mount point`() {
         val mount = mount("36 35 253:5 /app /data/app rw,noatime shared:1 - f2fs /dev/block/dm-5 rw,lazytime")
 
-        assertEquals(MountTraces.Mount(source = "/app", mountPoint = "/data/app"), mount)
+        assertEquals(
+            MountTraces.Mount(source = "/app", mountPoint = "/data/app", device = "/dev/block/dm-5", options = "rw,lazytime"),
+            mount,
+        )
         assertNull(MountTraces.parse("overlay /system overlay ro 0 0"))
         assertNull(MountTraces.parse(""))
+    }
+
+    @Test
+    fun `an overlay of a root tool is found by its device name and by its module layer`() {
+        val kernelSu = mount("77 30 0:45 / /system/etc ro,relatime - overlay KSU ro,lowerdir=/data/adb/modules/x/system/etc:/system/etc")
+        val otherTool = mount("78 30 0:46 / /system/fonts ro - overlay overlay ro,lowerdir=/data/adb/modules/y/system/fonts:/system/fonts")
+        val normal = mount("79 30 0:47 / /product/overlay ro - overlay overlay ro,lowerdir=/product/overlay")
+
+        assertTrue(MountTraces.isRootToolMount(kernelSu))
+        assertTrue(MountTraces.isModuleMount(kernelSu))
+        assertFalse(MountTraces.isRootToolMount(otherTool))
+        assertTrue(MountTraces.isModuleMount(otherTool))
+        assertFalse(MountTraces.isRootToolMount(normal))
+        assertFalse(MountTraces.isModuleMount(normal))
+    }
+
+    @Test
+    fun `a library of a hook framework is found by its file name only`() {
+        assertTrue(HookCheck.isFrameworkMapping("7f00-7f10 r-xp 0 00:00 0 /system/lib64/libzygisk.so"))
+        assertTrue(HookCheck.isFrameworkMapping("7f00-7f10 r-xp 0 00:00 0 /data/adb/lspd/liblspd.so"))
+        assertFalse(HookCheck.isFrameworkMapping("7f00-7f10 r-xp 0 00:00 0 /data/app/com.zygisk.fan/lib/arm64/libapp.so"))
+        assertFalse(HookCheck.isFrameworkMapping("7f00-7f10 rw-p 0 00:00 0 [anon:libxposed]"))
     }
 
     @Test

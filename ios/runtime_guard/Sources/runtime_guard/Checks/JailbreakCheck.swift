@@ -19,7 +19,7 @@ enum JailbreakCheck {
   private static let rootlessPaths = [
     "/var/jb/usr/bin/apt", "/var/jb/usr/lib/TweakInject", "/var/jb/Library/MobileSubstrate",
     "/var/jb/usr/sbin/frida-server", "/var/jb/Applications/Sileo.app", "/var/jb/basebin",
-    "/var/jb/.installed_dopamine",
+    "/var/jb/.installed_dopamine", "/var/jb/usr/libexec/ellekit", "/var/jb/usr/bin/ssh",
   ]
 
   private static let rootlessLink = "/var/jb"
@@ -32,7 +32,7 @@ enum JailbreakCheck {
   /// Each scheme must be in `LSApplicationQueriesSchemes` of the app, or
   /// the system answers "no" for it. A scheme is a weak signal: any app
   /// can register it.
-  private static let urlSchemes = ["undecimus", "sileo", "zbra", "filza", "dopamine", "palera1n"]
+  private static let urlSchemes = ["cydia", "undecimus", "sileo", "zbra", "filza", "dopamine", "palera1n"]
 
   static func check() async -> CheckResultMessage {
     // The host file system of a simulator or a Mac has these paths.

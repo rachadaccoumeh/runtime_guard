@@ -17,6 +17,9 @@ import java.io.File
 internal object HookCheck {
     private val THREAD_NAME_PREFIXES = listOf("gum-js-loop", "pool-frida")
     private val LIBRARY_NAME_PARTS = listOf("frida-agent", "frida-gadget")
+
+    /** Starts of the file names of Zygisk, Riru, LSPosed and Xposed libraries. */
+    private val FRAMEWORK_LIBRARY_PREFIXES = listOf("libzygisk", "zygisk", "libriru", "liblspd", "libxposed")
     private const val INJECTOR_PIPE_NAME = "linjector"
 
     /** The class through which the modules of the Xposed family replace methods. */
@@ -41,6 +44,7 @@ internal object HookCheck {
                 if (memory == MemoryScan.Outcome.FOUND) add("frida_memory_marker")
                 if (threadNames.orEmpty().any(::isInstrumentationThreadName)) add("frida_thread")
                 if (memoryMap.orEmpty().any(::isInstrumentationMapping)) add("frida_library")
+                if (memoryMap.orEmpty().any(::isFrameworkMapping)) add("hook_framework_library")
                 if (memoryMap.orEmpty().any(::isUnnamedExecutableMemory)) add("unnamed_executable_memory")
                 if (descriptors.orEmpty().any { it.contains(INJECTOR_PIPE_NAME) }) add("frida_pipe")
                 if (mounts.orEmpty().any(MountTraces::isRuntimeCompilerMount)) add("runtime_compiler_replaced")
@@ -69,6 +73,13 @@ internal object HookCheck {
 
     internal fun isInstrumentationMapping(line: String): Boolean =
         LIBRARY_NAME_PARTS.any(line::contains)
+
+    /** True when the file of a memory map line is a library of a hook framework. Only the file name counts. */
+    internal fun isFrameworkMapping(line: String): Boolean {
+        if ('/' !in line) return false
+        val fileName = line.substringAfterLast('/')
+        return FRAMEWORK_LIBRARY_PREFIXES.any(fileName::startsWith)
+    }
 
     /**
      * True for executable memory from a memory file with an empty name.

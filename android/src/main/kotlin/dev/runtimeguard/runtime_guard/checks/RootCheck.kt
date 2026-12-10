@@ -38,8 +38,9 @@ internal object RootCheck {
     fun check(context: Context): CheckResultMessage {
         val mounts = MountTraces.read().orEmpty()
         val signals = buildList {
-            if (hasSuBinary()) add("su_binary")
-            if (hasRootMount()) add("root_mount")
+            if (hasBinary("su")) add("su_binary")
+            if (hasBinary("magisk")) add("magisk_binary")
+            if (hasRootMount() || mounts.any(MountTraces::isRootToolMount)) add("root_mount")
             if (mounts.any(MountTraces::isModuleMount)) add("module_mount")
             if (mounts.any(MountTraces::isSystemServicesMount)) add("system_services_replaced")
             if (systemProperty("ro.debuggable") == "1") add("ro_debuggable")
@@ -54,13 +55,13 @@ internal object RootCheck {
         return verdict(Threat.PRIVILEGED_ACCESS, signals, unreadable)
     }
 
-    private fun hasSuBinary(): Boolean {
+    private fun hasBinary(name: String): Boolean {
         val pathDirectories = System.getenv("PATH")
             ?.split(":")
             ?.filter { it.isNotEmpty() }
             ?.map { if (it.endsWith("/")) it else "$it/" }
             .orEmpty()
-        return (SU_DIRECTORIES + pathDirectories).any { File(it + "su").exists() }
+        return (SU_DIRECTORIES + pathDirectories).any { File(it + name).exists() }
     }
 
     /** The app cannot read /data/adb, so the mount tables are the visible trace. */

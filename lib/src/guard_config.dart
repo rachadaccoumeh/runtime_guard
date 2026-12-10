@@ -54,6 +54,30 @@ class AndroidGuardConfig {
   /// [Threat.malware].
   final List<String> blockedPackageNames;
 
+  /// Package names of common apps that let an other person see or control
+  /// this phone (AnyDesk, TeamViewer QuickSupport and Host, RustDesk,
+  /// AirDroid, Splashtop SOS, Zoho Assist, LogMeIn Rescue). A "support
+  /// call" scam asks the victim to install one of them.
+  ///
+  /// The list is a start, not a full list. Use it in [blockedPackageNames]
+  /// and add each name to the `<queries>` block of your manifest, see the
+  /// README.
+  static const List<String> remoteAccessApps = [
+    'com.anydesk.anydeskandroid',
+    'com.anydesk.adcontrol.ad1',
+    'com.teamviewer.quicksupport.market',
+    'com.teamviewer.host.market',
+    'com.teamviewer.quicksupport.addon.universal',
+    'com.rustdesk.rustdesk',
+    'com.carriez.flutter_hbb',
+    'com.sand.airdroid',
+    'com.sand.airdroidbiz',
+    'com.splashtop.sos',
+    'com.splashtop.streamer.addon.knox',
+    'com.zoho.assist.agent',
+    'com.logmein.rescuemobile',
+  ];
+
   /// SHA-256 hashes of signing certificates, in the form of
   /// [signingCertificateHashes]. An other app that one of them signs must
   /// not be on the device, whatever its package name is. The reason is

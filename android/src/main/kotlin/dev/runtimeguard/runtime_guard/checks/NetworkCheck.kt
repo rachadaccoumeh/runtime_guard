@@ -11,6 +11,7 @@ import android.os.Build
 import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.Threat
+import java.security.KeyStore
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -32,11 +33,30 @@ internal object NetworkCheck {
         )
     }
 
-    /** Limit: a transparent proxy and a proxy inside a VPN are not visible. */
-    fun checkProxy(context: Context): CheckResultMessage = verdict(
-        Threat.PROXY,
-        if (connectivity(context).defaultProxy != null) listOf("system_proxy") else emptyList(),
-    )
+    /**
+     * Limit: a transparent proxy and a proxy inside a VPN are not visible.
+     *
+     * A tool that reads HTTPS traffic needs a certificate that the user
+     * adds to the system. A company device and some filter apps add one
+     * too, so the Dart side counts this signal as weak.
+     */
+    fun checkProxy(context: Context): CheckResultMessage {
+        val userCertificates = hasUserCertificate()
+        return verdict(
+            Threat.PROXY,
+            buildList {
+                if (connectivity(context).defaultProxy != null) add("system_proxy")
+                if (userCertificates == true) add("user_certificate")
+            },
+            if (userCertificates == null) listOf("user_certificates_unreadable") else emptyList(),
+        )
+    }
+
+    /** True when the user added a certificate authority. Null when the store cannot be read. */
+    private fun hasUserCertificate(): Boolean? = runCatching {
+        val store = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
+        store.aliases().asSequence().any { it.startsWith("user:") }
+    }.getOrNull()
 
     fun checkWifi(context: Context): CheckResultMessage {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {

@@ -509,6 +509,16 @@ void main() {
     });
   });
 
+  test('a certificate that the user added is a weak proxy reason', () async {
+    await guard.start(config({Threat.proxy: ThreatAction.blockScreen}));
+
+    CheckResultMessage proxy(List<String> reasons) =>
+        CheckResultMessage(threat: Threat.proxy, state: CheckState.detected, reasons: reasons);
+
+    expect(guard.debugHandleNativeResult(proxy(['user_certificate']))!.isThreat, isFalse);
+    expect(guard.debugHandleNativeResult(proxy(['system_proxy', 'user_certificate']))!.isThreat, isTrue);
+  });
+
   test('the iOS debugger block is off in a build that is not a release build', () async {
     await guard.start(RuntimeGuardConfig(
       checks: const {Threat.debug: ThreatAction.report},

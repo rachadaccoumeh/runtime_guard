@@ -21,6 +21,8 @@ const Map<Threat, Set<String>> _weakReasonKeys = {
   Threat.privilegedAccess: {'test_keys', 'url_scheme', 'rootless_link'},
   // An app that only requests permissions does not have all of them.
   Threat.malware: {'risky_permissions'},
+  // A company device and some filter apps also add a certificate.
+  Threat.proxy: {'user_certificate'},
 };
 
 /// The strength of [reason] for [threat]. A value in [overrides], by

@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **Change:** `proxy` on Android also reports a certificate authority that the user added, as the weak reason `user_certificate`. With no other reason the state is `detected` with `isThreat: false`. When the certificate store cannot be read and no sign is found, the state is `unknown` (`user_certificates_unreadable`).
+- `privilegedAccess` on Android: a mount with the device name of KernelSU (`root_mount`), a module folder as a layer of an overlay mount (`module_mount`), and the new reason `magisk_binary`.
+- `hooks` on Android: new reason `hook_framework_library`, a library of Zygisk, Riru, LSPosed or Xposed in the memory map of the app.
+- `privilegedAccess` on iOS: 2 more files of a rootless jailbreak, and the URL scheme `cydia` (weak). Add `cydia` to `LSApplicationQueriesSchemes`.
+- New list `AndroidGuardConfig.remoteAccessApps`: package names of common remote control apps, for `blockedPackageNames`.
 - iOS: new switch `IosGuardConfig.denyDebugger`. When it is on, iOS refuses a debugger for this run of the app. It works only in a release build on a real device, and it is off by default. See "Block the debugger on iOS" in the README.
 - **Reason strength.** Each reason is strong or weak. A `detected` result that has only weak reasons is not a threat (`isThreat: false`), and no action runs. New in `RuntimeGuardConfig`: `reasonStrengths` (change the strength of a reason), `ignoredReasons` (remove a reason) and `strictThreats` (weak reasons also count). See "Reason strength" in the README.
 - **Change:** `privilegedAccess` now reports its weak reasons also when no strong reason is present: `test_keys` (Android), `url_scheme:<name>` and `rootless_link` (iOS). Before, the state was `clean`. Now the state is `detected` with `isThreat: false`. An app that reads `state` and not `isThreat` must change to `isThreat`.

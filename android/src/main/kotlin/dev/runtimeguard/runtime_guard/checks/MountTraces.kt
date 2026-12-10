@@ -28,8 +28,23 @@ internal object MountTraces {
     /** The code of the system services. A system patch for false locations replaces this file. */
     private const val SYSTEM_SERVICES_FILE = "/system/framework/services.jar"
 
-    /** The 2 fields of a mount that the rules read. */
-    internal data class Mount(val source: String, val mountPoint: String)
+    /** The module folder as a full path, as the options of an overlay mount show it. */
+    private const val MODULE_FOLDER_PATH = "/data/adb/modules"
+
+    /** KernelSU and its module tools must give this device name to each of their mounts. */
+    private const val KERNELSU_DEVICE = "KSU"
+
+    /**
+     * The fields of a mount that the rules read. [device] and [options]
+     * are the fields after the hyphen: the device name and the options of
+     * the file system.
+     */
+    internal data class Mount(
+        val source: String,
+        val mountPoint: String,
+        val device: String = "",
+        val options: String = "",
+    )
 
     /** The mounts that this process sees, or null when the table cannot be read. */
     fun read(): List<Mount>? = readLinesOrNull(TABLE)?.mapNotNull(::parse)
@@ -40,12 +55,23 @@ internal object MountTraces {
      */
     internal fun parse(line: String): Mount? {
         val fields = line.trim().split(' ')
-        if (fields.size < 10 || "-" !in fields) return null
-        return Mount(source = fields[3], mountPoint = fields[4])
+        val hyphen = fields.indexOf("-")
+        if (fields.size < 10 || hyphen < 0) return null
+        return Mount(
+            source = fields[3],
+            mountPoint = fields[4],
+            device = fields.getOrElse(hyphen + 2) { "" },
+            options = fields.getOrElse(hyphen + 3) { "" },
+        )
     }
 
-    /** A mount that comes from the module folder of a root tool. */
-    internal fun isModuleMount(mount: Mount): Boolean = mount.source.startsWith(MODULE_FOLDER)
+    /** A mount that comes from the module folder of a root tool, as a file or as a layer of an overlay. */
+    internal fun isModuleMount(mount: Mount): Boolean =
+        mount.source.startsWith(MODULE_FOLDER) ||
+            mount.options.split(',').any { it.startsWith("lowerdir=") && MODULE_FOLDER_PATH in it }
+
+    /** A mount with the device name of KernelSU. */
+    internal fun isRootToolMount(mount: Mount): Boolean = mount.device == KERNELSU_DEVICE
 
     /** A mount over the compiler of the runtime. The system mounts the folder above it, never this file. */
     internal fun isRuntimeCompilerMount(mount: Mount): Boolean =
