@@ -1,8 +1,9 @@
 import Foundation
 import UIKit
 
-/// Jailbreak signals. A strong signal alone gives "detected". A weak
-/// signal is reported only together with a strong one.
+/// Jailbreak signals. Each signal gives "detected". The Dart side decides
+/// if a weak signal alone (a URL scheme, the rootless link) counts as a
+/// threat.
 ///
 /// Limit: a jailbreak that hides its files from the app can leave no
 /// signal. A server-side attestation is the reliable check.
@@ -38,17 +39,16 @@ enum JailbreakCheck {
     if Runtime.isSimulator { return result(.privilegedAccess, .notSupported, ["simulator"]) }
     if Runtime.isOnMac { return result(.privilegedAccess, .notSupported, [Runtime.onMacReason]) }
 
-    var strong: [String] = []
-    strong += (rootfulPaths + rootlessPaths).filter(pathExists).map { "path:\($0)" }
-    if hasPrebootBootstrap() { strong.append("preboot_bootstrap") }
-    if hasRootHideLink() { strong.append("roothide_link") }
-    strong += HookCheck.loadedHiderClasses().map { "hider_class:\($0)" }
-    if canWriteOutsideSandbox() { strong.append("sandbox_write") }
-    if strong.isEmpty { return result(.privilegedAccess, .clean) }
-
-    var weak = await openableSchemes().map { "url_scheme:\($0)" }
-    if pathExists(rootlessLink) { weak.append("path:\(rootlessLink)") }
-    return result(.privilegedAccess, .detected, strong + weak)
+    var signals: [String] = []
+    signals += (rootfulPaths + rootlessPaths).filter(pathExists).map { "path:\($0)" }
+    if hasPrebootBootstrap() { signals.append("preboot_bootstrap") }
+    if hasRootHideLink() { signals.append("roothide_link") }
+    signals += HookCheck.loadedHiderClasses().map { "hider_class:\($0)" }
+    if canWriteOutsideSandbox() { signals.append("sandbox_write") }
+    signals += await openableSchemes().map { "url_scheme:\($0)" }
+    // The link can stay after a jailbreak is removed.
+    if pathExists(rootlessLink) { signals.append("rootless_link") }
+    return verdict(.privilegedAccess, signals: signals)
   }
 
   /// A rootless bootstrap is in `/private/preboot/<hash>/jb-<random>/procursus`.

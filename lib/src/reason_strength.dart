@@ -1,0 +1,36 @@
+import 'messages.g.dart';
+
+/// How much one reason of a detected result proves.
+enum ReasonStrength {
+  /// The reason can also show on a safe device. It counts as a threat only
+  /// for the checks in `RuntimeGuardConfig.strictThreats`.
+  weak,
+
+  /// The reason counts as a threat.
+  strong,
+}
+
+/// The key of a reason: the part before the first `:`. The key of
+/// `path:/var/jb` is `path`.
+String reasonKey(String reason) => reason.split(':').first;
+
+/// The reason keys that are weak by default. Each other reason is strong.
+const Map<Threat, Set<String>> _weakReasonKeys = {
+  // Android: a custom system build has test keys. iOS: an app can register
+  // a URL scheme, and the link stays after a jailbreak is removed.
+  Threat.privilegedAccess: {'test_keys', 'url_scheme', 'rootless_link'},
+};
+
+/// The strength of [reason] for [threat]. A value in [overrides], by
+/// reason key, replaces the default.
+ReasonStrength reasonStrength(
+  Threat threat,
+  String reason,
+  Map<String, ReasonStrength> overrides,
+) {
+  final key = reasonKey(reason);
+  return overrides[key] ??
+      ((_weakReasonKeys[threat]?.contains(key) ?? false)
+          ? ReasonStrength.weak
+          : ReasonStrength.strong);
+}

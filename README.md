@@ -84,9 +84,38 @@ MaterialApp(
 | State | Meaning |
 |---|---|
 | `clean` | The check ran and found nothing. |
-| `detected` | The check found the threat. |
+| `detected` | The check found a sign of the threat. It is a threat when one reason is strong (see below). |
 | `unknown` | The check could not get an answer. It blocks only for the threats in `unknownIsThreat`. |
 | `notSupported` | The platform, the system version or this package version has no such check. |
+
+### Reason strength
+
+Each reason of a `detected` result is strong or weak. A weak reason can also show on a safe device.
+A result that has only weak reasons has the state `detected` and `isThreat: false`: the app gets it
+in the result stream, and no action runs. Read `isThreat`, not `state`, to decide.
+
+Weak by default:
+
+| Check | Reason | Why it is weak |
+|---|---|---|
+| `privilegedAccess` | `test_keys` | Android: a custom system build has test keys. |
+| `privilegedAccess` | `url_scheme:<name>` | iOS: an app can register the scheme of a jailbreak tool. |
+| `privilegedAccess` | `rootless_link` | iOS: the `/var/jb` link can stay after a jailbreak is removed. |
+
+All other reasons are strong. The app can change this:
+
+```dart
+RuntimeGuardConfig(
+  checks: {Threat.privilegedAccess: ThreatAction.blockScreen},
+  enforce: kReleaseMode,
+  // By reason key: the part before the first ":".
+  reasonStrengths: {'url_scheme': ReasonStrength.strong},
+  // These reasons are removed from the results.
+  ignoredReasons: {'hider_class'},
+  // For these checks, a weak reason is also a threat.
+  strictThreats: {Threat.privilegedAccess},
+)
+```
 
 ### Block screen
 

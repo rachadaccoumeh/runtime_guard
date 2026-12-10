@@ -26,9 +26,13 @@ class ThreatResult {
   /// to the end user.
   final List<String> reasons;
 
-  /// True when the app must treat this result as a threat: the state is
-  /// [CheckState.detected], or it is [CheckState.unknown] and the
-  /// configuration counts unknown as a threat for this check.
+  /// True when the app must treat this result as a threat:
+  /// - the state is [CheckState.detected] and one reason is strong, or the
+  ///   configuration makes the check strict, or
+  /// - the state is [CheckState.unknown] and the configuration counts
+  ///   unknown as a threat for this check.
+  ///
+  /// A detected result that has only weak reasons is not a threat.
   final bool isThreat;
 
   /// The action that the configuration gives to this threat.

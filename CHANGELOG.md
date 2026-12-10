@@ -1,5 +1,8 @@
 ## Unreleased
 
+- **Reason strength.** Each reason is strong or weak. A `detected` result that has only weak reasons is not a threat (`isThreat: false`), and no action runs. New in `RuntimeGuardConfig`: `reasonStrengths` (change the strength of a reason), `ignoredReasons` (remove a reason) and `strictThreats` (weak reasons also count). See "Reason strength" in the README.
+- **Change:** `privilegedAccess` now reports its weak reasons also when no strong reason is present: `test_keys` (Android), `url_scheme:<name>` and `rootless_link` (iOS). Before, the state was `clean`. Now the state is `detected` with `isThreat: false`. An app that reads `state` and not `isThreat` must change to `isThreat`.
+- **Change:** iOS reports the `/var/jb` link as `rootless_link`, not as `path:/var/jb`.
 - `RuntimeGuardConfig.beforeClose`: the app can store and send the result before `ThreatAction.close` ends the app. The close waits for it, for a maximum of 3 seconds. Before, the close could end the app before an app listener sent the result.
 - `ThreatAction.close` now also shows the block screen until the app process ends. If the close fails, the app stays covered.
 - iOS `privilegedAccess` and `hooks`: new signs of tweaks that hide a jailbreak. Reason `hider_class:<name>` (Shadow, FlyJB, A-Bypass, VnodeBypass, HideJB, Choicy), new library names (`libblackjack`, `abypass`, `flyjb`, `vnodebypass`, `hidejb`), and `roothide_link` (the RootHide link `.jbroot-<hex>`). Not tested on a jailbroken device.

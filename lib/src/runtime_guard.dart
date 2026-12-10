@@ -8,6 +8,7 @@ import 'guard_config.dart';
 import 'install_source.dart';
 import 'messages.g.dart';
 import 'obfuscation_canary.dart';
+import 'reason_strength.dart';
 import 'threat_result.dart';
 
 /// Runs the selected checks and applies the selected actions.
@@ -331,17 +332,15 @@ class RuntimeGuard with WidgetsBindingObserver {
     final action = config?.checks[message.threat];
     if (config == null || action == null) return null;
 
-    final checked = message.threat == Threat.obfuscationIssues
-        ? _withDartObfuscation(message)
-        : message;
-    final isThreat = checked.state == CheckState.detected ||
-        (checked.state == CheckState.unknown &&
-            config.unknownIsThreat.contains(checked.threat));
+    final checked = _withoutIgnoredReasons(
+      message.threat == Threat.obfuscationIssues ? _withDartObfuscation(message) : message,
+      config,
+    );
     final result = ThreatResult(
       threat: checked.threat,
       state: checked.state,
       reasons: List.unmodifiable(checked.reasons),
-      isThreat: isThreat,
+      isThreat: _isThreat(checked, config),
       action: action,
     );
     _latest[result.threat] = result;
@@ -349,6 +348,30 @@ class RuntimeGuard with WidgetsBindingObserver {
     _apply(result, config);
     return result;
   }
+
+  /// A detected result with no reason left after the removal is clean.
+  CheckResultMessage _withoutIgnoredReasons(CheckResultMessage message, RuntimeGuardConfig config) {
+    if (message.state != CheckState.detected || config.ignoredReasons.isEmpty) return message;
+    final kept = message.reasons.where((r) => !config.ignoredReasons.contains(reasonKey(r))).toList();
+    if (kept.length == message.reasons.length) return message;
+    return CheckResultMessage(
+      threat: message.threat,
+      state: kept.isEmpty ? CheckState.clean : CheckState.detected,
+      reasons: kept,
+    );
+  }
+
+  /// A detected result is a threat when the check is strict, when it gives
+  /// no reason, or when one reason is strong.
+  bool _isThreat(CheckResultMessage message, RuntimeGuardConfig config) => switch (message.state) {
+        CheckState.detected => config.strictThreats.contains(message.threat) ||
+            message.reasons.isEmpty ||
+            message.reasons.any(
+              (r) => reasonStrength(message.threat, r, config.reasonStrengths) == ReasonStrength.strong,
+            ),
+        CheckState.unknown => config.unknownIsThreat.contains(message.threat),
+        _ => false,
+      };
 
   void _apply(ThreatResult result, RuntimeGuardConfig config) {
     final acts = config.enforce && result.isThreat;

@@ -3,13 +3,12 @@ package dev.runtimeguard.runtime_guard.checks
 import android.content.Context
 import android.os.Build
 import dev.runtimeguard.runtime_guard.CheckResultMessage
-import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.Threat
 import java.io.File
 
 /**
- * Root signals. A strong signal alone gives "detected". A weak signal is
- * reported only together with a strong one.
+ * Root signals. Each signal gives "detected". The Dart side decides if a
+ * weak signal alone (test keys) counts as a threat.
  *
  * Limit: root tools that hide from the app (for example a deny list) can
  * leave no signal. A server-side attestation is the reliable check.
@@ -38,7 +37,7 @@ internal object RootCheck {
 
     fun check(context: Context): CheckResultMessage {
         val mounts = MountTraces.read().orEmpty()
-        val strong = buildList {
+        val signals = buildList {
             if (hasSuBinary()) add("su_binary")
             if (hasRootMount()) add("root_mount")
             if (mounts.any(MountTraces::isModuleMount)) add("module_mount")
@@ -48,17 +47,11 @@ internal object RootCheck {
             ROOT_MANAGER_PACKAGES
                 .filter { context.packageManager.isInstalled(it) }
                 .forEach { add("package:$it") }
+            if (Build.TAGS?.contains("test-keys") == true) add("test_keys")
         }
-        if (strong.isEmpty()) {
-            // The mount tables are the only trace of some root tools.
-            return if (mountTables().isEmpty()) {
-                result(Threat.PRIVILEGED_ACCESS, CheckState.UNKNOWN, "mount_tables_unreadable")
-            } else {
-                result(Threat.PRIVILEGED_ACCESS, CheckState.CLEAN)
-            }
-        }
-        val weak = if (Build.TAGS?.contains("test-keys") == true) listOf("test_keys") else emptyList()
-        return result(Threat.PRIVILEGED_ACCESS, CheckState.DETECTED, *(strong + weak).toTypedArray())
+        // The mount tables are the only trace of some root tools.
+        val unreadable = if (mountTables().isEmpty()) listOf("mount_tables_unreadable") else emptyList()
+        return verdict(Threat.PRIVILEGED_ACCESS, signals, unreadable)
     }
 
     private fun hasSuBinary(): Boolean {

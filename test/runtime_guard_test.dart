@@ -408,4 +408,85 @@ void main() {
       expect(id.canRetry, isFalse);
     });
   });
+
+  group('reason strength', () {
+    CheckResultMessage root(List<String> reasons) => CheckResultMessage(
+          threat: Threat.privilegedAccess,
+          state: CheckState.detected,
+          reasons: reasons,
+        );
+
+    Future<void> start({
+      Map<String, ReasonStrength> reasonStrengths = const {},
+      Set<String> ignoredReasons = const {},
+      Set<Threat> strictThreats = const {},
+    }) =>
+        guard.start(RuntimeGuardConfig(
+          checks: const {Threat.privilegedAccess: ThreatAction.blockScreen},
+          enforce: true,
+          reasonStrengths: reasonStrengths,
+          ignoredReasons: ignoredReasons,
+          strictThreats: strictThreats,
+        ));
+
+    test('only weak reasons: detected, not a threat, no block', () async {
+      await start();
+
+      final result = guard.debugHandleNativeResult(root(['url_scheme:sileo', 'test_keys']))!;
+
+      expect(result.state, CheckState.detected);
+      expect(result.reasons, ['url_scheme:sileo', 'test_keys']);
+      expect(result.isThreat, isFalse);
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('one strong reason is a threat', () async {
+      await start();
+
+      final result = guard.debugHandleNativeResult(root(['test_keys', 'su_binary']))!;
+
+      expect(result.isThreat, isTrue);
+      expect(guard.blockingThreats.value, hasLength(1));
+    });
+
+    test('a strict check counts weak reasons', () async {
+      await start(strictThreats: {Threat.privilegedAccess});
+
+      expect(guard.debugHandleNativeResult(root(['test_keys']))!.isThreat, isTrue);
+    });
+
+    test('the app can change the strength of a reason, by its key', () async {
+      await start(reasonStrengths: {
+        'url_scheme': ReasonStrength.strong,
+        'path': ReasonStrength.weak,
+      });
+
+      expect(guard.debugHandleNativeResult(root(['url_scheme:sileo']))!.isThreat, isTrue);
+      expect(guard.debugHandleNativeResult(root(['path:/bin/bash']))!.isThreat, isFalse);
+    });
+
+    test('an ignored reason is removed, and a result with no other reason is clean', () async {
+      await start(ignoredReasons: {'path'});
+
+      final mixed = guard.debugHandleNativeResult(root(['path:/bin/bash', 'sandbox_write']))!;
+      expect(mixed.reasons, ['sandbox_write']);
+      expect(mixed.isThreat, isTrue);
+
+      final only = guard.debugHandleNativeResult(root(['path:/bin/bash']))!;
+      expect(only.state, CheckState.clean);
+      expect(only.isThreat, isFalse);
+    });
+
+    test('a reason that is weak for one check is strong for the others', () async {
+      await guard.start(config({Threat.simulator: ThreatAction.report}));
+
+      final result = guard.debugHandleNativeResult(CheckResultMessage(
+        threat: Threat.simulator,
+        state: CheckState.detected,
+        reasons: ['test_keys'],
+      ))!;
+
+      expect(result.isThreat, isTrue);
+    });
+  });
 }

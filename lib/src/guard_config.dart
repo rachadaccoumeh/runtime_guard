@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'messages.g.dart';
+import 'reason_strength.dart';
 import 'threat_result.dart';
 
 /// What the package does when a selected check finds its threat.
@@ -109,6 +110,9 @@ class RuntimeGuardConfig {
     required this.checks,
     required this.enforce,
     this.unknownIsThreat = const {},
+    this.reasonStrengths = const {},
+    this.ignoredReasons = const {},
+    this.strictThreats = const {},
     this.android = const AndroidGuardConfig(),
     this.ios = const IosGuardConfig(),
     this.rescanOnResume = true,
@@ -130,6 +134,20 @@ class RuntimeGuardConfig {
   /// For all other threats an unknown result is reported but never
   /// blocks.
   final Set<Threat> unknownIsThreat;
+
+  /// Changes the strength of reasons, by reason key: the part of a reason
+  /// before the first `:`. For example, `{'url_scheme': ReasonStrength.strong}`.
+  /// The README lists the reasons that are weak by default.
+  final Map<String, ReasonStrength> reasonStrengths;
+
+  /// Reason keys that are removed from each detected result. A detected
+  /// result that has no other reason becomes [CheckState.clean].
+  final Set<String> ignoredReasons;
+
+  /// Threats for which a weak reason also counts as a threat. For all
+  /// other threats, a result that has only weak reasons is reported as
+  /// [CheckState.detected] and is not a threat.
+  final Set<Threat> strictThreats;
 
   /// Expected values for the Android checks.
   final AndroidGuardConfig android;
