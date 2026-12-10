@@ -176,7 +176,7 @@ Each protection call returns `false` when the device has no such protection.
 | `adbEnabled` | yes | no | USB and wireless debugging. |
 | `screenshot` | Android 14+ | yes | Live event. |
 | `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
-| `ongoingCall` | yes | no | Live event, only while the app is on the screen: the package does not watch calls of an app in the background. When the app comes back, it reads the call state again. No permission is necessary. |
+| `ongoingCall` | yes | yes | Live event. No permission is necessary. Android: only while the app is on the screen; when the app comes back, it reads the call state again. iOS: phone calls, and calls of other apps that use the system call screen (reason `call_active`). |
 | `timeSpoofing` | yes | yes | Needs `setTrustedTime`; without it the result is `unknown`. "Automatic time off" is a reason only, never a threat alone. |
 | `locationSpoofing` | yes | yes | A mock or simulated location, or a selected mock location app. Scan and live event on Android (the live listener works only while the app is on the screen), scan on iOS. See "Location spoofing" below. |
 | `automation` | yes | yes | |
@@ -403,7 +403,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `adbEnabled` | proven | no | USB and wireless debugging found on the real phone. The app player hides the setting. On Android 17 and later a setting that reads as off gives `unknown`, see Limits. |
 | `screenshot` | proven | built | Android 14 and later. |
 | `screenRecording` | built | built | Not confirmed on a device. |
-| `ongoingCall` | proven | no | Real calls on the real phone: found when the app opens during the call, cleared after the call ends, and nothing is reported while the app is in the background. An incoming call on an emulator is found and cleared. An internet call (for example in a chat app) is not tested. |
+| `ongoingCall` | proven | built | Real calls on the real phone: found when the app opens during the call, cleared after the call ends, and nothing is reported while the app is in the background. An incoming call on an emulator is found and cleared. An internet call (for example in a chat app) is not tested. iOS: not tested on a real iPhone. |
 | `timeSpoofing` | proven | built | Android: a clock change is found and cleared. |
 | `locationSpoofing` | proven | proven | Android: found with a real fake GPS app on the real phone (mock mark, selected mock app, replaced satellite provider) and on the emulator; a real satellite fix is clean. iOS: a simulated location is found on the simulator; a tool on a real iPhone is not tested. The accessory mark is tested on the mark object only: no test device can make an accessory location. The hook self-test of the location classes is proven by a test on iOS only. An app-cloning host is found by its location service, also when the host gives the real position: with Dual Space 6.0.8 from Google Play the check reports `location_service_replaced`, and with the open-source host NewBlackbox 2.0 it reports `location_service_replaced` and `passive_provider_missing` (both on a desktop app player, Android 13). These signs and `location_creation_time_invalid` give no false sign on the real phone and on the Android 12 and 17 emulators, with a real fix. `location_creation_time_invalid` is built from the source code of the hosts and was not produced in a test. On a desktop app player (BlueStacks Air) the self-test reports `location_class_hooked`: its system hides the mock mark from the old method. See "Limits" for the methods that leave no sign. |
 | `automation` | built | built | No Appium run. |
@@ -452,7 +452,6 @@ Not built:
   values as an app player.
 - A test of the location control of each app player: no source says if such a position has the mock
   mark. BlueStacks Air gives none (own test).
-- `ongoingCall` on iOS.
 - The Developer Mode setting on iOS and a block of screenshots or recordings on iOS: the system has no
   public interface for them. `devMode` on iOS reads only if the developer disk image is mounted.
 - A cross-check of the location with satellite data: tools with root send false satellite data too.
@@ -562,7 +561,7 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`hooks`** on Android: an agent that removes its known texts from memory is not found by the
   memory search. A device that does not let the app read its own memory reports `unknown`.
 - **Not possible on iOS with a public interface:** the Developer Mode setting, and blocking of
-  screenshots or recordings. Ongoing call on iOS is not in this package.
+  screenshots or recordings.
 - **`devMode`** on iOS: a computer mounts the developer disk image before it can debug an app or
   simulate a location, and a restart of the device removes it. A developer or a tester has the image
   for an honest reason, so use `report`. A system that does not show the folders gives `unknown`

@@ -1,7 +1,9 @@
+import CallKit
 import UIKit
 
 /// Listeners for threats that are events, not a state that a scan can
-/// read: screenshot, screen recording or mirroring, and clock change.
+/// read: screenshot, screen recording or mirroring, ongoing call and
+/// clock change.
 ///
 /// All methods run on the main thread.
 final class LiveMonitor {
@@ -10,6 +12,9 @@ final class LiveMonitor {
   private var observers: [NSObjectProtocol] = []
   private var traitRegistrations: [(scene: UIWindowScene, registration: Any)] = []
   private var lastCaptureState: CheckState?
+  private var callObserver: CXCallObserver?
+  private var callDelegate: CallDelegate?
+  private var lastCallState: Bool?
 
   init(emit: @escaping (CheckResultMessage) -> Void, onClockChanged: @escaping () -> Void) {
     self.emit = emit
@@ -38,7 +43,14 @@ final class LiveMonitor {
       observe(.NSSystemClockDidChange) { [weak self] in self?.onClockChanged() }
     }
     if threats.contains(.ongoingCall) {
-      emit(result(.ongoingCall, .notSupported, ["not_available"]))
+      // The observer needs no permission. It also sees calls of other apps
+      // that use the system call screen.
+      let delegate = CallDelegate { [weak self] in self?.reportCall() }
+      let observer = CXCallObserver()
+      observer.setDelegate(delegate, queue: .main)
+      callDelegate = delegate
+      callObserver = observer
+      reportCall()
     }
   }
 
@@ -47,6 +59,9 @@ final class LiveMonitor {
     observers = []
     onMainActor { self.removeSceneObservers() }
     lastCaptureState = nil
+    callObserver = nil
+    callDelegate = nil
+    lastCallState = nil
   }
 
   /// All methods of this class run on the main thread, so the main actor
@@ -111,5 +126,26 @@ final class LiveMonitor {
       return scenes.contains { $0.traitCollection.sceneCaptureState == .active }
     }
     return scenes.contains { $0.screen.isCaptured }
+  }
+
+  /// Reports the call state when it changes.
+  private func reportCall() {
+    let inCall = callObserver?.calls.contains { !$0.hasEnded } ?? false
+    guard inCall != lastCallState else { return }
+    lastCallState = inCall
+    emit(inCall ? result(.ongoingCall, .detected, ["call_active"]) : result(.ongoingCall, .clean))
+  }
+}
+
+/// The system keeps only a weak reference to the delegate of a call observer.
+private final class CallDelegate: NSObject, CXCallObserverDelegate {
+  private let onChange: () -> Void
+
+  init(onChange: @escaping () -> Void) {
+    self.onChange = onChange
+  }
+
+  func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
+    onChange()
   }
 }
