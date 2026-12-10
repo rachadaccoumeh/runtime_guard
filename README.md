@@ -128,6 +128,27 @@ give `blockBuilder` to `RuntimeGuardScope`.
 A screenshot is an event with no end. With `blockScreen`, call `RuntimeGuard.instance.dismiss(Threat.screenshot)`
 to remove the screen.
 
+### Idle timeout
+
+`RuntimeGuardIdleTimeout` calls your app when the user does not touch the app for a time that you
+set. Use it for an app that must not stay open on a phone that the user left on a table. Your app
+decides what to do, for example lock the screen and ask for the fingerprint again.
+
+```dart
+MaterialApp(
+  builder: (context, child) => RuntimeGuardIdleTimeout(
+    timeout: const Duration(minutes: 5),
+    onTimeout: lockTheApp,
+    child: child!,
+  ),
+)
+```
+
+- A touch on the app starts the time again. The time in the background counts.
+- Text from the keyboard of the system is not a touch on the app. Call
+  `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
+- It works alone: `RuntimeGuard.start` is not necessary for it.
+
 ### Other calls
 
 | Call | Use |

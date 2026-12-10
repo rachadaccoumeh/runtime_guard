@@ -1,5 +1,6 @@
 ## Unreleased
 
+- New widget `RuntimeGuardIdleTimeout`: it calls the app when the user does not touch the app for a set time, for example to lock a banking app. The time in the background counts.
 - `ongoingCall` now also works on iOS, with the reason `call_active`. The package uses the call observer of CallKit, which needs no permission. Not tested on a real iPhone.
 - The API hardening guide (`docs/api-hardening/`) is no longer in this repository.
 - **Change:** `proxy` on Android also reports a certificate authority that the user added, as the weak reason `user_certificate`. With no other reason the state is `detected` with `isThreat: false`. When the certificate store cannot be read and no sign is found, the state is `unknown` (`user_certificates_unreadable`).
