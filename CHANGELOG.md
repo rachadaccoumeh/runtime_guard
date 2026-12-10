@@ -1,5 +1,6 @@
 ## Unreleased
 
+- The API hardening guide (`docs/api-hardening/`) is no longer in this repository.
 - **Change:** `proxy` on Android also reports a certificate authority that the user added, as the weak reason `user_certificate`. With no other reason the state is `detected` with `isThreat: false`. When the certificate store cannot be read and no sign is found, the state is `unknown` (`user_certificates_unreadable`).
 - `privilegedAccess` on Android: a mount with the device name of KernelSU (`root_mount`), a module folder as a layer of an overlay mount (`module_mount`), and the new reason `magisk_binary`.
 - `hooks` on Android: new reason `hook_framework_library`, a library of Zygisk, Riru, LSPosed or Xposed in the memory map of the app.
