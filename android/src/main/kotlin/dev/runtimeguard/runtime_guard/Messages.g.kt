@@ -494,12 +494,64 @@ data class DeviceIdMessage (
   }
 }
 
+/**
+ * What the system shows the end user for one installed app.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class InstalledAppMessage (
+  val packageName: String,
+  /** The name of the app below its icon. */
+  val label: String,
+  /** The icon as a PNG image. */
+  val icon: ByteArray? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): InstalledAppMessage {
+      val packageName = pigeonVar_list[0] as String
+      val label = pigeonVar_list[1] as String
+      val icon = pigeonVar_list[2] as ByteArray?
+      return InstalledAppMessage(packageName, label, icon)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      packageName,
+      label,
+      icon,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as InstalledAppMessage
+    return MessagesPigeonUtils.deepEquals(this.packageName, other.packageName) && MessagesPigeonUtils.deepEquals(this.label, other.label) && MessagesPigeonUtils.deepEquals(this.icon, other.icon)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.packageName)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.label)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.icon)
+    return result
+  }
+  override fun toString(): String {
+    return "InstalledAppMessage(packageName=$packageName, label=$label, icon=${icon?.contentToString()})"
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
 data class NativeConfigMessage (
   val androidSigningCertificateHashes: List<String>,
   val androidPackageNames: List<String>,
   val androidAllowedInstallers: List<String>,
   val androidBlockedPackageNames: List<String>,
+  val androidBlockedSigningCertificateHashes: List<String>,
   val androidRiskyPermissionSets: List<List<String>>,
   val androidTrustedAppSources: List<String>,
   val iosBundleIds: List<String>,
@@ -515,14 +567,15 @@ data class NativeConfigMessage (
       val androidPackageNames = pigeonVar_list[1] as List<String>
       val androidAllowedInstallers = pigeonVar_list[2] as List<String>
       val androidBlockedPackageNames = pigeonVar_list[3] as List<String>
-      val androidRiskyPermissionSets = pigeonVar_list[4] as List<List<String>>
-      val androidTrustedAppSources = pigeonVar_list[5] as List<String>
-      val iosBundleIds = pigeonVar_list[6] as List<String>
-      val iosTeamIds = pigeonVar_list[7] as List<String>
-      val iosAllowedMarketplaces = pigeonVar_list[8] as List<String>
-      val iosAccessoryLocationIsThreat = pigeonVar_list[9] as Boolean
-      val timeToleranceSeconds = pigeonVar_list[10] as Long
-      return NativeConfigMessage(androidSigningCertificateHashes, androidPackageNames, androidAllowedInstallers, androidBlockedPackageNames, androidRiskyPermissionSets, androidTrustedAppSources, iosBundleIds, iosTeamIds, iosAllowedMarketplaces, iosAccessoryLocationIsThreat, timeToleranceSeconds)
+      val androidBlockedSigningCertificateHashes = pigeonVar_list[4] as List<String>
+      val androidRiskyPermissionSets = pigeonVar_list[5] as List<List<String>>
+      val androidTrustedAppSources = pigeonVar_list[6] as List<String>
+      val iosBundleIds = pigeonVar_list[7] as List<String>
+      val iosTeamIds = pigeonVar_list[8] as List<String>
+      val iosAllowedMarketplaces = pigeonVar_list[9] as List<String>
+      val iosAccessoryLocationIsThreat = pigeonVar_list[10] as Boolean
+      val timeToleranceSeconds = pigeonVar_list[11] as Long
+      return NativeConfigMessage(androidSigningCertificateHashes, androidPackageNames, androidAllowedInstallers, androidBlockedPackageNames, androidBlockedSigningCertificateHashes, androidRiskyPermissionSets, androidTrustedAppSources, iosBundleIds, iosTeamIds, iosAllowedMarketplaces, iosAccessoryLocationIsThreat, timeToleranceSeconds)
     }
   }
   fun toList(): List<Any?> {
@@ -531,6 +584,7 @@ data class NativeConfigMessage (
       androidPackageNames,
       androidAllowedInstallers,
       androidBlockedPackageNames,
+      androidBlockedSigningCertificateHashes,
       androidRiskyPermissionSets,
       androidTrustedAppSources,
       iosBundleIds,
@@ -548,7 +602,7 @@ data class NativeConfigMessage (
       return true
     }
     val other = other as NativeConfigMessage
-    return MessagesPigeonUtils.deepEquals(this.androidSigningCertificateHashes, other.androidSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidPackageNames, other.androidPackageNames) && MessagesPigeonUtils.deepEquals(this.androidAllowedInstallers, other.androidAllowedInstallers) && MessagesPigeonUtils.deepEquals(this.androidBlockedPackageNames, other.androidBlockedPackageNames) && MessagesPigeonUtils.deepEquals(this.androidRiskyPermissionSets, other.androidRiskyPermissionSets) && MessagesPigeonUtils.deepEquals(this.androidTrustedAppSources, other.androidTrustedAppSources) && MessagesPigeonUtils.deepEquals(this.iosBundleIds, other.iosBundleIds) && MessagesPigeonUtils.deepEquals(this.iosTeamIds, other.iosTeamIds) && MessagesPigeonUtils.deepEquals(this.iosAllowedMarketplaces, other.iosAllowedMarketplaces) && MessagesPigeonUtils.deepEquals(this.iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && MessagesPigeonUtils.deepEquals(this.timeToleranceSeconds, other.timeToleranceSeconds)
+    return MessagesPigeonUtils.deepEquals(this.androidSigningCertificateHashes, other.androidSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidPackageNames, other.androidPackageNames) && MessagesPigeonUtils.deepEquals(this.androidAllowedInstallers, other.androidAllowedInstallers) && MessagesPigeonUtils.deepEquals(this.androidBlockedPackageNames, other.androidBlockedPackageNames) && MessagesPigeonUtils.deepEquals(this.androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && MessagesPigeonUtils.deepEquals(this.androidRiskyPermissionSets, other.androidRiskyPermissionSets) && MessagesPigeonUtils.deepEquals(this.androidTrustedAppSources, other.androidTrustedAppSources) && MessagesPigeonUtils.deepEquals(this.iosBundleIds, other.iosBundleIds) && MessagesPigeonUtils.deepEquals(this.iosTeamIds, other.iosTeamIds) && MessagesPigeonUtils.deepEquals(this.iosAllowedMarketplaces, other.iosAllowedMarketplaces) && MessagesPigeonUtils.deepEquals(this.iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && MessagesPigeonUtils.deepEquals(this.timeToleranceSeconds, other.timeToleranceSeconds)
   }
 
   override fun hashCode(): Int {
@@ -557,6 +611,7 @@ data class NativeConfigMessage (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidPackageNames)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidAllowedInstallers)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidBlockedPackageNames)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.androidBlockedSigningCertificateHashes)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidRiskyPermissionSets)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.androidTrustedAppSources)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.iosBundleIds)
@@ -567,7 +622,7 @@ data class NativeConfigMessage (
     return result
   }
   override fun toString(): String {
-    return "NativeConfigMessage(androidSigningCertificateHashes=$androidSigningCertificateHashes, androidPackageNames=$androidPackageNames, androidAllowedInstallers=$androidAllowedInstallers, androidBlockedPackageNames=$androidBlockedPackageNames, androidRiskyPermissionSets=$androidRiskyPermissionSets, androidTrustedAppSources=$androidTrustedAppSources, iosBundleIds=$iosBundleIds, iosTeamIds=$iosTeamIds, iosAllowedMarketplaces=$iosAllowedMarketplaces, iosAccessoryLocationIsThreat=$iosAccessoryLocationIsThreat, timeToleranceSeconds=$timeToleranceSeconds)"
+    return "NativeConfigMessage(androidSigningCertificateHashes=$androidSigningCertificateHashes, androidPackageNames=$androidPackageNames, androidAllowedInstallers=$androidAllowedInstallers, androidBlockedPackageNames=$androidBlockedPackageNames, androidBlockedSigningCertificateHashes=$androidBlockedSigningCertificateHashes, androidRiskyPermissionSets=$androidRiskyPermissionSets, androidTrustedAppSources=$androidTrustedAppSources, iosBundleIds=$iosBundleIds, iosTeamIds=$iosTeamIds, iosAllowedMarketplaces=$iosAllowedMarketplaces, iosAccessoryLocationIsThreat=$iosAccessoryLocationIsThreat, timeToleranceSeconds=$timeToleranceSeconds)"
   }
 }
 private open class MessagesPigeonCodec : StandardMessageCodec() {
@@ -610,6 +665,11 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
       }
       136.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
+          InstalledAppMessage.fromList(it)
+        }
+      }
+      137.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
           NativeConfigMessage.fromList(it)
         }
       }
@@ -646,8 +706,12 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(135)
         writeValue(stream, value.toList())
       }
-      is NativeConfigMessage -> {
+      is InstalledAppMessage -> {
         stream.write(136)
+        writeValue(stream, value.toList())
+      }
+      is NativeConfigMessage -> {
+        stream.write(137)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -686,6 +750,11 @@ interface RuntimeGuardHostApi {
    * [existingId] when the package has no identifier yet.
    */
   suspend fun deviceId(existingId: String?): DeviceIdMessage
+  /**
+   * Android: the name and the icon of an installed app. Null when the
+   * app is not installed or the system does not show it to this app.
+   */
+  suspend fun installedApp(packageName: String): InstalledAppMessage?
 
   companion object {
     /** The codec used by RuntimeGuardHostApi. */
@@ -877,6 +946,25 @@ interface RuntimeGuardHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.deviceId(existingIdArg))
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.installedApp$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val packageNameArg = args[0] as String
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.installedApp(packageNameArg))
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)
               }

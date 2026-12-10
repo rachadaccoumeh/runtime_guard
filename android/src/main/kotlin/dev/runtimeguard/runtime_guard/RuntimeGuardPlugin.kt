@@ -6,6 +6,7 @@ import android.location.Location
 import dev.runtimeguard.runtime_guard.checks.CheckRegistry
 import dev.runtimeguard.runtime_guard.checks.DeviceIdReader
 import dev.runtimeguard.runtime_guard.checks.InstallSourceReader
+import dev.runtimeguard.runtime_guard.checks.InstalledAppReader
 import dev.runtimeguard.runtime_guard.checks.KeystoreCheck
 import dev.runtimeguard.runtime_guard.checks.LocationCheck
 import dev.runtimeguard.runtime_guard.checks.TimeCheck
@@ -108,6 +109,9 @@ class RuntimeGuardPlugin :
 
     override suspend fun deviceId(existingId: String?): DeviceIdMessage =
         withContext(Dispatchers.Default) { DeviceIdReader.read(applicationContext, existingId) }
+
+    override suspend fun installedApp(packageName: String): InstalledAppMessage? =
+        withContext(Dispatchers.Default) { InstalledAppReader.read(applicationContext, packageName) }
 
     override fun closeApp() {
         activity?.finishAndRemoveTask()

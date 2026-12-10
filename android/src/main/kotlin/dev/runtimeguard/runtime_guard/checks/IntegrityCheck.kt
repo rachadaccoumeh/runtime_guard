@@ -98,6 +98,23 @@ internal object IntegrityCheck {
         read(PackageManager.GET_SIGNATURES)?.signatures?.let { all -> Signers(all.map { it.sha256() }, mustAllMatch = true) }
     }.getOrNull()
 
+    /** The flag that makes the system put the certificates into a [PackageInfo]. */
+    @Suppress("DEPRECATION")
+    internal val SIGNER_FLAG: Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES
+        else PackageManager.GET_SIGNATURES
+
+    /** The hashes of all certificates of an app that was read with [SIGNER_FLAG]: the signers of now and of before. */
+    internal fun certificateHashes(info: PackageInfo): Set<String> = runCatching {
+        val certificates = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            info.signingInfo?.let { it.apkContentsSigners.orEmpty().toList() + it.signingCertificateHistory.orEmpty() }
+        } else {
+            @Suppress("DEPRECATION")
+            info.signatures?.toList()
+        }
+        certificates.orEmpty().map { it.sha256() }.toSet()
+    }.getOrDefault(emptySet())
+
     private fun Signature.sha256(): String =
         MessageDigest.getInstance("SHA-256").digest(toByteArray()).joinToString("") { "%02x".format(it) }
 }

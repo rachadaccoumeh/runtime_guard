@@ -103,6 +103,19 @@ class FakeHost implements RuntimeGuardHostApi {
     return deviceIdAnswer;
   }
 
+  /// What the installed app call returns. Null means "not installed".
+  InstalledAppMessage? installedAppAnswer;
+
+  /// When set, the installed app call fails with this error.
+  Exception? installedAppError;
+
+  @override
+  Future<InstalledAppMessage?> installedApp(String packageName) async {
+    final error = installedAppError;
+    if (error != null) throw error;
+    return installedAppAnswer;
+  }
+
   @override
   // ignore: non_constant_identifier_names
   BinaryMessenger? get pigeonVar_binaryMessenger => null;

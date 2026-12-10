@@ -308,7 +308,35 @@ class CheckLogicTest {
         permissions: Set<String> = emptySet(),
         installer: String? = null,
         isSystemApp: Boolean = false,
-    ) = SuspiciousAppCheck.InstalledApp(name, isSystemApp, installer, permissions)
+        granted: Set<String> = emptySet(),
+        signers: Set<String> = emptySet(),
+    ) = SuspiciousAppCheck.InstalledApp(name, isSystemApp, installer, permissions, granted, signers)
+
+    @Test
+    fun `a blocked signer is reported for any package name and any source`() {
+        val apps = listOf(
+            installedApp("com.new.name", signers = setOf("aa", "bb"), installer = "com.android.vending", isSystemApp = true),
+            installedApp("com.other", signers = setOf("cc")),
+        )
+
+        val signals = SuspiciousAppCheck.signals(apps, emptySet(), emptyList(), setOf("com.android.vending"), setOf("bb"))
+
+        assertEquals(listOf("blocked_signer:com.new.name"), signals)
+    }
+
+    @Test
+    fun `a permission set that the app has gives a different reason than a set that it only requests`() {
+        val riskySets = listOf(setOf("READ_SMS", "SYSTEM_ALERT_WINDOW"))
+        val requested = setOf("READ_SMS", "SYSTEM_ALERT_WINDOW")
+        val apps = listOf(
+            installedApp("com.requested", permissions = requested, granted = setOf("READ_SMS")),
+            installedApp("com.granted", permissions = requested, granted = requested),
+        )
+
+        val signals = SuspiciousAppCheck.signals(apps, emptySet(), riskySets, emptySet())
+
+        assertEquals(listOf("risky_permissions:com.requested", "risky_permissions_granted:com.granted"), signals)
+    }
 
     @Test
     fun `a blocked app is reported from any source`() {

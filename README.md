@@ -101,6 +101,7 @@ Weak by default:
 | `privilegedAccess` | `test_keys` | Android: a custom system build has test keys. |
 | `privilegedAccess` | `url_scheme:<name>` | iOS: an app can register the scheme of a jailbreak tool. |
 | `privilegedAccess` | `rootless_link` | iOS: the `/var/jb` link can stay after a jailbreak is removed. |
+| `malware` | `risky_permissions:<package>` | Android: the app requests all permissions of a set, but does not have all of them. With all of them, the reason is `risky_permissions_granted:<package>`, which is strong. |
 
 All other reasons are strong. The app can change this:
 
@@ -169,7 +170,7 @@ Each protection call returns `false` when the device has no such protection.
 | `bootloader` | yes | no | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
 | `passcode` | yes | yes | The device has no screen lock. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 4 signals: the data folder, the app file, app code that the process loaded from the data area of an app, and a process user id that belongs to a different app. A work profile and a secondary user are normal. |
-| `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, or by a set of permissions. Needs a manifest entry, see Platform setup. Each reason ends with the package name. |
+| `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, by signing certificate, or by a set of permissions. Needs a manifest entry, see Platform setup. Each reason ends with the package name. |
 | `deviceID` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
 
 ## Install source
@@ -396,7 +397,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `bootloader` | built | no | Clean on the real phone with a locked bootloader. An unlocked device is not tested. The app player reports a locked state. |
 | `passcode` | proven | built | Android: a device with no screen lock is found. |
 | `multiInstance` | proven | no | Found with 2 real cloning hosts on a desktop app player (Android 13). Dual Space 6.0.8 from Google Play (closed source): `data_folder_outside_app`, `host_screen_starter` with a class of the VirtualApp family, and `host_environment_variable`. NewBlackbox 2.0 (open source): `data_folder_outside_app` and `host_screen_starter` with the class of the host. Clean on the real phone and with a normal install on the same app player. Parallel Space did not start on the app player. Other hosts of the stores and the clone profile are not tested. |
-| `malware` | proven | no | An app from the blocklist is found. The permission rule has unit tests only. |
+| `malware` | proven | no | An app from the blocklist is found. The permission rule and the signer rule have unit tests only. |
 | `deviceID` | no | built | A changed identifier is not tested. |
 
 Also built and not tested on a device: the 3 window protections for Android (`setScreenCaptureBlocked`,
@@ -426,7 +427,7 @@ Not built:
 - A sign of a false location that a tool makes inside the system process (a module that hooks the
   system server, or a changed system services file with hidden mounts). The app process has no
   trace of it.
-- A hash rule for `malware`.
+- A file hash rule for `malware`. The signing certificate rule is built.
 - Signs of MEmu: no public source gave a sign that passed verification.
 - Signs of a virtual Android system that runs inside an app on the phone, of most cloud phone
   services, of the current versions of the desktop app players, and of an app that a tool builds
@@ -563,7 +564,11 @@ Read these before you set a check to `blockScreen` or `close`.
   (key attestation or Play Integrity) proves a locked bootloader. A device that gives no boot state,
   for example an emulator, reports `unknown`.
 - **`malware`:** the check sees only the apps that Android shows to your app. An app with no launcher
-  icon and an app with a changed package name are not found. When the check sees no other app, the
+  icon is found only when it has an accessibility service and your manifest has the entry for it
+  (see Platform setup). An app with a changed package name is found only by the signer rule or the
+  permission rule. For a permission that the user gives in a special settings page (for example
+  "draw over other apps"), Android can report "not granted" also when the app has it: the reason is
+  then the weak `risky_permissions`. When the check sees no other app, the
   result is `unknown`, not `clean`. The package has no built-in list: an empty configuration gives
   `unknown`.
 - **`locationSpoofing`:** a rooted device with a changed system, an app-cloning host or a desktop app
@@ -640,12 +645,28 @@ your app:
 <queries>
     <!-- One line for each app of blockedPackageNames. -->
     <package android:name="com.example.blocked" />
-    <!-- For riskyPermissionSets: all apps that have a launcher icon. -->
+    <!-- For riskyPermissionSets and blockedSigningCertificateHashes: all apps that have a launcher icon. -->
     <intent>
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
     </intent>
+    <!-- All apps that have an accessibility service, also when they hide their launcher icon. -->
+    <intent>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+    </intent>
 </queries>
+```
+
+The second `<intent>` entry is important: an app that hides its icon and takes control through an
+accessibility service is the usual form of banking malware. Not tested on a device with such an app.
+
+To show the end user which app to remove, read its name and icon. The package gives the data; your
+app decides if and where to show it:
+
+```dart
+final package = reason.split(':').last; // from "blocked_app:com.example.blocked"
+final app = await RuntimeGuard.instance.installedApp(package);
+// app?.label, and app?.icon for Image.memory
 ```
 
 The package does not use the `QUERY_ALL_PACKAGES` permission: Google Play permits it only for some

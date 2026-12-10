@@ -12,7 +12,9 @@ import dev.runtimeguard.runtime_guard.Threat
 
 /**
  * Finds other installed apps that the configuration names as unsafe:
- * by package name, or by a set of permissions that the app requests.
+ * by package name, by signing certificate, or by a set of permissions.
+ * A permission set that the app has is one reason. A set that the app
+ * only requests is a different reason, which the Dart side counts as weak.
  *
  * The check sees only the apps that the system shows to this app (see
  * the README for the manifest entry). It never reports "clean" when it
@@ -22,7 +24,9 @@ import dev.runtimeguard.runtime_guard.Threat
  */
 internal object SuspiciousAppCheck {
     private const val BLOCKED_APP = "blocked_app:"
+    private const val BLOCKED_SIGNER = "blocked_signer:"
     private const val RISKY_PERMISSIONS = "risky_permissions:"
+    private const val RISKY_PERMISSIONS_GRANTED = "risky_permissions_granted:"
 
     /** What the check needs to know about one installed app. */
     data class InstalledApp(
@@ -30,20 +34,28 @@ internal object SuspiciousAppCheck {
         val isSystemApp: Boolean,
         val installer: String?,
         val requestedPermissions: Set<String>,
+        val grantedPermissions: Set<String> = emptySet(),
+        val signerHashes: Set<String> = emptySet(),
     )
 
     fun check(context: Context, config: NativeConfigMessage): CheckResultMessage {
         val blockedNames = config.androidBlockedPackageNames.toSet()
         val riskySets = config.androidRiskyPermissionSets.map { it.toSet() }.filter { it.isNotEmpty() }
-        if (blockedNames.isEmpty() && riskySets.isEmpty()) {
+        val blockedSigners = config.androidBlockedSigningCertificateHashes.map(IntegrityCheck::normalizeHash).toSet()
+        if (blockedNames.isEmpty() && riskySets.isEmpty() && blockedSigners.isEmpty()) {
             return result(Threat.MALWARE, CheckState.UNKNOWN, "not_configured")
         }
+        // A wrong value in the configuration must not look like a rule that finds nothing.
+        if (!blockedSigners.all(IntegrityCheck::isSha256Hex)) {
+            return result(Threat.MALWARE, CheckState.UNKNOWN, "bad_hash_configuration")
+        }
         val packages = context.packageManager
-        val others = packages.visiblePackages().filter { it.packageName != context.packageName }
+        val others = packages.visiblePackages(withSigners = blockedSigners.isNotEmpty())
+            .filter { it.packageName != context.packageName }
         val apps = others.map { it.toInstalledApp(packages) }
         val probed = blockedNames.filter(packages::isInstalled)
         val signals = (probed.map { BLOCKED_APP + it } +
-            signals(apps, blockedNames, riskySets, config.androidTrustedAppSources.toSet())).distinct()
+            signals(apps, blockedNames, riskySets, config.androidTrustedAppSources.toSet(), blockedSigners)).distinct()
         return when {
             signals.isNotEmpty() -> result(Threat.MALWARE, CheckState.DETECTED, *signals.toTypedArray())
             apps.none { !it.isSystemApp } -> result(Threat.MALWARE, CheckState.UNKNOWN, "no_visible_apps")
@@ -52,38 +64,54 @@ internal object SuspiciousAppCheck {
     }
 
     /**
-     * A blocked name always gives a signal. The permission rule skips
-     * system apps and apps from a trusted source.
+     * A blocked name or signer always gives a signal. The permission rule
+     * skips system apps and apps from a trusted source.
      */
     fun signals(
         apps: List<InstalledApp>,
         blockedNames: Set<String>,
         riskySets: List<Set<String>>,
         trustedSources: Set<String>,
+        blockedSigners: Set<String> = emptySet(),
     ): List<String> = buildList {
         for (app in apps) {
             if (app.packageName in blockedNames) add(BLOCKED_APP + app.packageName)
-            val isExempt = app.isSystemApp || app.installer in trustedSources
-            if (!isExempt && riskySets.any(app.requestedPermissions::containsAll)) {
-                add(RISKY_PERMISSIONS + app.packageName)
+            if (app.signerHashes.any(blockedSigners::contains)) add(BLOCKED_SIGNER + app.packageName)
+            if (app.isSystemApp || app.installer in trustedSources) continue
+            when {
+                riskySets.any(app.grantedPermissions::containsAll) -> add(RISKY_PERMISSIONS_GRANTED + app.packageName)
+                riskySets.any(app.requestedPermissions::containsAll) -> add(RISKY_PERMISSIONS + app.packageName)
             }
         }
     }
 
-    private fun PackageManager.visiblePackages(): List<PackageInfo> =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
+    /** The certificates make the answer larger, so they are read only for the signer rule. */
+    private fun PackageManager.visiblePackages(withSigners: Boolean): List<PackageInfo> {
+        val flags = PackageManager.GET_PERMISSIONS or if (withSigners) IntegrityCheck.SIGNER_FLAG else 0
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            getInstalledPackages(PackageManager.PackageInfoFlags.of(flags.toLong()))
         } else {
             @Suppress("DEPRECATION")
-            getInstalledPackages(PackageManager.GET_PERMISSIONS)
+            getInstalledPackages(flags)
         }
+    }
 
     private fun PackageInfo.toInstalledApp(packages: PackageManager) = InstalledApp(
         packageName = packageName,
         isSystemApp = ((applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0,
         installer = packages.installerOf(packageName),
         requestedPermissions = requestedPermissions?.toSet().orEmpty(),
+        grantedPermissions = grantedPermissions(),
+        signerHashes = IntegrityCheck.certificateHashes(this),
     )
+
+    private fun PackageInfo.grantedPermissions(): Set<String> {
+        val names = requestedPermissions ?: return emptySet()
+        val flags = requestedPermissionsFlags ?: return emptySet()
+        return names.filterIndexed { index, _ ->
+            (flags.getOrElse(index) { 0 } and PackageInfo.REQUESTED_PERMISSION_GRANTED) != 0
+        }.toSet()
+    }
 
     private fun PackageManager.installerOf(packageName: String): String? =
         runCatching { InstallSourceReader.facts(this, packageName).installer }.getOrNull()

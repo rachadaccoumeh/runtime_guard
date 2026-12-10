@@ -202,12 +202,26 @@ class DeviceIdMessage {
   List<String> signals;
 }
 
+/// What the system shows the end user for one installed app.
+class InstalledAppMessage {
+  InstalledAppMessage({required this.packageName, required this.label, this.icon});
+
+  String packageName;
+
+  /// The name of the app below its icon.
+  String label;
+
+  /// The icon as a PNG image.
+  Uint8List? icon;
+}
+
 class NativeConfigMessage {
   NativeConfigMessage({
     required this.androidSigningCertificateHashes,
     required this.androidPackageNames,
     required this.androidAllowedInstallers,
     required this.androidBlockedPackageNames,
+    required this.androidBlockedSigningCertificateHashes,
     required this.androidRiskyPermissionSets,
     required this.androidTrustedAppSources,
     required this.iosBundleIds,
@@ -221,6 +235,7 @@ class NativeConfigMessage {
   List<String> androidPackageNames;
   List<String> androidAllowedInstallers;
   List<String> androidBlockedPackageNames;
+  List<String> androidBlockedSigningCertificateHashes;
   List<List<String>> androidRiskyPermissionSets;
   List<String> androidTrustedAppSources;
   List<String> iosBundleIds;
@@ -282,6 +297,11 @@ abstract class RuntimeGuardHostApi {
   /// [existingId] when the package has no identifier yet.
   @async
   DeviceIdMessage deviceId(String? existingId);
+
+  /// Android: the name and the icon of an installed app. Null when the
+  /// app is not installed or the system does not show it to this app.
+  @async
+  InstalledAppMessage? installedApp(String packageName);
 }
 
 @FlutterApi()

@@ -388,12 +388,71 @@ class DeviceIdMessage {
   }
 }
 
+/// What the system shows the end user for one installed app.
+class InstalledAppMessage {
+  InstalledAppMessage({
+    required this.packageName,
+    required this.label,
+    this.icon,
+  });
+
+  String packageName;
+
+  /// The name of the app below its icon.
+  String label;
+
+  /// The icon as a PNG image.
+  Uint8List? icon;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      packageName,
+      label,
+      icon,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static InstalledAppMessage decode(Object result) {
+    result as List<Object?>;
+    return InstalledAppMessage(
+      packageName: result[0]! as String,
+      label: result[1]! as String,
+      icon: result[2] as Uint8List?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! InstalledAppMessage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(packageName, other.packageName) && _deepEquals(label, other.label) && _deepEquals(icon, other.icon);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'InstalledAppMessage(packageName: $packageName, label: $label, icon: $icon)';
+  }
+}
+
 class NativeConfigMessage {
   NativeConfigMessage({
     required this.androidSigningCertificateHashes,
     required this.androidPackageNames,
     required this.androidAllowedInstallers,
     required this.androidBlockedPackageNames,
+    required this.androidBlockedSigningCertificateHashes,
     required this.androidRiskyPermissionSets,
     required this.androidTrustedAppSources,
     required this.iosBundleIds,
@@ -410,6 +469,8 @@ class NativeConfigMessage {
   List<String> androidAllowedInstallers;
 
   List<String> androidBlockedPackageNames;
+
+  List<String> androidBlockedSigningCertificateHashes;
 
   List<List<String>> androidRiskyPermissionSets;
 
@@ -431,6 +492,7 @@ class NativeConfigMessage {
       androidPackageNames,
       androidAllowedInstallers,
       androidBlockedPackageNames,
+      androidBlockedSigningCertificateHashes,
       androidRiskyPermissionSets,
       androidTrustedAppSources,
       iosBundleIds,
@@ -451,13 +513,14 @@ class NativeConfigMessage {
       androidPackageNames: (result[1]! as List<Object?>).cast<String>(),
       androidAllowedInstallers: (result[2]! as List<Object?>).cast<String>(),
       androidBlockedPackageNames: (result[3]! as List<Object?>).cast<String>(),
-      androidRiskyPermissionSets: (result[4]! as List<Object?>).cast<List<String>>(),
-      androidTrustedAppSources: (result[5]! as List<Object?>).cast<String>(),
-      iosBundleIds: (result[6]! as List<Object?>).cast<String>(),
-      iosTeamIds: (result[7]! as List<Object?>).cast<String>(),
-      iosAllowedMarketplaces: (result[8]! as List<Object?>).cast<String>(),
-      iosAccessoryLocationIsThreat: result[9]! as bool,
-      timeToleranceSeconds: result[10]! as int,
+      androidBlockedSigningCertificateHashes: (result[4]! as List<Object?>).cast<String>(),
+      androidRiskyPermissionSets: (result[5]! as List<Object?>).cast<List<String>>(),
+      androidTrustedAppSources: (result[6]! as List<Object?>).cast<String>(),
+      iosBundleIds: (result[7]! as List<Object?>).cast<String>(),
+      iosTeamIds: (result[8]! as List<Object?>).cast<String>(),
+      iosAllowedMarketplaces: (result[9]! as List<Object?>).cast<String>(),
+      iosAccessoryLocationIsThreat: result[10]! as bool,
+      timeToleranceSeconds: result[11]! as int,
     );
   }
 
@@ -470,7 +533,7 @@ class NativeConfigMessage {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
+    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
   }
 
   @override
@@ -479,7 +542,7 @@ class NativeConfigMessage {
 
   @override
   String toString() {
-    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, iosAccessoryLocationIsThreat: $iosAccessoryLocationIsThreat, timeToleranceSeconds: $timeToleranceSeconds)';
+    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidBlockedSigningCertificateHashes: $androidBlockedSigningCertificateHashes, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, iosAccessoryLocationIsThreat: $iosAccessoryLocationIsThreat, timeToleranceSeconds: $timeToleranceSeconds)';
   }
 }
 
@@ -512,8 +575,11 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is DeviceIdMessage) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    }    else if (value is NativeConfigMessage) {
+    }    else if (value is InstalledAppMessage) {
       buffer.putUint8(136);
+      writeValue(buffer, value.encode());
+    }    else if (value is NativeConfigMessage) {
+      buffer.putUint8(137);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -542,6 +608,8 @@ class _PigeonCodec extends StandardMessageCodec {
       case 135:
         return DeviceIdMessage.decode(readValue(buffer)!);
       case 136:
+        return InstalledAppMessage.decode(readValue(buffer)!);
+      case 137:
         return NativeConfigMessage.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -770,6 +838,26 @@ class RuntimeGuardHostApi {
     )
     ;
     return pigeonVar_replyValue! as DeviceIdMessage;
+  }
+
+  /// Android: the name and the icon of an installed app. Null when the
+  /// app is not installed or the system does not show it to this app.
+  Future<InstalledAppMessage?> installedApp(String packageName) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.installedApp$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[packageName]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: true,
+    )
+    ;
+    return pigeonVar_replyValue as InstalledAppMessage?;
   }
 }
 

@@ -27,6 +27,7 @@ class AndroidGuardConfig {
     this.packageNames = const [],
     this.allowedInstallers = const [],
     this.blockedPackageNames = const [],
+    this.blockedSigningCertificateHashes = const [],
     this.riskyPermissionSets = const [],
     this.trustedAppSources = const [],
   });
@@ -53,8 +54,17 @@ class AndroidGuardConfig {
   /// [Threat.malware].
   final List<String> blockedPackageNames;
 
-  /// Sets of permission names. An other app that requests all
-  /// permissions of one set is reported. System apps and apps from
+  /// SHA-256 hashes of signing certificates, in the form of
+  /// [signingCertificateHashes]. An other app that one of them signs must
+  /// not be on the device, whatever its package name is. The reason is
+  /// `blocked_signer:<package>`. Used by [Threat.malware].
+  final List<String> blockedSigningCertificateHashes;
+
+  /// Sets of permission names. An other app that has all permissions of
+  /// one set is reported with the reason
+  /// `risky_permissions_granted:<package>`. An app that requests all of
+  /// them and does not have all of them gets the weak reason
+  /// `risky_permissions:<package>`. System apps and apps from
   /// [trustedAppSources] are not reported. Used by [Threat.malware].
   final List<List<String>> riskyPermissionSets;
 

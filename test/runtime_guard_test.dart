@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
-import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, DeviceIdMessage, InstallSourceMessage;
+import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, DeviceIdMessage, InstallSourceMessage, InstalledAppMessage;
 
 import 'fake_host.dart';
 
@@ -488,5 +488,35 @@ void main() {
 
       expect(result.isThreat, isTrue);
     });
+  });
+
+  group('installed app', () {
+    test('gives the name and the icon of an app', () async {
+      host.installedAppAnswer = InstalledAppMessage(packageName: 'com.bad.tool', label: 'Fast Cleaner');
+
+      final app = await guard.installedApp('com.bad.tool');
+
+      expect(app?.packageName, 'com.bad.tool');
+      expect(app?.label, 'Fast Cleaner');
+      expect(app?.icon, isNull);
+    });
+
+    test('gives null for an app that is not installed, and when the platform fails', () async {
+      expect(await guard.installedApp('com.none'), isNull);
+
+      host.installedAppError = Exception('no platform');
+      expect(await guard.installedApp('com.none'), isNull);
+    });
+  });
+
+  test('a permission set that an app only requests is a weak malware reason', () async {
+    await guard.start(config({Threat.malware: ThreatAction.blockScreen}));
+
+    CheckResultMessage malware(String reason) =>
+        CheckResultMessage(threat: Threat.malware, state: CheckState.detected, reasons: [reason]);
+
+    expect(guard.debugHandleNativeResult(malware('risky_permissions:com.a'))!.isThreat, isFalse);
+    expect(guard.debugHandleNativeResult(malware('risky_permissions_granted:com.a'))!.isThreat, isTrue);
+    expect(guard.debugHandleNativeResult(malware('blocked_signer:com.a'))!.isThreat, isTrue);
   });
 }

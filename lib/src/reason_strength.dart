@@ -19,6 +19,8 @@ const Map<Threat, Set<String>> _weakReasonKeys = {
   // Android: a custom system build has test keys. iOS: an app can register
   // a URL scheme, and the link stays after a jailbreak is removed.
   Threat.privilegedAccess: {'test_keys', 'url_scheme', 'rootless_link'},
+  // An app that only requests permissions does not have all of them.
+  Threat.malware: {'risky_permissions'},
 };
 
 /// The strength of [reason] for [threat]. A value in [overrides], by

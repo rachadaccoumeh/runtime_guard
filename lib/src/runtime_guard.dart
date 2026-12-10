@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'device_id.dart';
 import 'guard_config.dart';
 import 'install_source.dart';
+import 'installed_app.dart';
 import 'messages.g.dart';
 import 'obfuscation_canary.dart';
 import 'reason_strength.dart';
@@ -161,6 +162,24 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
+  /// Android: reads the name and the icon of an other app, for example to
+  /// tell the end user which app to remove. The package name is the part
+  /// after the `:` of a [Threat.malware] reason. The guard does not need
+  /// to be started.
+  ///
+  /// Returns null when the app is not installed, when the system does not
+  /// show it to this app, on iOS, and when the platform side fails.
+  Future<InstalledApp?> installedApp(String packageName) async {
+    try {
+      final app = await _host.installedApp(packageName);
+      return app == null
+          ? null
+          : InstalledApp(packageName: app.packageName, label: app.label, icon: app.icon);
+    } on Exception {
+      return null;
+    }
+  }
+
   /// Removes [threat] from the block screen. Use it for an event that has
   /// no end, for example [Threat.screenshot].
   void dismiss(Threat threat) => _setBlocking(threat, null);
@@ -202,8 +221,12 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   Future<void> _setUp(RuntimeGuardConfig config) async {
     assert(
-      config.android.signingCertificateHashes.every(_isSha256Hex),
-      'signingCertificateHashes must hold SHA-256 hashes: 64 hex characters each.',
+      [
+        ...config.android.signingCertificateHashes,
+        ...config.android.blockedSigningCertificateHashes,
+      ].every(_isSha256Hex),
+      'signingCertificateHashes and blockedSigningCertificateHashes must hold '
+      'SHA-256 hashes: 64 hex characters each.',
     );
     _config = config;
     WidgetsFlutterBinding.ensureInitialized().addObserver(this);
@@ -316,6 +339,7 @@ class RuntimeGuard with WidgetsBindingObserver {
         androidPackageNames: config.android.packageNames,
         androidAllowedInstallers: config.android.allowedInstallers,
         androidBlockedPackageNames: config.android.blockedPackageNames,
+        androidBlockedSigningCertificateHashes: config.android.blockedSigningCertificateHashes,
         androidRiskyPermissionSets: config.android.riskyPermissionSets,
         androidTrustedAppSources: config.android.trustedAppSources,
         iosBundleIds: config.ios.bundleIds,

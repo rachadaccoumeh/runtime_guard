@@ -439,12 +439,62 @@ struct DeviceIdMessage: Hashable, CustomStringConvertible {
   }
 }
 
+/// What the system shows the end user for one installed app.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct InstalledAppMessage: Hashable, CustomStringConvertible {
+  var packageName: String
+  /// The name of the app below its icon.
+  var label: String
+  /// The icon as a PNG image.
+  var icon: FlutterStandardTypedData? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> InstalledAppMessage? {
+    let packageName = pigeonVar_list[0] as! String
+    let label = pigeonVar_list[1] as! String
+    let icon: FlutterStandardTypedData? = nilOrValue(pigeonVar_list[2])
+
+    return InstalledAppMessage(
+      packageName: packageName,
+      label: label,
+      icon: icon
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      packageName,
+      label,
+      icon,
+    ]
+  }
+  static func == (lhs: InstalledAppMessage, rhs: InstalledAppMessage) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.packageName, rhs.packageName) && MessagesPigeonInternal.deepEquals(lhs.label, rhs.label) && MessagesPigeonInternal.deepEquals(lhs.icon, rhs.icon)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("InstalledAppMessage")
+    MessagesPigeonInternal.deepHash(value: packageName, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: label, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: icon, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "InstalledAppMessage(packageName: \(String(describing: packageName)), label: \(String(describing: label)), icon: \(String(describing: icon)))"
+  }
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct NativeConfigMessage: Hashable, CustomStringConvertible {
   var androidSigningCertificateHashes: [String]
   var androidPackageNames: [String]
   var androidAllowedInstallers: [String]
   var androidBlockedPackageNames: [String]
+  var androidBlockedSigningCertificateHashes: [String]
   var androidRiskyPermissionSets: [[String]]
   var androidTrustedAppSources: [String]
   var iosBundleIds: [String]
@@ -460,19 +510,21 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
     let androidPackageNames = pigeonVar_list[1] as! [String]
     let androidAllowedInstallers = pigeonVar_list[2] as! [String]
     let androidBlockedPackageNames = pigeonVar_list[3] as! [String]
-    let androidRiskyPermissionSets = pigeonVar_list[4] as! [[String]]
-    let androidTrustedAppSources = pigeonVar_list[5] as! [String]
-    let iosBundleIds = pigeonVar_list[6] as! [String]
-    let iosTeamIds = pigeonVar_list[7] as! [String]
-    let iosAllowedMarketplaces = pigeonVar_list[8] as! [String]
-    let iosAccessoryLocationIsThreat = pigeonVar_list[9] as! Bool
-    let timeToleranceSeconds = pigeonVar_list[10] as! Int64
+    let androidBlockedSigningCertificateHashes = pigeonVar_list[4] as! [String]
+    let androidRiskyPermissionSets = pigeonVar_list[5] as! [[String]]
+    let androidTrustedAppSources = pigeonVar_list[6] as! [String]
+    let iosBundleIds = pigeonVar_list[7] as! [String]
+    let iosTeamIds = pigeonVar_list[8] as! [String]
+    let iosAllowedMarketplaces = pigeonVar_list[9] as! [String]
+    let iosAccessoryLocationIsThreat = pigeonVar_list[10] as! Bool
+    let timeToleranceSeconds = pigeonVar_list[11] as! Int64
 
     return NativeConfigMessage(
       androidSigningCertificateHashes: androidSigningCertificateHashes,
       androidPackageNames: androidPackageNames,
       androidAllowedInstallers: androidAllowedInstallers,
       androidBlockedPackageNames: androidBlockedPackageNames,
+      androidBlockedSigningCertificateHashes: androidBlockedSigningCertificateHashes,
       androidRiskyPermissionSets: androidRiskyPermissionSets,
       androidTrustedAppSources: androidTrustedAppSources,
       iosBundleIds: iosBundleIds,
@@ -488,6 +540,7 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
       androidPackageNames,
       androidAllowedInstallers,
       androidBlockedPackageNames,
+      androidBlockedSigningCertificateHashes,
       androidRiskyPermissionSets,
       androidTrustedAppSources,
       iosBundleIds,
@@ -501,7 +554,7 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.androidSigningCertificateHashes, rhs.androidSigningCertificateHashes) && MessagesPigeonInternal.deepEquals(lhs.androidPackageNames, rhs.androidPackageNames) && MessagesPigeonInternal.deepEquals(lhs.androidAllowedInstallers, rhs.androidAllowedInstallers) && MessagesPigeonInternal.deepEquals(lhs.androidBlockedPackageNames, rhs.androidBlockedPackageNames) && MessagesPigeonInternal.deepEquals(lhs.androidRiskyPermissionSets, rhs.androidRiskyPermissionSets) && MessagesPigeonInternal.deepEquals(lhs.androidTrustedAppSources, rhs.androidTrustedAppSources) && MessagesPigeonInternal.deepEquals(lhs.iosBundleIds, rhs.iosBundleIds) && MessagesPigeonInternal.deepEquals(lhs.iosTeamIds, rhs.iosTeamIds) && MessagesPigeonInternal.deepEquals(lhs.iosAllowedMarketplaces, rhs.iosAllowedMarketplaces) && MessagesPigeonInternal.deepEquals(lhs.iosAccessoryLocationIsThreat, rhs.iosAccessoryLocationIsThreat) && MessagesPigeonInternal.deepEquals(lhs.timeToleranceSeconds, rhs.timeToleranceSeconds)
+    return MessagesPigeonInternal.deepEquals(lhs.androidSigningCertificateHashes, rhs.androidSigningCertificateHashes) && MessagesPigeonInternal.deepEquals(lhs.androidPackageNames, rhs.androidPackageNames) && MessagesPigeonInternal.deepEquals(lhs.androidAllowedInstallers, rhs.androidAllowedInstallers) && MessagesPigeonInternal.deepEquals(lhs.androidBlockedPackageNames, rhs.androidBlockedPackageNames) && MessagesPigeonInternal.deepEquals(lhs.androidBlockedSigningCertificateHashes, rhs.androidBlockedSigningCertificateHashes) && MessagesPigeonInternal.deepEquals(lhs.androidRiskyPermissionSets, rhs.androidRiskyPermissionSets) && MessagesPigeonInternal.deepEquals(lhs.androidTrustedAppSources, rhs.androidTrustedAppSources) && MessagesPigeonInternal.deepEquals(lhs.iosBundleIds, rhs.iosBundleIds) && MessagesPigeonInternal.deepEquals(lhs.iosTeamIds, rhs.iosTeamIds) && MessagesPigeonInternal.deepEquals(lhs.iosAllowedMarketplaces, rhs.iosAllowedMarketplaces) && MessagesPigeonInternal.deepEquals(lhs.iosAccessoryLocationIsThreat, rhs.iosAccessoryLocationIsThreat) && MessagesPigeonInternal.deepEquals(lhs.timeToleranceSeconds, rhs.timeToleranceSeconds)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -510,6 +563,7 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: androidPackageNames, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: androidAllowedInstallers, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: androidBlockedPackageNames, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: androidBlockedSigningCertificateHashes, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: androidRiskyPermissionSets, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: androidTrustedAppSources, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: iosBundleIds, hasher: &hasher)
@@ -520,7 +574,7 @@ struct NativeConfigMessage: Hashable, CustomStringConvertible {
   }
 
   public var description: String {
-    return "NativeConfigMessage(androidSigningCertificateHashes: \(String(describing: androidSigningCertificateHashes)), androidPackageNames: \(String(describing: androidPackageNames)), androidAllowedInstallers: \(String(describing: androidAllowedInstallers)), androidBlockedPackageNames: \(String(describing: androidBlockedPackageNames)), androidRiskyPermissionSets: \(String(describing: androidRiskyPermissionSets)), androidTrustedAppSources: \(String(describing: androidTrustedAppSources)), iosBundleIds: \(String(describing: iosBundleIds)), iosTeamIds: \(String(describing: iosTeamIds)), iosAllowedMarketplaces: \(String(describing: iosAllowedMarketplaces)), iosAccessoryLocationIsThreat: \(String(describing: iosAccessoryLocationIsThreat)), timeToleranceSeconds: \(String(describing: timeToleranceSeconds)))"
+    return "NativeConfigMessage(androidSigningCertificateHashes: \(String(describing: androidSigningCertificateHashes)), androidPackageNames: \(String(describing: androidPackageNames)), androidAllowedInstallers: \(String(describing: androidAllowedInstallers)), androidBlockedPackageNames: \(String(describing: androidBlockedPackageNames)), androidBlockedSigningCertificateHashes: \(String(describing: androidBlockedSigningCertificateHashes)), androidRiskyPermissionSets: \(String(describing: androidRiskyPermissionSets)), androidTrustedAppSources: \(String(describing: androidTrustedAppSources)), iosBundleIds: \(String(describing: iosBundleIds)), iosTeamIds: \(String(describing: iosTeamIds)), iosAllowedMarketplaces: \(String(describing: iosAllowedMarketplaces)), iosAccessoryLocationIsThreat: \(String(describing: iosAccessoryLocationIsThreat)), timeToleranceSeconds: \(String(describing: timeToleranceSeconds)))"
   }
 }
 
@@ -558,6 +612,8 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
     case 135:
       return DeviceIdMessage.fromList(self.readValue() as! [Any?])
     case 136:
+      return InstalledAppMessage.fromList(self.readValue() as! [Any?])
+    case 137:
       return NativeConfigMessage.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -588,8 +644,11 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     } else if let value = value as? DeviceIdMessage {
       super.writeByte(135)
       super.writeValue(value.toList())
-    } else if let value = value as? NativeConfigMessage {
+    } else if let value = value as? InstalledAppMessage {
       super.writeByte(136)
+      super.writeValue(value.toList())
+    } else if let value = value as? NativeConfigMessage {
+      super.writeByte(137)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -638,6 +697,9 @@ protocol RuntimeGuardHostApi {
   /// Gives one identifier for this app on this device. iOS stores
   /// [existingId] when the package has no identifier yet.
   func deviceId(existingId: String?) async throws -> DeviceIdMessage
+  /// Android: the name and the icon of an installed app. Null when the
+  /// app is not installed or the system does not show it to this app.
+  func installedApp(packageName: String) async throws -> InstalledAppMessage?
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -822,6 +884,25 @@ class RuntimeGuardHostApiSetup {
       }
     } else {
       deviceIdChannel.setMessageHandler(nil)
+    }
+    /// Android: the name and the icon of an installed app. Null when the
+    /// app is not installed or the system does not show it to this app.
+    let installedAppChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.installedApp\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      installedAppChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let packageNameArg = args[0] as! String
+        Task { @MainActor in
+          do {
+            let result = try await api.installedApp(packageName: packageNameArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      installedAppChannel.setMessageHandler(nil)
     }
   }
 }

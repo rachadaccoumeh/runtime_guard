@@ -63,6 +63,9 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
     await Task.detached(priority: .userInitiated) { DeviceIdReader.read(existingId: existingId) }.value
   }
 
+  /// iOS shows an app no other app.
+  func installedApp(packageName: String) async throws -> InstalledAppMessage? { nil }
+
   func closeApp() throws {
     exit(0)
   }
