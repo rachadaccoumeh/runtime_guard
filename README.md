@@ -27,7 +27,7 @@ with Flutter 3.50; the lower versions in the table are declared, not tested.
 
 ```yaml
 dependencies:
-  runtime_guard: ^0.2.1
+  runtime_guard: ^0.3.0
 ```
 
 ## Use

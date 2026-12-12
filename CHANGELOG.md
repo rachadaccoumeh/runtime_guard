@@ -1,4 +1,4 @@
-## Unreleased
+## 0.3.0
 
 - New `RuntimeGuardSecrets`: values from a `secrets.env` file that the package encrypts at each build (Flutter asset transformer, ChaCha20, a new random key for each build), so they are not readable text in the app file. No command to run. Optional binding (`SecretsBinding.report` / `enforce`): the values open only in an app that your certificate or Team ID signed, in release builds only. It hides values and does not make them secret; see "Hidden values" in the README.
 - New call `RuntimeGuard.appSigners()`: the certificate hashes (Android) or the Team ID (iOS) of the installed app.
