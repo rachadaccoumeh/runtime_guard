@@ -55,7 +55,8 @@ internal object HookCheck {
                 if (memoryMap == null) add("memory_map_unreadable")
                 if (descriptors == null) add("descriptors_unreadable")
                 if (mounts == null) add("mount_table_unreadable")
-                if (memory == MemoryScan.Outcome.UNREADABLE) add("process_memory_unreadable")
+                // No reason for an unreadable memory file: a release app cannot open its own one
+                // (the process is not dumpable), so this would make every release result unknown.
             },
         )
     }

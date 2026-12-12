@@ -9,6 +9,7 @@
 - The API hardening guide (`docs/api-hardening/`) is no longer in this repository.
 - **Change:** `proxy` on Android also reports a certificate authority that the user added, as the weak reason `user_certificate`. With no other reason the state is `detected` with `isThreat: false`. When the certificate store cannot be read and no sign is found, the state is `unknown` (`user_certificates_unreadable`).
 - `privilegedAccess` on Android: a mount with the device name of KernelSU (`root_mount`), a module folder as a layer of an overlay mount (`module_mount`), and the new reason `magisk_binary`.
+- **Fix:** `hooks` on Android no longer gives `unknown` (`process_memory_unreadable`) in every release build. A release app cannot open its own memory file, so the Frida memory marker works only in debug builds; the other signs decide.
 - `hooks` on Android: new reason `hook_framework_library`, a library of Zygisk, Riru, LSPosed or Xposed in the memory map of the app.
 - `privilegedAccess` on iOS: 2 more files of a rootless jailbreak, and the URL scheme `cydia` (weak). Add `cydia` to `LSApplicationQueriesSchemes`.
 - New list `AndroidGuardConfig.remoteAccessApps`: package names of common remote control apps, for `blockedPackageNames`.
