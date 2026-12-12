@@ -12,11 +12,20 @@ import java.io.RandomAccessFile
  * has almost no such memory, so the scan is fast. The texts are stored
  * encoded, so this package does not hold them as plain text.
  *
+ * It reads through the native library of the package, which also works in
+ * a release build. Without that library it opens /proc/self/mem, which only
+ * a debug build can open.
+ *
  * Limits: an agent that removes or changes these texts is not found.
  * The scan stops after [MAXIMUM_TOTAL_SIZE] bytes.
  */
 internal object MemoryScan {
     enum class Outcome { FOUND, NOT_FOUND, UNREADABLE }
+
+    /** Reads [length] bytes at [address] into [buffer] from [offset]. Returns the count read, or -1. */
+    fun interface Reader {
+        fun read(address: Long, buffer: ByteArray, offset: Int, length: Int): Int
+    }
 
     /** One line of the memory map of the process. */
     data class Mapping(val start: Long, val end: Long, val permissions: String, val path: String) {
@@ -39,19 +48,27 @@ internal object MemoryScan {
     )
 
     fun scan(memoryMap: List<String>): Outcome {
+        if (NativeMemory.isLoaded) return scan(memoryMap, NativeMemory::read)
+        val memory = runCatching { RandomAccessFile(MEMORY_FILE, "r") }.getOrNull() ?: return Outcome.UNREADABLE
+        return memory.use {
+            scan(memoryMap) { address, buffer, offset, length ->
+                memory.seek(address)
+                memory.read(buffer, offset, length)
+            }
+        }
+    }
+
+    fun scan(memoryMap: List<String>, reader: Reader): Outcome {
         val markers = ENCODED_MARKERS.map(::decode)
         val overlap = markers.maxOf { it.size } - 1
-        val memory = runCatching { RandomAccessFile(MEMORY_FILE, "r") }.getOrNull() ?: return Outcome.UNREADABLE
-        memory.use {
-            val buffer = ByteArray(CHUNK_SIZE + overlap)
-            var remaining = MAXIMUM_TOTAL_SIZE
-            val isFound = memoryMap.mapNotNull(::parseMapping).filter(::isCandidate).any { mapping ->
-                remaining -= mapping.size
-                // A mapping can go away during the scan. Its read then fails, which is normal.
-                remaining >= 0 && runCatching { contains(memory, mapping, buffer, overlap, markers) }.getOrDefault(false)
-            }
-            return if (isFound) Outcome.FOUND else Outcome.NOT_FOUND
+        val buffer = ByteArray(CHUNK_SIZE + overlap)
+        var remaining = MAXIMUM_TOTAL_SIZE
+        val isFound = memoryMap.mapNotNull(::parseMapping).filter(::isCandidate).any { mapping ->
+            remaining -= mapping.size
+            // A mapping can go away during the scan. Its read then fails, which is normal.
+            remaining >= 0 && runCatching { contains(reader, mapping, buffer, overlap, markers) }.getOrDefault(false)
         }
+        return if (isFound) Outcome.FOUND else Outcome.NOT_FOUND
     }
 
     /** Parses "start-end permissions offset device inode path". */
@@ -91,7 +108,7 @@ internal object MemoryScan {
     fun decode(encoded: IntArray): ByteArray = ByteArray(encoded.size) { (encoded[it] xor ENCODING_KEY).toByte() }
 
     private fun contains(
-        memory: RandomAccessFile,
+        reader: Reader,
         mapping: Mapping,
         buffer: ByteArray,
         overlap: Int,
@@ -100,9 +117,8 @@ internal object MemoryScan {
         var position = mapping.start
         var kept = 0
         while (position < mapping.end) {
-            memory.seek(position)
             val wanted = minOf(CHUNK_SIZE.toLong(), mapping.end - position).toInt()
-            val read = memory.read(buffer, kept, wanted)
+            val read = reader.read(position, buffer, kept, wanted)
             if (read <= 0) return false
             val length = kept + read
             if (containsAny(buffer, length, markers)) return true

@@ -35,6 +35,13 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // The native library reads the memory of the app in release builds (see MemoryScan).
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+        }
+    }
+
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")

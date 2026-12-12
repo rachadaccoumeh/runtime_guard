@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.10)
+project(runtime_guard C)
+
+add_library(runtime_guard SHARED memory_reader.c)
+# 16 KB pages: Google Play requires this for apps that target Android 15 and later.
+target_link_options(runtime_guard PRIVATE "-Wl,-z,max-page-size=16384")

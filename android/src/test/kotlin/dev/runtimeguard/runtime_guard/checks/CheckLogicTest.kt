@@ -496,6 +496,19 @@ class CheckLogicTest {
         assertEquals("abc:1", String(MemoryScan.decode(encoded)))
     }
 
+    @Test
+    fun `memory scan finds a marker through the reader and skips failed reads`() {
+        val map = listOf("1000-2000 r--p 00000000 00:00 0")
+        val marker = "frida:rpc".toByteArray()
+        val withMarker = MemoryScan.Reader { _, buffer, offset, length ->
+            marker.copyInto(buffer, offset + 5)
+            length
+        }
+        assertEquals(MemoryScan.Outcome.FOUND, MemoryScan.scan(map, withMarker))
+        assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map) { _, _, _, length -> length })
+        assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map) { _, _, _, _ -> -1 })
+    }
+
     private fun mount(line: String) = MountTraces.parse(line)!!
 
     @Test
