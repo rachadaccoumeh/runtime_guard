@@ -201,8 +201,16 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Runs one check with [config], with no action and nothing on
   /// [results]. For [RuntimeGuardSecrets].
   @internal
-  Future<CheckResultMessage> checkOnce(Threat threat, RuntimeGuardConfig config) =>
-      _runCheck(threat, _nativeConfig(config), config.scanTimeout);
+  Future<ThreatResult> checkOnce(Threat threat, RuntimeGuardConfig config) async {
+    final checked = _withoutIgnoredReasons(await _runCheck(threat, _nativeConfig(config), config.scanTimeout), config);
+    return ThreatResult(
+      threat: checked.threat,
+      state: checked.state,
+      reasons: List.unmodifiable(checked.reasons),
+      isThreat: _isThreat(checked, config),
+      action: ThreatAction.report,
+    );
+  }
 
   /// Removes [threat] from the block screen. Use it for an event that has
   /// no end, for example [Threat.screenshot].

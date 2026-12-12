@@ -3,25 +3,24 @@ import 'package:flutter/services.dart';
 
 import 'guard_config.dart';
 import 'messages.g.dart';
+import 'reason_strength.dart';
 import 'runtime_guard.dart';
 import 'secrets_file.dart';
 
-/// Whether [RuntimeGuardSecrets] checks that your certificate (Android)
-/// or your Team ID (iOS) signed the app before the values open.
+/// How a check of [RuntimeGuardSecrets.load] acts before the values open.
 ///
-/// The check runs only in a release build. It uses
-/// [Threat.appIntegrity] with the lists that you give to
-/// [RuntimeGuardSecrets.load].
-enum SecretsBinding {
+/// The checks run only in a release build. An unknown result never
+/// closes the values.
+enum SecretsCheck {
   /// No check. The default.
   off,
 
   /// Checks and shows the result in [SecretsStatus], but the values open
-  /// also when the signer is not in the lists. Use it for the first
-  /// release with the binding.
+  /// also when the check finds a threat. Use it for the first release
+  /// with the check.
   report,
 
-  /// Checks. When the signer is not in the lists, the values do not open.
+  /// Checks. When the check finds a threat, the values do not open.
   enforce,
 }
 
@@ -34,6 +33,8 @@ class SecretsStatus {
     required this.binding,
     required this.reasons,
     required this.appSigners,
+    this.tools = CheckState.unknown,
+    this.toolReasons = const ['tool_check_off'],
   });
 
   /// True when [RuntimeGuardSecrets.read] gives the values.
@@ -56,6 +57,17 @@ class SecretsStatus {
   /// off. Compare them with your lists when [binding] is
   /// [CheckState.detected].
   final List<String> appSigners;
+
+  /// The result of the tool check ([Threat.hooks] and [Threat.debug]):
+  /// [CheckState.detected] when one of them found a sign,
+  /// [CheckState.clean] when both are clean, [CheckState.unknown] when the
+  /// check is off, the build is not a release build, or a check could not
+  /// run. Only a strong sign closes the values.
+  final CheckState tools;
+
+  /// Why: `tool_check_off`, `not_release`, or the reasons of
+  /// [Threat.hooks] and [Threat.debug], for example `frida_thread`.
+  final List<String> toolReasons;
 }
 
 /// Values from a `KEY=value` file that the package encrypts at each
@@ -84,19 +96,28 @@ class RuntimeGuardSecrets {
   /// Reads and opens the encrypted [asset]. It never throws: when the
   /// values do not open, [status] tells why and [read] gives null.
   ///
-  /// With [binding], give the same lists that you give to
-  /// [RuntimeGuardConfig]: [AndroidGuardConfig.signingCertificateHashes]
-  /// and [IosGuardConfig.teamIds].
+  /// With [binding], the values open only in an app that your
+  /// certificate (Android) or your Team ID (iOS) signed. Give the same
+  /// lists that you give to [RuntimeGuardConfig]:
+  /// [AndroidGuardConfig.signingCertificateHashes] and
+  /// [IosGuardConfig.teamIds].
+  ///
+  /// With [toolCheck], the values open only when [Threat.hooks] and
+  /// [Threat.debug] find no strong sign at this moment. A tool that
+  /// attaches later is not stopped. [reasonStrengths] makes a reason weak,
+  /// as in [RuntimeGuardConfig.reasonStrengths].
   static Future<RuntimeGuardSecrets> load({
     String asset = 'secrets.env',
-    SecretsBinding binding = SecretsBinding.off,
+    SecretsCheck binding = SecretsCheck.off,
+    SecretsCheck toolCheck = SecretsCheck.off,
+    Map<String, ReasonStrength> reasonStrengths = const {},
     AndroidGuardConfig android = const AndroidGuardConfig(),
     IosGuardConfig ios = const IosGuardConfig(),
     AssetBundle? bundle,
     @visibleForTesting RuntimeGuard? guard,
   }) async {
     assert(
-      binding == SecretsBinding.off ||
+      binding == SecretsCheck.off ||
           switch (defaultTargetPlatform) {
             TargetPlatform.android => android.signingCertificateHashes.isNotEmpty,
             TargetPlatform.iOS => ios.teamIds.isNotEmpty,
@@ -108,7 +129,7 @@ class RuntimeGuardSecrets {
     var state = CheckState.unknown;
     var reasons = const ['binding_off'];
     var signers = const <String>[];
-    if (binding != SecretsBinding.off) {
+    if (binding != SecretsCheck.off) {
       signers = await checker.appSigners();
       reasons = const ['not_release'];
       // A debug build has the debug key, so the binding would close your own tests.
@@ -126,14 +147,42 @@ class RuntimeGuardSecrets {
         reasons = result.reasons;
       }
     }
+    var tools = CheckState.unknown;
+    var toolReasons = const ['tool_check_off'];
+    var hasToolThreat = false;
+    if (toolCheck != SecretsCheck.off) {
+      toolReasons = const ['not_release'];
+      // A debug build has a debugger attached, so the check would close your own tests.
+      if (debugReleaseMode) {
+        final config = RuntimeGuardConfig(
+          checks: const {Threat.hooks: ThreatAction.report, Threat.debug: ThreatAction.report},
+          enforce: false,
+          reasonStrengths: reasonStrengths,
+        );
+        final results = [
+          for (final threat in const [Threat.hooks, Threat.debug]) await checker.checkOnce(threat, config),
+        ];
+        final states = results.map((r) => r.state);
+        tools = states.contains(CheckState.detected)
+            ? CheckState.detected
+            : states.contains(CheckState.unknown)
+                ? CheckState.unknown
+                : CheckState.clean;
+        toolReasons = [for (final r in results) ...r.reasons];
+        hasToolThreat = results.any((r) => r.state == CheckState.detected && r.isThreat);
+      }
+    }
     SecretsStatus statusWith(bool isOpen, [List<String> extra = const []]) => SecretsStatus(
           isOpen: isOpen,
           binding: state,
           reasons: [...reasons, ...extra],
           appSigners: signers,
+          tools: tools,
+          toolReasons: toolReasons,
         );
 
-    if (binding == SecretsBinding.enforce && state == CheckState.detected) {
+    if ((binding == SecretsCheck.enforce && state == CheckState.detected) ||
+        (toolCheck == SecretsCheck.enforce && hasToolThreat)) {
       return RuntimeGuardSecrets._(const {}, statusWith(false));
     }
     try {

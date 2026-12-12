@@ -210,7 +210,7 @@ const android = AndroidGuardConfig(signingCertificateHashes: ['<Google Play app 
 const ios = IosGuardConfig(teamIds: ['ABCDE12345']);
 
 final secrets = await RuntimeGuardSecrets.load(
-  binding: SecretsBinding.report, // first release; then SecretsBinding.enforce
+  binding: SecretsCheck.report, // first release; then SecretsCheck.enforce
   android: android,
   ios: ios,
 );
@@ -250,6 +250,40 @@ If a key is lost or changes:
 Limit of the binding: a person who also hooks the signature check can get past it. The binding stops a
 copy of the app that someone changed and signed again. It does not stop a skilled attacker on a
 rooted phone.
+
+**Tool check (optional)**
+
+With `toolCheck`, the values open only when `hooks` and `debug` find no strong sign at that moment:
+no debugger, and no hook tool such as Frida or LSPosed. It stops a person who runs your real,
+unchanged app with such a tool attached from the start. It has the same modes as the binding:
+
+```dart
+final secrets = await RuntimeGuardSecrets.load(
+  toolCheck: SecretsCheck.report, // first release; then SecretsCheck.enforce
+);
+if (secrets.status.tools == CheckState.detected) {
+  // Send secrets.status.toolReasons to your server.
+}
+```
+
+| Mode | When `hooks` or `debug` finds a sign |
+|---|---|
+| `off` (default) | No check. |
+| `report` | The values open. `status.tools` is `detected` and `status.toolReasons` shows why. |
+| `enforce` | A strong sign keeps the values closed. A weak sign does not. |
+
+- It runs only in a release build: a debug build always has a debugger.
+- An `unknown` result never closes the values.
+- To accept a sign that you trust, make it weak: `reasonStrengths: {'unnamed_executable_memory': ReasonStrength.weak}`.
+- Start with `report` and read the reasons from real users before you change to `enforce`. A wrong
+  sign on an honest phone closes the values for that user.
+
+Tested on a release build (Android 12 emulator): the values open in the clean app, and stay closed in a
+changed copy with Frida Gadget (`frida_memory_marker`, `frida_thread`).
+
+Limit of the tool check: it checks once, when `load` runs. A tool that attaches after the values open
+is not stopped, so a skilled attacker can still read them. For the rest of the app session, use
+`RuntimeGuard.start` with `hooks` and `debug`.
 
 ### Other calls
 

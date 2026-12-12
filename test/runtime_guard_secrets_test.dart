@@ -33,8 +33,15 @@ void main() {
   });
   tearDown(() => RuntimeGuardSecrets.debugReleaseMode = false);
 
-  Future<RuntimeGuardSecrets> load(SecretsBinding binding) => RuntimeGuardSecrets.load(
+  Future<RuntimeGuardSecrets> load(
+    SecretsCheck binding, {
+    SecretsCheck toolCheck = SecretsCheck.off,
+    Map<String, ReasonStrength> reasonStrengths = const {},
+  }) =>
+      RuntimeGuardSecrets.load(
         binding: binding,
+        toolCheck: toolCheck,
+        reasonStrengths: reasonStrengths,
         android: android,
         ios: ios,
         bundle: bundle,
@@ -42,7 +49,7 @@ void main() {
       );
 
   test('with the binding off, the values open and no check runs', () async {
-    final secrets = await load(SecretsBinding.off);
+    final secrets = await load(SecretsCheck.off);
 
     expect(secrets.read('MAPS_KEY'), 'abc');
     expect(secrets.status.reasons, ['binding_off']);
@@ -52,7 +59,7 @@ void main() {
   test('enforce: an other signer gets no value', () async {
     host.states[Threat.appIntegrity] = CheckState.detected;
 
-    final secrets = await load(SecretsBinding.enforce);
+    final secrets = await load(SecretsCheck.enforce);
 
     expect(secrets.status.isOpen, isFalse);
     expect(secrets.status.binding, CheckState.detected);
@@ -63,7 +70,7 @@ void main() {
   });
 
   test('enforce: a permitted signer gets the values', () async {
-    final secrets = await load(SecretsBinding.enforce);
+    final secrets = await load(SecretsCheck.enforce);
 
     expect(secrets.status.binding, CheckState.clean);
     expect(secrets.read('MAPS_KEY'), 'abc');
@@ -72,7 +79,7 @@ void main() {
   test('report: an other signer is shown, but the values open', () async {
     host.states[Threat.appIntegrity] = CheckState.detected;
 
-    final secrets = await load(SecretsBinding.report);
+    final secrets = await load(SecretsCheck.report);
 
     expect(secrets.status.binding, CheckState.detected);
     expect(secrets.read('MAPS_KEY'), 'abc');
@@ -81,7 +88,7 @@ void main() {
   test('enforce: an unknown result never closes the values', () async {
     host.scanError = Exception('platform');
 
-    final secrets = await load(SecretsBinding.enforce);
+    final secrets = await load(SecretsCheck.enforce);
 
     expect(secrets.status.binding, CheckState.unknown);
     expect(secrets.read('MAPS_KEY'), 'abc');
@@ -91,7 +98,7 @@ void main() {
     RuntimeGuardSecrets.debugReleaseMode = false;
     host.states[Threat.appIntegrity] = CheckState.detected;
 
-    final secrets = await load(SecretsBinding.enforce);
+    final secrets = await load(SecretsCheck.enforce);
 
     expect(secrets.status.reasons, ['not_release']);
     expect(secrets.read('MAPS_KEY'), 'abc');
@@ -110,8 +117,73 @@ void main() {
     expect(wrong.read('MAPS_KEY'), isNull);
   });
 
+  test('the tool check is off by default', () async {
+    final secrets = await load(SecretsCheck.off);
+
+    expect(secrets.status.tools, CheckState.unknown);
+    expect(secrets.status.toolReasons, ['tool_check_off']);
+    expect(host.scans, isEmpty);
+  });
+
+  test('tool check enforce: a strong sign of a hook tool closes the values', () async {
+    host.states[Threat.hooks] = CheckState.detected;
+
+    final secrets = await load(SecretsCheck.off, toolCheck: SecretsCheck.enforce);
+
+    expect(secrets.status.isOpen, isFalse);
+    expect(secrets.status.tools, CheckState.detected);
+    expect(secrets.status.toolReasons, ['test_signal']);
+    expect(secrets.read('MAPS_KEY'), isNull);
+    expect(host.scans, [
+      [Threat.hooks],
+      [Threat.debug],
+    ]);
+  });
+
+  test('tool check enforce: a weak sign does not close the values', () async {
+    host.states[Threat.debug] = CheckState.detected;
+
+    final secrets = await load(
+      SecretsCheck.off,
+      toolCheck: SecretsCheck.enforce,
+      reasonStrengths: const {'test_signal': ReasonStrength.weak},
+    );
+
+    expect(secrets.status.tools, CheckState.detected);
+    expect(secrets.read('MAPS_KEY'), 'abc');
+  });
+
+  test('tool check report: a sign is shown, but the values open', () async {
+    host.states[Threat.debug] = CheckState.detected;
+
+    final secrets = await load(SecretsCheck.off, toolCheck: SecretsCheck.report);
+
+    expect(secrets.status.tools, CheckState.detected);
+    expect(secrets.read('MAPS_KEY'), 'abc');
+  });
+
+  test('tool check enforce: an unknown result never closes the values', () async {
+    host.scanError = Exception('platform');
+
+    final secrets = await load(SecretsCheck.off, toolCheck: SecretsCheck.enforce);
+
+    expect(secrets.status.tools, CheckState.unknown);
+    expect(secrets.read('MAPS_KEY'), 'abc');
+  });
+
+  test('a debug build skips the tool check', () async {
+    RuntimeGuardSecrets.debugReleaseMode = false;
+    host.states[Threat.hooks] = CheckState.detected;
+
+    final secrets = await load(SecretsCheck.off, toolCheck: SecretsCheck.enforce);
+
+    expect(secrets.status.toolReasons, ['not_release']);
+    expect(secrets.read('MAPS_KEY'), 'abc');
+    expect(host.scans, isEmpty);
+  });
+
   test('a key that is not in the file is an error in a debug build', () async {
-    final secrets = await load(SecretsBinding.off);
+    final secrets = await load(SecretsCheck.off);
 
     expect(() => secrets.read('OTHER'), throwsAssertionError);
   });
