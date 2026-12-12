@@ -31,6 +31,9 @@ class InstallSource {
   /// True for an iPhone or iPad app that runs on a Mac.
   bool get isIosAppOnMac => signals.contains('ios_app_on_mac');
 
+  /// The answer as JSON values, for a server or a log.
+  Map<String, Object?> toJson() => {'kind': kind.name, 'installer': installer, 'signals': signals};
+
   @override
   String toString() => 'InstallSource(${kind.name}, installer: $installer, signals: $signals)';
 }

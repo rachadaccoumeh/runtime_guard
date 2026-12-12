@@ -1,9 +1,19 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 
 import 'example_location.dart';
+
+/// Lab build options, both off by default:
+/// `--dart-define=REPORT_URL=https://...` sends the report after each scan,
+/// `--dart-define=AUTO_COPY=true` copies the report once after the first scan.
+const _reportUrl = String.fromEnvironment('REPORT_URL');
+const _autoCopy = bool.fromEnvironment('AUTO_COPY');
 
 void main() {
   runApp(const ExampleApp());
@@ -50,14 +60,14 @@ class _ChecksPageState extends State<ChecksPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_readInstallSource());
-    unawaited(_readDeviceId());
+    final firstReads = [_readInstallSource(), _readDeviceId()];
     _subscription = _guard.results.listen((result) {
       // The device log is the lab report of a release build.
       debugPrint('RESULT ${result.threat.name}: ${result.state.name} ${result.reasons}');
       setState(() {});
     });
-    unawaited(_restart());
+    final firstScan = _restart();
+    if (_autoCopy) unawaited(Future.wait([...firstReads, firstScan]).then((_) => _copyReport()));
   }
 
   @override
@@ -95,10 +105,42 @@ class _ChecksPageState extends State<ChecksPage> {
         () => _guard.start(RuntimeGuardConfig(checks: Map.of(_actions), enforce: _enforce)),
       );
 
+  /// The lab report holds all: each result, the install source and the device id.
+  Future<String> _report() async => const JsonEncoder.withIndent('  ').convert({
+        'platform': defaultTargetPlatform.name,
+        'results': [for (final result in _guard.latestResults.values) result.toJson()],
+        'installSource': (await _guard.installSource()).toJson(),
+        'deviceId': (await _guard.deviceId()).toJson(),
+      });
+
+  /// A real app sends with its own client and login token, see the README.
+  Future<void> _sendReport() async {
+    final client = HttpClient();
+    try {
+      final request = await client.postUrl(Uri.parse(_reportUrl));
+      final body = utf8.encode(await _report());
+      request.headers.contentType = ContentType.json;
+      request.contentLength = body.length;
+      request.add(body);
+      await (await request.close()).drain<void>();
+    } on Exception catch (error) {
+      debugPrint('REPORT not sent: $error');
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<void> _copyReport() async {
+    await Clipboard.setData(ClipboardData(text: await _report()));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Report copied')));
+  }
+
   Future<void> _run(Future<void> Function() work) async {
     setState(() => _scanning = true);
     try {
       await work();
+      if (_reportUrl.isNotEmpty) unawaited(_sendReport());
     } finally {
       if (mounted) setState(() => _scanning = false);
     }
@@ -135,6 +177,13 @@ class _ChecksPageState extends State<ChecksPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('runtime_guard'),
+        actions: [
+          IconButton(
+            onPressed: _copyReport,
+            icon: const Icon(Icons.copy),
+            tooltip: 'Copy report',
+          ),
+        ],
         bottom: _scanning
             ? const PreferredSize(
                 preferredSize: Size.fromHeight(4),

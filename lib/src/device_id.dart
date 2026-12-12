@@ -42,6 +42,9 @@ class DeviceId {
   /// True for an iPhone or iPad app that runs on a Mac.
   bool get isIosAppOnMac => signals.contains('ios_app_on_mac');
 
+  /// The answer as JSON values, for a server or a log.
+  Map<String, Object?> toJson() => {'kind': kind.name, 'value': value, 'signals': signals};
+
   @override
   String toString() => 'DeviceId(${kind.name}, value: $value, signals: $signals)';
 }

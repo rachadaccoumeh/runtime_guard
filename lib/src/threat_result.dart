@@ -38,6 +38,15 @@ class ThreatResult {
   /// The action that the configuration gives to this threat.
   final ThreatAction action;
 
+  /// The result as JSON values, for a server or a log.
+  Map<String, Object?> toJson() => {
+        'threat': threat.name,
+        'state': state.name,
+        'reasons': reasons,
+        'isThreat': isThreat,
+        'action': action.name,
+      };
+
   @override
   String toString() =>
       'ThreatResult(${threat.name}, ${state.name}, reasons: $reasons, '

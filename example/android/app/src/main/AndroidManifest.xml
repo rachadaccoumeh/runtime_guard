@@ -2,6 +2,8 @@
     <!-- For the location check of the example. The package itself asks for no permission. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- For the optional REPORT_URL lab option of the example. The package itself asks for no permission. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <application
         android:label="runtime_guard_example"

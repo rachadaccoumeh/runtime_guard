@@ -302,6 +302,38 @@ is not stopped, so a skilled attacker can still read them. For the rest of the a
 
 Each protection call returns `false` when the device has no such protection.
 
+### Send results to your server
+
+The package sends nothing. Your app sends the results with its own HTTP client and its own login,
+in its own format, at the time it selects. `toJson()` on `ThreatResult`, `DeviceId` and
+`InstallSource` gives JSON values.
+
+```dart
+final guard = RuntimeGuard.instance;
+
+// Each threat, at the time it is found.
+guard.results.where((result) => result.isThreat).listen((result) {
+  api.post('/security/events', result.toJson()); // your client, with the token of the signed-in user
+});
+
+// All results of a scan, for example after sign-in or before a payment.
+final results = await guard.scan();
+await api.post('/security/report', {
+  'results': [for (final result in results) result.toJson()],
+  'deviceId': (await guard.deviceId()).toJson(),
+});
+```
+
+- Send after the sign-in, with the token of the user. Then each report belongs to a user, and the
+  server can refuse requests without a valid token and limit the count of requests for each user.
+- A report is not a proof: a changed app can send a false report or no report. On the server, use
+  it together with a device and app proof (Play Integrity, App Attest).
+- For `ThreatAction.close`, send in `beforeClose`: the app ends after it.
+- The package asks for no permission. On Android the app needs the INTERNET permission for its
+  own requests, as for each server call.
+- The data that you send goes into the privacy forms of the stores (App Store privacy details,
+  Google Play data safety).
+
 ### Block the debugger on iOS
 
 `IosGuardConfig(denyDebugger: true)` tells iOS to refuse a debugger for this run of the app

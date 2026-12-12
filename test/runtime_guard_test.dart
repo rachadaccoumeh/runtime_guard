@@ -355,6 +355,19 @@ void main() {
     });
   });
 
+  test('toJson gives the values of a result', () async {
+    host.states[Threat.hooks] = CheckState.detected;
+    final results = await guard.start(config({Threat.hooks: ThreatAction.report}));
+
+    expect(results.single.toJson(), {
+      'threat': 'hooks',
+      'state': 'detected',
+      'reasons': ['test_signal'],
+      'isThreat': true,
+      'action': 'report',
+    });
+  });
+
   group('device id', () {
     test('the identifier of the platform goes to the app, also before start', () async {
       host.deviceIdAnswer = DeviceIdMessage(
