@@ -103,6 +103,9 @@ class RuntimeGuardPlugin :
     override fun setScreenControlBlocked(blocked: Boolean): Boolean =
         activity?.let { WindowProtections.setScreenControlBlocked(it, blocked) } ?: false
 
+    /** Android: setScreenCaptureBlocked also hides the app in the recent-apps view. */
+    override fun setAppSwitcherCovered(covered: Boolean): Boolean = false
+
     override fun resetDeviceBinding() = KeystoreCheck.resetDeviceBinding(applicationContext)
 
     override suspend fun installSource(): InstallSourceMessage =

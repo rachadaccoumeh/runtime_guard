@@ -118,6 +118,7 @@ class _ChecksPageState extends State<ChecksPage> {
       _Protection.screenCapture => _guard.setScreenCaptureBlocked(on),
       _Protection.overlayWindows => _guard.setOverlayWindowsBlocked(on),
       _Protection.screenControl => _guard.setScreenControlBlocked(on),
+      _Protection.appSwitcher => _guard.setAppSwitcherCovered(on),
     };
     if (!mounted) return;
     setState(() => _protections[protection] = applied && on);
@@ -206,7 +207,8 @@ class _ChecksPageState extends State<ChecksPage> {
 enum _Protection {
   screenCapture('Block screen capture'),
   overlayWindows('Block overlay windows'),
-  screenControl('Block screen control');
+  screenControl('Block screen control'),
+  appSwitcher('Cover in the app switcher');
 
   const _Protection(this.label);
 

@@ -52,6 +52,11 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
 
   func setScreenControlBlocked(blocked: Bool) throws -> Bool { false }
 
+  func setAppSwitcherCovered(covered: Bool) throws -> Bool {
+    AppSwitcherCover.shared.setEnabled(covered)
+    return true
+  }
+
   func resetDeviceBinding() throws {
     DeviceBindingCheck.reset()
     DeviceIdCheck.reset()

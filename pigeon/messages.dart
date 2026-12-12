@@ -284,6 +284,10 @@ abstract class RuntimeGuardHostApi {
   /// Returns true when the protection is applied.
   bool setScreenControlBlocked(bool blocked);
 
+  /// iOS: covers the app while it is not active, so that the app switcher
+  /// picture shows the cover. Returns true when the protection is applied.
+  bool setAppSwitcherCovered(bool covered);
+
   /// Removes the device binding and device identifier records. The next
   /// check records this device.
   void resetDeviceBinding();

@@ -259,9 +259,10 @@ rooted phone.
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](#install-source). |
 | `deviceId()` | Gives one identifier for this app on this device, which stays when the app is removed and installed again. See [Device id](#device-id). |
 | `appSigners()` | Gives the SHA-256 hashes of the certificates of this installed app (Android) or its Team ID (iOS), for `signingCertificateHashes` and `teamIds`. |
-| `setScreenCaptureBlocked(bool)` | Hides the app in screenshots and recordings (Android). |
+| `setScreenCaptureBlocked(bool)` | Hides the app in screenshots, recordings and the recent-apps view (Android). |
 | `setOverlayWindowsBlocked(bool)` | Protects against windows that other apps draw over the app (Android). |
 | `setScreenControlBlocked(bool)` | Lets only assistive tools read or control the screen (Android 14+). |
+| `setAppSwitcherCovered(bool)` | Covers the app with a blur while it is not active, so the app switcher picture shows no data (iOS). The cover also shows for a short time when the user opens Control Center or the notifications, and during a Face ID prompt. On Android use `setScreenCaptureBlocked`. |
 
 Each protection call returns `false` when the device has no such protection.
 

@@ -1,3 +1,4 @@
+import UIKit
 import CoreLocation
 import ObjectiveC
 import Testing
@@ -283,5 +284,23 @@ struct JailbreakLibraryTests {
     #expect(HookCheck.hasInstrumentationName("/var/jb/usr/lib/systemhook.dylib"))
     #expect(HookCheck.hasInstrumentationName("/var/containers/Bundle/Application/x/roothideinit.dylib"))
     #expect(!HookCheck.hasInstrumentationName("/System/Library/Frameworks/UIKit.framework/UIKit"))
+  }
+}
+
+@MainActor struct AppSwitcherCoverTests {
+  @Test func theCoverShowsOnlyWhileTheAppIsNotActive() {
+    let cover = AppSwitcherCover.shared
+    defer { cover.setEnabled(false) }
+
+    cover.setEnabled(true)
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    #expect(cover.coverCount > 0)
+
+    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    #expect(cover.coverCount == 0)
+
+    cover.setEnabled(false)
+    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    #expect(cover.coverCount == 0)
   }
 }

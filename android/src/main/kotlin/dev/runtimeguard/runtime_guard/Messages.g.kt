@@ -741,6 +741,11 @@ interface RuntimeGuardHostApi {
   /** Returns true when the protection is applied. */
   fun setScreenControlBlocked(blocked: Boolean): Boolean
   /**
+   * iOS: covers the app while it is not active, so that the app switcher
+   * picture shows the cover. Returns true when the protection is applied.
+   */
+  fun setAppSwitcherCovered(covered: Boolean): Boolean
+  /**
    * Removes the device binding and device identifier records. The next
    * check records this device.
    */
@@ -889,6 +894,23 @@ interface RuntimeGuardHostApi {
             val blockedArg = args[0] as Boolean
             val wrapped: List<Any?> = try {
               listOf(api.setScreenControlBlocked(blockedArg))
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.setAppSwitcherCovered$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val coveredArg = args[0] as Boolean
+            val wrapped: List<Any?> = try {
+              listOf(api.setAppSwitcherCovered(coveredArg))
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
             }

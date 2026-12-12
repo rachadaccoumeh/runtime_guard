@@ -769,6 +769,26 @@ class RuntimeGuardHostApi {
     return pigeonVar_replyValue! as bool;
   }
 
+  /// iOS: covers the app while it is not active, so that the app switcher
+  /// picture shows the cover. Returns true when the protection is applied.
+  Future<bool> setAppSwitcherCovered(bool covered) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.setAppSwitcherCovered$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[covered]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
+  }
+
   /// Removes the device binding and device identifier records. The next
   /// check records this device.
   Future<void> resetDeviceBinding() async {

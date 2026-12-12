@@ -692,6 +692,9 @@ protocol RuntimeGuardHostApi {
   func setOverlayWindowsBlocked(blocked: Bool) throws -> Bool
   /// Returns true when the protection is applied.
   func setScreenControlBlocked(blocked: Bool) throws -> Bool
+  /// iOS: covers the app while it is not active, so that the app switcher
+  /// picture shows the cover. Returns true when the protection is applied.
+  func setAppSwitcherCovered(covered: Bool) throws -> Bool
   /// Removes the device binding and device identifier records. The next
   /// check records this device.
   func resetDeviceBinding() throws
@@ -829,6 +832,23 @@ class RuntimeGuardHostApiSetup {
       }
     } else {
       setScreenControlBlockedChannel.setMessageHandler(nil)
+    }
+    /// iOS: covers the app while it is not active, so that the app switcher
+    /// picture shows the cover. Returns true when the protection is applied.
+    let setAppSwitcherCoveredChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.setAppSwitcherCovered\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      setAppSwitcherCoveredChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let coveredArg = args[0] as! Bool
+        do {
+          let result = try api.setAppSwitcherCovered(covered: coveredArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      setAppSwitcherCoveredChannel.setMessageHandler(nil)
     }
     /// Removes the device binding and device identifier records. The next
     /// check records this device.

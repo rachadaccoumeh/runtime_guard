@@ -223,6 +223,14 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<bool> setScreenControlBlocked(bool blocked) =>
       _protection(() => _host.setScreenControlBlocked(blocked));
 
+  /// iOS: covers the app with a blur while it is not active. iOS takes the
+  /// picture for the app switcher at that time, so the picture shows the
+  /// blur, not your data. Returns false when the protection is not applied,
+  /// and on Android: there, [setScreenCaptureBlocked] also hides the app in
+  /// the recent-apps view.
+  Future<bool> setAppSwitcherCovered(bool covered) =>
+      _protection(() => _host.setAppSwitcherCovered(covered));
+
   /// Handles a result as if the platform sent it. For tests only.
   @visibleForTesting
   ThreatResult? debugHandleNativeResult(CheckResultMessage message) => _handle(message);

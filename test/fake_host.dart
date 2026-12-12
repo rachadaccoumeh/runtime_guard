@@ -87,6 +87,9 @@ class FakeHost implements RuntimeGuardHostApi {
   Future<bool> setScreenControlBlocked(bool blocked) async => false;
 
   @override
+  Future<bool> setAppSwitcherCovered(bool covered) async => true;
+
+  @override
   Future<void> resetDeviceBinding() async => bindingResets++;
 
   @override
