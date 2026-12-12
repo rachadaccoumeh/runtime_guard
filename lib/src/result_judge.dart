@@ -1,0 +1,66 @@
+import 'package:flutter/foundation.dart';
+
+import 'guard_config.dart';
+import 'messages.g.dart';
+import 'obfuscation_canary.dart';
+import 'reason_strength.dart';
+import 'threat_result.dart';
+
+/// Turns one native result into the result that the app gets: it adds the
+/// Dart part of [Threat.obfuscationIssues], removes the ignored reasons and
+/// decides [ThreatResult.isThreat].
+@internal
+ThreatResult judgeResult(CheckResultMessage message, RuntimeGuardConfig config, ThreatAction action) {
+  final checked = _withoutIgnoredReasons(
+    message.threat == Threat.obfuscationIssues ? _withDartObfuscation(message) : message,
+    config,
+  );
+  return ThreatResult(
+    threat: checked.threat,
+    state: checked.state,
+    reasons: List.unmodifiable(checked.reasons),
+    isThreat: _isThreat(checked, config),
+    action: action,
+  );
+}
+
+/// A detected result with no reason left after the removal is clean.
+CheckResultMessage _withoutIgnoredReasons(CheckResultMessage message, RuntimeGuardConfig config) {
+  if (message.state != CheckState.detected || config.ignoredReasons.isEmpty) return message;
+  final kept = message.reasons.where((r) => !config.ignoredReasons.contains(reasonKey(r))).toList();
+  if (kept.length == message.reasons.length) return message;
+  return CheckResultMessage(
+    threat: message.threat,
+    state: kept.isEmpty ? CheckState.clean : CheckState.detected,
+    reasons: kept,
+  );
+}
+
+/// A detected result is a threat when the check is strict, when it gives
+/// no reason, or when one reason is strong.
+bool _isThreat(CheckResultMessage message, RuntimeGuardConfig config) => switch (message.state) {
+      CheckState.detected => config.strictThreats.contains(message.threat) ||
+          message.reasons.isEmpty ||
+          message.reasons.any(
+            (r) => reasonStrength(message.threat, r, config.reasonStrengths) == ReasonStrength.strong,
+          ),
+      CheckState.unknown => config.unknownIsThreat.contains(message.threat),
+      _ => false,
+    };
+
+/// The Dart code has its own obfuscation, which only Dart can check.
+CheckResultMessage _withDartObfuscation(CheckResultMessage native) {
+  if (isDartCodeObfuscated()) {
+    return native.state == CheckState.notSupported
+        ? CheckResultMessage(threat: native.threat, state: CheckState.clean, reasons: const [])
+        : native;
+  }
+  return CheckResultMessage(
+    threat: native.threat,
+    state: CheckState.detected,
+    reasons: [
+      if (native.state == CheckState.detected) ...native.reasons,
+      'dart_not_obfuscated',
+    ],
+  );
+}
