@@ -1,5 +1,6 @@
 ## 0.3.0
 
+- **Change:** `unofficialStore` on Android 11 and later reports a written installer name with no real installer as `detected`, with the strong reason `installer_of_record_only`. Before, `adb install -i com.android.vending` gave `clean` on Android 11 to 16. `installSource()` now gives `unknown` for this case, not the written store. An app installed before the phone updated to Android 11 and never installed again also gets this reason: to accept it, set `reasonStrengths: {'installer_of_record_only': ReasonStrength.weak}`.
 - New `RuntimeGuardSecrets`: values from a `secrets.env` file that the package encrypts at each build (Flutter asset transformer, ChaCha20, a new random key for each build), so they are not readable text in the app file. No command to run. Optional binding (`SecretsBinding.report` / `enforce`): the values open only in an app that your certificate or Team ID signed, in release builds only. It hides values and does not make them secret; see "Hidden values" in the README.
 - New call `RuntimeGuard.appSigners()`: the certificate hashes (Android) or the Team ID (iOS) of the installed app.
 - New widget `RuntimeGuardIdleTimeout`: it calls the app when the user does not touch the app for a set time, for example to lock a banking app. The time in the background counts.

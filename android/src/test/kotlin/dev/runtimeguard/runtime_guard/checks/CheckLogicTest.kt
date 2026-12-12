@@ -691,11 +691,27 @@ class CheckLogicTest {
     }
 
     @Test
-    fun `a store name that the system does not confirm has a signal`() {
+    fun `a store name that the system does not confirm is no store`() {
         val source = InstallSourceReader.classify(installFacts(initiating = null, ofRecord = "com.android.vending"))
 
-        assertEquals(InstallSourceKind.GOOGLE_PLAY, source.kind)
+        assertEquals(InstallSourceKind.UNKNOWN, source.kind)
+        assertEquals("com.android.vending", source.installer)
         assertEquals(listOf("installer_of_record_only"), source.signals)
+    }
+
+    @Test
+    fun `unofficial store reports a written store name since android 11 only`() {
+        val written = InstallSourceCheck.decide(installFacts(initiating = null, ofRecord = "com.android.vending"), emptyList())
+        val beforeAndroid11 = InstallSourceCheck.decide(
+            installFacts(ofRecord = "com.android.vending", knowsInitiator = false),
+            emptyList(),
+        )
+        val play = InstallSourceCheck.decide(installFacts("com.android.vending"), emptyList())
+
+        assertEquals(CheckState.DETECTED, written.state)
+        assertEquals(listOf("installer_of_record_only"), written.reasons)
+        assertEquals(CheckState.CLEAN, beforeAndroid11.state)
+        assertEquals(CheckState.CLEAN, play.state)
     }
 
     @Test

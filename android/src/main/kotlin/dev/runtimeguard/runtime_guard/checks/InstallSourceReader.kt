@@ -78,6 +78,13 @@ internal object InstallSourceReader {
     ) {
         /** The best name that the system gives for the installer. */
         val installer: String? get() = initiating ?: ofRecord
+
+        /**
+         * Since Android 11, only a written installer name: a tool wrote it
+         * (`adb install -i`), or the app was installed before the system
+         * update to Android 11 and not installed again since.
+         */
+        val isWrittenNameOnly: Boolean get() = knowsInitiator && initiating == null && ofRecord != null
     }
 
     /** The install source of this app. A failed read gives "unknown". */
@@ -120,7 +127,12 @@ internal object InstallSourceReader {
         }
         // Since Android 11, no installer name at all means that no package did the install.
         val isToolInstall = installer == SHELL || (installer == null && facts.knowsInitiator && !isSystemApp)
-        val kind = if (isToolInstall) InstallSourceKind.DEVELOPMENT else kind(installer, facts.packageSource)
+        val kind = when {
+            isToolInstall -> InstallSourceKind.DEVELOPMENT
+            // A written name is no proof of a store.
+            facts.isWrittenNameOnly -> InstallSourceKind.UNKNOWN
+            else -> kind(installer, facts.packageSource)
+        }
         return InstallSourceMessage(kind, installer, signals)
     }
 

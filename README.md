@@ -287,7 +287,7 @@ Each protection call returns `false` when the device has no such protection.
 | `debug` | yes | yes | A debug build always reports `detected` on Android. |
 | `simulator` | yes | yes | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). |
 | `appIntegrity` | yes | yes | Needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. iOS compares the bundle identifier and the Team ID. |
-| `unofficialStore` | yes | yes | An install with `adb` reports `detected`. iOS: a build with a provisioning profile reports `detected` on each version; the answer of the system about the distributor needs iOS 17.4. On a Mac the check reads the profile and the store receipt, see Limits. |
+| `unofficialStore` | yes | yes | An install with `adb` reports `detected`. Since Android 11, a written installer name with no real installer (`adb install -i com.android.vending`) reports `detected` with the strong reason `installer_of_record_only`. An app installed before the phone updated to Android 11 and never installed again also gets it: install it again from the store, or make the reason weak with `reasonStrengths`. iOS: a build with a provisioning profile reports `detected` on each version; the answer of the system about the distributor needs iOS 17.4. On a Mac the check reads the profile and the store receipt, see Limits. |
 | `obfuscationIssues` | yes | Dart only | Detects a build without code shrinking or without `--obfuscate`. |
 | `deviceBinding` | yes | yes | The app data moved to a different device. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
 | `secureHardwareNotAvailable` | yes | yes | `notSupported` on the iOS simulator. |
@@ -360,9 +360,8 @@ How it reads:
   An install with `adb` has no such package (Android 12) or the package of the `adb` shell
   (Android 17), and gives `development`.
 - **A store name that a tool wrote** (`adb install -i <store name>`): on Android 17 the result is
-  `development` with `installer_of_record:<store name>`. On Android 12 the kind is the store, with
-  the signal `installer_of_record_only`. So trust a store kind on Android 11 and later only when
-  that signal is not present.
+  `development` with `installer_of_record:<store name>`. On Android 11 to 16 the kind is `unknown`, with
+  the signal `installer_of_record_only`, because a written name is no proof of a store.
 - **Android 13 and later:** also the package source that the installer declared.
 - **iOS 17.4 and later, on an iPhone or iPad:** the answer of the system about the distributor.
 - **Before iOS 17.4, and on a Mac:** the name of the store receipt path. The system selects the
@@ -381,8 +380,6 @@ Limits:
 - **Android keeps the last install.** An update from a different source changes the answer.
 - **Before Android 11** a tool can write each installer name with no sign of it, and an install
   with `adb` gives `unknown` with `no_installer`.
-- **`unofficialStore` on Android 12** accepts a store name that a tool wrote with `adb install -i`
-  and reports `clean`. The install source call marks this case with `installer_of_record_only`.
 - **The package source** is a statement of the installer. The system does not verify it.
 - **The store names** of `otherStore` (the stores of Samsung, Huawei, Honor, Xiaomi, Oppo, Vivo and
   Amazon) are from public use, not from documents of these companies. A store that is not in the
@@ -514,7 +511,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `debug` | proven | built | Android: a debuggable build is found, a release build is clean. An attached native debugger is not tested. |
 | `simulator` | proven | proven | Android: found on 3 emulator versions and on the app player, which shows the build values of a real phone. The signs of LDPlayer, Nox, MuMu and Genymotion are from public sources and are not tested on those players. MEmu has no sign. iOS: found on the simulator. Also built from public documents and not tested: the system feature of Google Play Games on a computer, and system properties of a cloud phone service and of the container system that such services use. |
 | `appIntegrity` | proven | built | Android: with the real certificate of the test build the result is `clean`, and with a different certificate both reads report it (Android 12 and 17 emulators). The secrets binding uses the same check: in a release build on the app player (Android 13), `enforce` with the real certificate opens the values, and with a wrong certificate gives no value; `report` opens them and shows `detected`. Not tested with an app that a tool signed again, or with a tool that gives a false certificate. iOS: never run with a real Team ID. |
-| `unofficialStore` | proven | built | Android: an install with `adb` is found (Android 12 and 17). On Android 12 a store name that a tool wrote with `adb install -i` gives `clean`; on Android 17 it is found. An install from a store is not tested. iOS: the distributor answer (17.4 and later) and the provisioning profile sign are not tested on a device. The result on a Mac is tested with unit tests only. |
+| `unofficialStore` | proven | built | Android: an install with `adb` is found (Android 12 and 17). A store name that a tool wrote with `adb install -i` is found on Android 17, and since 0.3.0 also on Android 11 to 16 (app player, Android 13: `installer_of_record_only`). An install from a store is not tested. iOS: the distributor answer (17.4 and later) and the provisioning profile sign are not tested on a device. The result on a Mac is tested with unit tests only. |
 | `obfuscationIssues` | proven | proven | Found in a debug build. Android: clean in an obfuscated release build. iOS: a release build is not tested. |
 | `deviceBinding` | proven | proven | Moved app data is found and accepted again after the reset call. iOS: on the simulator only. |
 | `secureHardwareNotAvailable` | proven | built | Android: found on emulators, clean on the real phone. iOS: needs a real iPhone. |
