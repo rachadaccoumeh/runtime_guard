@@ -253,7 +253,7 @@ enum class Threat(val raw: Int) {
   /** The device has no screen lock. */
   PASSCODE(22),
   /** The device identifier changed. */
-  DEVICE_ID(23),
+  APP_REINSTALLED(23),
   /** The app runs in a clone or a second instance. */
   MULTI_INSTANCE(24),
   /** A known harmful app is installed. */

@@ -17,7 +17,7 @@ enum DeviceIdCheck {
   static func check() async -> CheckResultMessage {
     // The identifier is absent after a restart, before the first unlock.
     guard let current = await MainActor.run(body: { UIDevice.current.identifierForVendor?.uuidString }) else {
-      return result(.deviceID, .unknown, ["vendor_identifier_unavailable"])
+      return result(.appReinstalled, .unknown, ["vendor_identifier_unavailable"])
     }
     return compare(current)
   }
@@ -34,12 +34,12 @@ enum DeviceIdCheck {
     defer { lock.unlock() }
     switch storedIdentifier.read() {
     case .unavailable:
-      return result(.deviceID, .unknown, ["stored_identifier_unavailable"])
+      return result(.appReinstalled, .unknown, ["stored_identifier_unavailable"])
     case .missing:
       return storedIdentifier.write(current)
-        ? result(.deviceID, .clean) : result(.deviceID, .unknown, ["identifier_not_stored"])
+        ? result(.appReinstalled, .clean) : result(.appReinstalled, .unknown, ["identifier_not_stored"])
     case .value(let recorded, _):
-      return verdict(.deviceID, signals: recorded == current ? [] : ["vendor_identifier_changed"])
+      return verdict(.appReinstalled, signals: recorded == current ? [] : ["vendor_identifier_changed"])
     }
   }
 }

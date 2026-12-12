@@ -40,6 +40,9 @@ internal object MemoryScan {
     private const val ENCODING_KEY = 0x5A
     private const val PERMISSION_COUNT = 4
 
+    /** Made once: making a pattern for each line of a large memory map is slow. */
+    private val WHITESPACE = Regex("\\s+")
+
     /** "frida:rpc" and "FridaScriptEngine", each byte combined with the key. */
     private val ENCODED_MARKERS = listOf(
         intArrayOf(0x3C, 0x28, 0x33, 0x3E, 0x3B, 0x60, 0x28, 0x2A, 0x39),
@@ -79,7 +82,7 @@ internal object MemoryScan {
 
     /** Parses "start-end permissions offset device inode path". */
     fun parseMapping(line: String): Mapping? {
-        val parts = line.trim().split(Regex("\\s+"), limit = 6)
+        val parts = line.trim().split(WHITESPACE, limit = 6)
         if (parts.size < 5) return null
         val range = parts[0].split('-')
         val start = range.getOrNull(0)?.toLongOrNull(16) ?: return null

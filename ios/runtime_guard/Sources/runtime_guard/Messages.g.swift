@@ -238,7 +238,7 @@ enum Threat: Int, CaseIterable {
   /// The device has no screen lock.
   case passcode = 22
   /// The device identifier changed.
-  case deviceID = 23
+  case appReinstalled = 23
   /// The app runs in a clone or a second instance.
   case multiInstance = 24
   /// A known harmful app is installed.

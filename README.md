@@ -257,7 +257,7 @@ rooted phone.
 |---|---|
 | `scan()` | Runs the selected checks now, for example before a payment. |
 | `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. |
-| `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `deviceID` reported a threat and your app verified the user again. |
+| `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `appReinstalled` reported a threat and your app verified the user again. |
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](#install-source). |
 | `deviceId()` | Gives one identifier for this app on this device, which stays when the app is removed and installed again. See [Device id](#device-id). |
 | `appSigners()` | Gives the SHA-256 hashes of the certificates of this installed app (Android) or its Team ID (iOS), for `signingCertificateHashes` and `teamIds`. |
@@ -310,7 +310,7 @@ Each protection call returns `false` when the device has no such protection.
 | `passcode` | yes | yes | The device has no screen lock. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 4 signals: the data folder, the app file, app code that the process loaded from the data area of an app, and a process user id that belongs to a different app. A work profile and a secondary user are normal. |
 | `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, by signing certificate, or by a set of permissions. Needs a manifest entry, see Platform setup. Each reason ends with the package name. |
-| `deviceID` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
+| `appReinstalled` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
 
 ## Install source
 
@@ -534,7 +534,7 @@ device, a phone with an unlocked bootloader, a device with Magisk, KernelSU or L
 | `passcode` | proven | built | Android: a device with no screen lock is found. |
 | `multiInstance` | proven | no | Found with 2 real cloning hosts on a desktop app player (Android 13). Dual Space 6.0.8 from Google Play (closed source): `data_folder_outside_app`, `host_screen_starter` with a class of the VirtualApp family, and `host_environment_variable`. NewBlackbox 2.0 (open source): `data_folder_outside_app` and `host_screen_starter` with the class of the host. Clean on the real phone and with a normal install on the same app player. Parallel Space did not start on the app player. Other hosts of the stores and the clone profile are not tested. |
 | `malware` | proven | no | An app from the blocklist is found. The permission rule and the signer rule have unit tests only. |
-| `deviceID` | no | built | A changed identifier is not tested. |
+| `appReinstalled` | no | built | A changed identifier is not tested. |
 
 Also built and not tested on a device: the 3 window protections for Android (`setScreenCaptureBlocked`,
 `setOverlayWindowsBlocked`, `setScreenControlBlocked`). The actions `blockScreen` and `close` work
@@ -674,7 +674,7 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`appIntegrity`** on iOS reads the App ID prefix. It is the Team ID for all apps but some old ones,
   which have their own prefix: for such an app, put that prefix in `teamIds`. A simulator build with
   no signature gives `unknown` when `teamIds` is set.
-- **`deviceID`:** a development install can also change the identifier. The user gets a new
+- **`appReinstalled`:** a development install can also change the identifier. The user gets a new
   identifier only when no other app of the same vendor stays on the device.
 - **`hooks`** on Android: the default port, the thread names and the socket name of an
   instrumentation server are weak signs. Its changed builds give them other names, and a thread

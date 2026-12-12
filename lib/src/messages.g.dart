@@ -157,7 +157,7 @@ enum Threat {
   /// The device has no screen lock.
   passcode,
   /// The device identifier changed.
-  deviceID,
+  appReinstalled,
   /// The app runs in a clone or a second instance.
   multiInstance,
   /// A known harmful app is installed.
