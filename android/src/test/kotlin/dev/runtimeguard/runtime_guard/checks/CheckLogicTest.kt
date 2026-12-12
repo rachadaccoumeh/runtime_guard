@@ -472,6 +472,11 @@ class CheckLogicTest {
         assertFalse(MemoryScan.isCandidate(mapping("r-xp", "/data/app/~~a/com.example.app-b/lib/arm64/libapp.so")))
         assertFalse(MemoryScan.isCandidate(mapping("r--p", "[anon:dalvik-classes.dex extracted in memory]")))
         assertFalse(MemoryScan.isCandidate(mapping("r--p", "", size = 128L * 1024 * 1024)))
+        val appFolder = "/data/app/~~a/com.example.app-b"
+        assertTrue(MemoryScan.isCandidate(mapping("r--p", "$appFolder/base.apk"), appFolder))
+        assertTrue(MemoryScan.isCandidate(mapping("r-xp", "$appFolder/lib/arm64/libhelper.so"), appFolder))
+        assertFalse(MemoryScan.isCandidate(mapping("rw-p", "$appFolder/base.apk"), appFolder))
+        assertFalse(MemoryScan.isCandidate(mapping("r--p", "/data/app/~~c/com.google.android.webview-d/base.apk"), appFolder))
     }
 
     @Test
@@ -505,8 +510,11 @@ class CheckLogicTest {
             length
         }
         assertEquals(MemoryScan.Outcome.FOUND, MemoryScan.scan(map, withMarker))
-        assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map) { _, _, _, length -> length })
-        assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map) { _, _, _, _ -> -1 })
+        assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map, MemoryScan.Reader { _, _, _, length -> length }))
+        assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map, MemoryScan.Reader { _, _, _, _ -> -1 }))
+        val appFile = listOf("1000-2000 r--p 00000000 fd:05 7 /data/app/~~a/com.example.app-b/base.apk")
+        assertEquals(MemoryScan.Outcome.FOUND, MemoryScan.scan(appFile, withMarker, "/data/app/~~a/com.example.app-b"))
+        assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(appFile, withMarker))
     }
 
     private fun mount(line: String) = MountTraces.parse(line)!!

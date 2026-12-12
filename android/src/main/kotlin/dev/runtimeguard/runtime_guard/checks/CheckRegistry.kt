@@ -10,7 +10,7 @@ import dev.runtimeguard.runtime_guard.Threat
 internal object CheckRegistry {
     private val checks: Map<Threat, ThreatCheck> = mapOf(
         Threat.PRIVILEGED_ACCESS to { context, _ -> RootCheck.check(context) },
-        Threat.HOOKS to { _, _ -> HookCheck.check() },
+        Threat.HOOKS to { context, _ -> HookCheck.check(context) },
         Threat.DEBUG to { context, _ -> DebugCheck.check(context) },
         Threat.SIMULATOR to { context, _ -> EmulatorCheck.check(context) },
         Threat.APP_INTEGRITY to IntegrityCheck::check,

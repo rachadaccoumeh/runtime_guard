@@ -1,5 +1,6 @@
 package dev.runtimeguard.runtime_guard.checks
 
+import android.content.Context
 import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.Threat
 import java.io.File
@@ -28,7 +29,7 @@ internal object HookCheck {
     /** How the memory map shows a memory file that its maker gave an empty name. */
     private const val UNNAMED_MEMORY_FILE = "/memfd: (deleted)"
 
-    fun check(): CheckResultMessage {
+    fun check(context: Context): CheckResultMessage {
         val threadNames = File("/proc/self/task").listFiles()?.map { task ->
             runCatching { File(task, "comm").readText().trim() }.getOrDefault("")
         }
@@ -36,7 +37,8 @@ internal object HookCheck {
         val descriptors = File("/proc/self/fd").listFiles()?.map { descriptor ->
             runCatching { descriptor.canonicalPath }.getOrDefault("")
         }
-        val memory = memoryMap?.let(MemoryScan::scan)
+        val appFolder = context.applicationInfo.sourceDir?.let { File(it).parent }
+        val memory = memoryMap?.let { MemoryScan.scan(it, appFolder) }
         val mounts = MountTraces.read()
         return verdict(
             Threat.HOOKS,

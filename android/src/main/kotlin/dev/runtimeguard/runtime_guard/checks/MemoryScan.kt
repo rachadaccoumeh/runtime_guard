@@ -6,10 +6,11 @@ import java.io.RandomAccessFile
  * Searches the memory of this process for texts that an instrumentation
  * agent holds.
  *
- * It reads only private memory that no file on disk backs and that is
- * not writable: an injected agent is in such memory. The libraries of
- * the app and the shared code cache of the runtime are not. A clean app
- * has almost no such memory, so the scan is fast. The texts are stored
+ * It reads only private memory that is not writable and that no file on
+ * disk backs (an injected agent is in such memory) or that a file in the
+ * folder of the app backs (an agent library added to a changed copy of
+ * the app is there). The libraries of the system and the shared code
+ * cache of the runtime are not read. The texts are stored
  * encoded, so this package does not hold them as plain text.
  *
  * It reads through the native library of the package, which also works in
@@ -47,23 +48,28 @@ internal object MemoryScan {
         ),
     )
 
-    fun scan(memoryMap: List<String>): Outcome {
-        if (NativeMemory.isLoaded) return scan(memoryMap, NativeMemory::read)
+    /** [appFolder] is the folder of the installed app file, or null to skip the files of the app. */
+    fun scan(memoryMap: List<String>, appFolder: String?): Outcome {
+        if (NativeMemory.isLoaded) return scan(memoryMap, NativeMemory::read, appFolder)
         val memory = runCatching { RandomAccessFile(MEMORY_FILE, "r") }.getOrNull() ?: return Outcome.UNREADABLE
         return memory.use {
-            scan(memoryMap) { address, buffer, offset, length ->
+            val reader = Reader { address, buffer, offset, length ->
                 memory.seek(address)
                 memory.read(buffer, offset, length)
             }
+            scan(memoryMap, reader, appFolder)
         }
     }
 
-    fun scan(memoryMap: List<String>, reader: Reader): Outcome {
+    fun scan(memoryMap: List<String>, reader: Reader, appFolder: String? = null): Outcome {
         val markers = ENCODED_MARKERS.map(::decode)
         val overlap = markers.maxOf { it.size } - 1
         val buffer = ByteArray(CHUNK_SIZE + overlap)
         var remaining = MAXIMUM_TOTAL_SIZE
-        val isFound = memoryMap.mapNotNull(::parseMapping).filter(::isCandidate).any { mapping ->
+        // Memory with no file first: the size limit must not hide it behind the files of the app.
+        val candidates = memoryMap.mapNotNull(::parseMapping).filter { isCandidate(it, appFolder) }
+            .sortedBy { isAppFile(it, appFolder) }
+        val isFound = candidates.any { mapping ->
             remaining -= mapping.size
             // A mapping can go away during the scan. Its read then fails, which is normal.
             remaining >= 0 && runCatching { contains(reader, mapping, buffer, overlap, markers) }.getOrDefault(false)
@@ -81,13 +87,16 @@ internal object MemoryScan {
         return Mapping(start, end, parts[1], parts.getOrElse(5) { "" })
     }
 
-    /** Private, readable, not writable, and not backed by a file on disk. */
-    fun isCandidate(mapping: Mapping): Boolean {
+    /** Private, readable, not writable, and backed by no file or by a file in [appFolder]. */
+    fun isCandidate(mapping: Mapping, appFolder: String? = null): Boolean {
         val isReadOnly = mapping.permissions.length == PERMISSION_COUNT &&
             mapping.permissions[0] == 'r' && mapping.permissions[1] != 'w' && mapping.permissions[3] == 'p'
         val hasNoFile = mapping.path.isEmpty() || mapping.path.startsWith("/memfd:") || mapping.path.endsWith("(deleted)")
-        return isReadOnly && hasNoFile && mapping.size in 1..MAXIMUM_MAPPING_SIZE
+        return isReadOnly && (hasNoFile || isAppFile(mapping, appFolder)) && mapping.size in 1..MAXIMUM_MAPPING_SIZE
     }
+
+    private fun isAppFile(mapping: Mapping, appFolder: String?): Boolean =
+        appFolder != null && mapping.path.startsWith("$appFolder/")
 
     /** True when [data], up to [length], holds one of the [markers]. */
     fun containsAny(data: ByteArray, length: Int, markers: List<ByteArray>): Boolean =
