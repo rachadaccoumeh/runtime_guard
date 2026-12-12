@@ -705,6 +705,10 @@ protocol RuntimeGuardHostApi {
   /// Android: the name and the icon of an installed app. Null when the
   /// app is not installed or the system does not show it to this app.
   func installedApp(packageName: String) async throws -> InstalledAppMessage?
+  /// Android: the SHA-256 hashes of the certificates of this installed
+  /// app. iOS: its App ID prefix (the Team ID). Empty when the system
+  /// gives none.
+  func appSigners() async throws -> [String]
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -908,6 +912,24 @@ class RuntimeGuardHostApiSetup {
       }
     } else {
       installedAppChannel.setMessageHandler(nil)
+    }
+    /// Android: the SHA-256 hashes of the certificates of this installed
+    /// app. iOS: its App ID prefix (the Team ID). Empty when the system
+    /// gives none.
+    let appSignersChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.appSigners\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      appSignersChannel.setMessageHandler { _, reply in
+        Task { @MainActor in
+          do {
+            let result = try await api.appSigners()
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      appSignersChannel.setMessageHandler(nil)
     }
   }
 }

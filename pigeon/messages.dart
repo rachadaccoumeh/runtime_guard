@@ -304,6 +304,12 @@ abstract class RuntimeGuardHostApi {
   /// app is not installed or the system does not show it to this app.
   @async
   InstalledAppMessage? installedApp(String packageName);
+
+  /// Android: the SHA-256 hashes of the certificates of this installed
+  /// app. iOS: its App ID prefix (the Team ID). Empty when the system
+  /// gives none.
+  @async
+  List<String> appSigners();
 }
 
 @FlutterApi()

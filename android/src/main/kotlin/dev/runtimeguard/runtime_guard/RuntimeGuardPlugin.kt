@@ -7,6 +7,7 @@ import dev.runtimeguard.runtime_guard.checks.CheckRegistry
 import dev.runtimeguard.runtime_guard.checks.DeviceIdReader
 import dev.runtimeguard.runtime_guard.checks.InstallSourceReader
 import dev.runtimeguard.runtime_guard.checks.InstalledAppReader
+import dev.runtimeguard.runtime_guard.checks.IntegrityCheck
 import dev.runtimeguard.runtime_guard.checks.KeystoreCheck
 import dev.runtimeguard.runtime_guard.checks.LocationCheck
 import dev.runtimeguard.runtime_guard.checks.TimeCheck
@@ -112,6 +113,14 @@ class RuntimeGuardPlugin :
 
     override suspend fun installedApp(packageName: String): InstalledAppMessage? =
         withContext(Dispatchers.Default) { InstalledAppReader.read(applicationContext, packageName) }
+
+    override suspend fun appSigners(): List<String> = withContext(Dispatchers.Default) {
+        runCatching {
+            val info = applicationContext.packageManager
+                .getPackageInfo(applicationContext.packageName, IntegrityCheck.SIGNER_FLAG)
+            IntegrityCheck.certificateHashes(info).toList()
+        }.getOrDefault(emptyList())
+    }
 
     override fun closeApp() {
         activity?.finishAndRemoveTask()

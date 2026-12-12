@@ -180,6 +180,30 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
+  /// Android: the SHA-256 hashes of the certificates that signed this
+  /// installed app. iOS: its Team ID. Use it to find the values for
+  /// [AndroidGuardConfig.signingCertificateHashes] and
+  /// [IosGuardConfig.teamIds]: run a build from the store test track and
+  /// read the result. With Play App Signing, that build has the key of
+  /// Google Play.
+  ///
+  /// The guard does not need to be started. Empty when the system gives
+  /// no value, for example in an iOS simulator, and when the platform
+  /// side fails.
+  Future<List<String>> appSigners() async {
+    try {
+      return await _host.appSigners();
+    } on Exception {
+      return const [];
+    }
+  }
+
+  /// Runs one check with [config], with no action and nothing on
+  /// [results]. For [RuntimeGuardSecrets].
+  @internal
+  Future<CheckResultMessage> checkOnce(Threat threat, RuntimeGuardConfig config) =>
+      _runCheck(threat, _nativeConfig(config), config.scanTimeout);
+
   /// Removes [threat] from the block screen. Use it for an event that has
   /// no end, for example [Threat.screenshot].
   void dismiss(Threat threat) => _setBlocking(threat, null);

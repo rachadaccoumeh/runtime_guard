@@ -127,4 +127,10 @@ class FakeHost implements RuntimeGuardHostApi {
   @override
   // ignore: non_constant_identifier_names
   String get pigeonVar_messageChannelSuffix => '';
+
+  /// What the app signers call returns.
+  List<String> appSignersAnswer = [];
+
+  @override
+  Future<List<String>> appSigners() async => appSignersAnswer;
 }

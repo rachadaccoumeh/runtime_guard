@@ -149,6 +149,106 @@ MaterialApp(
   `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
 - It works alone: `RuntimeGuard.start` is not necessary for it.
 
+### Hidden values (`secrets.env`)
+
+`RuntimeGuardSecrets` keeps values such as an API key out of the app file as readable text. It is
+optional: nothing changes until you add the file.
+
+> **Limit: this hides values, it does not make them secret.** The app must open a value to use it,
+> so a person who can run code on the phone (root and a hook tool) can read it. It stops automatic
+> scanners that search app files for keys, and a person who opens the app file. A real secret, for
+> example a payment key or a key that can change data, stays on your server.
+
+**Set up (one time)**
+
+1. Make `secrets.env` in the root of your app, and add it to `.gitignore`:
+
+   ```
+   # comment
+   MAPS_KEY=AIza...
+   TOKEN="text with spaces"
+   ```
+
+2. Add it to `pubspec.yaml` with the transformer of this package:
+
+   ```yaml
+   flutter:
+     assets:
+       - path: secrets.env
+         transformers:
+           - package: runtime_guard
+   ```
+
+3. Read the values:
+
+   ```dart
+   final secrets = await RuntimeGuardSecrets.load();
+   final mapsKey = secrets.read('MAPS_KEY');
+   ```
+
+At each `flutter run` and `flutter build`, Flutter runs the transformer. It encrypts the file with
+ChaCha20 and a new random key, and only the encrypted file goes into the app. **You never run a
+command, so the app can never have old values.** After you change `secrets.env`, use hot restart.
+
+| Problem | Result |
+|---|---|
+| `secrets.env` is missing (new computer, CI) | The build fails. In CI, write the file from a CI secret. |
+| A line is not `KEY=value`, or a key is in the file 2 times | The build fails and shows the line number, never the value. |
+| `read` of a key that is not in the file | Debug build: an error at once. Release build: `null`. |
+| The file cannot be read when the app runs | `read` gives `null` and `status.reasons` tells why. `load` never throws. |
+
+**Binding to your signature (optional)**
+
+With `binding`, the values open only in an app that your certificate (Android) or your Team ID
+(iOS) signed. A copy of your app that an other person changed and signed again gets no value. It
+uses the same check and the same lists as `appIntegrity`:
+
+```dart
+const android = AndroidGuardConfig(signingCertificateHashes: ['<Google Play app signing SHA-256>']);
+const ios = IosGuardConfig(teamIds: ['ABCDE12345']);
+
+final secrets = await RuntimeGuardSecrets.load(
+  binding: SecretsBinding.report, // first release; then SecretsBinding.enforce
+  android: android,
+  ios: ios,
+);
+if (secrets.status.binding == CheckState.detected) {
+  // Send secrets.status.appSigners to your server: the app has an other signer.
+}
+```
+
+| Mode | When the signer is not in the lists |
+|---|---|
+| `off` (default) | No check. |
+| `report` | The values open. `status.binding` is `detected` and `status.appSigners` shows the signer. Use it for the first release. |
+| `enforce` | The values do not open. |
+
+Rules that keep honest users safe:
+
+- The binding runs only in a release build. Debug and profile builds have an other key, so they skip it.
+- An `unknown` result (for example, the system gives no certificate) never closes the values.
+- With the binding on and an empty list for the platform, a debug build stops with an error.
+- With Play App Signing, Google signs the app again with its own key. Put the **app signing key** of
+  Play Console (Setup → App integrity) in the list. If you also install builds that you sign
+  yourself, add your upload key too.
+- To see the signer that a build has, install it from the Play internal test track or TestFlight and
+  read `status.appSigners`, or call `RuntimeGuard.instance.appSigners()`.
+- Start with `report`. When your reports show no problem, change to `enforce`.
+
+If a key is lost or changes:
+
+| Event | Effect on the binding |
+|---|---|
+| You lose the upload key (Play App Signing on) | None. Google gives you a new upload key. Phones keep the Google key, and the binding checks that key. Add the new upload key only for builds that you sign yourself. |
+| Google Play key upgrade (key rotation) | None, if you add the new hash in an update before the upgrade. Keep the old hash too. |
+| You lose the app signing key (Play App Signing off) | Android refuses all updates of the app, so you must publish a new app with a new list. The binding adds no new problem. |
+| The iOS certificate expires or you renew it | None. The binding checks the Team ID, and the Team ID does not change. |
+| The app moves to an other Apple account | Add the new Team ID in an update before the transfer. |
+
+Limit of the binding: a person who also hooks the signature check can get past it. The binding stops a
+copy of the app that someone changed and signed again. It does not stop a skilled attacker on a
+rooted phone.
+
 ### Other calls
 
 | Call | Use |
@@ -158,6 +258,7 @@ MaterialApp(
 | `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `deviceID` reported a threat and your app verified the user again. |
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](#install-source). |
 | `deviceId()` | Gives one identifier for this app on this device, which stays when the app is removed and installed again. See [Device id](#device-id). |
+| `appSigners()` | Gives the SHA-256 hashes of the certificates of this installed app (Android) or its Team ID (iOS), for `signingCertificateHashes` and `teamIds`. |
 | `setScreenCaptureBlocked(bool)` | Hides the app in screenshots and recordings (Android). |
 | `setOverlayWindowsBlocked(bool)` | Protects against windows that other apps draw over the app (Android). |
 | `setScreenControlBlocked(bool)` | Lets only assistive tools read or control the screen (Android 14+). |

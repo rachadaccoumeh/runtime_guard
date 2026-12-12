@@ -1,5 +1,7 @@
 ## Unreleased
 
+- New `RuntimeGuardSecrets`: values from a `secrets.env` file that the package encrypts at each build (Flutter asset transformer, ChaCha20, a new random key for each build), so they are not readable text in the app file. No command to run. Optional binding (`SecretsBinding.report` / `enforce`): the values open only in an app that your certificate or Team ID signed, in release builds only. It hides values and does not make them secret; see "Hidden values" in the README.
+- New call `RuntimeGuard.appSigners()`: the certificate hashes (Android) or the Team ID (iOS) of the installed app.
 - New widget `RuntimeGuardIdleTimeout`: it calls the app when the user does not touch the app for a set time, for example to lock a banking app. The time in the background counts.
 - `ongoingCall` now also works on iOS, with the reason `call_active`. The package uses the call observer of CallKit, which needs no permission. Not tested on a real iPhone.
 - The API hardening guide (`docs/api-hardening/`) is no longer in this repository.

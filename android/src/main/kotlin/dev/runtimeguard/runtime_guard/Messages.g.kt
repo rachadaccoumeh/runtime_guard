@@ -759,6 +759,12 @@ interface RuntimeGuardHostApi {
    * app is not installed or the system does not show it to this app.
    */
   suspend fun installedApp(packageName: String): InstalledAppMessage?
+  /**
+   * Android: the SHA-256 hashes of the certificates of this installed
+   * app. iOS: its App ID prefix (the Team ID). Empty when the system
+   * gives none.
+   */
+  suspend fun appSigners(): List<String>
 
   companion object {
     /** The codec used by RuntimeGuardHostApi. */
@@ -969,6 +975,23 @@ interface RuntimeGuardHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.installedApp(packageNameArg))
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.appSigners$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.appSigners())
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)
               }

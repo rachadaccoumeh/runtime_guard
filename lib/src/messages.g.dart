@@ -864,6 +864,27 @@ class RuntimeGuardHostApi {
     ;
     return pigeonVar_replyValue as InstalledAppMessage?;
   }
+
+  /// Android: the SHA-256 hashes of the certificates of this installed
+  /// app. iOS: its App ID prefix (the Team ID). Empty when the system
+  /// gives none.
+  Future<List<String>> appSigners() async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.appSigners$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return (pigeonVar_replyValue! as List<Object?>).cast<String>();
+  }
 }
 
 abstract class RuntimeGuardFlutterApi {
