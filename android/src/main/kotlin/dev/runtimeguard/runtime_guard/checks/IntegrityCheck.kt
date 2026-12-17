@@ -9,11 +9,13 @@ import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.NativeConfigMessage
 import dev.runtimeguard.runtime_guard.Threat
+import java.io.File
 import java.security.MessageDigest
 
 /**
  * Compares the package name and the signing certificate with the expected
- * values from the configuration.
+ * values from the configuration, and tests that the app file is the file
+ * that the system installed.
  *
  * The certificate is read 2 times: from the record that the system keeps
  * of the installed app, and from the app file itself. A tool that signs
@@ -32,18 +34,21 @@ internal object IntegrityCheck {
     fun check(context: Context, config: NativeConfigMessage): CheckResultMessage {
         val expectedHashes = config.androidSigningCertificateHashes.map(::normalizeHash).toSet()
         val expectedNames = config.androidPackageNames
+        // This sign needs no configuration.
+        val pathSignals = pathSignals(context)
         if (expectedHashes.isEmpty() && expectedNames.isEmpty()) {
-            return result(Threat.APP_INTEGRITY, CheckState.UNKNOWN, "not_configured")
+            return withPathSignals(pathSignals, "not_configured")
         }
         // A wrong value in the configuration must not report every user as a threat.
         if (!expectedHashes.all(::isSha256Hex)) {
-            return result(Threat.APP_INTEGRITY, CheckState.UNKNOWN, "bad_hash_configuration")
+            return withPathSignals(pathSignals, "bad_hash_configuration")
         }
         val installed = if (expectedHashes.isEmpty()) null else installedSigners(context)
         val appFile = if (expectedHashes.isEmpty()) null else appFileSigners(context)
         return verdict(
             Threat.APP_INTEGRITY,
             signals = buildList {
+                addAll(pathSignals)
                 if (expectedNames.isNotEmpty() && context.packageName !in expectedNames) add("package_name")
                 if (installed != null && !isExpected(installed, expectedHashes)) add("signing_certificate")
                 if (appFile != null && !isExpected(appFile, expectedHashes)) add("app_file_certificate")
@@ -54,6 +59,36 @@ internal object IntegrityCheck {
             },
         )
     }
+
+    /**
+     * The result when the certificate reads cannot run. The path sign does
+     * not use the configuration, so it still counts.
+     */
+    private fun withPathSignals(pathSignals: List<String>, configurationReason: String): CheckResultMessage =
+        if (pathSignals.isEmpty()) result(Threat.APP_INTEGRITY, CheckState.UNKNOWN, configurationReason)
+        else verdict(Threat.APP_INTEGRITY, pathSignals)
+
+    /**
+     * The app file must be the file that the system installed. A tool that
+     * makes a changed copy of an app keeps the original file in the folder
+     * of the app and gives its path to the app.
+     *
+     * The check does not compare the form of the path. Android gives no
+     * stable form for the install folder: it changed in Android 8 and
+     * again in Android 11, and an app can also be on a memory card.
+     */
+    private fun pathSignals(context: Context): List<String> = buildList {
+        val info = context.applicationInfo
+        if (isInsideFolder(realPath(info.sourceDir), realPath(info.dataDir))) add("app_file_in_data_folder")
+    }
+
+    /** The path with all links resolved, or null when the system cannot resolve it. */
+    private fun realPath(path: String?): String? =
+        if (path.isNullOrEmpty()) null else runCatching { File(path).canonicalPath }.getOrNull()
+
+    /** True when [path] is a file or a folder inside [folder]. Both paths must be resolved. */
+    internal fun isInsideFolder(path: String?, folder: String?): Boolean =
+        path != null && !folder.isNullOrEmpty() && path.startsWith("$folder/")
 
     /**
      * The certificate hashes of one read. With one signer the list is its

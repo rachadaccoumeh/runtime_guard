@@ -657,6 +657,27 @@ class CheckLogicTest {
         assertFalse(IntegrityCheck.isExpected(signers(all = true), expected))
     }
 
+    @Test
+    fun `the app file is a sign only when it is inside the folder of the app`() {
+        val data = "/data/user/0/com.example.app"
+
+        // A tool that makes a changed copy keeps the original file here.
+        assertTrue(IntegrityCheck.isInsideFolder("$data/cache/lspatch/origin/1234.apk", data))
+        assertTrue(IntegrityCheck.isInsideFolder("$data/files/base.apk", data))
+        // The install folders of Android 7, of Android 8 and of Android 11.
+        assertFalse(IntegrityCheck.isInsideFolder("/data/app/com.example.app-1/base.apk", data))
+        assertFalse(IntegrityCheck.isInsideFolder("/data/app/com.example.app-Ab_1-cD==/base.apk", data))
+        assertFalse(IntegrityCheck.isInsideFolder("/data/app/~~xY==/com.example.app-zW==/base.apk", data))
+        // A memory card, a system app, and a folder with the same start.
+        assertFalse(IntegrityCheck.isInsideFolder("/mnt/expand/1a2b/app/~~xY==/com.example.app-zW==/base.apk", data))
+        assertFalse(IntegrityCheck.isInsideFolder("/system/app/Example/Example.apk", data))
+        assertFalse(IntegrityCheck.isInsideFolder("/data/user/0/com.example.application/base.apk", data))
+        // No path and no folder give no sign.
+        assertFalse(IntegrityCheck.isInsideFolder(null, data))
+        assertFalse(IntegrityCheck.isInsideFolder("$data/files/base.apk", null))
+        assertFalse(IntegrityCheck.isInsideFolder("$data/files/base.apk", ""))
+    }
+
     private fun installFacts(
         initiating: String? = null,
         ofRecord: String? = initiating,

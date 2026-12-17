@@ -544,6 +544,19 @@ void main() {
     expect(guard.debugHandleNativeResult(hooks(['library_outside_loader', 'frida_thread']))!.isThreat, isTrue);
   });
 
+  test('the app file inside the folder of the app is a weak integrity reason', () async {
+    await guard.start(config({Threat.appIntegrity: ThreatAction.blockScreen}));
+
+    CheckResultMessage integrity(List<String> reasons) =>
+        CheckResultMessage(threat: Threat.appIntegrity, state: CheckState.detected, reasons: reasons);
+
+    expect(guard.debugHandleNativeResult(integrity(['app_file_in_data_folder']))!.isThreat, isFalse);
+    expect(
+      guard.debugHandleNativeResult(integrity(['app_file_in_data_folder', 'signing_certificate']))!.isThreat,
+      isTrue,
+    );
+  });
+
   test('the iOS debugger block is off in a build that is not a release build', () async {
     await guard.start(RuntimeGuardConfig(
       checks: const {Threat.debug: ThreatAction.report},

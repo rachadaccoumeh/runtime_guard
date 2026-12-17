@@ -23,6 +23,9 @@ const Map<Threat, Set<String>> _weakReasonKeys = {
   Threat.malware: {'risky_permissions'},
   // A company device and some filter apps also add a certificate.
   Threat.proxy: {'user_certificate'},
+  // Android: the app runs from a file in its own folder. A host app that
+  // makes a copy of an app (see multiInstance) also gives such a path.
+  Threat.appIntegrity: {'app_file_in_data_folder'},
   // Android: an app that loads its own code from memory (some app packers
   // do) also has these signs of the library list.
   Threat.hooks: {

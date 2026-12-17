@@ -45,6 +45,23 @@ Read these before you set a check to `blockScreen` or `close`.
   that changes both reads is not found. Give all certificates of the app in the configuration: the
   one of each store, and with a key change the old one or the new one (one match in the history of
   the app is enough).
+- **`appIntegrity`** on Android: which certificate the app sees is not always the one that you sign
+  with. Put all of these in `signingCertificateHashes`, or the check reports your own users:
+  - With Play App Signing, Google signs the app for the user with the app signing key. The upload
+    key is a different key. Use the app signing key certificate from the Play Console.
+  - A key change (APK Signature Scheme v3.1) gives the new certificate to Android 13 and later, and
+    the old one to Android 9 to 12. The package accepts a match on any certificate of the history of
+    the app, so give both.
+  - Play internal app sharing signs each build again with a test certificate of its own. Such a
+    build reports the certificate signs.
+  - Other stores that sign the app again (for example a store of a phone maker) have their own
+    certificate.
+- **`appIntegrity`** on Android reports `app_file_in_data_folder` when the file of the app is inside
+  the folder of the app. A tool that makes a changed copy of an app keeps the original file there
+  and gives its path to the app, so the certificate reads see the original file. The sign is weak by
+  default and it is not tested with such a tool yet. The check does not compare the form of the
+  install path: Android gives no stable form (it changed in Android 8 and again in Android 11), and
+  an app can also be on a memory card. A host app that makes a copy of an app can give the same sign.
 - **`appIntegrity`** on iOS reads the App ID prefix. It is the Team ID for all apps but some old ones,
   which have their own prefix: for such an app, put that prefix in `teamIds`. A simulator build with
   no signature gives `unknown` when `teamIds` is set.

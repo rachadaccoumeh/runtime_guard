@@ -30,6 +30,14 @@ void main() {
     expect((await _integrity([_certificateHash])).state, CheckState.clean);
   });
 
+  testWidgets('a normal install gives no sign for the path of the app file', (tester) async {
+    // With no expected values, only the path sign can make a result.
+    final result = await _integrity([]);
+
+    expect(result.state, CheckState.unknown);
+    expect(result.reasons, ['not_configured']);
+  });
+
   testWidgets('a different certificate is reported by the 2 reads', (tester) async {
     final result = await _integrity(['00' * 32]);
 
