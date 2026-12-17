@@ -9,11 +9,13 @@ import 'package:runtime_guard/runtime_guard.dart';
 
 import 'example_location.dart';
 
-/// Lab build options, both off by default:
+/// Lab build options, all off by default:
 /// `--dart-define=REPORT_URL=https://...` sends the report after each scan,
-/// `--dart-define=AUTO_COPY=true` copies the report once after the first scan.
+/// `--dart-define=AUTO_COPY=true` copies the report once after the first scan,
+/// `--dart-define=CERT_SHA256=<64 hex characters>` gives `appIntegrity` the certificate that signs the Android build.
 const _reportUrl = String.fromEnvironment('REPORT_URL');
 const _autoCopy = bool.fromEnvironment('AUTO_COPY');
+const _certificateHash = String.fromEnvironment('CERT_SHA256');
 
 void main() {
   runApp(const ExampleApp());
@@ -102,7 +104,15 @@ class _ChecksPageState extends State<ChecksPage> {
   }
 
   Future<void> _restart() => _run(
-        () => _guard.start(RuntimeGuardConfig(checks: Map.of(_actions), enforce: _enforce)),
+        () => _guard.start(
+          RuntimeGuardConfig(
+            checks: Map.of(_actions),
+            enforce: _enforce,
+            android: const AndroidGuardConfig(
+              signingCertificateHashes: [if (_certificateHash != '') _certificateHash],
+            ),
+          ),
+        ),
       );
 
   /// The lab report holds all: each result, the install source and the device id.
