@@ -23,6 +23,13 @@ const Map<Threat, Set<String>> _weakReasonKeys = {
   Threat.malware: {'risky_permissions'},
   // A company device and some filter apps also add a certificate.
   Threat.proxy: {'user_certificate'},
+  // Android: an app that loads its own code from memory (some app packers
+  // do) also has these signs of the library list.
+  Threat.hooks: {
+    'library_count_mismatch',
+    'library_from_memory_file',
+    'library_outside_loader',
+  },
 };
 
 /// The strength of [reason] for [threat]. A value in [overrides], by

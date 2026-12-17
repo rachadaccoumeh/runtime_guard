@@ -532,6 +532,18 @@ void main() {
     expect(guard.debugHandleNativeResult(proxy(['system_proxy', 'user_certificate']))!.isThreat, isTrue);
   });
 
+  test('the signs of the library list are weak hook reasons', () async {
+    await guard.start(config({Threat.hooks: ThreatAction.blockScreen}));
+
+    CheckResultMessage hooks(List<String> reasons) =>
+        CheckResultMessage(threat: Threat.hooks, state: CheckState.detected, reasons: reasons);
+
+    for (final reason in ['library_count_mismatch', 'library_from_memory_file', 'library_outside_loader']) {
+      expect(guard.debugHandleNativeResult(hooks([reason]))!.isThreat, isFalse, reason: reason);
+    }
+    expect(guard.debugHandleNativeResult(hooks(['library_outside_loader', 'frida_thread']))!.isThreat, isTrue);
+  });
+
   test('the iOS debugger block is off in a build that is not a release build', () async {
     await guard.start(RuntimeGuardConfig(
       checks: const {Threat.debug: ThreatAction.report},

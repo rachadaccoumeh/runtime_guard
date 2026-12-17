@@ -20,7 +20,7 @@ Runtime application self-protection (RASP) checks for Flutter apps on Android an
 | Android | 7.0 (API 24) |
 | iOS | 13.0 |
 
-On Android the package has a small native library (C, about 4 KB for each CPU type). The app builds it with the Android NDK that Flutter sets (`ndkVersion = flutter.ndkVersion` in a new Flutter app). It is built for 16 KB memory pages.
+On Android the package has a small native library (C, about 6 KB for each CPU type). The app builds it with the Android NDK that Flutter sets (`ndkVersion = flutter.ndkVersion` in a new Flutter app). It is built for 16 KB memory pages.
 
 Flutter 3.50 and later set iOS 15 as the minimum for every app. The package is built and tested
 with Flutter 3.50; the lower versions in the table are declared, not tested.
@@ -103,6 +103,7 @@ Weak by default:
 | `privilegedAccess` | `test_keys` | Android: a custom system build has test keys. |
 | `privilegedAccess` | `url_scheme:<name>` | iOS: an app can register the scheme of a jailbreak tool. |
 | `privilegedAccess` | `rootless_link` | iOS: the `/var/jb` link can stay after a jailbreak is removed. |
+| `hooks` | `library_count_mismatch`, `library_from_memory_file`, `library_outside_loader` | Android: the library list of the system loader does not agree with the memory of the app. An app that loads its own code from memory (some app packers do) has these signs too. Not tested with a tool yet, see [Status](doc/status.md). |
 | `proxy` | `user_certificate` | Android: the user added a certificate authority. A tool that reads HTTPS traffic needs one, but a company device and some filter apps add one too. |
 | `malware` | `risky_permissions:<package>` | Android: the app requests all permissions of a set, but does not have all of them. With all of them, the reason is `risky_permissions_granted:<package>`, which is strong. |
 
@@ -358,6 +359,7 @@ flutter test integration_test/live_events_test.dart -d <device>          # liste
 flutter test integration_test/close_action_test.dart -d <device>         # must end the app process
 flutter test integration_test/app_integrity_test.dart -d <device> --dart-define=CERT_SHA256=<hash of the build certificate>   # Android: the 2 certificate reads
 flutter test integration_test/hook_memory_test.dart -d <device>          # Android: makes executable memory with an empty name
+flutter test integration_test/loader_view_test.dart -d <device>          # Android: makes memory that starts as a library and that the loader does not hold
 ```
 
 The example app shows each result live and lets a tester select the action of each check.

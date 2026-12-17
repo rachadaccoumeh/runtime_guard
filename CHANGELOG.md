@@ -1,3 +1,7 @@
+## Unreleased
+
+- `hooks` on Android: 3 new reasons that compare the library list of the system loader with the memory of the app. They do not depend on the name of a tool. `library_count_mismatch`: the list has fewer libraries than the counters of the loader say, so a library was removed from the list by hand (Android 11 and later). `library_from_memory_file`: a library that the loader holds has its code in a memory file and not in a file on disk. `library_outside_loader`: memory with no file starts as a library file starts, is executable, and is not in the list of the loader. All 3 are weak by default: they are reported and are not a threat until the app makes them strong with `reasonStrengths` or adds `Threat.hooks` to `strictThreats`. Clean on a real phone (Android 17) and on the Android 12 and 17 emulators; `library_outside_loader` is proven with a test that makes such memory. Not tested with Zygisk or another tool. The native library is now about 6 KB for each CPU type.
+
 ## 0.3.0
 
 - **Breaking:** the threat `Threat.deviceID` is now `Threat.appReinstalled`, so it is not mixed up with the call `deviceId()`. The check is the same: on iOS the vendor identifier changed, so the app was removed and installed again. Android still reports `notSupported` (use `deviceBinding`).

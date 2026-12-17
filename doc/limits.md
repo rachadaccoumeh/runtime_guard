@@ -56,6 +56,13 @@ Read these before you set a check to `blockScreen` or `close`.
   thread names that only the tool has, and no port check.
 - **`hooks`** on Android: an agent that removes its known texts from memory is not found by the
   memory search. A device that does not let the app read its own memory reports `unknown`.
+- **`hooks`** on Android: the 3 signs of the library list (`library_count_mismatch`,
+  `library_from_memory_file`, `library_outside_loader`) are weak by default. An app that loads its
+  own code from memory, as some app packers do, reports them with no tool on the device. A tool
+  that loads its code with a loader of its own and removes the start of the library from memory
+  leaves none of them, and a tool that unloads its library in the normal way leaves no count
+  mismatch. The signs need the native library of the package, and `library_count_mismatch` needs
+  Android 11 or later. They are not tested with Zygisk or with another tool.
 - **Not possible on iOS with a public interface:** the Developer Mode setting, and blocking of
   screenshots or recordings.
 - **`devMode`** on iOS: a computer mounts the developer disk image before it can debug an app or
