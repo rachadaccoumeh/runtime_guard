@@ -159,3 +159,8 @@ Read these before you set a check to `blockScreen` or `close`.
   `clone_or_private_profile`.
 - **`close`** ends the process with no message for the user. Prefer `blockScreen`. To send the
   result to your server first, give `beforeClose`: store the result, then send it.
+  On iOS, Apple says that an app which ends itself looks like a crash to the user, and it
+  recommends a message that tells the user the problem. The package ends the process with a
+  normal exit on both systems and never with `abort()`: the stores count an abort as a crash,
+  and a high crash rate makes Google Play show the app less. No document of Apple or Google says
+  how the stores count a normal exit that the app makes itself.
