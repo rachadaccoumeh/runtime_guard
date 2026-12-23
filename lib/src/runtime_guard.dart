@@ -10,6 +10,7 @@ import 'installed_app.dart';
 import 'messages.g.dart';
 import 'result_judge.dart';
 import 'threat_result.dart';
+import 'unsupported_host.dart';
 
 /// Runs the selected checks and applies the selected actions.
 ///
@@ -32,7 +33,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   RuntimeGuard.withHost(RuntimeGuardHostApi host) : this._(host);
 
   /// The guard of the app.
-  static final RuntimeGuard instance = RuntimeGuard._(RuntimeGuardHostApi());
+  static final RuntimeGuard instance = RuntimeGuard._(platformHost());
 
   /// Threats that are events. A scan cannot read them: only a live
   /// listener reports them.
@@ -83,7 +84,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// results. A second call replaces the configuration.
   ///
   /// It does not throw when the platform side fails: the checks then
-  /// report [CheckState.unknown].
+  /// report [CheckState.unknown]. On web and desktop, where this package
+  /// has no checks, they report [CheckState.notSupported].
   Future<List<ThreatResult>> start(RuntimeGuardConfig config) async {
     await _serialized(() async {
       await _stop();
@@ -269,6 +271,11 @@ class RuntimeGuard with WidgetsBindingObserver {
     if (liveThreats.isNotEmpty) {
       try {
         await _host.startMonitoring(liveThreats);
+        if (_host is UnsupportedHost) {
+          // A scan does not read these threats, so it cannot report them.
+          final liveOnly = liveThreats.where(_liveOnlyThreats.contains).toList();
+          (await _host.runChecks(liveOnly, _nativeConfig(config))).forEach(_handle);
+        }
       } on Exception {
         liveThreats.where(_liveOnlyThreats.contains).map(_platformError).forEach(_handle);
       }

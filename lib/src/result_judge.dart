@@ -50,6 +50,8 @@ bool _isThreat(CheckResultMessage message, RuntimeGuardConfig config) => switch 
 
 /// The Dart code has its own obfuscation, which only Dart can check.
 CheckResultMessage _withDartObfuscation(CheckResultMessage native) {
+  // A web release build always has short names. That is not obfuscation.
+  if (kIsWeb) return native;
   if (isDartCodeObfuscated()) {
     return native.state == CheckState.notSupported
         ? CheckResultMessage(threat: native.threat, state: CheckState.clean, reasons: const [])

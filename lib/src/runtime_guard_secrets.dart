@@ -62,7 +62,8 @@ class SecretsStatus {
   /// [CheckState.detected] when one of them found a sign,
   /// [CheckState.clean] when both are clean, [CheckState.unknown] when the
   /// check is off, the build is not a release build, or a check could not
-  /// run. Only a strong sign closes the values.
+  /// run, [CheckState.notSupported] when the platform has no such check.
+  /// Only a strong sign closes the values.
   final CheckState tools;
 
   /// Why: `tool_check_off`, `not_release`, or the reasons of
@@ -118,6 +119,7 @@ class RuntimeGuardSecrets {
   }) async {
     assert(
       binding == SecretsCheck.off ||
+          kIsWeb ||
           switch (defaultTargetPlatform) {
             TargetPlatform.android => android.signingCertificateHashes.isNotEmpty,
             TargetPlatform.iOS => ios.teamIds.isNotEmpty,
@@ -167,7 +169,9 @@ class RuntimeGuardSecrets {
             ? CheckState.detected
             : states.contains(CheckState.unknown)
                 ? CheckState.unknown
-                : CheckState.clean;
+                : states.contains(CheckState.notSupported)
+                    ? CheckState.notSupported
+                    : CheckState.clean;
         toolReasons = [for (final r in results) ...r.reasons];
         hasToolThreat = results.any((r) => r.state == CheckState.detected && r.isThreat);
       }
