@@ -452,6 +452,7 @@ class NativeConfigMessage {
     required this.androidPackageNames,
     required this.androidAllowedInstallers,
     required this.androidBlockedPackageNames,
+    required this.androidWatchedPackageNames,
     required this.androidBlockedSigningCertificateHashes,
     required this.androidRiskyPermissionSets,
     required this.androidTrustedAppSources,
@@ -470,6 +471,8 @@ class NativeConfigMessage {
   List<String> androidAllowedInstallers;
 
   List<String> androidBlockedPackageNames;
+
+  List<String> androidWatchedPackageNames;
 
   List<String> androidBlockedSigningCertificateHashes;
 
@@ -495,6 +498,7 @@ class NativeConfigMessage {
       androidPackageNames,
       androidAllowedInstallers,
       androidBlockedPackageNames,
+      androidWatchedPackageNames,
       androidBlockedSigningCertificateHashes,
       androidRiskyPermissionSets,
       androidTrustedAppSources,
@@ -517,15 +521,16 @@ class NativeConfigMessage {
       androidPackageNames: (result[1]! as List<Object?>).cast<String>(),
       androidAllowedInstallers: (result[2]! as List<Object?>).cast<String>(),
       androidBlockedPackageNames: (result[3]! as List<Object?>).cast<String>(),
-      androidBlockedSigningCertificateHashes: (result[4]! as List<Object?>).cast<String>(),
-      androidRiskyPermissionSets: (result[5]! as List<Object?>).cast<List<String>>(),
-      androidTrustedAppSources: (result[6]! as List<Object?>).cast<String>(),
-      iosBundleIds: (result[7]! as List<Object?>).cast<String>(),
-      iosTeamIds: (result[8]! as List<Object?>).cast<String>(),
-      iosAllowedMarketplaces: (result[9]! as List<Object?>).cast<String>(),
-      iosAccessoryLocationIsThreat: result[10]! as bool,
-      iosDenyDebugger: result[11]! as bool,
-      timeToleranceSeconds: result[12]! as int,
+      androidWatchedPackageNames: (result[4]! as List<Object?>).cast<String>(),
+      androidBlockedSigningCertificateHashes: (result[5]! as List<Object?>).cast<String>(),
+      androidRiskyPermissionSets: (result[6]! as List<Object?>).cast<List<String>>(),
+      androidTrustedAppSources: (result[7]! as List<Object?>).cast<String>(),
+      iosBundleIds: (result[8]! as List<Object?>).cast<String>(),
+      iosTeamIds: (result[9]! as List<Object?>).cast<String>(),
+      iosAllowedMarketplaces: (result[10]! as List<Object?>).cast<String>(),
+      iosAccessoryLocationIsThreat: result[11]! as bool,
+      iosDenyDebugger: result[12]! as bool,
+      timeToleranceSeconds: result[13]! as int,
     );
   }
 
@@ -538,7 +543,7 @@ class NativeConfigMessage {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && _deepEquals(iosDenyDebugger, other.iosDenyDebugger) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
+    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidWatchedPackageNames, other.androidWatchedPackageNames) && _deepEquals(androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && _deepEquals(iosDenyDebugger, other.iosDenyDebugger) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
   }
 
   @override
@@ -547,7 +552,7 @@ class NativeConfigMessage {
 
   @override
   String toString() {
-    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidBlockedSigningCertificateHashes: $androidBlockedSigningCertificateHashes, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, iosAccessoryLocationIsThreat: $iosAccessoryLocationIsThreat, iosDenyDebugger: $iosDenyDebugger, timeToleranceSeconds: $timeToleranceSeconds)';
+    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidWatchedPackageNames: $androidWatchedPackageNames, androidBlockedSigningCertificateHashes: $androidBlockedSigningCertificateHashes, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, iosAccessoryLocationIsThreat: $iosAccessoryLocationIsThreat, iosDenyDebugger: $iosDenyDebugger, timeToleranceSeconds: $timeToleranceSeconds)';
   }
 }
 

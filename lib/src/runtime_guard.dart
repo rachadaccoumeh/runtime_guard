@@ -372,6 +372,7 @@ class RuntimeGuard with WidgetsBindingObserver {
         androidPackageNames: config.android.packageNames,
         androidAllowedInstallers: config.android.allowedInstallers,
         androidBlockedPackageNames: config.android.blockedPackageNames,
+        androidWatchedPackageNames: config.android.watchedPackageNames,
         androidBlockedSigningCertificateHashes: config.android.blockedSigningCertificateHashes,
         androidRiskyPermissionSets: config.android.riskyPermissionSets,
         androidTrustedAppSources: config.android.trustedAppSources,

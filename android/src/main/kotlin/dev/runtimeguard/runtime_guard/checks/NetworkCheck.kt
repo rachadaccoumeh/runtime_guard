@@ -39,18 +39,30 @@ internal object NetworkCheck {
      * A tool that reads HTTPS traffic needs a certificate that the user
      * adds to the system. A company device and some filter apps add one
      * too, so the Dart side counts this signal as weak.
+     *
+     * A fixed private DNS server gets the name of each server that the app
+     * contacts, and it can give false addresses. An ad blocker and a company
+     * device also use one, so this signal is weak too. Its name is not in the
+     * reason, because some DNS services put a user identifier in it.
      */
     fun checkProxy(context: Context): CheckResultMessage {
+        val manager = connectivity(context)
         val userCertificates = hasUserCertificate()
         return verdict(
             Threat.PROXY,
             buildList {
-                if (connectivity(context).defaultProxy != null) add("system_proxy")
+                if (manager.defaultProxy != null) add("system_proxy")
                 if (userCertificates == true) add("user_certificate")
+                if (hasFixedPrivateDns(manager)) add("private_dns_server")
             },
             if (userCertificates == null) listOf("user_certificates_unreadable") else emptyList(),
         )
     }
+
+    /** True when the active network uses a private DNS server with a fixed name. Android 9 and later. */
+    private fun hasFixedPrivateDns(manager: ConnectivityManager): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
+            manager.getLinkProperties(manager.activeNetwork)?.privateDnsServerName != null
 
     /** True when the user added a certificate authority. Null when the store cannot be read. */
     private fun hasUserCertificate(): Boolean? = runCatching {

@@ -106,6 +106,8 @@ Weak by default:
 | `hooks` | `library_count_mismatch`, `library_from_memory_file`, `library_outside_loader` | Android: the library list of the system loader does not agree with the memory of the app. An app that loads its own code from memory (some app packers do) has these signs too. Not tested with a tool yet, see [Status](doc/status.md). |
 | `appIntegrity` | `app_file_in_data_folder` | Android: the app runs from a file in its own folder, and not from the file that the system installed. A host app that makes a copy of an app (see `multiInstance`) gives such a path too. Not tested with a tool yet, see [Status](doc/status.md). |
 | `proxy` | `user_certificate` | Android: the user added a certificate authority. A tool that reads HTTPS traffic needs one, but a company device and some filter apps add one too. |
+| `proxy` | `private_dns_server` | Android 9+: the network uses a private DNS server with a fixed name. It sees the name of each server that the app contacts, but an ad blocker and a company device use one too. The automatic mode of Android gives no reason. |
+| `malware` | `watched_app:<package>` | Android: an app of `watchedPackageNames` is installed. |
 | `malware` | `risky_permissions:<package>` | Android: the app requests all permissions of a set, but does not have all of them. With all of them, the reason is `risky_permissions_granted:<package>`, which is strong. |
 
 All other reasons are strong. The app can change this:
@@ -233,7 +235,7 @@ await api.post('/security/report', {
 | `deviceBinding` | yes | yes | The app data moved to a different device. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
 | `secureHardwareNotAvailable` | yes | yes | `notSupported` on the iOS simulator. |
 | `systemVPN` | yes | heuristic | iOS has no interface that reports a VPN. Use `report` on iOS. |
-| `proxy` | yes | yes | Not in freeRASP. Android also reports a certificate authority that the user added, as the weak reason `user_certificate`. |
+| `proxy` | yes | yes | Not in freeRASP. Android also reports a certificate authority that the user added (`user_certificate`) and a private DNS server with a fixed name (`private_dns_server`), both weak. |
 | `unsecureWifi` | Android 12+ | iOS 15+ | iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
 | `devMode` | yes | partly | iOS finds only the developer disk image that a computer mounts on the device (`developer_image_mounted`). The Developer Mode setting has no public value. `notSupported` on the iOS simulator and on a Mac. |
 | `adbEnabled` | yes | no | USB and wireless debugging. |
@@ -289,7 +291,7 @@ your app:
 
 ```xml
 <queries>
-    <!-- One line for each app of blockedPackageNames. -->
+    <!-- One line for each app of blockedPackageNames and watchedPackageNames. -->
     <package android:name="com.example.blocked" />
     <!-- For riskyPermissionSets and blockedSigningCertificateHashes: all apps that have a launcher icon. -->
     <intent>
@@ -307,6 +309,31 @@ For the common remote control apps, the package has a start list:
 `blockedPackageNames: AndroidGuardConfig.remoteAccessApps`. Add one `<package>` line for each name
 of the list. The names are not checked against the stores by this package, and the list is not
 complete. `riskyAccessibilityService` reports the same apps when their control service is on.
+
+For apps that show or change the network traffic of the phone, the start list is
+`AndroidGuardConfig.networkCaptureApps`. You choose what an installed app of a list means:
+
+```dart
+android: AndroidGuardConfig(
+  // Reported with the weak reason watched_app: no action runs.
+  watchedPackageNames: AndroidGuardConfig.networkCaptureApps,
+  // Reported with the strong reason blocked_app: the action of the check runs.
+  blockedPackageNames: AndroidGuardConfig.remoteAccessApps,
+),
+```
+
+```xml
+<!-- networkCaptureApps -->
+<package android:name="com.emanuelef.remote_capture" />
+<package android:name="com.pcapdroid.mitm" />
+<package android:name="tech.httptoolkit.android.v1" />
+<package android:name="com.guoshi.httpcanary" />
+<package android:name="com.reqable.android" />
+<package android:name="com.network.proxy" />
+<package android:name="com.minhui.networkcapture" />
+<package android:name="com.minhui.networkcapture.pro" />
+<package android:name="org.proxydroid" />
+```
 
 The second `<intent>` entry is important: an app that hides its icon and takes control through an
 accessibility service is the usual form of banking malware. Not tested on a device with such an app.

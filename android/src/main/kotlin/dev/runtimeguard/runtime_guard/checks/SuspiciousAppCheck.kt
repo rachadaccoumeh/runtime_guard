@@ -15,6 +15,7 @@ import dev.runtimeguard.runtime_guard.Threat
  * by package name, by signing certificate, or by a set of permissions.
  * A permission set that the app has is one reason. A set that the app
  * only requests is a different reason, which the Dart side counts as weak.
+ * A watched name is reported in the same way, also weak.
  *
  * The check sees only the apps that the system shows to this app (see
  * the README for the manifest entry). It never reports "clean" when it
@@ -24,6 +25,7 @@ import dev.runtimeguard.runtime_guard.Threat
  */
 internal object SuspiciousAppCheck {
     private const val BLOCKED_APP = "blocked_app:"
+    private const val WATCHED_APP = "watched_app:"
     private const val BLOCKED_SIGNER = "blocked_signer:"
     private const val RISKY_PERMISSIONS = "risky_permissions:"
     private const val RISKY_PERMISSIONS_GRANTED = "risky_permissions_granted:"
@@ -40,9 +42,10 @@ internal object SuspiciousAppCheck {
 
     fun check(context: Context, config: NativeConfigMessage): CheckResultMessage {
         val blockedNames = config.androidBlockedPackageNames.toSet()
+        val watchedNames = config.androidWatchedPackageNames.toSet() - blockedNames
         val riskySets = config.androidRiskyPermissionSets.map { it.toSet() }.filter { it.isNotEmpty() }
         val blockedSigners = config.androidBlockedSigningCertificateHashes.map(IntegrityCheck::normalizeHash).toSet()
-        if (blockedNames.isEmpty() && riskySets.isEmpty() && blockedSigners.isEmpty()) {
+        if (blockedNames.isEmpty() && watchedNames.isEmpty() && riskySets.isEmpty() && blockedSigners.isEmpty()) {
             return result(Threat.MALWARE, CheckState.UNKNOWN, "not_configured")
         }
         // A wrong value in the configuration must not look like a rule that finds nothing.
@@ -53,8 +56,9 @@ internal object SuspiciousAppCheck {
         val others = packages.visiblePackages(withSigners = blockedSigners.isNotEmpty())
             .filter { it.packageName != context.packageName }
         val apps = others.map { it.toInstalledApp(packages) }
-        val probed = blockedNames.filter(packages::isInstalled)
-        val signals = (probed.map { BLOCKED_APP + it } +
+        val probed = blockedNames.filter(packages::isInstalled).map { BLOCKED_APP + it } +
+            watchedNames.filter(packages::isInstalled).map { WATCHED_APP + it }
+        val signals = (probed +
             signals(apps, blockedNames, riskySets, config.androidTrustedAppSources.toSet(), blockedSigners)).distinct()
         return when {
             signals.isNotEmpty() -> result(Threat.MALWARE, CheckState.DETECTED, *signals.toTypedArray())

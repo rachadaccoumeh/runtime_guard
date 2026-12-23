@@ -221,6 +221,7 @@ class NativeConfigMessage {
     required this.androidPackageNames,
     required this.androidAllowedInstallers,
     required this.androidBlockedPackageNames,
+    required this.androidWatchedPackageNames,
     required this.androidBlockedSigningCertificateHashes,
     required this.androidRiskyPermissionSets,
     required this.androidTrustedAppSources,
@@ -236,6 +237,7 @@ class NativeConfigMessage {
   List<String> androidPackageNames;
   List<String> androidAllowedInstallers;
   List<String> androidBlockedPackageNames;
+  List<String> androidWatchedPackageNames;
   List<String> androidBlockedSigningCertificateHashes;
   List<List<String>> androidRiskyPermissionSets;
   List<String> androidTrustedAppSources;

@@ -72,7 +72,13 @@ Read these before you set a check to `blockScreen` or `close`.
   name such as `gmain` is also in apps that use the same base library. So the package uses the
   thread names that only the tool has, and no port check.
 - **`hooks`** on Android: an agent that removes its known texts from memory is not found by the
-  memory search. A device that does not let the app read its own memory reports `unknown`.
+  memory search. When the native library of the package does not load, a check with no sign
+  reports `unknown` (`native_library_not_loaded`), because 4 of its signs did not run.
+- **`hooks`** on Android: `frida_memory_marker` is a text of the tool in memory that no file of the
+  app backs. `frida_marker_in_app_file` is the same text in a file of the app: a copy of the app with
+  the tool inside has it, and an app that holds the text in its own code has it too. Such an app gets
+  the reason on each phone, so you see it in your first release build. Then add
+  `ignoredReasons: {'frida_marker_in_app_file'}`; `appIntegrity` still finds a changed copy.
 - **`hooks`** on Android: the 3 signs of the library list (`library_count_mismatch`,
   `library_from_memory_file`, `library_outside_loader`) are weak by default. An app that loads its
   own code from memory, as some app packers do, reports them with no tool on the device. A tool
@@ -87,6 +93,9 @@ Read these before you set a check to `blockScreen` or `close`.
   for an honest reason, so use `report`. A system that does not show the folders gives `unknown`
   (`developer_image_unreadable`) or `clean`: this is not tested on a real iPhone.
 - **`proxy`:** some mobile carriers set a proxy for their network. That also reports `detected`.
+- **`proxy`:** `private_dns_server` is weak, because ad blockers and company devices also set a
+  private DNS server. The name of the server is not in the reason: some services put a user
+  identifier in it. A DNS change in the router or inside a VPN is not visible.
 - **`ongoingCall`:** a voice or video call inside your own app also reports `detected`.
 - **`debug`:** another protection library that traces the app can report `tracer_pid`.
 - **`screenRecording`** on Android reports recordings that use the system screen-capture service.
@@ -96,6 +105,8 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
   (key attestation or Play Integrity) proves a locked bootloader. A device that gives no boot state,
   for example an emulator, reports `unknown`.
+- **`malware`:** `watched_app` for a network capture app shows only that the app is installed, not that
+  it reads your traffic. Certificate pinning in your app protects the traffic.
 - **`malware`:** the check sees only the apps that Android shows to your app. An app with no launcher
   icon is found only when it has an accessibility service and your manifest has the entry for it
   (see [Platform setup](../README.md#platform-setup)). An app with a changed package name is found only by the signer rule or the

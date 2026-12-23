@@ -27,6 +27,7 @@ class AndroidGuardConfig {
     this.packageNames = const [],
     this.allowedInstallers = const [],
     this.blockedPackageNames = const [],
+    this.watchedPackageNames = const [],
     this.blockedSigningCertificateHashes = const [],
     this.riskyPermissionSets = const [],
     this.trustedAppSources = const [],
@@ -53,6 +54,32 @@ class AndroidGuardConfig {
   /// example known screen-sharing or cloning tools. Used by
   /// [Threat.malware].
   final List<String> blockedPackageNames;
+
+  /// Package names of other apps that the check reports but that are not a
+  /// threat by default: the weak reason is `watched_app:<package>`. A name
+  /// that is also in [blockedPackageNames] is blocked. Used by
+  /// [Threat.malware].
+  final List<String> watchedPackageNames;
+
+  /// Package names of common apps that show or change the network traffic
+  /// of this phone (PCAPdroid and its add-on, HTTP Toolkit, HttpCanary, Reqable,
+  /// ProxyPin, NetCapture, NetKeeper, ProxyDroid). Developers and testers also use them, so an
+  /// installed app does not prove an attack.
+  ///
+  /// The list is a start, not a full list. Use it in [watchedPackageNames]
+  /// to report them, or in [blockedPackageNames] to block, and add each
+  /// name to the `<queries>` block of your manifest, see the README.
+  static const List<String> networkCaptureApps = [
+    'com.emanuelef.remote_capture',
+    'com.pcapdroid.mitm',
+    'tech.httptoolkit.android.v1',
+    'com.guoshi.httpcanary',
+    'com.reqable.android',
+    'com.network.proxy',
+    'com.minhui.networkcapture',
+    'com.minhui.networkcapture.pro',
+    'org.proxydroid',
+  ];
 
   /// Package names of common apps that let an other person see or control
   /// this phone (AnyDesk, TeamViewer QuickSupport and Host, RustDesk,

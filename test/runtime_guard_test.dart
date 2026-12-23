@@ -522,13 +522,32 @@ void main() {
     });
   });
 
-  test('a certificate that the user added is a weak proxy reason', () async {
+  test('a watched app is reported and is not a threat, a blocked app is a threat', () async {
+    await guard.start(
+      RuntimeGuardConfig(
+        enforce: true,
+        checks: const {Threat.malware: ThreatAction.blockScreen},
+        android: const AndroidGuardConfig(watchedPackageNames: AndroidGuardConfig.networkCaptureApps),
+      ),
+    );
+    expect(host.lastConfig?.androidWatchedPackageNames, AndroidGuardConfig.networkCaptureApps);
+
+    CheckResultMessage malware(String reason) =>
+        CheckResultMessage(threat: Threat.malware, state: CheckState.detected, reasons: [reason]);
+
+    expect(guard.debugHandleNativeResult(malware('watched_app:org.proxydroid'))!.isThreat, isFalse);
+    expect(guard.blockingThreats.value, isEmpty);
+    expect(guard.debugHandleNativeResult(malware('blocked_app:org.proxydroid'))!.isThreat, isTrue);
+  });
+
+  test('a certificate that the user added and a fixed private DNS server are weak proxy reasons', () async {
     await guard.start(config({Threat.proxy: ThreatAction.blockScreen}));
 
     CheckResultMessage proxy(List<String> reasons) =>
         CheckResultMessage(threat: Threat.proxy, state: CheckState.detected, reasons: reasons);
 
     expect(guard.debugHandleNativeResult(proxy(['user_certificate']))!.isThreat, isFalse);
+    expect(guard.debugHandleNativeResult(proxy(['private_dns_server']))!.isThreat, isFalse);
     expect(guard.debugHandleNativeResult(proxy(['system_proxy', 'user_certificate']))!.isThreat, isTrue);
   });
 

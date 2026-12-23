@@ -19,10 +19,12 @@ const Map<Threat, Set<String>> _weakReasonKeys = {
   // Android: a custom system build has test keys. iOS: an app can register
   // a URL scheme, and the link stays after a jailbreak is removed.
   Threat.privilegedAccess: {'test_keys', 'url_scheme', 'rootless_link'},
-  // An app that only requests permissions does not have all of them.
-  Threat.malware: {'risky_permissions'},
-  // A company device and some filter apps also add a certificate.
-  Threat.proxy: {'user_certificate'},
+  // An app that only requests permissions does not have all of them. A
+  // watched app is one that the app wants to know about, not to block.
+  Threat.malware: {'risky_permissions', 'watched_app'},
+  // A company device and some filter apps also add a certificate or set a
+  // private DNS server.
+  Threat.proxy: {'user_certificate', 'private_dns_server'},
   // Android: the app runs from a file in its own folder. A host app that
   // makes a copy of an app (see multiInstance) also gives such a path.
   Threat.appIntegrity: {'app_file_in_data_folder'},
