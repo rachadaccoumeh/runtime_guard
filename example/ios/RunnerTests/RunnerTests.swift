@@ -285,6 +285,21 @@ struct JailbreakLibraryTests {
     #expect(HookCheck.hasInstrumentationName("/var/containers/Bundle/Application/x/roothideinit.dylib"))
     #expect(!HookCheck.hasInstrumentationName("/System/Library/Frameworks/UIKit.framework/UIKit"))
   }
+
+  @Test(arguments: [
+    "FridaGadget.dylib", "frida-agent.dylib", "libfrida-gadget.dylib", "MobileSubstrate.dylib", "CydiaSubstrate",
+    "libsubstrate.dylib", "SubstrateLoader.dylib", "libsubstitute.dylib", "substitute-inserter.dylib",
+    "libellekit.dylib", "ElleKit", "libhooker.dylib", "SSLKillSwitch2.dylib", "TweakInject.dylib",
+    "ABypass.dylib", "!ABypass2.dylib", "HideJB.dylib", "FlyJB.dylib",
+  ])
+  func theLibraryOfAToolIsFound(name: String) {
+    #expect(HookCheck.hasInstrumentationName("/usr/lib/\(name)"))
+  }
+
+  @Test(arguments: ["Friday", "DataBypass", "SubstrateSdk", "SubstituteTeacher", "GazelleKit", "SystemHooks"])
+  func aNormalLibraryWithASimilarNameIsNotFound(name: String) {
+    #expect(!HookCheck.hasInstrumentationName("/App.app/Frameworks/\(name).framework/\(name)"))
+  }
 }
 
 @MainActor struct AppSwitcherCoverTests {

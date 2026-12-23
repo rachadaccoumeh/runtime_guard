@@ -21,7 +21,8 @@ import java.io.RandomAccessFile
  * The scan stops after [MAXIMUM_TOTAL_SIZE] bytes.
  */
 internal object MemoryScan {
-    enum class Outcome { FOUND, NOT_FOUND, UNREADABLE }
+    /** [FOUND_IN_APP_FILE]: only a file in the folder of the app has the text. The code of the app itself can hold it. */
+    enum class Outcome { FOUND, FOUND_IN_APP_FILE, NOT_FOUND, UNREADABLE }
 
     /** Reads [length] bytes at [address] into [buffer] from [offset]. Returns the count read, or -1. */
     fun interface Reader {
@@ -72,12 +73,16 @@ internal object MemoryScan {
         // Memory with no file first: the size limit must not hide it behind the files of the app.
         val candidates = memoryMap.mapNotNull(::parseMapping).filter { isCandidate(it, appFolder) }
             .sortedBy { isAppFile(it, appFolder) }
-        val isFound = candidates.any { mapping ->
+        val found = candidates.firstOrNull { mapping ->
             remaining -= mapping.size
             // A mapping can go away during the scan. Its read then fails, which is normal.
             remaining >= 0 && runCatching { contains(reader, mapping, buffer, overlap, markers) }.getOrDefault(false)
         }
-        return if (isFound) Outcome.FOUND else Outcome.NOT_FOUND
+        return when {
+            found == null -> Outcome.NOT_FOUND
+            isAppFile(found, appFolder) -> Outcome.FOUND_IN_APP_FILE
+            else -> Outcome.FOUND
+        }
     }
 
     /** Parses "start-end permissions offset device inode path". */

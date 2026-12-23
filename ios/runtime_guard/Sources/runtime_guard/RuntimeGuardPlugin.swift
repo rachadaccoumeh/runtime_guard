@@ -19,7 +19,8 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
   }
 
   func runChecks(threats: [Threat], config: NativeConfigMessage) async throws -> [CheckResultMessage] {
-    lastConfig = config
+    // Only the clock listener reads it. A check of its own (RuntimeGuardSecrets) must not replace it.
+    if threats.contains(.timeSpoofing) { lastConfig = config }
     // A second call changes nothing.
     if config.iosDenyDebugger { DebugCheck.denyAttach() }
     // The checks read files and system state, so they run off the main thread.

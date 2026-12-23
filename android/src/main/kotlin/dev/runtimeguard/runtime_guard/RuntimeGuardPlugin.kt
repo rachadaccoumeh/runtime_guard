@@ -71,7 +71,8 @@ class RuntimeGuardPlugin :
         threats: List<Threat>,
         config: NativeConfigMessage,
     ): List<CheckResultMessage> {
-        lastConfig = config
+        // Only the clock listener reads it. A check of its own (RuntimeGuardSecrets) must not replace it.
+        if (Threat.TIME_SPOOFING in threats) lastConfig = config
         return withContext(Dispatchers.Default) {
             threats.map { CheckRegistry.run(it, applicationContext, config) }
         }

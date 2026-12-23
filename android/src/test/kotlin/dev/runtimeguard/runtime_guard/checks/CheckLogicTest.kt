@@ -513,7 +513,9 @@ class CheckLogicTest {
         assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map, MemoryScan.Reader { _, _, _, length -> length }))
         assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map, MemoryScan.Reader { _, _, _, _ -> -1 }))
         val appFile = listOf("1000-2000 r--p 00000000 fd:05 7 /data/app/~~a/com.example.app-b/base.apk")
-        assertEquals(MemoryScan.Outcome.FOUND, MemoryScan.scan(appFile, withMarker, "/data/app/~~a/com.example.app-b"))
+        val appFolder = "/data/app/~~a/com.example.app-b"
+        assertEquals(MemoryScan.Outcome.FOUND_IN_APP_FILE, MemoryScan.scan(appFile, withMarker, appFolder))
+        assertEquals(MemoryScan.Outcome.FOUND, MemoryScan.scan(appFile + map, withMarker, appFolder))
         assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(appFile, withMarker))
     }
 

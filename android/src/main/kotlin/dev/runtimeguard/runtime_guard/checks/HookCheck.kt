@@ -46,6 +46,7 @@ internal object HookCheck {
             Threat.HOOKS,
             signals = buildList {
                 if (memory == MemoryScan.Outcome.FOUND) add("frida_memory_marker")
+                if (memory == MemoryScan.Outcome.FOUND_IN_APP_FILE) add("frida_marker_in_app_file")
                 if (threadNames.orEmpty().any(::isInstrumentationThreadName)) add("frida_thread")
                 if (memoryMap.orEmpty().any(::isInstrumentationMapping)) add("frida_library")
                 if (memoryMap.orEmpty().any(::isFrameworkMapping)) add("hook_framework_library")
@@ -60,8 +61,8 @@ internal object HookCheck {
                 if (memoryMap == null) add("memory_map_unreadable")
                 if (descriptors == null) add("descriptors_unreadable")
                 if (mounts == null) add("mount_table_unreadable")
-                // No reason when the memory cannot be read: without the native library a release
-                // app cannot open its own memory file, so each release result would be unknown.
+                // Without it, the memory scan of a release app and the loader signs do not run.
+                if (!NativeMemory.isLoaded) add("native_library_not_loaded")
             },
         )
     }

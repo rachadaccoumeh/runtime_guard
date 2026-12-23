@@ -6,13 +6,23 @@ import MachO
 /// Limits: a library with a changed name passes the name check, and a
 /// library inside a re-signed app bundle passes the location check.
 enum HookCheck {
+  /// Names that belong to one tool. They count in each place of a file name.
   private static let libraryNameParts = [
-    "frida", "cynject", "cycript", "substrate", "substitute", "libhooker", "ellekit",
+    "frida-agent", "frida-gadget", "fridaagent", "fridagadget", "cynject", "cycript",
+    "cydiasubstrate", "mobilesubstrate", "libsubstrate", "libsubstitute", "libhooker",
     "sslkillswitch", "tweakinject",
-    // The libraries that 2 current jailbreaks load into each app.
-    "systemhook", "roothideinit", "libblackjack",
+    // A library that a current jailbreak loads into each app.
+    "roothideinit", "libblackjack",
     // Tweaks that hide a jailbreak from apps.
-    "abypass", "flyjb", "vnodebypass", "hidejb",
+    "flyjb", "vnodebypass",
+  ]
+
+  /// Names that are also a part of normal words ("Friday", "DataBypass").
+  /// They count only at the start of a file name.
+  private static let libraryNameStarts = [
+    "frida-", "frida_", "frida.", "libfrida", "ellekit", "libellekit", "systemhook.",
+    "substrateloader", "substrateinserter", "substratebootstrap",
+    "substitute-", "abypass", "hidejb",
   ]
 
   /// Classes of tweaks that hide a jailbreak from apps. Each name belongs
@@ -53,7 +63,9 @@ enum HookCheck {
 
   static func hasInstrumentationName(_ imagePath: String) -> Bool {
     let name = fileName(imagePath).lowercased()
-    return libraryNameParts.contains { name.contains($0) }
+    // Some tweaks put a sign before the name to load first.
+    let start = name.drop { !$0.isLetter }
+    return libraryNameParts.contains { name.contains($0) } || libraryNameStarts.contains { start.hasPrefix($0) }
   }
 
   static func isTrustedLocation(_ imagePath: String, bundlePath: String) -> Bool {
