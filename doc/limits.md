@@ -85,7 +85,11 @@ Read these before you set a check to `blockScreen` or `close`.
   that loads its code with a loader of its own and removes the start of the library from memory
   leaves none of them, and a tool that unloads its library in the normal way leaves no count
   mismatch. The signs need the native library of the package, and `library_count_mismatch` needs
-  Android 11 or later. They are not tested with Zygisk or with another tool.
+  Android 11 or later. Tested with Vector 2.2 in the root lab: `library_from_memory_file` with the
+  Zygisk of Magisk, `library_outside_loader` with the own loader of Zygisk Next.
+  `library_count_mismatch` did not fire with these tools. An app that knows that none of its parts
+  loads a library from memory can make the first 2 strong with `reasonStrengths`, after a time in
+  `report`.
 - **Not possible on iOS with a public interface:** the Developer Mode setting, and blocking of
   screenshots or recordings.
 - **`devMode`** on iOS: a computer mounts the developer disk image before it can debug an app or
