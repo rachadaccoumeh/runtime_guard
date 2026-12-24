@@ -281,7 +281,6 @@ class WindowsGuardConfig {
   /// product. Give a short list, or none.
   final List<String> watchedPrograms;
 
-
   /// Makes the checks of this system. Null on each other system.
   @internal
   SystemChecks? systemChecks() => windowsChecks(this);
@@ -332,8 +331,8 @@ class MacosGuardConfig {
   final List<String> bundleIds;
 
   /// Bundle identifiers of programs that the app wants to know about, for
-  /// example remote control tools. Used by [Threat.malware]. The package has no list of its own
-  /// and never names a program that is not in this list.
+  /// example remote control tools. Used by [Threat.malware]. The package has no
+  /// list of its own and never names a program that is not in this list.
   ///
   /// A list of program names inside an app can raise the score of an antivirus
   /// product. Give a short list, or none.
@@ -346,7 +345,6 @@ class MacosGuardConfig {
   /// When true, [Threat.appIntegrity] also compares the files of the app with
   /// its signature. That reads each file, so it is slow for a large app.
   final bool checkFiles;
-
 
   /// Makes the checks of this system. Null on each other system.
   @internal
@@ -388,7 +386,6 @@ class LinuxGuardConfig {
   /// The Flatpak identifier or the Snap name that the app can have. Used by
   /// [Threat.appIntegrity]. A copy that keeps the name is not found.
   final List<String> packageNames;
-
 
   /// Makes the checks of this system. Null on each other system.
   @internal
@@ -434,7 +431,6 @@ class WebGuardConfig {
   /// The full `https` address that the page opens for [ThreatAction.close]. Null
   /// means that the block screen covers the app and the page stays open.
   final String? closeAddress;
-
 
   /// Makes the checks of this system. Null on each other system.
   @internal
