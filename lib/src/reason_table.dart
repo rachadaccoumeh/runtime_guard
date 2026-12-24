@@ -15,7 +15,19 @@ enum ReasonSource {
   dart('all'),
 
   /// The clock check in Dart, only for the systems other than Android and iOS.
-  desktopAndWeb('desktop, web');
+  desktopAndWeb('desktop, web'),
+
+  /// The checks in Dart for Windows.
+  windows('Windows'),
+
+  /// The checks in Dart for macOS.
+  macos('macOS'),
+
+  /// The checks in Dart for Linux.
+  linux('Linux'),
+
+  /// The checks in Dart for a browser.
+  web('web');
 
   const ReasonSource(this.label);
 

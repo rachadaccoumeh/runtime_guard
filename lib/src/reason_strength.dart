@@ -14,7 +14,18 @@ enum ReasonStrength {
 /// `path:/var/jb` is `path`.
 String reasonKey(String reason) => reason.split(':').first;
 
-/// The reason keys that are weak by default. Each other reason is strong.
+/// True for a reason of a check for one system other than Android and iOS. Its key
+/// starts with the name of the system.
+bool isSystemReason(String reason) =>
+    RegExp('^(win|mac|linux|web)_').hasMatch(reason) && reasonKey(reason) != _webSourceOnIos;
+
+/// A strong iOS reason of [Threat.unofficialStore]. It is older than the names
+/// of the system checks and is not one of them.
+const String _webSourceOnIos = 'web_or_new_distribution';
+
+/// The reason keys that are weak by default. A key of a system check
+/// ([isSystemReason]) is always weak by default and has no line here. Each other
+/// reason is strong.
 const Map<Threat, Set<String>> weakReasonKeys = {
   // Android: a custom system build has test keys, and no public data shows
   // that no phone maker mounts the certificate folder. iOS: an app can
@@ -77,7 +88,7 @@ ReasonStrength reasonStrength(
 ) {
   final key = reasonKey(reason);
   return overrides[key] ??
-      ((weakReasonKeys[threat]?.contains(key) ?? false)
+      ((isSystemReason(key) || (weakReasonKeys[threat]?.contains(key) ?? false))
           ? ReasonStrength.weak
           : ReasonStrength.strong);
 }

@@ -57,24 +57,40 @@ const _notReasons = {
     'clock_gettime', 'clock_gettime_nsec_np', 'chmod', 'sysctlbyname', 'gethostuuid', //
     'g_application_get_default', 'g_application_get_application_id', 'session', 'sealed', 'runtime_guard_', 'runtime_guard_clock',
   },
+  ReasonSource.windows: <String>{},
+  ReasonSource.macos: {
+    // System functions.
+    'calloc', 'free', 'pthread_main_np',
+  },
+  ReasonSource.linux: <String>{},
+  // The name of the system.
+  ReasonSource.web: {'web'},
 };
 
-/// True for a file with the clock check for the systems other than Android and iOS.
-bool _isClockFile(File file) => file.uri.pathSegments.last.startsWith('clock_');
+/// The source of a file in `lib/src`, from its name. The clock check is one check
+/// for all systems other than Android and iOS.
+ReasonSource _sourceOf(File file) => switch (file.uri.pathSegments.last) {
+      final name when name.startsWith('clock_') => ReasonSource.desktopAndWeb,
+      final name when name.contains('windows') => ReasonSource.windows,
+      final name when name.contains('macos') => ReasonSource.macos,
+      final name when name.contains('linux') => ReasonSource.linux,
+      final name when name.contains('_web') => ReasonSource.web,
+      _ => ReasonSource.dart,
+    };
 
 /// A string of one source file that has the form of a reason key.
 typedef _Word = ({ReasonSource source, String file, Set<Threat> threats, String key});
 
-final _folders = {
-  ReasonSource.android: 'android/src/main/kotlin',
-  ReasonSource.ios: 'ios/runtime_guard/Sources',
-  ReasonSource.dart: 'lib/src',
-};
-
 List<_Word> _words() => [
-      for (final MapEntry(key: source, value: folder) in _folders.entries)
-        ..._wordsOf(source, _codeIn(folder, (file) => source != ReasonSource.dart || !_isClockFile(file))),
-      ..._wordsOf(ReasonSource.desktopAndWeb, _codeIn('lib/src', _isClockFile)),
+      for (final source in ReasonSource.values)
+        ..._wordsOf(
+          source,
+          switch (source) {
+            ReasonSource.android => _codeIn('android/src/main/kotlin', (_) => true),
+            ReasonSource.ios => _codeIn('ios/runtime_guard/Sources', (_) => true),
+            _ => _codeIn('lib/src', (file) => _sourceOf(file) == source),
+          },
+        ),
     ];
 
 /// The code of each file, by path, with no comments and no imports.
@@ -190,9 +206,32 @@ void main() {
     };
     final weakInTable = {
       for (final info in reasonTable)
-        if (info.strength == ReasonStrength.weak) (info.threat, info.key),
+        // A key of a system is weak with no line in weakReasonKeys.
+        if (info.strength == ReasonStrength.weak && !isSystemReason(info.key)) (info.threat, info.key),
     };
     expect(weakInTable, weak);
+  });
+
+  test('each reason of a system check, and no other one, starts with the name of its system', () {
+    const starts = {
+      ReasonSource.windows: 'win_',
+      ReasonSource.macos: 'mac_',
+      ReasonSource.linux: 'linux_',
+      ReasonSource.web: 'web_',
+    };
+    for (final info in reasonTable) {
+      for (final source in info.sources) {
+        final start = starts[source];
+        expect(start == null ? !isSystemReason(info.key) : info.key.startsWith(start), isTrue, reason: info.key);
+      }
+    }
+    for (final start in starts.values) {
+      expect(isSystemReason('${start}a:value'), isTrue);
+      expect(reasonStrength(Threat.hooks, '${start}a:value', const {}), ReasonStrength.weak);
+      expect(reasonStrength(Threat.hooks, '${start}a', {'${start}a': ReasonStrength.strong}), ReasonStrength.strong);
+    }
+    expect(isSystemReason('windows'), isFalse);
+    expect(reasonStrength(Threat.unofficialStore, 'web_or_new_distribution', const {}), ReasonStrength.strong);
   });
 
   test('doc/reasons.md is the table', () {
