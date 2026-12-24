@@ -8,6 +8,7 @@
 /// file. See doc/build-check.md.
 library;
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -30,23 +31,29 @@ enum Level {
   final String label;
 }
 
-void main(List<String> args) => exitCode = checkBuild(args, stdout.writeln);
+Future<void> main(List<String> args) async {
+  // A reader can close the output early, for example `| head`.
+  stdout.done.ignore();
+  exitCode = await checkBuild(args, stdout.writeln);
+}
 
 /// Writes one line for each point. Returns 1 when a point is a FAIL, 2 for a
-/// wrong use or when a part was not checked, and else 0.
-int checkBuild(List<String> args, void Function(String line) write, {String codesign = '/usr/bin/codesign'}) {
+/// wrong use or when a part was not checked, and else 0. A [codesign] that gives
+/// no answer in the [timeLimit] is stopped.
+Future<int> checkBuild(List<String> args, void Function(String line) write,
+    {String codesign = '/usr/bin/codesign', Duration timeLimit = const Duration(minutes: 2)}) async {
   if (args.length != 1 || args.single.startsWith('-')) {
     write(_usage);
     return 2;
   }
   final _BuildCheck check;
   try {
-    check = _BuildCheck(Directory(args.single).resolveSymbolicLinksSync(), codesign);
+    check = _BuildCheck(Directory(args.single).resolveSymbolicLinksSync(), codesign, timeLimit);
   } on FileSystemException {
     write('The folder is missing or not readable: ${args.single}');
     return 2;
   }
-  if (!check.run()) {
+  if (!await check.run()) {
     write('This folder is not a finished build for web, macOS or Windows: ${args.single}\n$_usage');
     return 2;
   }
@@ -61,18 +68,19 @@ int checkBuild(List<String> args, void Function(String line) write, {String code
 }
 
 class _BuildCheck {
-  _BuildCheck(this.root, this.codesign);
+  _BuildCheck(this.root, this.codesign, this.timeLimit);
 
   /// The full path, so it never starts with `-` as an argument of codesign.
   final String root;
   final String codesign;
+  final Duration timeLimit;
   final List<(Level, String name, String text)> findings = [];
 
   /// Returns false when the folder is no build that this command knows.
-  bool run() {
+  Future<bool> run() async {
     if (root.toLowerCase().endsWith('.app') && Directory('$root/Contents').existsSync()) {
       _checkFiles(Directory(root), _checkMacosFile);
-      _checkSignature();
+      await _checkSignature();
     } else if (_file('flutter_windows.dll').existsSync()) {
       _checkFiles(Directory(root), _checkWindowsFile);
       if (_isMissing('data/app.so')) {
@@ -222,21 +230,36 @@ class _BuildCheck {
     }
   }
 
-  void _checkSignature() {
+  Future<void> _checkSignature() async {
     final name = root.split(Platform.pathSeparator).last;
-    ProcessResult run(List<String> args) =>
-        Process.runSync(codesign, [...args, root], stdoutEncoding: latin1, stderrEncoding: latin1);
     try {
-      final verified = run(['--verify', '--deep', '--strict']).exitCode == 0;
-      final details = run(['-dvv']).stderr as String;
-      final entitlements = run(['-d', '--entitlements', '-', '--xml']);
-      for (final (level, text) in signatureFindings(
-          verified, details, entitlements.exitCode == 0 ? entitlements.stdout as String : null)) {
+      final verify = await _askCodesign(['--verify', '--deep', '--strict']);
+      if (verify.exitCode != 0 && verify.exitCode != 1) {
+        _add(Level.notChecked, name, 'codesign gave no answer.');
+        return;
+      }
+      final details = await _askCodesign(['-dvv']);
+      final entitlements = await _askCodesign(['-d', '--entitlements', '-', '--xml']);
+      for (final (level, text) in signatureFindings(verify.exitCode == 0, details.stderr as String,
+          entitlements.exitCode == 0 ? entitlements.stdout as String : null)) {
         _add(level, name, text);
       }
     } on ProcessException {
       _add(Level.notChecked, name, 'the signature needs a Mac with the tool codesign.');
     }
+  }
+
+  /// `Process.run` has no time limit. A stopped tool has a negative exit code.
+  Future<ProcessResult> _askCodesign(List<String> args) async {
+    final process = await Process.start(codesign, [...args, root]);
+    final timer = Timer(timeLimit, () => process.kill(ProcessSignal.sigkill));
+    final (output, errors, code) = await (
+      process.stdout.transform(latin1.decoder).join(),
+      process.stderr.transform(latin1.decoder).join(),
+      process.exitCode,
+    ).wait;
+    timer.cancel();
+    return ProcessResult(process.pid, code, output, errors);
   }
 }
 
