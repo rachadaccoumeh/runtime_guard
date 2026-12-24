@@ -38,6 +38,7 @@ identifier. On Android, `setTrustedTime` stores a salted hash of the `ANDROID_ID
 | `ios_app_on_mac` | An iPhone or iPad app that runs on a Mac. |
 | `platform_error`, `error:<name>` | The platform side failed. |
 | `native_side_missing` | The native code of the package did not answer. |
+| `platform_not_supported` | The system is not Android or iOS, for example web or desktop. The package has no identifier there. |
 
 ## An app that already has an identifier
 

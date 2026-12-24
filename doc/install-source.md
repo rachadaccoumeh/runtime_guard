@@ -44,6 +44,7 @@ final isTestBuild = source.kind == InstallSourceKind.testFlight ||
 | `simulator` | iOS | The app runs on a simulator. |
 | `platform_error` | both | The platform side failed. |
 | `native_side_missing` | both | The native code of the package did not answer. |
+| `platform_not_supported` | other | The system is not Android or iOS, for example web or desktop. The kind is `unknown`. |
 
 How it reads:
 
