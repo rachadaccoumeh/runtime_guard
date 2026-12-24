@@ -19,6 +19,9 @@ import 'package:runtime_guard/src/clock_record_store.dart';
 /// - `raw`: the values that the package reads, with no rule.
 /// - `soak`: 1,000 scans. Nothing blocks and no answer changes.
 ///
+/// It also prints the time of `start()` and of the 1,000 scans, and fails only at
+/// 20 times the budget, because a CI computer can be slow.
+///
 /// Build it with `--obfuscate`: without it, `dart_not_obfuscated` blocks the
 /// app by design.
 Future<void> main() async {
@@ -46,6 +49,10 @@ Future<void> main() async {
 }
 
 void _print(String name, Object? value) => stdout.writeln(jsonEncode({'name': name, 'value': value}));
+
+/// All checks of a start: 50 ms. One later scan: 5 ms.
+const int _maxStart = 20 * 50;
+const int _maxThousandScans = 20 * 5 * 1000;
 
 final Set<Threat> _all = Threat.values.toSet();
 
@@ -83,14 +90,17 @@ RuntimeGuardConfig _strictest({required bool isFilled}) => RuntimeGuardConfig(
 
 Future<bool> _startsWithNoBlock(RuntimeGuardConfig config) async {
   final guard = RuntimeGuard.instance;
+  final watch = Stopwatch()..start();
   await guard.start(config);
+  final milliseconds = watch.elapsedMilliseconds;
+  _print('start_milliseconds', milliseconds);
   final results = guard.latestResults;
   for (final result in results.values) {
     stdout.writeln(jsonEncode(result.toJson()));
   }
   final blocking = guard.blockingThreats.value;
   _print('blocking', [for (final result in blocking) result.threat.name]);
-  return blocking.isEmpty && results.length == _all.length;
+  return blocking.isEmpty && results.length == _all.length && milliseconds <= _maxStart;
 }
 
 Future<bool> _startsAsBefore() async {
@@ -133,10 +143,11 @@ Future<bool> _scansOften() async {
       return false;
     }
   }
-  _print('milliseconds', watch.elapsedMilliseconds);
-  // shortcut: no limit for the memory, add one when a run on each system gave a normal value.
+  final milliseconds = watch.elapsedMilliseconds;
+  _print('thousand_scans_milliseconds', milliseconds);
+  // No limit here: tool/soak has one, with a better number than the resident memory.
   _print('memory_growth', ProcessInfo.currentRss - memory);
-  return true;
+  return milliseconds <= _maxThousandScans;
 }
 
 ClockFileDevice _clockDevice() => systemClockDevice()! as ClockFileDevice;

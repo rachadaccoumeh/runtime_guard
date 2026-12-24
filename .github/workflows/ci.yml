@@ -162,7 +162,7 @@ jobs:
       # document test could fail on Windows because of its line ends.
       - name: Test the native reads
         if: matrix.platform != 'linux'
-        run: flutter test test/clock_device_test.dart test/native_base_test.dart
+        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart
       - name: Create the platform folder
         run: flutter create --empty --platforms=${{ matrix.platform }} .
         working-directory: tool/start_app
@@ -191,6 +191,21 @@ jobs:
         env:
           SANDBOX: ${{ matrix.sandbox }}
         working-directory: tool/start_app
+      # Only a look: a runner is no normal computer, and its Defender can be off.
+      - name: Scan with Microsoft Defender
+        if: matrix.platform == 'windows'
+        env:
+          MSYS_NO_PATHCONV: 1
+        run: |
+          defender="$PROGRAMFILES\\Windows Defender\\MpCmdRun.exe"
+          if [ ! -f "$defender" ]; then
+            echo "::notice::Not scanned: this runner has no Microsoft Defender."
+            exit 0
+          fi
+          code=0
+          "$defender" -Scan -ScanType 3 -DisableRemediation -File "$(cygpath -w build/windows/*/runner/Release)" || code=$?
+          echo "::notice::Microsoft Defender ended with $code. 0 is no finding, 2 is a finding or an error of the scan."
+        working-directory: tool/start_app
       - name: Keep the x64 app for the Arm runner
         if: matrix.name == 'Windows x64'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -216,6 +231,83 @@ jobs:
           path: tool/start_app
       - *start
 
+  # The native code in a loop with a count of its handles and its memory, then with
+  # the memory tool of the system. Each tool must also find a planted error, and a
+  # missing tool stops the job. See tool/soak/soak.dart.
+  memory:
+    name: Memory on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, ubuntu-24.04, windows-2025, windows-11-arm]
+    env:
+      # The setting of the page heap counts for each program with this name.
+      SOAK: ./rg_soak.exe
+      # Git Bash would read /p as a path.
+      MSYS_NO_PATHCONV: 1
+    steps:
+      - *checkout
+      - *flutter
+      - run: flutter pub get
+      - name: Compile
+        run: dart compile exe tool/soak/soak.dart -o rg_soak.exe
+      - name: 10,000 scans, then with a planted leak
+        run: |
+          $SOAK 10000
+          $SOAK 10000 --in-main
+          if $SOAK 10000 --leak > soak.log; then exit 1; fi
+          grep SOAK_FAILED soak.log
+      - name: leaks
+        if: runner.os == 'macOS'
+        run: |
+          leaks --atExit -- $SOAK 200
+          leaks --atExit -- $SOAK 200 --in-main
+          if leaks --atExit -- $SOAK 200 --in-main --leak > leaks.log; then exit 1; fi
+          grep -E '[1-9][0-9]* leaks for' leaks.log
+      - name: Guard Malloc
+        if: runner.os == 'macOS'
+        env:
+          DYLD: /usr/lib/libgmalloc.dylib
+        run: |
+          DYLD_INSERT_LIBRARIES=$DYLD $SOAK 200 --in-main 2>&1 | tee soak.log
+          grep -q 'GuardMalloc.*version' soak.log
+          if DYLD_INSERT_LIBRARIES=$DYLD $SOAK --bad-write > soak.log 2>&1; then exit 1; fi
+          grep BAD_WRITE soak.log
+          if grep BAD_WRITE_NOT_FOUND soak.log; then exit 1; fi
+      # Flutter does not have the parts for it, so this needs the same version of
+      # the Dart SDK. The loop counts the leaks: Dart itself ends with open memory.
+      - name: AddressSanitizer
+        if: runner.os == 'Linux'
+        env:
+          DART_VERSION: 3.14.3
+          DART_SHA256: 648ebde962aab334099dcb5f9bbbce7c58e7b89a343ae8b28290c9723bfabe02
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          flutter --version | grep -F "Dart $DART_VERSION"
+          curl -sSfo "$RUNNER_TEMP/dart.zip" "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-x64-release.zip"
+          echo "$DART_SHA256  $RUNNER_TEMP/dart.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/dart.zip" -d "$RUNNER_TEMP"
+          dart="$RUNNER_TEMP/dart-sdk/bin"
+          "$dart/dart" compile aot-snapshot --target-sanitizer=asan tool/soak/soak.dart -o rg_soak.aot
+          "$dart/dartaotruntime_asan" rg_soak.aot 200 --in-main
+          "$dart/dartaotruntime_asan" rg_soak.aot 200
+          if "$dart/dartaotruntime_asan" rg_soak.aot --bad-write > soak.log 2>&1; then exit 1; fi
+          grep 'ERROR: AddressSanitizer: heap-buffer-overflow' soak.log
+      - name: Page heap
+        if: matrix.runner == 'windows-2025'
+        run: |
+          gflags='C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\gflags.exe'
+          test -f "$gflags"
+          "$gflags" /p /enable rg_soak.exe /full
+          $SOAK 200 --in-main
+          $SOAK 200
+          if $SOAK --bad-write > soak.log 2>&1; then exit 1; fi
+          grep BAD_WRITE soak.log
+          if grep BAD_WRITE_NOT_FOUND soak.log; then exit 1; fi
+          "$gflags" /p /disable rg_soak.exe
+
   package:
     name: Package
     runs-on: ubuntu-24.04
@@ -226,4 +318,4 @@ jobs:
       - name: Check the archive for pub.dev
         run: |
           flutter pub publish --dry-run 2>&1 | tee "$RUNNER_TEMP/archive.txt"
-          ! grep -E 'start_app|\.github|ci\.yml' "$RUNNER_TEMP/archive.txt"
+          ! grep -E 'start_app|soak|\.github|ci\.yml' "$RUNNER_TEMP/archive.txt"
