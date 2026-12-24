@@ -3,9 +3,8 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/src/fake_host.dart';
 import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, DeviceIdMessage, InstallSourceMessage, InstalledAppMessage;
-
-import 'fake_host.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

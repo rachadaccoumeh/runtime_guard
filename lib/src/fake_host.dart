@@ -1,12 +1,16 @@
 import 'package:flutter/services.dart';
-import 'package:runtime_guard/src/messages.g.dart';
 
-/// A platform side that returns prepared results and records each call.
+import 'messages.g.dart';
+
+/// A platform side for tests, also for `testing.dart`: it returns prepared
+/// results and records each call. The library `runtime_guard.dart` must not
+/// import it, so that it is not in a release app.
 class FakeHost implements RuntimeGuardHostApi {
   /// The state that a scan returns for each threat. The default is clean.
   final Map<Threat, CheckState> states = {};
 
-  /// The reasons of a detected threat. The default is `test_signal`.
+  /// The reasons of each threat that is not clean. The default for a detected
+  /// threat is `test_signal`, and no reason for the other states.
   final Map<Threat, List<String>> reasons = {};
 
   /// The threats of each call, in call order. A scan makes one call for each check.
@@ -62,7 +66,11 @@ class FakeHost implements RuntimeGuardHostApi {
         CheckResultMessage(
           threat: threat,
           state: states[threat] ?? CheckState.clean,
-          reasons: states[threat] == CheckState.detected ? reasons[threat] ?? ['test_signal'] : [],
+          reasons: switch (states[threat]) {
+            null || CheckState.clean => [],
+            CheckState.detected => reasons[threat] ?? ['test_signal'],
+            _ => reasons[threat] ?? [],
+          },
         ),
     ];
   }

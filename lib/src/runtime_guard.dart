@@ -73,7 +73,11 @@ class RuntimeGuard with WidgetsBindingObserver {
   RuntimeGuardConfig? _config;
   Timer? _rescanTimer;
   Future<List<ThreatResult>>? _runningScan;
-  Future<void> _lifecycle = Future<void>.value();
+
+  /// The last start() or stop(), or null when none runs. A completed future
+  /// must not stay here: it belongs to the zone that made it, so a widget
+  /// test would wait for it without end.
+  Future<void>? _lifecycle;
   bool _closing = false;
 
   /// The threats that already had their call of
@@ -298,8 +302,12 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Runs [action] after each earlier start() and stop() completed, so
   /// two calls never set up or tear down the guard at the same time.
   Future<void> _serialized(Future<void> Function() action) {
-    final result = _lifecycle.then((_) => action());
-    _lifecycle = result.catchError((Object _) {});
+    final result = (_lifecycle ?? Future<void>.value()).then((_) => action());
+    final done = result.catchError((Object _) {});
+    _lifecycle = done;
+    unawaited(done.then((_) {
+      if (identical(_lifecycle, done)) _lifecycle = null;
+    }));
     return result;
   }
 

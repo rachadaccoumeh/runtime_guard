@@ -3,17 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
-
-import 'fake_host.dart';
+import 'package:runtime_guard/testing.dart';
 
 void main() {
-  late FakeHost host;
-  late RuntimeGuard guard;
+  late FakeRuntimeGuard guard;
 
-  setUp(() {
-    host = FakeHost();
-    guard = RuntimeGuard.withHost(host);
-  });
+  setUp(() => guard = FakeRuntimeGuard());
 
   Widget app({RuntimeGuardBlockBuilder? blockBuilder}) => Directionality(
         textDirection: TextDirection.ltr,
@@ -25,7 +20,7 @@ void main() {
       );
 
   Future<void> startBlocked(WidgetTester tester) async {
-    host.states[Threat.systemVPN] = CheckState.detected;
+    guard.setResult(Threat.systemVPN, CheckState.detected);
     await tester.runAsync(
       () => guard.start(
         const RuntimeGuardConfig(
@@ -52,7 +47,7 @@ void main() {
     expect(find.text('Please turn off your VPN to continue.'), findsOneWidget);
     expect(find.text('app content'), findsNothing);
 
-    host.states[Threat.systemVPN] = CheckState.clean;
+    guard.setResult(Threat.systemVPN, CheckState.clean);
     await tester.tap(find.text('Check again'));
     await tester.pumpAndSettle();
 
@@ -122,7 +117,7 @@ void main() {
     expect(keys, 0);
 
     // The button took the focus from the field.
-    host.states[Threat.systemVPN] = CheckState.clean;
+    guard.setResult(Threat.systemVPN, CheckState.clean);
     await tester.pumpAndSettle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
@@ -218,7 +213,7 @@ void main() {
       await startBlocked(tester);
       await tester.pump();
 
-      host.states[Threat.systemVPN] = CheckState.clean;
+      guard.setResult(Threat.systemVPN, CheckState.clean);
       await tester.sendKeyEvent(key);
       await tester.pumpAndSettle();
 

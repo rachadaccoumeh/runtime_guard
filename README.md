@@ -237,6 +237,28 @@ await api.post('/security/report', {
 - The data that you send goes into the privacy forms of the stores (App Store privacy details,
   Google Play data safety).
 
+### Test your app
+
+`package:runtime_guard/testing.dart` has a guard whose results your test sets. It calls no platform
+code. Give it to your widget or class in place of `RuntimeGuard.instance`, and import it only in tests.
+
+```dart
+testWidgets('a VPN covers the app', (tester) async {
+  final guard = FakeRuntimeGuard()..setResult(Threat.systemVPN, CheckState.detected);
+  await guard.start(const RuntimeGuardConfig(
+    checks: {Threat.systemVPN: ThreatAction.blockScreen},
+    enforce: true,
+  ));
+  await tester.pumpWidget(MaterialApp(home: RuntimeGuardScope(guard: guard, child: const Text('Account'))));
+
+  expect(find.text('Account'), findsNothing);
+  await guard.stop();
+});
+```
+
+`setResult` also takes `CheckState.unknown` and the `reasons`. `sendLiveResult` gives an event, for
+example `Threat.screenshot`.
+
 ### Block the debugger on iOS
 
 `IosGuardConfig(denyDebugger: true)` tells iOS to refuse a debugger for this run of the app

@@ -63,7 +63,7 @@ List<_Word> _words() => [
       for (final MapEntry(key: source, value: folder) in _folders.entries)
         for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
           if (RegExp(r'\.(kt|swift|dart)$').hasMatch(file.path) &&
-              !RegExp(r'\.g\.\w+$|reason_(table|strength)\.dart$').hasMatch(file.path))
+              !RegExp(r'\.g\.\w+$|(fake_host|reason_table|reason_strength)\.dart$').hasMatch(file.path))
             ..._wordsOf(source, file),
     ];
 

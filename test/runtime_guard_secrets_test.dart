@@ -2,9 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/src/fake_host.dart';
 import 'package:runtime_guard/src/secrets_file.dart';
-
-import 'fake_host.dart';
 
 class _Bundle extends CachingAssetBundle {
   _Bundle(this.files);

@@ -1,0 +1,61 @@
+/// A guard for the tests of an app that uses this package.
+///
+/// Import it only in a test: `runtime_guard.dart` does not have it, so it is
+/// not in a release app.
+library;
+
+import 'src/fake_host.dart';
+import 'src/messages.g.dart' show CheckResultMessage, CheckState, Threat;
+import 'src/runtime_guard.dart';
+import 'src/threat_result.dart';
+
+/// A [RuntimeGuard] whose results the test sets. It calls no platform code.
+///
+/// Each check is clean until [setResult] says otherwise. All else is the
+/// real guard: the configuration decides what is a threat, the block screen
+/// shows, and [results] gives each result.
+///
+/// Give it to the code that uses a [RuntimeGuard], for example with
+/// `RuntimeGuardScope(guard: guard)`. It does not replace
+/// [RuntimeGuard.instance].
+///
+/// In a `test()`, call `TestWidgetsFlutterBinding.ensureInitialized()` before
+/// [start]. A `testWidgets()` does it.
+class FakeRuntimeGuard extends RuntimeGuard {
+  /// Creates a guard with only clean checks.
+  FakeRuntimeGuard() : this._(FakeHost());
+
+  // ignore: invalid_use_of_visible_for_testing_member
+  FakeRuntimeGuard._(this._host) : super.withHost(_host);
+
+  final FakeHost _host;
+
+  /// How many times [RuntimeGuard] tried to end the app. The fake never ends it.
+  int get closeCalls => _host.closeCalls;
+
+  /// Sets what the next scans give for [threat].
+  ///
+  /// `doc/reasons.md` lists the [reasons] of the real checks. Without
+  /// [reasons], a detected result has one strong reason, so it is a threat.
+  ///
+  /// [Threat.obfuscationIssues] is always [CheckState.detected] here,
+  /// because the code of a test is not obfuscated.
+  void setResult(Threat threat, CheckState state, {List<String>? reasons}) {
+    _host.states[threat] = state;
+    _host.reasons[threat] = _reasonsOf(state, reasons);
+  }
+
+  /// Gives a result at once, as a live listener does. Use it for the events
+  /// that a scan does not read, for example [Threat.screenshot].
+  ///
+  /// Returns null when the guard is not started, or when its configuration
+  /// does not select [threat].
+  ThreatResult? sendLiveResult(Threat threat, CheckState state, {List<String>? reasons}) =>
+      // ignore: invalid_use_of_visible_for_testing_member
+      debugHandleNativeResult(
+        CheckResultMessage(threat: threat, state: state, reasons: _reasonsOf(state, reasons)),
+      );
+
+  static List<String> _reasonsOf(CheckState state, List<String>? reasons) =>
+      reasons ?? (state == CheckState.clean ? const [] : const ['test_signal']);
+}

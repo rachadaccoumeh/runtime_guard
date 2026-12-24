@@ -51,6 +51,7 @@
 - Documents, corrected limits: `clean` does not prove that each source was read, `allowedInstallers` does not permit `installer_unknown`, `obfuscationIssues` also works on Apple TV, Tizen and other systems that are not web, hidden values have their key in the same file, `clone_or_private_profile` is strong and an honest user can have it, the iOS part always links CallKit, `setOverlayWindowsBlocked` and `setScreenControlBlocked` on Android 14 and later, and the Flutter versions that the package needs.
 - New: `ThreatResult.reasonKeys`, the reasons without the part after the `:`. They name no other app, so send them to your server or your log.
 - New page `doc/reasons.md`: each reason with its platform, its default strength and its meaning. In a debug build, a key in `reasonStrengths` or `ignoredReasons` that no check gives now prints one message. It never throws.
+- New library `package:runtime_guard/testing.dart` for the tests of your app: `FakeRuntimeGuard` gives the results that the test sets and calls no platform code.
 
 ## 0.3.0
 

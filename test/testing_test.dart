@@ -1,0 +1,86 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/testing.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late FakeRuntimeGuard guard;
+
+  setUp(() => guard = FakeRuntimeGuard());
+  tearDown(() => guard.stop());
+
+  Future<ThreatResult> firstResult(Threat threat, {Set<Threat> unknownIsThreat = const {}}) async {
+    final results = await guard.start(RuntimeGuardConfig(
+      checks: {threat: ThreatAction.close},
+      enforce: true,
+      unknownIsThreat: unknownIsThreat,
+    ));
+    return results.single;
+  }
+
+  test('a check is clean until the test sets a result', () async {
+    expect((await firstResult(Threat.hooks)).state, CheckState.clean);
+    expect(guard.closeCalls, 0);
+  });
+
+  test('a detected result is a threat, and its action runs', () async {
+    guard.setResult(Threat.hooks, CheckState.detected);
+
+    expect((await firstResult(Threat.hooks)).isThreat, isTrue);
+    expect(guard.closeCalls, 1);
+  });
+
+  test('a weak reason is not a threat', () async {
+    guard.setResult(Threat.privilegedAccess, CheckState.detected, reasons: ['url_scheme:sileo']);
+
+    final result = await firstResult(Threat.privilegedAccess);
+
+    expect(result.reasons, ['url_scheme:sileo']);
+    expect(result.isThreat, isFalse);
+  });
+
+  test('an unknown result has its reasons and follows the configuration', () async {
+    guard.setResult(Threat.hooks, CheckState.unknown, reasons: ['scan_timeout']);
+
+    expect((await firstResult(Threat.hooks)).isThreat, isFalse);
+    final strict = await firstResult(Threat.hooks, unknownIsThreat: {Threat.hooks});
+
+    expect(strict.reasons, ['scan_timeout']);
+    expect(strict.isThreat, isTrue);
+  });
+
+  test('a live result goes to the app at once', () async {
+    expect(guard.sendLiveResult(Threat.screenshot, CheckState.detected), isNull);
+    await guard.start(const RuntimeGuardConfig(
+      checks: {Threat.screenshot: ThreatAction.report},
+      enforce: true,
+    ));
+    final next = guard.results.first;
+
+    guard.sendLiveResult(Threat.screenshot, CheckState.detected, reasons: ['screenshot_taken']);
+
+    expect((await next).reasons, ['screenshot_taken']);
+  });
+
+  testWidgets('works in a widget test, also with setUp and tearDown', (tester) async {
+    guard.setResult(Threat.systemVPN, CheckState.detected);
+    await guard.start(const RuntimeGuardConfig(
+      checks: {Threat.systemVPN: ThreatAction.blockScreen},
+      enforce: true,
+    ));
+    await tester.pumpWidget(Directionality(
+      textDirection: TextDirection.ltr,
+      child: RuntimeGuardScope(guard: guard, child: const Text('app content')),
+    ));
+
+    expect(find.byType(RuntimeGuardBlockScreen), findsOneWidget);
+
+    guard.setResult(Threat.systemVPN, CheckState.clean);
+    await guard.scan();
+    await tester.pump();
+
+    expect(find.text('app content'), findsOneWidget);
+  });
+}
