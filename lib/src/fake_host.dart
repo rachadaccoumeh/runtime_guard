@@ -9,8 +9,8 @@ class FakeHost implements RuntimeGuardHostApi {
   /// The state that a scan returns for each threat. The default is clean.
   final Map<Threat, CheckState> states = {};
 
-  /// The reasons of each threat that is not clean. The default for a detected
-  /// threat is `test_signal`, and no reason for the other states.
+  /// The reasons of each threat. The default for a detected threat is
+  /// `test_signal`, and no reason for the other states.
   final Map<Threat, List<String>> reasons = {};
 
   /// The threats of each call, in call order. A scan makes one call for each check.
@@ -66,11 +66,7 @@ class FakeHost implements RuntimeGuardHostApi {
         CheckResultMessage(
           threat: threat,
           state: states[threat] ?? CheckState.clean,
-          reasons: switch (states[threat]) {
-            null || CheckState.clean => [],
-            CheckState.detected => reasons[threat] ?? ['test_signal'],
-            _ => reasons[threat] ?? [],
-          },
+          reasons: reasons[threat] ?? [if (states[threat] == CheckState.detected) 'test_signal'],
         ),
     ];
   }

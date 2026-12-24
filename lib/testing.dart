@@ -39,7 +39,8 @@ class FakeRuntimeGuard extends RuntimeGuard {
   /// [reasons], a detected result has one strong reason, so it is a threat.
   ///
   /// [Threat.obfuscationIssues] is always [CheckState.detected] here,
-  /// because the code of a test is not obfuscated.
+  /// because the code of a test is not obfuscated. Only a test in a browser
+  /// gives the [state] that you set.
   void setResult(Threat threat, CheckState state, {List<String>? reasons}) {
     _host.states[threat] = state;
     _host.reasons[threat] = _reasonsOf(state, reasons);

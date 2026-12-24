@@ -51,6 +51,12 @@ void main() {
     expect(strict.isThreat, isTrue);
   });
 
+  test('a clean result has the reasons that the test sets', () async {
+    guard.setResult(Threat.unofficialStore, CheckState.clean, reasons: ['testflight']);
+
+    expect((await firstResult(Threat.unofficialStore)).reasons, ['testflight']);
+  });
+
   test('a live result goes to the app at once', () async {
     expect(guard.sendLiveResult(Threat.screenshot, CheckState.detected), isNull);
     await guard.start(const RuntimeGuardConfig(
