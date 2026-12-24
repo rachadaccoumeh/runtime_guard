@@ -285,7 +285,7 @@ clock is wrong when the difference is above `timeTolerance` plus one minute and 
 |---|---|---|
 | The run of the app that got the trusted time | A wrong clock is found in both directions (`clock_skew`, strong). A right clock is `clean` | The same |
 | The app started again, the device stayed on | The same | A clock that is behind is found (`clock_behind`, weak). A clock that is ahead is found (`clock_ahead`, weak) only when the change is smaller than the time that the device was on at the last check. A right clock is `unknown` (`same_boot_not_proved`): iOS gives an app no proof that the device did not start again |
-| The device started again, no new trusted time | A clock before the earliest possible time is found (`clock_behind`, weak). Each other clock, also a right one, is `unknown` (`not_verified_since_reboot`) | The same. A right clock can also give `same_boot_not_proved` |
+| The device started again, no new trusted time | A clock before the earliest possible time is found (`clock_behind`, weak). Each other clock, also a right one, is `unknown` (`not_verified_since_reboot`) | The same, but when the device is now on for longer than at the last check, the reason can be `clock_ahead` (weak), also for a clock that is behind. A right clock can also give `same_boot_not_proved` |
 | No trusted time | A clock more than one day before the build date of the system is found (`clock_before_build`, weak). If not, `unknown` (`no_trusted_time`) | `unknown` (`no_trusted_time`) |
 
 When Android does not let the app read the boot identifier, a restart of the app gives `unknown` for a right
@@ -293,8 +293,8 @@ clock and for one that is ahead, and `clock_behind` for one that is behind.
 
 **What is not found:**
 
-- **After a restart with no network, a clock that is ahead.** The device cannot know how long it was off. A
-  clock that is behind, but after the earliest possible time, is not found too.
+- **After a restart of the device with no network, a clock that is ahead.** The device cannot know
+  how long it was off. A clock that is behind, but after the earliest possible time, is not found too.
 - **A clock that goes slowly.** A user can restart the device each day and set the clock to the earliest
   possible time. Then only the time in which the device was on counts, up to the last check. To keep this
   time new, the check also runs when the app goes to the background.
@@ -306,30 +306,33 @@ clock and for one that is ahead, and `clock_behind` for one that is behind.
   item normally stays when the app is removed, but the system does not promise it.
 
 **What your app should do:** for a trial, an expiry or a daily reward, read each answer that is not `clean` as
-"the time is not proved". Then ask for one contact with your server, or permit only a few such starts:
+"the time is not proved". Then ask for one contact with your server, or permit only a few such starts. On iOS an
+honest user with no network gets this answer after each restart of the app, so permit more of them there:
 
 ```dart
 final results = await RuntimeGuard.instance.scan(); // at the moment of the action
 final isTimeProved = results.any((r) => r.threat == Threat.timeSpoofing && r.state == CheckState.clean);
 if (!isTimeProved) {
-  // Ask your server for the time. With no network, permit a small number of starts.
+  // Ask your server for the time. With no network, permit a limited number of starts.
 }
 ```
 
-Do not put `Threat.timeSpoofing` in `unknownIsThreat` for this: it blocks each honest user after a restart of
-the device. How to give a good server time: see
-[Network and storage](network-and-storage.md#a-server-time-for-timespoofing).
+Do not put `Threat.timeSpoofing` in `unknownIsThreat` for this: it blocks each honest user before the first
+trusted time, after a restart of the device and, on iOS, after a restart of the app. How to give a good
+server time: see [Network and storage](network-and-storage.md#a-server-time-for-timespoofing).
 
 **Honest users who can get an alarm:**
 
-- **Empty battery.** The clock can start at an old date, so `clock_behind` and `clock_before_build` show. They
-  are weak, so nothing is blocked, unless `Threat.timeSpoofing` is in `strictThreats`. Do not accuse the user. A
-  good text is: "The date of this device is not correct. Set the date, or connect to the internet." The
-  default text of the block screen names only the automatic setting, which needs a network.
+- **Empty battery.** The clock can start at an old date, so `clock_behind`, `clock_before_build` or, on
+  iOS, `clock_ahead` can show. They are weak, so nothing is blocked, unless `Threat.timeSpoofing` is in
+  `strictThreats`. Do not accuse the user. A good text is: "The date of this device is not correct. Set the
+  date, or connect to the internet." The default text of the block screen names only the automatic setting,
+  which needs a network.
 - **A phone that did not get the network time yet.** Check again after 1 to 2 minutes, before a hard action.
 - **A clock that the user set by hand to correct a wrong time zone.** A good text is: "Turn on the automatic
   time zone."
-- **A wrong server time.** It makes each right clock wrong, for all users at once. It stays on the device until
+- **A wrong server time.** It makes each right clock wrong, for all users at once. A time that your app gives
+  some minutes late does the same for one user (`clock_skew`, strong). It stays on the device until
   the next `setTrustedTime`, also after a restart of the app. A new trusted time always replaces the old one.
 - **A device timer that stops,** for example in a paused emulator or virtual machine. A right clock then looks
   ahead (`clock_skew`, strong). A new trusted time clears it.

@@ -254,7 +254,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `clock_skew` | Android, iOS | detected | strong | The clock of the device differs from the trusted time by more than `timeTolerance` plus one minute and the error of the device timer. |
 | `automatic_time_off` | Android | each | weak | The automatic time is off. It only explains a result and does not make a clean result a threat. |
 | `clock_behind` | Android, iOS | detected | weak | The device or the app started again after the last trusted time, and the clock is before the earliest time that is possible. An empty battery can also cause it. |
-| `clock_ahead` | iOS | detected | weak | The app started again after the last trusted time, and the clock is too late for the same run of the device and too early for a new one. |
+| `clock_ahead` | iOS | detected | weak | The app started again after the last trusted time, and the clock is too late for the same run of the device and too early for a new one. An empty battery can also cause it. |
 | `clock_before_build` | Android | detected | weak | There is no trusted time, and the clock is more than one day before the build date of the system. An empty battery can also cause it. |
 | `no_trusted_time` | Android, iOS | unknown |  | There is no trusted time: the app never called `setTrustedTime`, or the saved time was lost. |
 | `same_boot_not_proved` | Android, iOS | unknown |  | The clock fits the trusted time, but the check cannot prove that the device did not start again. On iOS this is the normal answer after a restart of the app. On Android it needs a boot identifier that the app cannot read. |
