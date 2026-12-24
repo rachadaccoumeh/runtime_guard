@@ -351,6 +351,7 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 - [Server report](doc/server.md): a fresh report for one sensitive action, and a tested sample for the server.
 - [Privacy](doc/privacy.md): what each check reads and stores, and what to declare in the stores.
 - [Network and storage](doc/network-and-storage.md): user certificates, proxies, pinning, backups.
+- [Security policy](SECURITY.md): how to report a vulnerability in private.
 - [Standards](doc/standards.md): what the package, your app and your server do for OWASP MASVS.
 
 ## Platform setup
