@@ -107,6 +107,22 @@ void main() {
     expect(await process.exitCode, 1);
   }, skip: Platform.isWindows ? 'needs a pipe that closes' : false);
 
+  test('a folder that is not readable, and a path with line breaks', () async {
+    Future<String> text(String path) async {
+      final lines = <String>[];
+      expect(await checkBuild([path], lines.add), 2);
+      return lines.single;
+    }
+
+    expect(await text('x\n::error::\u009b\u2028'), endsWith(': x?::error::??'));
+    Directory('${folder.path}/a\nb').createSync();
+    expect(await text('${folder.path}/a\nb'), contains('/a?b\n'));
+    addWeb();
+    Process.runSync('chmod', ['000', folder.path]);
+    addTearDown(() => Process.runSync('chmod', ['700', folder.path]));
+    expect(await text(folder.path), startsWith('The folder is missing or not readable'));
+  }, skip: Platform.isWindows ? 'no such name' : false);
+
   group('web:', () {
     test('a good build has no line', () async {
       addWeb();
@@ -314,6 +330,29 @@ void main() {
       Link('${folder.path}/data/broken').createSync('missing');
       await expectLines(2, ['NOT CHECKED  data/broken: ', 'NOT CHECKED  data/outside: ']);
     }, skip: Platform.isWindows ? 'needs a right to make links' : false);
+
+    test('a link inside the folder has its own name', () async {
+      addWindows();
+      add('data/config.txt', 'KEY=value');
+      Link('${folder.path}/data/.env').createSync('config.txt');
+      await expectLines(1, ['FAIL  data/.env: ']);
+    }, skip: Platform.isWindows ? 'needs a right to make links' : false);
+
+    test('a link out of the folder is never read', () async {
+      final outside = Directory.systemTemp.createTempSync('check_build_test');
+      addTearDown(() => outside.deleteSync(recursive: true));
+      File('${outside.path}/x').writeAsStringSync('_flutter.buildConfig = {};');
+      addWeb();
+      File('${folder.path}/flutter_bootstrap.js').deleteSync();
+      Link('${folder.path}/flutter_bootstrap.js').createSync('${outside.path}/x');
+      await expectLines(2, ['NOT CHECKED  flutter_bootstrap.js: the link leaves']);
+    }, skip: Platform.isWindows ? 'needs a right to make links' : false);
+
+    test('a named pipe is not a file', () async {
+      addWindows();
+      expect(Process.runSync('mkfifo', ['${folder.path}/data/pipe']).exitCode, 0);
+      await expectLines(2, ['NOT CHECKED  data/pipe: ']);
+    }, skip: Platform.isWindows ? 'needs mkfifo' : false, timeout: const Timeout(Duration(seconds: 10)));
 
     test('a file name cannot start a new line', () async {
       addWindows();

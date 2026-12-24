@@ -48,24 +48,28 @@ Future<int> checkBuild(List<String> args, void Function(String line) write,
   }
   final _BuildCheck check;
   try {
-    check = _BuildCheck(Directory(args.single).resolveSymbolicLinksSync(), codesign, timeLimit);
+    final folder = Directory(args.single)..listSync();
+    check = _BuildCheck(folder.resolveSymbolicLinksSync(), codesign, timeLimit);
   } on FileSystemException {
-    write('The folder is missing or not readable: ${args.single}');
+    write('The folder is missing or not readable: ${_oneLine(args.single)}');
     return 2;
   }
   if (!await check.run()) {
-    write('This folder is not a finished build for web, macOS or Windows: ${args.single}\n$_usage');
+    write('This folder is not a finished build for web, macOS or Windows: ${_oneLine(args.single)}\n$_usage');
     return 2;
   }
   final counts = {for (final level in Level.values) level: 0};
   for (final (level, name, text) in check.findings) {
     counts[level] = counts[level]! + 1;
-    write('${level.label}  ${name.replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '?')}: $text');
+    write(_oneLine('${level.label}  $name: $text'));
   }
   write('check_build: ${counts.entries.map((entry) => '${entry.value} ${entry.key.label}').join(', ')}');
   if (counts[Level.fail]! > 0) return 1;
   return counts[Level.notChecked]! > 0 ? 2 : 0;
 }
+
+/// A name can have line breaks, and CI reads a line with `::` as a command.
+String _oneLine(String text) => text.replaceAll(RegExp(r'[\x00-\x1f\x7f-\x9f\u2028\u2029]'), '?');
 
 class _BuildCheck {
   _BuildCheck(this.root, this.codesign, this.timeLimit);
@@ -88,7 +92,12 @@ class _BuildCheck {
       }
     } else if (_file('flutter_bootstrap.js').existsSync() || _file('index.html').existsSync()) {
       _checkFiles(Directory(root), _checkWebFile);
-      _checkWebStart();
+      if (_isMissing('flutter_bootstrap.js')) {
+        _add(Level.fail, 'flutter_bootstrap.js', 'missing. Build again with flutter build web.');
+      }
+      if (_isMissing('flutter_service_worker.js')) {
+        _add(Level.warn, 'flutter_service_worker.js', 'missing. A visitor of an old version can keep the old app.');
+      }
     } else {
       return false;
     }
@@ -112,8 +121,8 @@ class _BuildCheck {
   String _name(FileSystemEntity entity) =>
       entity.path.substring(root.length + 1).replaceAll(Platform.pathSeparator, '/');
 
-  /// Looks for secrets in each file and gives it to [checkFile]. It does not
-  /// follow links: the target of a link inside the folder has its own turn.
+  /// Looks for secrets in each file and gives it to [checkFile]. It follows a
+  /// link only to a file inside the folder, because the link has its own name.
   void _checkFiles(Directory folder, void Function(File file, String name) checkFile) {
     final List<FileSystemEntity> entities;
     try {
@@ -128,13 +137,18 @@ class _BuildCheck {
         switch (entity) {
           case Directory():
             _checkFiles(entity, checkFile);
+          case File() when entity.statSync().type != FileSystemEntityType.file:
+            _add(Level.notChecked, name, 'not a normal file.');
           case File():
             _checkSecret(entity, name);
             checkFile(entity, name);
           case Link():
-            if (!'${entity.resolveSymbolicLinksSync()}${Platform.pathSeparator}'
-                .startsWith('$root${Platform.pathSeparator}')) {
+            final target = File(entity.resolveSymbolicLinksSync());
+            if (!'${target.path}${Platform.pathSeparator}'.startsWith('$root${Platform.pathSeparator}')) {
               _add(Level.notChecked, name, 'the link leaves the folder. Replace it with a copy of the file.');
+            } else if (FileSystemEntity.isFileSync(target.path)) {
+              _checkSecret(target, name);
+              checkFile(target, name);
             }
         }
       } on FileSystemException {
@@ -161,7 +175,9 @@ class _BuildCheck {
 
   void _checkWebFile(File file, String name) {
     final lower = name.toLowerCase();
-    if (RegExp(r'^main\.dart\..*\.map$').hasMatch(lower)) {
+    if (name == 'flutter_bootstrap.js') {
+      _checkWebStart(file, name);
+    } else if (RegExp(r'^main\.dart\..*\.map$').hasMatch(lower)) {
       _add(Level.fail, name, 'a source map shows the names and the file paths of your code to each visitor. '
           'Build without --source-maps.');
     } else if (lower == 'main.dart.js.info.json') {
@@ -178,28 +194,19 @@ class _BuildCheck {
     }
   }
 
-  void _checkWebStart() {
-    const name = 'flutter_bootstrap.js';
-    final file = _file(name);
-    try {
-      // flutter.js is a part of this file and also has the name, so look for the `=`.
-      if (!file.existsSync() || !_contains(file, RegExp(r'_flutter\.buildConfig\s*=\s*\{'))) {
-        _add(Level.fail, name, 'missing, or without the build settings. Build again with flutter build web.');
-      } else {
-        if (!_contains(file, RegExp(r'"useLocalCanvasKit"\s*:\s*true'))) {
-          _add(Level.info, name, 'the engine files can come from www.gstatic.com. Permit this host in your '
-              'Content-Security-Policy, or build with --no-web-resources-cdn.');
-        }
-        if (_contains(file, RegExp(r'"compileTarget"\s*:\s*"dart2wasm"'))) {
-          _add(Level.info, name, 'the build has WebAssembly. Serve .wasm as application/wasm, and test the '
-              'JavaScript build too.');
-        }
-      }
-    } on FileSystemException {
-      _add(Level.notChecked, name, 'the build settings are not readable.');
+  void _checkWebStart(File file, String name) {
+    // flutter.js is a part of this file and also has the name, so look for the `=`.
+    if (!_contains(file, RegExp(r'_flutter\.buildConfig\s*=\s*\{'))) {
+      _add(Level.fail, name, 'it has no build settings. Build again with flutter build web.');
+      return;
     }
-    if (!_file('flutter_service_worker.js').existsSync()) {
-      _add(Level.warn, 'flutter_service_worker.js', 'missing. A visitor of an old version can keep the old app.');
+    if (!_contains(file, RegExp(r'"useLocalCanvasKit"\s*:\s*true'))) {
+      _add(Level.info, name, 'the engine files can come from www.gstatic.com. Permit this host in your '
+          'Content-Security-Policy, or build with --no-web-resources-cdn.');
+    }
+    if (_contains(file, RegExp(r'"compileTarget"\s*:\s*"dart2wasm"'))) {
+      _add(Level.info, name, 'the build has WebAssembly. Serve .wasm as application/wasm, and test the '
+          'JavaScript build too.');
     }
   }
 
