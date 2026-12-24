@@ -26,7 +26,8 @@ typedef RuntimeGuardBlockBuilder = Widget Function(
 /// ```
 ///
 /// [child] keeps its state while the block screen shows. It loses the
-/// keyboard focus and gets no key input, and its animations stop.
+/// keyboard focus and gets no key input, and its animations stop. The focus
+/// comes back when the block screen goes away.
 class RuntimeGuardScope extends StatelessWidget {
   /// Creates the scope.
   const RuntimeGuardScope({
@@ -63,16 +64,7 @@ class RuntimeGuardScope extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              // Offstage keeps the state of the app and removes it from
-              // the screen, from hit tests and from accessibility tools.
-              // It does not remove the focus and does not stop animations.
-              Offstage(
-                offstage: blocked,
-                child: TickerMode(
-                  enabled: !blocked,
-                  child: ExcludeFocus(excluding: blocked, child: content!),
-                ),
-              ),
+              _CoverableApp(covered: blocked, child: content!),
               if (blocked)
                 blockBuilder?.call(context, threats) ??
                     RuntimeGuardBlockScreen(
@@ -84,6 +76,71 @@ class RuntimeGuardScope extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// The app under the block screen.
+class _CoverableApp extends StatefulWidget {
+  const _CoverableApp({required this.covered, required this.child});
+
+  final bool covered;
+  final Widget child;
+
+  @override
+  State<_CoverableApp> createState() => _CoverableAppState();
+}
+
+class _CoverableAppState extends State<_CoverableApp> {
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(_CoverableApp oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // After the frame, the block screen is gone and its focus is free.
+    if (oldWidget.covered && !widget.covered) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _restoreFocus());
+    }
+  }
+
+  /// Gives the focus back to the last place in the app. Without it, no
+  /// widget has the focus and also the Tab key does nothing.
+  void _restoreFocus() {
+    if (!mounted || widget.covered) return;
+    final scope = FocusScope.of(context);
+    final manager = FocusManager.instance;
+    // A widget outside the scope can have the focus. It keeps it.
+    if (!{null, scope, manager.rootScope}.contains(manager.primaryFocus)) return;
+    // The outer scope is the last one: the Navigator, which knows its page.
+    // The scope around this widget forgot it, because it was not focusable.
+    (_focusNode.descendants.whereType<FocusScopeNode>().lastOrNull ?? scope).requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Offstage keeps the state of the app and removes it from the screen,
+    // from hit tests and from accessibility tools. It does not remove the
+    // focus and does not stop animations. Focus is here an ExcludeFocus with
+    // a node that _restoreFocus can read.
+    return Offstage(
+      offstage: widget.covered,
+      child: TickerMode(
+        enabled: !widget.covered,
+        child: Focus(
+          focusNode: _focusNode,
+          canRequestFocus: false,
+          skipTraversal: true,
+          includeSemantics: false,
+          descendantsAreFocusable: !widget.covered,
+          child: widget.child,
+        ),
+      ),
     );
   }
 }

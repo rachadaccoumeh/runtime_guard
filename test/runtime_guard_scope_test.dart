@@ -73,9 +73,10 @@ void main() {
   });
 
   // The scope sits above the Navigator, as in the README.
-  Widget pages(Widget page) => WidgetsApp(
+  Widget pages(Widget page, {RuntimeGuardBlockBuilder? blockBuilder}) => WidgetsApp(
         color: const Color(0xFF000000),
-        builder: (context, child) => RuntimeGuardScope(guard: guard, child: child!),
+        builder: (context, child) =>
+            RuntimeGuardScope(guard: guard, blockBuilder: blockBuilder, child: child!),
         pageRouteBuilder: <T>(settings, builder) =>
             PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, __) => builder(context)),
         home: page,
@@ -127,6 +128,61 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(RuntimeGuardBlockScreen), findsNothing);
     await tester.runAsync(guard.stop);
+  });
+
+  for (final (name, blockBuilder) in <(String, RuntimeGuardBlockBuilder?)>[
+    ('default', null),
+    ('custom', (_, __) => const Text('custom')),
+  ]) {
+    testWidgets('the focus goes back to the app after the $name block screen', (tester) async {
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      await tester.pumpWidget(pages(
+        Focus(focusNode: field, autofocus: true, child: const SizedBox()),
+        blockBuilder: blockBuilder,
+      ));
+      await tester.pump();
+      await startBlocked(tester);
+      await tester.pump();
+      expect(field.hasFocus, isFalse);
+
+      await tester.runAsync(guard.stop);
+      await tester.pumpAndSettle();
+      expect(field.hasPrimaryFocus, isTrue);
+    });
+
+    testWidgets('Tab works in an app that started under the $name block screen', (tester) async {
+      final field = FocusNode();
+      addTearDown(field.dispose);
+      await startBlocked(tester);
+      await tester.pumpWidget(pages(
+        Focus(focusNode: field, child: const SizedBox()),
+        blockBuilder: blockBuilder,
+      ));
+      await tester.pump();
+
+      await tester.runAsync(guard.stop);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      expect(field.hasPrimaryFocus, isTrue);
+    });
+  }
+
+  testWidgets('the app does not take the focus from a widget outside the scope', (tester) async {
+    final outside = FocusNode();
+    addTearDown(outside.dispose);
+    await tester.pumpWidget(Column(children: [
+      Focus(focusNode: outside, child: const SizedBox()),
+      Expanded(child: app()),
+    ]));
+    await startBlocked(tester);
+    outside.requestFocus();
+    await tester.pump();
+
+    await tester.runAsync(guard.stop);
+    await tester.pumpAndSettle();
+    expect(outside.hasPrimaryFocus, isTrue);
   });
 
   testWidgets('the animations of the covered app stop, then go on', (tester) async {
