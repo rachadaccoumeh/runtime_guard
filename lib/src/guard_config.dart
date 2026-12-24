@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import 'messages.g.dart';
 import 'reason_strength.dart';
+import 'system_checks.dart';
+import 'system_checks_io.dart' if (dart.library.js_interop) 'system_checks_web.dart';
 import 'threat_result.dart';
 
 /// What the package does when a selected check finds its threat.
@@ -234,6 +236,211 @@ class IosGuardConfig {
   final bool denyDebugger;
 }
 
+/// Checks and expected values for Windows.
+///
+/// **This version has no check for it yet**, so each threat in [checks] still
+/// gives [CheckState.notSupported], and no value has an effect.
+///
+/// Each reason of a system check starts with `win_` and is weak: it is reported,
+/// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
+/// [RuntimeGuardConfig.unknownIsThreat] do not change that. To block, raise one
+/// key with [RuntimeGuardConfig.reasonStrengths].
+@immutable
+class WindowsGuardConfig {
+  /// Creates the configuration for Windows. It selects no check.
+  const WindowsGuardConfig({
+    this.checks = const {},
+    this.closeApp = false,
+    this.allowedSources = const {},
+    this.signers = const [],
+    this.watchedPrograms = const [],
+  });
+
+  /// The checks that run on this system. A check runs only when its threat is
+  /// here **and** in [RuntimeGuardConfig.checks]: a check that you select for
+  /// phones never starts here by itself. [Threat.timeSpoofing] and
+  /// [Threat.obfuscationIssues] need no entry here.
+  final Set<Threat> checks;
+
+  /// When true, [ThreatAction.close] ends the app. When false, the block screen
+  /// covers the app and the app stays open.
+  final bool closeApp;
+
+  /// The sources that are permitted. Used by [Threat.unofficialStore].
+  final Set<InstallSourceKind> allowedSources;
+
+  /// Who can sign the app: the publisher as `CN=<name>; O=<organization>`, or
+  /// the package family name of an MSIX app. Used by [Threat.appIntegrity].
+  final List<String> signers;
+
+  /// File names of programs that the app wants to know about, for example remote
+  /// control tools. Used by [Threat.malware]. The package has no list of its own
+  /// and never names a program that is not in this list.
+  ///
+  /// A list of program names inside an app can raise the score of an antivirus
+  /// product. Give a short list, or none.
+  final List<String> watchedPrograms;
+
+
+  /// Makes the checks of this system. Null on each other system.
+  @internal
+  SystemChecks? systemChecks() => windowsChecks(this);
+}
+
+/// Checks and expected values for macOS.
+///
+/// **This version has no check for it yet**, so each threat in [checks] still
+/// gives [CheckState.notSupported], and no value has an effect.
+///
+/// Each reason of a system check starts with `mac_` and is weak: it is reported,
+/// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
+/// [RuntimeGuardConfig.unknownIsThreat] do not change that. To block, raise one
+/// key with [RuntimeGuardConfig.reasonStrengths].
+@immutable
+class MacosGuardConfig {
+  /// Creates the configuration for macOS. It selects no check.
+  const MacosGuardConfig({
+    this.checks = const {},
+    this.closeApp = false,
+    this.allowedSources = const {},
+    this.teamIds = const [],
+    this.bundleIds = const [],
+    this.watchedPrograms = const [],
+    this.allowedLibraries = const [],
+    this.checkFiles = false,
+  });
+
+  /// The checks that run on this system. A check runs only when its threat is
+  /// here **and** in [RuntimeGuardConfig.checks]: a check that you select for
+  /// phones never starts here by itself. [Threat.timeSpoofing] and
+  /// [Threat.obfuscationIssues] need no entry here.
+  final Set<Threat> checks;
+
+  /// When true, [ThreatAction.close] ends the app. When false, the block screen
+  /// covers the app and the app stays open.
+  final bool closeApp;
+
+  /// The sources that are permitted. Used by [Threat.unofficialStore].
+  final Set<InstallSourceKind> allowedSources;
+
+  /// The Apple Team IDs that can sign the app, 10 characters each. Used by
+  /// [Threat.appIntegrity].
+  final List<String> teamIds;
+
+  /// The bundle identifiers that the app can have. Used by
+  /// [Threat.appIntegrity].
+  final List<String> bundleIds;
+
+  /// Bundle identifiers of programs that the app wants to know about, for
+  /// example remote control tools. Used by [Threat.malware]. The package has no list of its own
+  /// and never names a program that is not in this list.
+  ///
+  /// A list of program names inside an app can raise the score of an antivirus
+  /// product. Give a short list, or none.
+  final List<String> watchedPrograms;
+
+  /// File names of libraries from outside the app that are permitted. Used by
+  /// [Threat.hooks].
+  final List<String> allowedLibraries;
+
+  /// When true, [Threat.appIntegrity] also compares the files of the app with
+  /// its signature. That reads each file, so it is slow for a large app.
+  final bool checkFiles;
+
+
+  /// Makes the checks of this system. Null on each other system.
+  @internal
+  SystemChecks? systemChecks() => macosChecks(this);
+}
+
+/// Checks and expected values for Linux.
+///
+/// **This version has no check for it yet**, so each threat in [checks] still
+/// gives [CheckState.notSupported], and no value has an effect.
+///
+/// Each reason of a system check starts with `linux_` and is weak: it is reported,
+/// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
+/// [RuntimeGuardConfig.unknownIsThreat] do not change that. To block, raise one
+/// key with [RuntimeGuardConfig.reasonStrengths].
+@immutable
+class LinuxGuardConfig {
+  /// Creates the configuration for Linux. It selects no check.
+  const LinuxGuardConfig({
+    this.checks = const {},
+    this.closeApp = false,
+    this.allowedSources = const {},
+    this.packageNames = const [],
+  });
+
+  /// The checks that run on this system. A check runs only when its threat is
+  /// here **and** in [RuntimeGuardConfig.checks]: a check that you select for
+  /// phones never starts here by itself. [Threat.timeSpoofing] and
+  /// [Threat.obfuscationIssues] need no entry here.
+  final Set<Threat> checks;
+
+  /// When true, [ThreatAction.close] ends the app. When false, the block screen
+  /// covers the app and the app stays open.
+  final bool closeApp;
+
+  /// The sources that are permitted. Used by [Threat.unofficialStore].
+  final Set<InstallSourceKind> allowedSources;
+
+  /// The Flatpak identifier or the Snap name that the app can have. Used by
+  /// [Threat.appIntegrity]. A copy that keeps the name is not found.
+  final List<String> packageNames;
+
+
+  /// Makes the checks of this system. Null on each other system.
+  @internal
+  SystemChecks? systemChecks() => linuxChecks(this);
+}
+
+/// Checks and expected values for a browser page.
+///
+/// **This version has no check for it yet**, so each threat in [checks] still
+/// gives [CheckState.notSupported], and no value has an effect.
+///
+/// Each reason of a system check starts with `web_` and is weak: it is reported,
+/// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
+/// [RuntimeGuardConfig.unknownIsThreat] do not change that. To block, raise one
+/// key with [RuntimeGuardConfig.reasonStrengths].
+///
+/// The visitor owns the page and can change each check.
+@immutable
+class WebGuardConfig {
+  /// Creates the configuration for a browser page. It selects no check.
+  const WebGuardConfig({
+    this.checks = const {},
+    this.allowedOrigins = const [],
+    this.allowedFrameOrigins,
+    this.closeAddress,
+  });
+
+  /// The checks that run on this system. A check runs only when its threat is
+  /// here **and** in [RuntimeGuardConfig.checks]: a check that you select for
+  /// phones never starts here by itself. [Threat.timeSpoofing] needs no entry
+  /// here.
+  final Set<Threat> checks;
+
+  /// The addresses that the app can have, for example
+  /// `https://app.example.com`, with no path. Used by [Threat.appIntegrity].
+  final List<String> allowedOrigins;
+
+  /// The addresses of other sites that can show the app in a frame. An empty
+  /// list permits only the site of the app. Null means no check of the frame.
+  /// Used by [Threat.appIntegrity].
+  final List<String>? allowedFrameOrigins;
+
+  /// The full `https` address that the page opens for [ThreatAction.close]. Null
+  /// means that the block screen covers the app and the page stays open.
+  final String? closeAddress;
+
+
+  /// Makes the checks of this system. Null on each other system.
+  @internal
+  SystemChecks? systemChecks() => webChecks(this);
+}
+
 /// Selects the checks and their actions.
 @immutable
 class RuntimeGuardConfig {
@@ -249,6 +456,10 @@ class RuntimeGuardConfig {
     this.strictThreats = const {},
     this.android = const AndroidGuardConfig(),
     this.ios = const IosGuardConfig(),
+    this.windows,
+    this.macos,
+    this.linux,
+    this.web,
     this.rescanOnResume = true,
     this.rescanInterval,
     this.scanTimeout = const Duration(seconds: 15),
@@ -268,6 +479,9 @@ class RuntimeGuardConfig {
   /// Threats for which a [CheckState.unknown] result counts as a threat.
   /// For all other threats an unknown result is reported but never
   /// blocks.
+  ///
+  /// On desktop and web only [Threat.timeSpoofing] counts here. A slow computer
+  /// or a read that the system refuses must not block an honest user.
   final Set<Threat> unknownIsThreat;
 
   /// Changes the strength of reasons, by reason key: the part of a reason
@@ -284,6 +498,10 @@ class RuntimeGuardConfig {
   /// Threats for which a weak reason also counts as a threat. For all
   /// other threats, a result that has only weak reasons is reported as
   /// [CheckState.detected] and is not a threat.
+  ///
+  /// It does not count for a result whose reasons all come from a system check
+  /// for desktop or web (their keys start with `win_`, `mac_`, `linux_` or
+  /// `web_`). Raise one of these keys with [reasonStrengths].
   final Set<Threat> strictThreats;
 
   /// Expected values for the Android checks.
@@ -291,6 +509,19 @@ class RuntimeGuardConfig {
 
   /// Expected values for the iOS checks.
   final IosGuardConfig ios;
+
+  /// The checks for Windows. Null means that no system check runs there, also
+  /// not one that is in [checks].
+  final WindowsGuardConfig? windows;
+
+  /// The checks for macOS. Null means as for [windows].
+  final MacosGuardConfig? macos;
+
+  /// The checks for Linux. Null means as for [windows].
+  final LinuxGuardConfig? linux;
+
+  /// The checks for a browser page. Null means as for [windows].
+  final WebGuardConfig? web;
 
   /// Runs the checks again each time the app returns to the foreground.
   final bool rescanOnResume;

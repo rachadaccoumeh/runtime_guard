@@ -1,0 +1,49 @@
+import 'dart:async';
+
+import 'messages.g.dart';
+
+/// The answer of one system check. Each reason starts with the name of the
+/// system, and a detected answer has one or more reasons.
+typedef SystemAnswer = ({CheckState state, List<String> reasons});
+
+/// The checks of one desktop system or of the browser. Only the configuration
+/// class of that system makes this object, so an app with no such configuration
+/// does not have the code of the checks, their system calls or their names.
+///
+/// A check can throw: the host turns each error into [CheckState.unknown].
+abstract class SystemChecks {
+  /// Creates the checks. Only the ones in [selected] run.
+  const SystemChecks(this.selected);
+
+  /// The checks that the app selected for this system.
+  final Set<Threat> selected;
+
+  /// Runs the check for [threat]. Null when this system has none. A read that
+  /// can wait gets [limit].
+  FutureOr<SystemAnswer?> check(Threat threat, {required Duration limit}) => null;
+}
+
+/// The calls of the app that need no configuration. This base class is for a
+/// system that has none of them.
+///
+/// They are not in [SystemChecks], so an app that uses one of them gets only
+/// its code. A call can throw: the host then answers false or "unknown".
+class SystemCalls {
+  /// Creates the calls.
+  const SystemCalls();
+
+  /// True when the system hides the windows of the app from a capture.
+  FutureOr<bool> setScreenCaptureBlocked(bool blocked) => false;
+
+  /// True when the text is copied with the protection of the system.
+  FutureOr<bool> copySensitive(String text, int expiryMilliseconds) => false;
+
+  /// Null when the system has no such information.
+  FutureOr<InstallSourceMessage?> installSource() => null;
+
+  /// Null when the package has no identifier on this system.
+  FutureOr<DeviceIdMessage?> deviceId() => null;
+
+  /// Empty when the system gives none.
+  FutureOr<List<String>> appSigners() => const [];
+}

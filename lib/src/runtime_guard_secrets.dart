@@ -102,8 +102,8 @@ class RuntimeGuardSecrets {
   /// side fails: when the values do not open, [status] tells why and [read]
   /// gives null.
   ///
-  /// With [binding], this call opens the values only in an app that your
-  /// certificate (Android) or your Team ID (iOS) signed. It does not protect
+  /// With [binding] on Android and iOS, this call opens the values only in an app
+  /// that your certificate (Android) or your Team ID (iOS) signed. It does not protect
   /// the file itself. Give the same
   /// lists that you give to [RuntimeGuardConfig]:
   /// [AndroidGuardConfig.signingCertificateHashes] and
@@ -117,6 +117,13 @@ class RuntimeGuardSecrets {
   ///
   /// [reasonStrengths] makes a reason of the two checks weak or strong, as
   /// in [RuntimeGuardConfig.reasonStrengths].
+  ///
+  /// For a desktop system, give the same [windows], [macos] and [linux] as in
+  /// [RuntimeGuardConfig]. With null, or when `checks` of that configuration
+  /// does not have the threat, the check is [CheckState.notSupported] and the
+  /// values open. **Each reason is weak on desktop, so
+  /// [SecretsCheck.enforce] closes the values there only for a key that you
+  /// raise with [reasonStrengths].** This version has no such check on desktop yet.
   static Future<RuntimeGuardSecrets> load({
     String asset = 'secrets.env',
     SecretsCheck binding = SecretsCheck.off,
@@ -124,6 +131,9 @@ class RuntimeGuardSecrets {
     Map<String, ReasonStrength> reasonStrengths = const {},
     AndroidGuardConfig android = const AndroidGuardConfig(),
     IosGuardConfig ios = const IosGuardConfig(),
+    WindowsGuardConfig? windows,
+    MacosGuardConfig? macos,
+    LinuxGuardConfig? linux,
     AssetBundle? bundle,
     @visibleForTesting RuntimeGuard? guard,
   }) async {
@@ -150,6 +160,9 @@ class RuntimeGuardSecrets {
             reasonStrengths: reasonStrengths,
             android: android,
             ios: ios,
+            windows: windows,
+            macos: macos,
+            linux: linux,
           ),
         );
         state = result.state;
@@ -168,6 +181,9 @@ class RuntimeGuardSecrets {
           checks: const {Threat.hooks: ThreatAction.report, Threat.debug: ThreatAction.report},
           enforce: false,
           reasonStrengths: reasonStrengths,
+          windows: windows,
+          macos: macos,
+          linux: linux,
         );
         final results = [
           for (final threat in const [Threat.hooks, Threat.debug]) await checker.checkOnce(threat, config),

@@ -8,9 +8,15 @@ import 'threat_result.dart';
 
 /// Turns one native result into the result that the app gets: it adds the
 /// Dart part of [Threat.obfuscationIssues], removes the ignored reasons and
-/// decides [ThreatResult.isThreat].
+/// decides [ThreatResult.isThreat]. [isDartHost] is true on each system other
+/// than Android and iOS.
 @internal
-ThreatResult judgeResult(CheckResultMessage message, RuntimeGuardConfig config, ThreatAction action) {
+ThreatResult judgeResult(
+  CheckResultMessage message,
+  RuntimeGuardConfig config,
+  ThreatAction action, {
+  required bool isDartHost,
+}) {
   final checked = _withoutIgnoredReasons(
     message.threat == Threat.obfuscationIssues ? _withDartObfuscation(message) : message,
     config,
@@ -19,7 +25,7 @@ ThreatResult judgeResult(CheckResultMessage message, RuntimeGuardConfig config, 
     threat: checked.threat,
     state: checked.state,
     reasons: List.unmodifiable(checked.reasons),
-    isThreat: _isThreat(checked, config),
+    isThreat: _isThreat(checked, config, isDartHost),
     action: action,
   );
 }
@@ -38,13 +44,20 @@ CheckResultMessage _withoutIgnoredReasons(CheckResultMessage message, RuntimeGua
 
 /// A detected result is a threat when the check is strict, when it gives
 /// no reason, or when one reason is strong.
-bool _isThreat(CheckResultMessage message, RuntimeGuardConfig config) => switch (message.state) {
-      CheckState.detected => config.strictThreats.contains(message.threat) ||
-          message.reasons.isEmpty ||
-          message.reasons.any(
-            (r) => reasonStrength(message.threat, r, config.reasonStrengths) == ReasonStrength.strong,
-          ),
-      CheckState.unknown => config.unknownIsThreat.contains(message.threat),
+///
+/// An app selects the strict and the unknown threats for phones. So they do not
+/// count for a check of a desktop system or of the browser: the app raises one
+/// key there. For unknown the host decides and not the key, because
+/// `scan_timeout` and `platform_error` come on each system.
+bool _isThreat(CheckResultMessage message, RuntimeGuardConfig config, bool isDartHost) => switch (message.state) {
+      CheckState.detected =>
+        config.strictThreats.contains(message.threat) && !message.reasons.every(isSystemReason) ||
+            message.reasons.isEmpty ||
+            message.reasons.any(
+              (r) => reasonStrength(message.threat, r, config.reasonStrengths) == ReasonStrength.strong,
+            ),
+      CheckState.unknown =>
+        config.unknownIsThreat.contains(message.threat) && (!isDartHost || message.threat == Threat.timeSpoofing),
       _ => false,
     };
 

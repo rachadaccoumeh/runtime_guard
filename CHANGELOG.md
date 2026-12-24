@@ -32,6 +32,8 @@ Blocks fewer users:
 - `RuntimeGuardSecrets` with a binding: only a strong sign closes the values.
 - New lists for apps and systems that you permit: `acceptedApps` and `trustedBootKeys`.
 
+Changes for nobody: the new fields `windows`, `macos`, `linux` and `web`. Without them, and also with them in this version, no app blocks a user that it did not block before.
+
 All changes:
 
 - **Change:** the lowest versions are now Flutter 3.44 and Dart 3.12. Before, the package named Flutter 3.24 and Dart 3.5, but its Android build form needs Flutter 3.44. An app with an older Flutter stays on 0.3.0.
@@ -118,6 +120,8 @@ All changes:
 - Documents: new page `SECURITY.md`: how to report a vulnerability in private, which versions get fixes, and the runtime dependencies.
 - The podspec of the iOS part names the MIT license.
 - **Change:** new values at the end of 2 enums: `InstallSourceKind.microsoftStore`, `flatpak`, `snap`, `appImage`, `systemPackage`, `developerId` and `localBuild`, and `DeviceIdKind.localFile`. No call gives them yet. A `switch` of your app over one of these enums with no `default` or `_` case does not compile until you add one.
+- New configuration classes `WindowsGuardConfig`, `MacosGuardConfig`, `LinuxGuardConfig` and `WebGuardConfig`, for the new fields `windows`, `macos`, `linux` and `web` of `RuntimeGuardConfig` and, for the desktops, of `RuntimeGuardSecrets.load`. All are null by default. **This version has no check that uses them**, so each check still gives `notSupported` there. They exist to fix the rules first: a system check runs only when its threat is in `checks` of both configurations, and it blocks only after the app raised its key with `reasonStrengths`. `strictThreats` does not count for the keys that start with `win_`, `mac_`, `linux_` or `web_`.
+- **Change:** `unknownIsThreat` on desktop and web counts only for `timeSpoofing`. No other check gave `unknown` there before, so nobody gets another result.
 - The clock check on Windows opens `advapi32.dll` and `crypt32.dll` by their full path in the system folder. Before, Windows could take a file with this name from the folder of the app. Not tested on Windows yet: the CI job does it.
 
 ## 0.3.0

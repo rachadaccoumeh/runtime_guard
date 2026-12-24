@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 
 import 'clock_device_io.dart' if (dart.library.js_interop) 'clock_device_web.dart';
 import 'clock_record_store.dart';
 import 'guard_config.dart';
 import 'messages.g.dart';
+import 'system_checks.dart';
 import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
 import 'trusted_time_range.dart';
 
@@ -34,36 +37,71 @@ bool isSignerListMissing(AndroidGuardConfig android, IosGuardConfig ios, {String
       _ => false,
     };
 
-/// The platform side on each system other than Android and iOS, where this
-/// package has only [Threat.timeSpoofing], and only after the app gave the
-/// first trusted time. Each other check gives an honest "not supported"
-/// answer. It never fails.
+/// The platform side on each system other than Android and iOS. It has
+/// [Threat.timeSpoofing] after the app gave the first trusted time, and the
+/// checks that the configuration of this system makes. Each other check gives an
+/// honest "not supported" answer. It never fails.
 class UnsupportedHost implements RuntimeGuardHostApi {
-  /// Creates the host. With no [clock], it has no check.
-  const UnsupportedHost({this.clock});
+  /// Creates the host. With no [clock], it has no time check.
+  const UnsupportedHost({this.clock, this.calls = const SystemCalls()});
 
   /// The saved trusted time.
   final ClockRecordStore? clock;
 
-  @override
-  Future<List<CheckResultMessage>> runChecks(List<Threat> threats, NativeConfigMessage config) async => [
-        for (final threat in threats)
-          (threat == Threat.timeSpoofing ? _checkTime(config) : null) ??
-              CheckResultMessage(
-                threat: threat,
-                state: CheckState.notSupported,
-                reasons: const [platformNotSupported],
-              ),
-      ];
+  /// The calls of this system that need no configuration.
+  final SystemCalls calls;
 
-  CheckResultMessage? _checkTime(NativeConfigMessage config) {
+  @override
+  Future<List<CheckResultMessage>> runChecks(List<Threat> threats, NativeConfigMessage config) =>
+      runSystemChecks(threats, config, const RuntimeGuardConfig(checks: {}, enforce: false));
+
+  /// As [runChecks], with the part of the configuration that only Dart code uses.
+  Future<List<CheckResultMessage>> runSystemChecks(
+    List<Threat> threats,
+    NativeConfigMessage nativeConfig,
+    RuntimeGuardConfig config,
+  ) async =>
+      [for (final threat in threats) await _check(threat, nativeConfig, config)];
+
+  /// Each check has its own guard. Dart gives an [Error] for a missing library or
+  /// function, and one failed check must not take the results of the others.
+  Future<CheckResultMessage> _check(Threat threat, NativeConfigMessage nativeConfig, RuntimeGuardConfig config) async {
+    SystemAnswer answer;
+    try {
+      answer = await _answer(threat, nativeConfig, config) ??
+          (state: CheckState.notSupported, reasons: const [platformNotSupported]);
+      // The app would read it as a strong sign.
+      if (answer.state == CheckState.detected && answer.reasons.isEmpty) throw StateError('no reason for $threat');
+    } on TimeoutException {
+      answer = (state: CheckState.unknown, reasons: const ['scan_timeout']);
+    } on Object {
+      answer = (state: CheckState.unknown, reasons: const ['platform_error']);
+    }
+    return CheckResultMessage(threat: threat, state: answer.state, reasons: answer.reasons);
+  }
+
+  FutureOr<SystemAnswer?> _answer(Threat threat, NativeConfigMessage nativeConfig, RuntimeGuardConfig config) {
+    if (threat == Threat.timeSpoofing) return _checkTime(nativeConfig);
+    // Each configuration gives null on another system than its own. Do not
+    // select the class here: then each app has the code of all checks.
+    final checks = config.windows?.systemChecks() ??
+        config.macos?.systemChecks() ??
+        config.linux?.systemChecks() ??
+        config.web?.systemChecks();
+    return checks != null && checks.selected.contains(threat) ? checks.check(threat, limit: config.scanTimeout) : null;
+  }
+
+  static Future<T> _orElse<T>(FutureOr<T> Function() call, T Function() fallback) async {
+    try {
+      return await call();
+    } on Object {
+      return fallback();
+    }
+  }
+
+  SystemAnswer? _checkTime(NativeConfigMessage config) {
     final answer = clock?.check(config.timeToleranceSeconds * 1000);
-    if (answer == null) return null;
-    return CheckResultMessage(
-      threat: Threat.timeSpoofing,
-      state: answer.state,
-      reasons: [?answer.reason],
-    );
+    return answer == null ? null : (state: answer.state, reasons: [?answer.reason]);
   }
 
   @override
@@ -84,7 +122,8 @@ class UnsupportedHost implements RuntimeGuardHostApi {
       clock?.trustedNow(tolerance.inMilliseconds) ?? const TrustedTimeRange();
 
   @override
-  Future<bool> setScreenCaptureBlocked(bool blocked) async => false;
+  Future<bool> setScreenCaptureBlocked(bool blocked) =>
+      _orElse(() => calls.setScreenCaptureBlocked(blocked), () => false);
 
   @override
   Future<bool> setOverlayWindowsBlocked(bool blocked) async => false;
@@ -96,7 +135,8 @@ class UnsupportedHost implements RuntimeGuardHostApi {
   Future<bool> setAppSwitcherCovered(bool covered) async => false;
 
   @override
-  Future<bool> copySensitive(String text, int expiryMilliseconds) async => false;
+  Future<bool> copySensitive(String text, int expiryMilliseconds) =>
+      _orElse(() => calls.copySensitive(text, expiryMilliseconds), () => false);
 
   @override
   Future<void> resetDeviceBinding() async {}
@@ -105,18 +145,27 @@ class UnsupportedHost implements RuntimeGuardHostApi {
   Future<void> closeApp() async {}
 
   @override
-  Future<InstallSourceMessage> installSource() async =>
-      InstallSourceMessage(kind: InstallSourceKind.unknown, signals: const [platformNotSupported]);
+  Future<InstallSourceMessage> installSource() => _orElse(
+        () async => await calls.installSource() ?? _unknownSource(platformNotSupported),
+        () => _unknownSource('platform_error'),
+      );
+
+  static InstallSourceMessage _unknownSource(String signal) =>
+      InstallSourceMessage(kind: InstallSourceKind.unknown, signals: [signal]);
 
   @override
-  Future<DeviceIdMessage> deviceId(String? existingId) async =>
-      DeviceIdMessage(kind: DeviceIdKind.unknown, signals: const [platformNotSupported]);
+  Future<DeviceIdMessage> deviceId(String? existingId) => _orElse(
+        () async => await calls.deviceId() ?? _unknownId(platformNotSupported),
+        () => _unknownId('platform_error'),
+      );
+
+  static DeviceIdMessage _unknownId(String signal) => DeviceIdMessage(kind: DeviceIdKind.unknown, signals: [signal]);
 
   @override
   Future<InstalledAppMessage?> installedApp(String packageName) async => null;
 
   @override
-  Future<List<String>> appSigners() async => const [];
+  Future<List<String>> appSigners() => _orElse(calls.appSigners, () => const []);
 
   @override
   // ignore: non_constant_identifier_names

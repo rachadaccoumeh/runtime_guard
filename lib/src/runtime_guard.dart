@@ -115,8 +115,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// results. A second call replaces the configuration.
   ///
   /// It does not throw when the platform side fails: the checks then
-  /// report [CheckState.unknown]. On a system other than Android and iOS,
-  /// where this package has no native checks, they report [CheckState.notSupported].
+  /// report [CheckState.unknown]. On a system other than Android and iOS, a
+  /// check that the package does not have there reports [CheckState.notSupported].
   Future<List<ThreatResult>> start(RuntimeGuardConfig config) async {
     await _serialized(() async {
       await _stop();
@@ -373,8 +373,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [results]. For [RuntimeGuardSecrets].
   @internal
   Future<ThreatResult> checkOnce(Threat threat, RuntimeGuardConfig config) async {
-    final message = await _runCheck(threat, _nativeConfig(config), config.scanTimeout);
-    return judgeResult(message, config, ThreatAction.report);
+    final message = await _runCheck(threat, config, config.scanTimeout);
+    return _judge(message, config, ThreatAction.report);
   }
 
   /// Removes [threat] from the block screen. Use it for an event that has
@@ -459,7 +459,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// published again.
   void _recheckTime(RuntimeGuardConfig config, Duration? timeout) {
     if (!config.checks.containsKey(Threat.timeSpoofing)) return;
-    unawaited(_checkAndHandle(Threat.timeSpoofing, _nativeConfig(config), timeout, onlyChange: true));
+    unawaited(_checkAndHandle(Threat.timeSpoofing, config, timeout, onlyChange: true));
   }
 
   /// Runs [action] after each earlier start() and stop() completed, so
@@ -502,7 +502,7 @@ class RuntimeGuard with WidgetsBindingObserver {
         if (_host is UnsupportedHost) {
           // A scan does not read these threats, so it cannot report them.
           final liveOnly = liveThreats.where(_liveOnlyThreats.contains).toList();
-          (await _host.runChecks(liveOnly, _nativeConfig(config))).forEach(_handle);
+          (await _runChecks(liveOnly, config)).forEach(_handle);
         }
       } on Exception catch (error) {
         for (final threat in liveThreats.where(_liveOnlyThreats.contains)) {
@@ -625,9 +625,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<List<ThreatResult>> _scan(RuntimeGuardConfig config) async {
     final run = _run;
     final threats = config.checks.keys.where((t) => !_liveOnlyThreats.contains(t));
-    final nativeConfig = _nativeConfig(config);
     final results = await Future.wait([
-      for (final threat in threats) _checkAndHandle(threat, nativeConfig, config.scanTimeout),
+      for (final threat in threats) _checkAndHandle(threat, config, config.scanTimeout),
     ]);
     // The guard can stop or start again while the native scan runs.
     if (run != _run) return const [];
@@ -641,13 +640,13 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// same threat stays, and is returned.
   Future<ThreatResult?> _checkAndHandle(
     Threat threat,
-    NativeConfigMessage nativeConfig,
+    RuntimeGuardConfig config,
     Duration? timeout, {
     bool onlyChange = false,
   }) async {
     final run = _run;
     final order = ++_order;
-    final message = await _runCheck(threat, nativeConfig, timeout);
+    final message = await _runCheck(threat, config, timeout);
     if (run != _run) return null;
     if ((_latestOrder[threat] ?? 0) > order) return _latest[threat];
     return _handle(message, order, onlyChange);
@@ -656,12 +655,12 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// A check that did not run is "unknown". It is never "clean".
   Future<CheckResultMessage> _runCheck(
     Threat threat,
-    NativeConfigMessage nativeConfig,
+    RuntimeGuardConfig config,
     Duration? timeout,
   ) async {
     try {
       return await _ask(() async {
-        final answer = _host.runChecks([threat], nativeConfig);
+        final answer = _runChecks([threat], config);
         final messages = await (timeout == null ? answer : answer.timeout(timeout));
         final message = messages.firstWhere(
           (m) => m.threat == threat,
@@ -674,6 +673,14 @@ class RuntimeGuard with WidgetsBindingObserver {
       return _unknown(threat, _failure(error));
     }
   }
+
+  Future<List<CheckResultMessage>> _runChecks(List<Threat> threats, RuntimeGuardConfig config) => switch (_host) {
+        final UnsupportedHost host => host.runSystemChecks(threats, _nativeConfig(config), config),
+        final host => host.runChecks(threats, _nativeConfig(config)),
+      };
+
+  ThreatResult _judge(CheckResultMessage message, RuntimeGuardConfig config, ThreatAction action) =>
+      judgeResult(message, config, action, isDartHost: _host is UnsupportedHost);
 
   NativeConfigMessage _nativeConfig(RuntimeGuardConfig config) => NativeConfigMessage(
         androidSigningCertificateHashes: config.android.signingCertificateHashes,
@@ -707,7 +714,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     final action = config?.checks[message.threat];
     if (config == null || action == null) return null;
 
-    final result = judgeResult(message, config, action);
+    final result = _judge(message, config, action);
     final latest = _latest[result.threat];
     _latest[result.threat] = result;
     if (order != null || result.state != CheckState.unknown) {
