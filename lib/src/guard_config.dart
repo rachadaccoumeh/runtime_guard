@@ -239,7 +239,7 @@ class IosGuardConfig {
 /// Checks and expected values for Windows.
 ///
 /// **This version has no check for it yet**, so each threat in [checks] still
-/// gives [CheckState.notSupported], and no value has an effect.
+/// gives [CheckState.notSupported]. Only [closeApp] has an effect.
 ///
 /// Each reason of a system check starts with `win_` and is weak: it is reported,
 /// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
@@ -263,7 +263,10 @@ class WindowsGuardConfig {
   final Set<Threat> checks;
 
   /// When true, [ThreatAction.close] ends the app. When false, the block screen
-  /// covers the app and the app stays open.
+  /// covers the app and the app stays open. **Data that is not saved is lost.**
+  ///
+  /// The package asks each window to close, as its close button does. An app that
+  /// refuses this, for example to ask about a file, ends 3 seconds later.
   final bool closeApp;
 
   /// The sources that are permitted. Used by [Threat.unofficialStore].
@@ -289,7 +292,7 @@ class WindowsGuardConfig {
 /// Checks and expected values for macOS.
 ///
 /// **This version has no check for it yet**, so each threat in [checks] still
-/// gives [CheckState.notSupported], and no value has an effect.
+/// gives [CheckState.notSupported]. Only [closeApp] has an effect.
 ///
 /// Each reason of a system check starts with `mac_` and is weak: it is reported,
 /// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
@@ -316,7 +319,10 @@ class MacosGuardConfig {
   final Set<Threat> checks;
 
   /// When true, [ThreatAction.close] ends the app. When false, the block screen
-  /// covers the app and the app stays open.
+  /// covers the app and the app stays open. **Data that is not saved is lost.**
+  ///
+  /// Flutter ends the app and does not ask it. When the app still runs after 2
+  /// seconds, its process ends.
   final bool closeApp;
 
   /// The sources that are permitted. Used by [Threat.unofficialStore].
@@ -354,7 +360,7 @@ class MacosGuardConfig {
 /// Checks and expected values for Linux.
 ///
 /// **This version has no check for it yet**, so each threat in [checks] still
-/// gives [CheckState.notSupported], and no value has an effect.
+/// gives [CheckState.notSupported]. Only [closeApp] has an effect.
 ///
 /// Each reason of a system check starts with `linux_` and is weak: it is reported,
 /// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
@@ -377,7 +383,10 @@ class LinuxGuardConfig {
   final Set<Threat> checks;
 
   /// When true, [ThreatAction.close] ends the app. When false, the block screen
-  /// covers the app and the app stays open.
+  /// covers the app and the app stays open. **Data that is not saved is lost.**
+  ///
+  /// Flutter ends the app and does not ask it. When the app still runs after 2
+  /// seconds, its process ends.
   final bool closeApp;
 
   /// The sources that are permitted. Used by [Threat.unofficialStore].

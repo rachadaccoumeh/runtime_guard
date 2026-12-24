@@ -83,14 +83,17 @@ class UnsupportedHost implements RuntimeGuardHostApi {
 
   FutureOr<SystemAnswer?> _answer(Threat threat, NativeConfigMessage nativeConfig, RuntimeGuardConfig config) {
     if (threat == Threat.timeSpoofing) return _checkTime(nativeConfig, config.scanTimeout);
-    // Each configuration gives null on another system than its own. Do not
-    // select the class here: then each app has the code of all checks.
-    final checks = config.windows?.systemChecks() ??
-        config.macos?.systemChecks() ??
-        config.linux?.systemChecks() ??
-        config.web?.systemChecks();
+    final checks = _checksOf(config);
     return checks != null && checks.selected.contains(threat) ? checks.check(threat, limit: config.scanTimeout) : null;
   }
+
+  // Each configuration gives null on another system than its own. Do not
+  // select the class here: then each app has the code of all checks.
+  static SystemChecks? _checksOf(RuntimeGuardConfig config) =>
+      config.windows?.systemChecks() ??
+      config.macos?.systemChecks() ??
+      config.linux?.systemChecks() ??
+      config.web?.systemChecks();
 
   static Future<T> _orElse<T>(FutureOr<T> Function() call, T Function() fallback) async {
     try {
@@ -151,6 +154,13 @@ class UnsupportedHost implements RuntimeGuardHostApi {
 
   @override
   Future<void> closeApp() async {}
+
+  /// Ends the app when the configuration of this system permits it. If not, the
+  /// block screen covers the app.
+  Future<void> closeSystemApp(RuntimeGuardConfig config) => _orElse(() async {
+        final checks = _checksOf(config);
+        if (checks != null && checks.closesApp) await checks.closeApp();
+      }, () {});
 
   @override
   Future<InstallSourceMessage> installSource() => _orElse(

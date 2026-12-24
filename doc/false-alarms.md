@@ -39,6 +39,13 @@ check are in each app of that system, also when your app does not use it.
 | `RegCloseKey` | Windows | Closes the key | The time check |
 | `CryptProtectData` | Windows | Encrypts the record for this user, with no window | The time check |
 | `CryptUnprotectData` | Windows | Opens the record, with no window | The time check |
+| `FindWindowExW` | Windows | Goes through the windows of the desktop to find the ones of this app. It reads no title and no content | `closeApp: true` |
+| `GetWindowThreadProcessId` | Windows | Tells if a window belongs to this app | `closeApp: true` |
+| `GetCurrentProcessId` | Windows | The number of this app, for the same test | `closeApp: true` |
+| `IsWindowVisible` | Windows | Leaves out the windows that nobody sees | `closeApp: true` |
+| `PostMessageW` | Windows | Asks a window of this app to close | `closeApp: true` |
+| `TerminateProcess` | Windows | Ends this app, never another one | `closeApp: true` |
+| `GetCurrentProcess` | Windows | This app, for the call before | `closeApp: true` |
 | `LocalAlloc` | Windows | Memory for these calls | The time check |
 | `LocalFree` | Windows | Frees this memory | The time check |
 

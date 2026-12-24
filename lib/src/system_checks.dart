@@ -13,14 +13,20 @@ typedef SystemAnswer = ({CheckState state, List<String> reasons});
 /// A check can throw: the host turns each error into [CheckState.unknown].
 abstract class SystemChecks {
   /// Creates the checks. Only the ones in [selected] run.
-  const SystemChecks(this.selected);
+  const SystemChecks(this.selected, {this.closesApp = false});
 
   /// The checks that the app selected for this system.
   final Set<Threat> selected;
 
+  /// True when the app permits [closeApp].
+  final bool closesApp;
+
   /// Runs the check for [threat]. Null when this system has none. A read that
   /// can wait gets [limit].
   FutureOr<SystemAnswer?> check(Threat threat, {required Duration limit}) => null;
+
+  /// Ends the app. It completes only when the app did not end.
+  Future<void> closeApp() async {}
 }
 
 /// The calls of the app that need no configuration. This base class is for a

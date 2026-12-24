@@ -589,7 +589,10 @@ class RuntimeGuard with WidgetsBindingObserver {
       }
     }
     try {
-      await _ask(_host.closeApp);
+      await _ask(switch (_host) {
+        final UnsupportedHost host => () => host.closeSystemApp(config),
+        final host => host.closeApp,
+      });
     } on Exception {
       // The result of the check is already published to the app.
     } finally {

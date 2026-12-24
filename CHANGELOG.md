@@ -129,6 +129,7 @@ All changes:
 - **Change:** on Windows, macOS and Linux the time check reads and writes its file, the registry and the identifiers in a helper isolate, so a slow disk or a company computer with no network does not stop the window. The clock and the trusted time stay in the main isolate, so a new trusted time counts at once. Now `scanTimeout` also ends this check, with `unknown` (`scan_timeout`). `setTrustedTime()` and `updateTrustedTime()` wait at most 5 seconds for the save, and `trustedNow()` at most `scanTimeout`. The Windows and Linux code did not run on a real system yet.
 - Documents: new page `doc/false-alarms.md` with each system call on desktop and web, its purpose and its setting, and what to do when an antivirus product gives an alarm. The privacy page tells that Windows itself can use the company network for the encryption of the file of the time check.
 - The clock check on Windows opens `advapi32.dll` and `crypt32.dll` by their full path in the system folder. Before, Windows could take a file with this name from the folder of the app. Not tested on Windows yet: the CI job does it.
+- New option in use: with `closeApp: true` in `WindowsGuardConfig`, `MacosGuardConfig` or `LinuxGuardConfig`, `ThreatAction.close` ends the app on that system. Windows: each window is asked to close, and the process ends after 3 seconds. macOS and Linux: Flutter ends the app, and the process ends after 2 seconds. Data that is not saved is lost. Without this option, the action only covers the app there, as before.
 
 ## 0.3.0
 
