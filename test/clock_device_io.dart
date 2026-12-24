@@ -93,6 +93,10 @@ void main() {
     expect(store.check(300000)?.state, CheckState.clean, reason: 'it stays in memory');
   });
 
+  test('the Windows code knows a user profile that moved to another computer', () {
+    expect(WindowsClockDevice().deviceId(), Platform.localHostname);
+  });
+
   test('the Linux code closes the file for other users', () {
     final file = File('${folder.path}/file')..createSync();
     LinuxClockDevice().protect(file);

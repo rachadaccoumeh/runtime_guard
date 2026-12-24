@@ -40,10 +40,10 @@ class WindowsClockDevice extends ClockFileDevice {
         }
       });
 
-  /// The file opens only for this user on this computer, see [unseal]. So
-  /// each record that can be read is from this device.
+  /// The name of the computer. DPAPI also opens the file on another computer
+  /// when the user has a roaming profile, and the tick there says nothing.
   @override
-  String deviceId() => 'sealed';
+  String deviceId() => Platform.localHostname;
 
   @override
   String? get dataFolder => Platform.environment['LOCALAPPDATA'];

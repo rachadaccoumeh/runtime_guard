@@ -89,13 +89,14 @@ Future<void> readServerTime() async {
 - **What `setTrustedTime` saves (iOS):** one Keychain item that stays on the device and does not sync, with the
   trusted time and the time since the start of the device, with and without sleep. It holds no identifier, and
   the package sends it nowhere. The system normally keeps it when the app is removed.
-- **What `setTrustedTime` saves (desktop and web):** the trusted time, the time since the start of the device,
-  and salted hashes of the boot identifier and of the identifier of the computer (Linux, macOS). The file
-  `runtime_guard_clock.record` is in a folder of the app in `~/Library/Application Support` (macOS, in the App
-  Sandbox in the container), in `XDG_STATE_HOME` or `~/.local/state` (Linux, only the user can read it), or in
-  `%LOCALAPPDATA%` (Windows, encrypted for this user with DPAPI). Windows also keeps a random value in the
-  registry until the user signs out. On web it is one item in `localStorage`, with random values and no
-  identifier. The package sends it nowhere. The user can delete it.
+- **What `setTrustedTime` saves (desktop and web):** the trusted time, the time since the start of the
+  device, and salted hashes of the boot identifier and of the identifier (Linux, macOS) or the name
+  (Windows) of the computer. The file `runtime_guard_clock.record` is in a folder of the app in
+  `~/Library/Application Support` (macOS, in the App Sandbox in the container), in `XDG_STATE_HOME` or
+  `~/.local/state` (Linux, only the user can read it), or in `%LOCALAPPDATA%` (Windows, encrypted for this
+  user with DPAPI). Windows also keeps a random value in the registry until the user signs out. On web it is
+  one item in `localStorage`, with random values and no identifier. The package sends it nowhere. The user
+  can delete it.
 - **`deviceBinding` is not a backup rule.** On Android it does not report a normal backup or phone
   transfer: its record is in `noBackupFilesDir`, so the new phone makes a new one and the result is
   `clean`. It reports a raw copy of the app folder, or lost keys. On iOS its record is in the backup, so a
