@@ -302,6 +302,38 @@ struct JailbreakLibraryTests {
   }
 }
 
+struct IntegrityTests {
+  private func check(teamIds: [String], bundleIds: [String] = [], prefix: String? = "ABCDE12345") -> CheckResultMessage {
+    let config = NativeConfigMessage(
+      androidSigningCertificateHashes: [], androidPackageNames: [], androidAllowedInstallers: [],
+      androidBlockedPackageNames: [], androidWatchedPackageNames: [], androidBlockedSigningCertificateHashes: [],
+      androidRiskyPermissionSets: [], androidTrustedAppSources: [], androidAcceptedApps: [], androidTrustedBootKeys: [],
+      iosBundleIds: bundleIds, iosTeamIds: teamIds, iosAllowedMarketplaces: [], iosAccessoryLocationIsThreat: false,
+      iosDenyDebugger: false, timeToleranceSeconds: 300)
+    return AppChecks.integrity(config: config, readPrefix: { prefix })
+  }
+
+  @Test(arguments: ["abcde12345", " ABCDE12345", "ABCDE 12345", "ABCDE1234", ""])
+  func aTeamIdWithAWrongFormIsUnknown(teamId: String) {
+    let expected = result(.appIntegrity, .unknown, ["bad_team_id_configuration"])
+    #expect(check(teamIds: [teamId]) == expected)
+    #expect(check(teamIds: ["ZZZZZ99999", teamId]) == expected)
+    #expect(check(teamIds: [teamId], prefix: nil) == expected)
+  }
+
+  @Test func aTeamIdWithAWrongFormHidesNoWrongBundleIdentifier() {
+    #expect(
+      check(teamIds: ["abcde12345"], bundleIds: ["other.app"])
+        == result(.appIntegrity, .detected, ["bundle_identifier"]))
+  }
+
+  @Test func aTeamIdWithTheCorrectFormIsCompared() {
+    #expect(check(teamIds: ["ABCDE12345"]) == result(.appIntegrity, .clean))
+    #expect(check(teamIds: ["ZZZZZ99999"]) == result(.appIntegrity, .detected, ["team_identifier"]))
+    #expect(check(teamIds: ["ABCDE12345"], prefix: nil) == result(.appIntegrity, .unknown, ["team_identifier_unavailable"]))
+  }
+}
+
 @MainActor struct AppSwitcherCoverTests {
   @Test func theCoverShowsOnlyWhileTheAppIsNotActive() {
     let cover = AppSwitcherCover.shared

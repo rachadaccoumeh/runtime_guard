@@ -66,7 +66,8 @@ Read these before you set a check to `blockScreen` or `close`.
   an app can also be on a memory card. A host app that makes a copy of an app can give the same sign.
 - **`appIntegrity`** on iOS reads the App ID prefix. It is the Team ID for all apps but some old ones,
   which have their own prefix: for such an app, put that prefix in `teamIds`. A simulator build with
-  no signature gives `unknown` when `teamIds` is set.
+  no signature gives `unknown` when `teamIds` is set. A value in `teamIds` with a wrong form gives
+  `unknown` (`bad_team_id_configuration`).
 - **`appReinstalled`:** a development install can also change the identifier. The user gets a new
   identifier only when no other app of the same vendor stays on the device.
 - **`hooks`** on Android: the default port, the thread names and the socket name of an

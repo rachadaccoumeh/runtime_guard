@@ -12,7 +12,9 @@ enum AppChecks {
   ///
   /// Limit: it does not verify the code signature. A server-side
   /// attestation does that.
-  static func integrity(config: NativeConfigMessage) -> CheckResultMessage {
+  static func integrity(
+    config: NativeConfigMessage, readPrefix: () -> String? = AppIdentity.appIdentifierPrefix
+  ) -> CheckResultMessage {
     guard !config.iosBundleIds.isEmpty || !config.iosTeamIds.isEmpty else {
       return result(.appIntegrity, .unknown, ["not_configured"])
     }
@@ -23,7 +25,10 @@ enum AppChecks {
       if !matches { signals.append("bundle_identifier") }
     }
     if !config.iosTeamIds.isEmpty {
-      if let prefix = AppIdentity.appIdentifierPrefix() {
+      // A wrong value in the configuration must not report every user as a threat.
+      if !config.iosTeamIds.allSatisfy(AppIdentity.isAppIdentifierPrefix) {
+        unreadable.append("bad_team_id_configuration")
+      } else if let prefix = readPrefix() {
         if !config.iosTeamIds.contains(prefix) { signals.append("team_identifier") }
       } else {
         unreadable.append("team_identifier_unavailable")

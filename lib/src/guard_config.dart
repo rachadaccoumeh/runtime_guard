@@ -194,6 +194,11 @@ class IosGuardConfig {
   /// The Apple Team IDs that can sign the app, 10 characters each. Used
   /// by [Threat.appIntegrity]. A copy of the app that a different team
   /// signed again has a different Team ID.
+  ///
+  /// When one of the values does not have the correct form (capital
+  /// letters and digits, no spaces), no Team ID is compared. With no other
+  /// sign the state is then [CheckState.unknown], not a threat, with the
+  /// reason `bad_team_id_configuration`.
   final List<String> teamIds;
 
   /// Identifiers of alternative marketplaces that are permitted in
