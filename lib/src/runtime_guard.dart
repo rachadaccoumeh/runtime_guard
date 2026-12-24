@@ -501,8 +501,11 @@ class RuntimeGuard with WidgetsBindingObserver {
         await _ask(() => _host.startMonitoring(liveThreats));
         if (_host is UnsupportedHost) {
           // A scan does not read these threats, so it cannot report them.
-          final liveOnly = liveThreats.where(_liveOnlyThreats.contains).toList();
-          (await _runChecks(liveOnly, config)).forEach(_handle);
+          final liveOnly = liveThreats.where(_liveOnlyThreats.contains);
+          (await Future.wait([
+            for (final threat in liveOnly) _runCheck(threat, config, config.scanTimeout),
+          ]))
+              .forEach(_handle);
         }
       } on Exception catch (error) {
         for (final threat in liveThreats.where(_liveOnlyThreats.contains)) {
@@ -660,7 +663,11 @@ class RuntimeGuard with WidgetsBindingObserver {
   ) async {
     try {
       return await _ask(() async {
-        final answer = _runChecks([threat], config);
+        final nativeConfig = _nativeConfig(config);
+        final answer = switch (_host) {
+          final UnsupportedHost host => host.runSystemChecks([threat], nativeConfig, config),
+          final host => host.runChecks([threat], nativeConfig),
+        };
         final messages = await (timeout == null ? answer : answer.timeout(timeout));
         final message = messages.firstWhere(
           (m) => m.threat == threat,
@@ -673,11 +680,6 @@ class RuntimeGuard with WidgetsBindingObserver {
       return _unknown(threat, _failure(error));
     }
   }
-
-  Future<List<CheckResultMessage>> _runChecks(List<Threat> threats, RuntimeGuardConfig config) => switch (_host) {
-        final UnsupportedHost host => host.runSystemChecks(threats, _nativeConfig(config), config),
-        final host => host.runChecks(threats, _nativeConfig(config)),
-      };
 
   ThreatResult _judge(CheckResultMessage message, RuntimeGuardConfig config, ThreatAction action) =>
       judgeResult(message, config, action, isDartHost: _host is UnsupportedHost);

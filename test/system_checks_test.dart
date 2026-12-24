@@ -244,6 +244,22 @@ void main() {
       }
     });
 
+    test('that never answers does not stop the start, also for a threat that a scan does not read', () async {
+      final never = Completer<SystemAnswer?>();
+      await guard
+          .start(
+            _strictest(
+              scanTimeout: const Duration(milliseconds: 50),
+              macos: _FakeMacos((_) => never.future, checks: _all),
+            ),
+          )
+          .timeout(const Duration(seconds: 5));
+      for (final threat in _checked) {
+        expect(guard.latestResults[threat]!.reasons, ['scan_timeout'], reason: threat.name);
+      }
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
     test('a detected answer with no reason is unknown, because it would be strong', () async {
       await guard.start(
         _strictest(
