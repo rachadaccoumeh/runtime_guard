@@ -84,8 +84,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// results. A second call replaces the configuration.
   ///
   /// It does not throw when the platform side fails: the checks then
-  /// report [CheckState.unknown]. On web and desktop, where this package
-  /// has no checks, they report [CheckState.notSupported].
+  /// report [CheckState.unknown]. On a system other than Android and iOS,
+  /// where this package has no checks, they report [CheckState.notSupported].
   Future<List<ThreatResult>> start(RuntimeGuardConfig config) async {
     await _serialized(() async {
       await _stop();

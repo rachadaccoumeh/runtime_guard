@@ -61,8 +61,9 @@ await RuntimeGuard.instance.start(
 ```
 
 `start()` also returns the results of the first scan. It does not throw when the platform side
-fails: the checks then report `unknown`. On web and desktop the package has no native checks
-yet, and they report `notSupported`. One check works on desktop: `obfuscationIssues` reports a build
+fails: the checks then report `unknown`. On web, desktop and each other system that is not Android
+or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
+`notSupported`. One check works on desktop: `obfuscationIssues` reports a build
 without `--obfuscate`.
 
 Show the block screen above the pages of the app:

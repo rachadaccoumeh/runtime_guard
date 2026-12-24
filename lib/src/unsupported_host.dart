@@ -1,22 +1,23 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'messages.g.dart';
+import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
 
 /// The reason of each answer on a platform that has no checks.
 const String platformNotSupported = 'platform_not_supported';
 
-/// The platform side for the platform that the app runs on.
-RuntimeGuardHostApi platformHost() {
-  // In a browser, defaultTargetPlatform is the system of the browser.
-  if (kIsWeb) return const UnsupportedHost();
-  return switch (defaultTargetPlatform) {
-    TargetPlatform.android || TargetPlatform.iOS => RuntimeGuardHostApi(),
-    _ => const UnsupportedHost(),
-  };
-}
+/// The platform side for the platform that the app runs on. A test gives
+/// [system].
+///
+/// Flutter for an Apple TV or an Apple Watch gives iOS as
+/// defaultTargetPlatform. Only the system name shows the difference.
+RuntimeGuardHostApi platformHost({String? system}) => switch (system ?? systemName) {
+      'android' || 'ios' => RuntimeGuardHostApi(),
+      _ => const UnsupportedHost(),
+    };
 
-/// The platform side on web and desktop, where this package has no checks.
+/// The platform side on each system other than Android and iOS, where this
+/// package has no checks.
 /// It gives an honest "not supported" answer and never fails.
 class UnsupportedHost implements RuntimeGuardHostApi {
   /// Creates the host.

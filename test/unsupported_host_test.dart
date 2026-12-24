@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/src/messages.g.dart';
 import 'package:runtime_guard/src/unsupported_host.dart';
 
 void main() {
@@ -20,6 +21,32 @@ void main() {
       expect(platformHost() is UnsupportedHost, kIsWeb || !isMobile, reason: '$platform');
     }
   });
+
+  test('a system that only looks like Android or iOS does not use the platform side', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      debugDefaultTargetPlatformOverride = platform;
+      for (final system in ['tvos', 'watchos', 'tizen', 'webos', 'ohos', 'linux', 'macos', 'windows', 'web', '']) {
+        expect(platformHost(system: system), isA<UnsupportedHost>(), reason: '$system as $platform');
+      }
+    }
+    expect(platformHost(system: 'android'), isNot(isA<UnsupportedHost>()));
+    expect(platformHost(system: 'ios'), isNot(isA<UnsupportedHost>()));
+  });
+
+  test('a test of an app can still replace the platform channel', () async {
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    const channel = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.appSigners';
+    messenger.setMockMessageHandler(
+      channel,
+      (_) async => RuntimeGuardHostApi.pigeonChannelCodec.encodeMessage([
+        ['ABCDE12345'],
+      ]),
+    );
+    addTearDown(() => messenger.setMockMessageHandler(channel, null));
+
+    expect(await RuntimeGuard.instance.appSigners(), ['ABCDE12345']);
+  }, skip: kIsWeb);
 
   test('no check blocks the app, also when unknown is a threat', () async {
     final checks = {
