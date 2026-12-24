@@ -823,9 +823,10 @@ void main() {
 
       await start(
         reasonStrengths: {'path:/bin/bash': ReasonStrength.weak},
-        ignoredReasons: {'su_binnary', 'hider_class'},
+        // The name of a group of keys in doc/reasons.md is not a key.
+        ignoredReasons: {'su_binnary', 'verified_boot_*', 'hider_class'},
       );
-      expect(messages, [allOf(contains('path:/bin/bash, su_binnary.'), isNot(contains('hider_class')))]);
+      expect(messages, [allOf(contains('path:/bin/bash, su_binnary, verified_boot_*.'), isNot(contains('hider_class')))]);
     });
 
     test('a reason that is weak for one check is strong for the others', () async {

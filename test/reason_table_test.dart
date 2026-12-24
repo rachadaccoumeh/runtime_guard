@@ -60,18 +60,37 @@ final _folders = {
 };
 
 List<_Word> _words() => [
-      for (final MapEntry(key: source, value: folder) in _folders.entries)
-        for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
-          if (RegExp(r'\.(kt|swift|dart)$').hasMatch(file.path) &&
-              !RegExp(r'\.g\.\w+$|(fake_host|reason_table|reason_strength)\.dart$').hasMatch(file.path))
-            ..._wordsOf(source, file),
+      for (final MapEntry(key: source, value: folder) in _folders.entries) ..._wordsOf(source, _codeIn(folder)),
     ];
 
-Iterable<_Word> _wordsOf(ReasonSource source, File file) {
-  final code = file
-      .readAsLinesSync()
-      .where((line) => !RegExp(r'^\s*(//|/?\*|import |export )').hasMatch(line))
-      .join('\n');
+/// The code of each file, by path, with no comments and no imports.
+Map<String, String> _codeIn(String folder) => {
+      for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
+        if (RegExp(r'\.(kt|swift|dart)$').hasMatch(file.path) &&
+            !RegExp(r'\.g\.\w+$|(fake_host|reason_table|reason_strength)\.dart$').hasMatch(file.path))
+          file.path: file
+              .readAsLinesSync()
+              .where((line) => !RegExp(r'^\s*(//|/?\*|import |export )').hasMatch(line))
+              .join('\n'),
+    };
+
+Iterable<_Word> _wordsOf(ReasonSource source, Map<String, String> files) {
+  // A check can use the constant of another file, so a name counts as its text.
+  final constants = {
+    for (final code in files.values)
+      for (final match in RegExp(r"""(?:let|val|String) (\w+) = (["'][a-z][a-z0-9_]*["'])""").allMatches(code))
+        '.${match[1]}': match[2]!,
+  };
+  return files.entries.expand(
+    (file) => _wordsOfFile(
+      source,
+      file.key,
+      file.value.replaceAllMapped(RegExp(r'\.\w+\b'), (name) => constants[name[0]] ?? name[0]!),
+    ),
+  );
+}
+
+Iterable<_Word> _wordsOfFile(ReasonSource source, String path, String code) {
   // The file of one check names only its own threat, so the threat of a reason is compared too.
   final names = RegExp(r'\.(\w+)').allMatches(code).map((m) => m[1]!.replaceAll('_', '').toLowerCase()).toSet();
   final threats = Threat.values.where((threat) => names.contains(threat.name.toLowerCase())).toSet();
@@ -80,7 +99,7 @@ Iterable<_Word> _wordsOf(ReasonSource source, File file) {
       .allMatches(code)
       .map((match) => match[1]!.split(RegExp(r':|\$|\\\(')).first)
       .where(RegExp(r'^[a-z][a-z0-9_]*$').hasMatch)
-      .map((key) => (source: source, file: file.path, threats: threats, key: key));
+      .map((key) => (source: source, file: path, threats: threats, key: key));
 }
 
 /// True when [word] can be the reason [info]. A file with no threat has

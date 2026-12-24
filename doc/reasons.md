@@ -208,6 +208,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `developer_image_mounted` | iOS | detected | strong | The developer tools of a computer are mounted on the device. |
 | `developer_image_unreadable` | iOS | unknown |  | The folders of the developer tools could not be read. |
 | `simulator` | iOS | notSupported |  | The check does not run in a simulator. |
+| `ios_app_on_mac` | iOS | notSupported |  | The app runs on a Mac, so the check does not run. |
 
 ## `adbEnabled`
 

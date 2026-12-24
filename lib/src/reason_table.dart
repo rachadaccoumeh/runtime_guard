@@ -50,9 +50,11 @@ class ReasonInfo {
         _ => null,
       };
 
-  /// True when [otherKey] is the key of this reason.
-  bool matches(String otherKey) =>
-      key.endsWith('*') ? otherKey.startsWith(key.substring(0, key.length - 1)) : otherKey == key;
+  /// True when [otherKey] is the key of this reason. A key with a `*` is
+  /// only a name in the table, so no result has it.
+  bool matches(String otherKey) => key.endsWith('*')
+      ? otherKey.startsWith(key.substring(0, key.length - 1)) && !otherKey.endsWith('*')
+      : otherKey == key;
 }
 
 /// Prints one message when [keys] has a key that no check gives. Such a key
@@ -225,6 +227,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.devMode, 'developer_image_mounted', _ios, _detected, 'The developer tools of a computer are mounted on the device.'),
   ReasonInfo(Threat.devMode, 'developer_image_unreadable', _ios, _unknown, 'The folders of the developer tools could not be read.'),
   ReasonInfo(Threat.devMode, 'simulator', _ios, _notSupported, 'The check does not run in a simulator.'),
+  ReasonInfo(Threat.devMode, 'ios_app_on_mac', _ios, _notSupported, 'The app runs on a Mac, so the check does not run.'),
 
   ReasonInfo(Threat.adbEnabled, 'usb_debugging', _android, _detected, 'USB debugging is on.'),
   ReasonInfo(Threat.adbEnabled, 'wireless_debugging', _android, _detected, 'Wireless debugging is on.'),
