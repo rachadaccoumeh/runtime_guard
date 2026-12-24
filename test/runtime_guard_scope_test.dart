@@ -174,7 +174,7 @@ void main() {
     addTearDown(outside.dispose);
     await tester.pumpWidget(Column(children: [
       Focus(focusNode: outside, child: const SizedBox()),
-      Expanded(child: app()),
+      Expanded(child: pages(const SizedBox())),
     ]));
     await startBlocked(tester);
     outside.requestFocus();

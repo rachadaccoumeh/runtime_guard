@@ -187,6 +187,28 @@ void main() {
       expect(calls, 1);
     });
 
+    test('beforeClose runs again after dismiss() and after a new start', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      var calls = 0;
+      final config = RuntimeGuardConfig(
+        checks: const {Threat.hooks: ThreatAction.close},
+        enforce: true,
+        beforeClose: (_) async => calls++,
+      );
+      await guard.start(config);
+      await pumpEventQueue();
+      expect(calls, 1);
+
+      guard.dismiss(Threat.hooks);
+      await guard.scan();
+      await pumpEventQueue();
+      expect(calls, 2);
+
+      await guard.start(config);
+      await pumpEventQueue();
+      expect(calls, 3);
+    });
+
     test('a new start while beforeClose of the old one runs still gets its call', () async {
       host.states[Threat.hooks] = CheckState.detected;
       final oldHook = Completer<void>();
