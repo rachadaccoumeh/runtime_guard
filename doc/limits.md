@@ -215,7 +215,10 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   clock before the earliest possible time is found (`clock_behind`, weak). A clock that is ahead gives
   `unknown` (`not_verified_since_reboot`), because the device cannot know how long it was off. So a user
   with no network can restart the device and set the clock: ask for one network contact, or permit only a few
-  such starts. On iOS the trusted time is lost when the app ends.
+  such starts. On iOS the trusted time is lost when the app ends. When Android does not let the app read the
+  boot identifier, a restart of the app gives `unknown` for a clock that is ahead.
+- **`timeSpoofing`:** a device timer that stops, for example in a paused emulator or virtual machine, makes a
+  right clock look ahead (`clock_skew`, strong). A new trusted time clears it.
 - **`timeSpoofing`:** `clock_behind` and `clock_before_build` also show on a phone with an empty battery. Do
   not accuse the user: "Set the date, or connect to the internet."
 - **`timeSpoofing`:** a wrong server time makes each right clock wrong. On Android it stays until the next

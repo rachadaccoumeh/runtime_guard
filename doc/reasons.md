@@ -257,7 +257,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `clock_before_build` | Android | detected | weak | The clock is before the build date of the system. An empty battery can also cause it. |
 | `no_trusted_time` | Android, iOS | unknown |  | There is no trusted time. Android: the app never called `setTrustedTime`, or its data was cleared. iOS: the app did not call it in this run. |
 | `same_boot_not_proved` | Android | unknown |  | The clock fits the trusted time, but the check cannot prove that the device did not start again. |
-| `not_verified_since_reboot` | Android | unknown |  | The device started again after the last trusted time, so a right clock and a changed one can look the same. |
+| `not_verified_since_reboot` | Android | unknown |  | The device started again after the last trusted time, or the check cannot prove that it did not. A right clock and a changed one can then look the same. |
 | `state_not_readable` | Android | unknown |  | The saved trusted time could not be read, for example before the first unlock of the device. |
 | `clock_not_readable` | Android | unknown |  | The clock could not be read in one step, 3 times. |
 

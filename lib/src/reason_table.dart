@@ -256,7 +256,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.timeSpoofing, 'clock_before_build', _android, _detected, 'The clock is before the build date of the system. An empty battery can also cause it.'),
   ReasonInfo(Threat.timeSpoofing, 'no_trusted_time', _both, _unknown, 'There is no trusted time. Android: the app never called `setTrustedTime`, or its data was cleared. iOS: the app did not call it in this run.'),
   ReasonInfo(Threat.timeSpoofing, 'same_boot_not_proved', _android, _unknown, 'The clock fits the trusted time, but the check cannot prove that the device did not start again.'),
-  ReasonInfo(Threat.timeSpoofing, 'not_verified_since_reboot', _android, _unknown, 'The device started again after the last trusted time, so a right clock and a changed one can look the same.'),
+  ReasonInfo(Threat.timeSpoofing, 'not_verified_since_reboot', _android, _unknown, 'The device started again after the last trusted time, or the check cannot prove that it did not. A right clock and a changed one can then look the same.'),
   ReasonInfo(Threat.timeSpoofing, 'state_not_readable', _android, _unknown, 'The saved trusted time could not be read, for example before the first unlock of the device.'),
   ReasonInfo(Threat.timeSpoofing, 'clock_not_readable', _android, _unknown, 'The clock could not be read in one step, 3 times.'),
 
