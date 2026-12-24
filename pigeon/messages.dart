@@ -237,6 +237,7 @@ class NativeConfigMessage {
     required this.androidRiskyPermissionSets,
     required this.androidTrustedAppSources,
     required this.androidAcceptedApps,
+    required this.androidTrustedBootKeys,
     required this.iosBundleIds,
     required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
@@ -254,6 +255,7 @@ class NativeConfigMessage {
   List<List<String>> androidRiskyPermissionSets;
   List<String> androidTrustedAppSources;
   List<AcceptedAppMessage> androidAcceptedApps;
+  List<String> androidTrustedBootKeys;
   List<String> iosBundleIds;
   List<String> iosTeamIds;
   List<String> iosAllowedMarketplaces;

@@ -295,9 +295,10 @@ class RuntimeGuard with WidgetsBindingObserver {
         ...config.android.blockedSigningCertificateHashes,
         for (final app in config.android.acceptedApps)
           if (app.certificateHash case final hash?) hash,
+        ...config.android.trustedBootKeys,
       ].every(_isSha256Hex),
-      'signingCertificateHashes, blockedSigningCertificateHashes and the hashes of '
-      'acceptedApps must be SHA-256 hashes: 64 hex characters each.',
+      'signingCertificateHashes, blockedSigningCertificateHashes, trustedBootKeys and '
+      'the hashes of acceptedApps must be SHA-256 hashes: 64 hex characters each.',
     );
     assert(
       config.timeTolerance >= const Duration(seconds: 1),
@@ -461,6 +462,7 @@ class RuntimeGuard with WidgetsBindingObserver {
           for (final app in config.android.acceptedApps)
             AcceptedAppMessage(packageName: app.packageName, certificateHash: app.certificateHash),
         ],
+        androidTrustedBootKeys: config.android.trustedBootKeys,
         iosBundleIds: config.ios.bundleIds,
         iosTeamIds: config.ios.teamIds,
         iosAllowedMarketplaces: config.ios.allowedMarketplaces,

@@ -24,6 +24,7 @@ class CheckRunnerTest {
         androidRiskyPermissionSets = emptyList(),
         androidTrustedAppSources = emptyList(),
         androidAcceptedApps = emptyList(),
+        androidTrustedBootKeys = emptyList(),
         iosBundleIds = emptyList(),
         iosTeamIds = emptyList(),
         iosAllowedMarketplaces = emptyList(),

@@ -51,6 +51,7 @@ class AndroidGuardConfig {
     this.riskyPermissionSets = const [],
     this.trustedAppSources = const [],
     this.acceptedApps = const [],
+    this.trustedBootKeys = const [],
   });
 
   /// SHA-256 hashes of the certificates that can sign the app, as 64 hex
@@ -155,6 +156,23 @@ class AndroidGuardConfig {
   /// `accepted_app_certificate_unreadable` when the system does not show
   /// the app to your app (see the `<queries>` block in the README).
   final List<AcceptedApp> acceptedApps;
+
+  /// Boot keys of other systems that you permit, for example GrapheneOS:
+  /// the value `verifiedBootKey` of a hardware key attestation. It is a
+  /// SHA-256 hash, as 64 hex characters (colons and spaces are permitted).
+  /// The project of the system publishes its values. Used by
+  /// [Threat.bootloader].
+  ///
+  /// A locked device whose attestation shows one of these keys gives no
+  /// reason. An unlocked device is always reported. The value is read on
+  /// the device, so a rooted device can change it: only a server can prove
+  /// it.
+  ///
+  /// When the key cannot be compared, a locked device with another system
+  /// gives [CheckState.unknown], not a threat: the reason is
+  /// `bad_hash_configuration` for a value that is not a SHA-256 hash, and
+  /// `boot_key_unreadable` when the device gives no attestation.
+  final List<String> trustedBootKeys;
 }
 
 /// Expected values for the iOS checks.

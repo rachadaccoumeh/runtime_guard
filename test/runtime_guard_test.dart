@@ -887,6 +887,20 @@ void main() {
     );
   });
 
+  test('the trusted boot keys go to the platform, a value that is not SHA-256 is an error in debug', () async {
+    RuntimeGuardConfig trusting(String key) => RuntimeGuardConfig(
+          enforce: true,
+          checks: const {Threat.bootloader: ThreatAction.blockScreen},
+          android: AndroidGuardConfig(trustedBootKeys: [key]),
+        );
+
+    await guard.start(trusting('ab' * 32));
+    expect(host.lastConfig!.androidTrustedBootKeys, ['ab' * 32]);
+    await guard.stop();
+
+    await expectLater(guard.start(trusting('abc')), throwsAssertionError);
+  });
+
   test('a service that is only in the system setting is weak, a listed service is a threat', () async {
     await guard.start(config({Threat.riskyAccessibilityService: ThreatAction.blockScreen}));
 

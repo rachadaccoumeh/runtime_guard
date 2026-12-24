@@ -27,9 +27,15 @@ internal object BootAttestation {
 
     /** The boot state value of a locked device that runs the system of its maker. */
     private const val BOOT_STATE_VERIFIED = 0
-    private val BOOT_STATE_NAMES = mapOf(1 to "self_signed", 2 to "unverified", 3 to "failed")
 
-    data class RootOfTrust(val isDeviceLocked: Boolean, val verifiedBootState: Int)
+    /** The boot state value of a locked device that runs a system with another key. */
+    private const val BOOT_STATE_SELF_SIGNED = 1
+    private val BOOT_STATE_NAMES = mapOf(BOOT_STATE_SELF_SIGNED to "self_signed", 2 to "unverified", 3 to "failed")
+
+    /** @property verifiedBootKey the hash of the key that signs the system, in hex */
+    data class RootOfTrust(val isDeviceLocked: Boolean, val verifiedBootState: Int, val verifiedBootKey: String) {
+        val isLockedWithOtherKey get() = isDeviceLocked && verifiedBootState == BOOT_STATE_SELF_SIGNED
+    }
 
     private val lock = Any()
     private var cached: RootOfTrust? = null
@@ -70,6 +76,7 @@ internal object BootAttestation {
             RootOfTrust(
                 isDeviceLocked = fields[1].content.single() != 0.toByte(),
                 verifiedBootState = fields[2].content.last().toInt(),
+                verifiedBootKey = fields[0].content.joinToString("") { "%02x".format(it) },
             )
         }.getOrNull()
     }

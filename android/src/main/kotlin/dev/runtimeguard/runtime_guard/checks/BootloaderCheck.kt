@@ -2,6 +2,7 @@ package dev.runtimeguard.runtime_guard.checks
 
 import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.CheckState
+import dev.runtimeguard.runtime_guard.NativeConfigMessage
 import dev.runtimeguard.runtime_guard.Threat
 
 /**
@@ -20,7 +21,10 @@ internal object BootloaderCheck {
     /** The state of a locked device that runs the system of its maker. */
     private const val VERIFIED = "green"
 
-    fun check(): CheckResultMessage {
+    /** The signals that a locked device gives only because of the key of its system. */
+    private val OTHER_KEY_SIGNALS = setOf("verified_boot_yellow", "attested_boot_self_signed")
+
+    fun check(config: NativeConfigMessage): CheckResultMessage {
         val values = BootValues(
             verifiedBootState = systemProperty(VERIFIED_BOOT_STATE),
             flashLocked = systemProperty(FLASH_LOCKED),
@@ -30,7 +34,30 @@ internal object BootloaderCheck {
         if (values.isEmpty && attested == null) {
             return result(Threat.BOOTLOADER, CheckState.UNKNOWN, "boot_state_unreadable")
         }
-        return verdict(Threat.BOOTLOADER, signals(values) + attested?.let(BootAttestation::signals).orEmpty())
+        return judge(values, attested, config.androidTrustedBootKeys.map(IntegrityCheck::normalizeHash).toSet())
+    }
+
+    /**
+     * A trusted key removes only the signals of the key. Each sign of an
+     * unlocked device stays, from both sources.
+     */
+    internal fun judge(
+        values: BootValues,
+        attested: BootAttestation.RootOfTrust?,
+        trustedKeys: Set<String>,
+    ): CheckResultMessage {
+        val signals = signals(values) + attested?.let(BootAttestation::signals).orEmpty()
+        val otherSignals = signals - OTHER_KEY_SIGNALS
+        return when {
+            trustedKeys.isEmpty() || signals == otherSignals -> verdict(Threat.BOOTLOADER, signals)
+            attested == null -> verdict(Threat.BOOTLOADER, otherSignals, listOf("boot_key_unreadable"))
+            !attested.isLockedWithOtherKey -> verdict(Threat.BOOTLOADER, signals)
+            attested.verifiedBootKey in trustedKeys -> verdict(Threat.BOOTLOADER, otherSignals)
+            // A wrong value in the configuration must not report every user of that system as a threat.
+            !trustedKeys.all(IntegrityCheck::isSha256Hex) ->
+                verdict(Threat.BOOTLOADER, otherSignals, listOf("bad_hash_configuration"))
+            else -> verdict(Threat.BOOTLOADER, signals)
+        }
     }
 
     data class BootValues(val verifiedBootState: String, val flashLocked: String, val deviceState: String) {

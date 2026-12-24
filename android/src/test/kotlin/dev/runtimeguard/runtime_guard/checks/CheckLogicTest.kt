@@ -448,11 +448,14 @@ class CheckLogicTest {
     private val sequenceTag = 0x30
     private val octetStringTag = 0x04
 
+    /** The boot key of [rootOfTrust], in the form of the configuration. */
+    private val bootKey = "ab".repeat(32)
+
     /** Context tag 704, constructed: the root of trust entry of an authorization list. */
     private val rootOfTrustTag = byteArrayOf(0xBF.toByte(), 0x85.toByte(), 0x40)
 
     private fun rootOfTrust(isLocked: Boolean, bootState: Int, withBootHash: Boolean = true): ByteArray {
-        val fields = der(octetStringTag, ByteArray(32)) +
+        val fields = der(octetStringTag, ByteArray(32) { 0xAB.toByte() }) +
             der(0x01, byteArrayOf(if (isLocked) 0xFF.toByte() else 0)) +
             der(0x0A, byteArrayOf(bootState.toByte())) +
             if (withBootHash) der(octetStringTag, ByteArray(32)) else ByteArray(0)
@@ -478,7 +481,7 @@ class CheckLogicTest {
 
         val rootOfTrust = BootAttestation.parseRootOfTrust(extension)
 
-        assertEquals(BootAttestation.RootOfTrust(isDeviceLocked = false, verifiedBootState = 2), rootOfTrust)
+        assertEquals(BootAttestation.RootOfTrust(isDeviceLocked = false, verifiedBootState = 2, verifiedBootKey = bootKey), rootOfTrust)
         assertEquals(
             listOf("attested_bootloader_unlocked", "attested_boot_unverified"),
             BootAttestation.signals(rootOfTrust!!),
@@ -494,8 +497,61 @@ class CheckLogicTest {
 
         val rootOfTrust = BootAttestation.parseRootOfTrust(extension)
 
-        assertEquals(BootAttestation.RootOfTrust(isDeviceLocked = true, verifiedBootState = 0), rootOfTrust)
+        assertEquals(BootAttestation.RootOfTrust(isDeviceLocked = true, verifiedBootState = 0, verifiedBootKey = bootKey), rootOfTrust)
         assertTrue(BootAttestation.signals(rootOfTrust!!).isEmpty())
+    }
+
+    private fun judgeBoot(
+        property: String = "yellow",
+        flashLocked: String = "1",
+        isLocked: Boolean = true,
+        bootState: Int = 1,
+        hasAttestation: Boolean = true,
+        trusted: Set<String> = setOf(bootKey),
+    ) = BootloaderCheck.judge(
+        BootloaderCheck.BootValues(property, flashLocked, deviceState = ""),
+        if (hasAttestation) {
+            BootAttestation.parseRootOfTrust(attestationExtension(ByteArray(0), rootOfTrust(isLocked, bootState)))!!
+        } else {
+            null
+        },
+        trusted,
+    )
+
+    @Test
+    fun `a locked device with a trusted boot key is clean, with another key or no list it is detected`() {
+        val both = listOf("verified_boot_yellow", "attested_boot_self_signed")
+
+        assertEquals(CheckState.CLEAN, judgeBoot().state)
+        assertEquals(both, judgeBoot(trusted = emptySet()).reasons)
+        assertEquals(both, judgeBoot(trusted = setOf(hashA)).reasons)
+    }
+
+    @Test
+    fun `an unlocked device with a trusted boot key stays detected`() {
+        assertEquals(
+            listOf("verified_boot_orange", "flash_unlocked", "attested_bootloader_unlocked", "attested_boot_unverified"),
+            judgeBoot(property = "orange", flashLocked = "0", isLocked = false, bootState = 2).reasons,
+        )
+        assertEquals(CheckState.DETECTED, judgeBoot(isLocked = false).state)
+        // Each source counts alone.
+        assertEquals(listOf("flash_unlocked"), judgeBoot(flashLocked = "0").reasons)
+        assertEquals(listOf("verified_boot_orange"), judgeBoot(property = "orange").reasons)
+    }
+
+    @Test
+    fun `a boot key that cannot be compared is unknown, and hides no other sign`() {
+        val badValue = judgeBoot(trusted = setOf("abc"))
+        val noAttestation = judgeBoot(hasAttestation = false)
+
+        assertEquals(CheckState.UNKNOWN, badValue.state)
+        assertEquals(listOf("bad_hash_configuration"), badValue.reasons)
+        assertEquals(CheckState.UNKNOWN, noAttestation.state)
+        assertEquals(listOf("boot_key_unreadable"), noAttestation.reasons)
+        assertEquals(CheckState.DETECTED, judgeBoot(flashLocked = "0", trusted = setOf("abc")).state)
+        assertEquals(CheckState.DETECTED, judgeBoot(flashLocked = "0", hasAttestation = false).state)
+        assertEquals(CheckState.CLEAN, judgeBoot(property = "green", bootState = 0, trusted = setOf("abc")).state)
+        assertEquals(CheckState.CLEAN, judgeBoot(property = "green", hasAttestation = false).state)
     }
 
     @Test

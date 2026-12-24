@@ -40,6 +40,7 @@
 - **Fix:** the native library of the package also protects its read-only data correctly on a device with 16 KB memory pages when the app uses the Android NDK r27 or lower.
 - `riskyAccessibilityService` and `malware` on Android: new list `AndroidGuardConfig.acceptedApps` of apps that you permit, for example a screen reader or a password manager. Each entry is an `AcceptedApp` with a package name and an optional certificate hash. All reasons about these apps are removed. An accepted app whose certificate cannot be compared gives `unknown` (`bad_hash_configuration` or `accepted_app_certificate_unreadable`), not a threat.
 - `riskyAccessibilityService` on Android: new weak reason `service_not_listed:<service>`, for a service that is on in the system setting and that the system leaves out of its list. Before, the result was `clean`. When the setting cannot be read and no sign is found, the state is `unknown` (`service_setting_unreadable`). With `strictThreats: {Threat.riskyAccessibilityService}` the new reason is a threat.
+- `bootloader`: new list `AndroidGuardConfig.trustedBootKeys` of boot keys of other systems that you permit, for example GrapheneOS. A locked device whose hardware attestation shows such a key gives no reason. Before, it always gave the strong reasons `verified_boot_yellow` and `attested_boot_self_signed`. An unlocked device is always reported. A key that cannot be compared gives `unknown` (`bad_hash_configuration` or `boot_key_unreadable`).
 
 ## 0.3.0
 

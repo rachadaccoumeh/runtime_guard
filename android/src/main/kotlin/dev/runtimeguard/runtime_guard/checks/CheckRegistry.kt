@@ -28,7 +28,7 @@ internal object CheckRegistry {
         Threat.AUTOMATION to { context, _ -> AutomationCheck.check(context) },
         Threat.RISKY_ACCESSIBILITY_SERVICE to AccessibilityCheck::check,
         Threat.MALWARE to SuspiciousAppCheck::check,
-        Threat.BOOTLOADER to { _, _ -> BootloaderCheck.check() },
+        Threat.BOOTLOADER to { _, config -> BootloaderCheck.check(config) },
         Threat.PASSCODE to { context, _ -> ScreenLockCheck.check(context) },
         Threat.MULTI_INSTANCE to { context, _ -> MultiInstanceCheck.check(context) },
     )

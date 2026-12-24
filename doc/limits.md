@@ -112,6 +112,12 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
   (key attestation or Play Integrity) proves a locked bootloader. A device that gives no boot state,
   for example an emulator, reports `unknown`.
+- **`bootloader`:** a locked phone with a system of another maker, for example GrapheneOS, is reported
+  with `verified_boot_yellow` and `attested_boot_self_signed`. To permit it, add the boot keys of that
+  system to `trustedBootKeys`. GrapheneOS publishes its keys in its
+  [attestation guide](https://grapheneos.org/articles/attestation-compatibility-guide). The package
+  has no built-in list, because each new phone adds a key. An unlocked phone is always reported. Not
+  tested on such a phone.
 - **`riskyAccessibilityService`:** "assistive tool" is a declaration of the service itself, and
   Android 7 to 11 have no such declaration. So an honest screen reader from a store is reported
   there, and an honest password manager on each version. Permit them with `acceptedApps`. An entry
