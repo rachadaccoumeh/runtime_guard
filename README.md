@@ -254,7 +254,7 @@ await api.post('/security/report', {
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. |
 | `bootloader` | yes | no | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
-| `passcode` | yes | yes | The device has no screen lock. |
+| `passcode` | yes | yes | The device has no screen lock. `notSupported` on a device with Android 10 or later that has no such function, for example many TVs. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 4 signals: the data folder, the app file, app code that the process loaded from the data area of an app, and a process user id that belongs to a different app. A work profile and a secondary user are normal. |
 | `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, by signing certificate, or by a set of permissions. Needs a manifest entry, see [Platform setup](#platform-setup). Each reason ends with the package name. |
 | `appReinstalled` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |

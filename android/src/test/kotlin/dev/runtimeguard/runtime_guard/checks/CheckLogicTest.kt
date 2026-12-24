@@ -861,4 +861,15 @@ class CheckLogicTest {
         assertEquals(listOf("device_key_changed"), binding(hasKey = { true }, keyHash = { "bb" }).reasons)
         assertEquals(CheckState.CLEAN, binding(hasKey = { true }, keyHash = { "aa" }).state)
     }
+
+    @Test
+    fun `a device that cannot have a screen lock is not supported, since android 10`() {
+        fun state(secure: Boolean, feature: Boolean, sdk: Int) = ScreenLockCheck.classify(secure, feature, sdk).state
+
+        assertEquals(CheckState.NOT_SUPPORTED, state(secure = false, feature = false, sdk = 29))
+        assertEquals(CheckState.CLEAN, state(secure = true, feature = false, sdk = 29))
+        assertEquals(CheckState.DETECTED, state(secure = false, feature = true, sdk = 29))
+        assertEquals(CheckState.DETECTED, state(secure = false, feature = false, sdk = 28))
+        assertEquals(CheckState.CLEAN, state(secure = true, feature = false, sdk = 28))
+    }
 }
