@@ -400,6 +400,21 @@ struct IntegrityTests {
     #expect(cover.coverCount == 0)
   }
 
+  @Test func aWindowThatTheAppTookOutOfItsSceneLosesItsCover() throws {
+    defer { cover.setEnabled(false) }
+    let scene = try #require(windowScenes.first)
+    let window = UIWindow(windowScene: scene)
+    window.isHidden = false
+
+    cover.setEnabled(true)
+    post(UIScene.willDeactivateNotification, scene)
+    #expect(!window.subviews.filter { $0 is UIVisualEffectView }.isEmpty)
+
+    window.windowScene = nil
+    post(UIScene.didActivateNotification, scene)
+    #expect(window.subviews.filter { $0 is UIVisualEffectView }.isEmpty)
+  }
+
   /// Runs only on an iPad, and only when `UIApplicationSupportsMultipleScenes`
   /// is true in the Info.plist of the example. It is false there, so set it
   /// for the run.

@@ -50,7 +50,8 @@ final class AppSwitcherCover {
 
   @objc private func hide(_ notice: Notification) {
     let windows = windows(of: notice)
-    removeCovers { cover in windows.contains { $0 === cover.superview } }
+    // A window that the app took out of its scene gets no notice of its own.
+    removeCovers { cover in windows.contains { $0 === cover.superview } || cover.window?.windowScene == nil }
   }
 
   /// The windows that become active or inactive. A scene notice is about
