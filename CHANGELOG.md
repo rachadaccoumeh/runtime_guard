@@ -118,6 +118,7 @@ All changes:
 - Documents: new page `SECURITY.md`: how to report a vulnerability in private, which versions get fixes, and the runtime dependencies.
 - The podspec of the iOS part names the MIT license.
 - **Change:** new values at the end of 2 enums: `InstallSourceKind.microsoftStore`, `flatpak`, `snap`, `appImage`, `systemPackage`, `developerId` and `localBuild`, and `DeviceIdKind.localFile`. No call gives them yet. A `switch` of your app over one of these enums with no `default` or `_` case does not compile until you add one.
+- The clock check on Windows opens `advapi32.dll` and `crypt32.dll` by their full path in the system folder. Before, Windows could take a file with this name from the folder of the app. Not tested on Windows yet: the CI job does it.
 
 ## 0.3.0
 

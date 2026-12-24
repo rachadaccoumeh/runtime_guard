@@ -4,12 +4,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'clock_file_device.dart';
+import 'macos_native.dart';
 
 /// The clocks of macOS. Each call also works in the App Sandbox.
 class MacosClockDevice extends ClockFileDevice {
   /// Counts the time in sleep, as `mach_continuous_time` does.
   static const int _clockMonotonicRaw = 4;
-  static const int _utf8 = 0x08000100;
 
   @override
   int tick() {
@@ -56,11 +56,7 @@ class MacosClockDevice extends ClockFileDevice {
   @override
   String? get appId {
     final bundle = _mainBundle();
-    if (bundle == nullptr) return null;
-    final id = _bundleIdentifier(bundle);
-    if (id == nullptr) return null;
-    final buffer = Uint8List(256);
-    return _stringBytes(id, buffer.address, buffer.length, _utf8) == 0 ? null : _text(buffer);
+    return bundle == nullptr ? null : macText(_bundleIdentifier(bundle));
   }
 
   static Uint8List _system(String name) {
@@ -91,6 +87,3 @@ external Pointer<Void> _mainBundle();
 
 @Native<Pointer<Void> Function(Pointer<Void>)>(symbol: 'CFBundleGetIdentifier')
 external Pointer<Void> _bundleIdentifier(Pointer<Void> bundle);
-
-@Native<Uint8 Function(Pointer<Void>, Pointer<Uint8>, Long, Uint32)>(symbol: 'CFStringGetCString', isLeaf: true)
-external int _stringBytes(Pointer<Void> text, Pointer<Uint8> buffer, int size, int encoding);
