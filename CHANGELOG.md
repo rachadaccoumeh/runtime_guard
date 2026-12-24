@@ -135,6 +135,7 @@ All changes:
 - **Change:** `setScreenCaptureBlocked()` works on Windows. **An app that already calls it there now gets a window with no content in screenshots, recordings, screen sharing and remote support.** Before, it returned `false` and did nothing. True means that Windows gave the setting back for each window. Not tested on Windows yet: the CI job does it.
 - New widget `RuntimeGuardCaptureBlock`: keeps the app out of screenshots and recordings while a page with a secret is open (Android and Windows). It counts the open pages, so the block ends only after the last one closes, and `onResult` tells when the system has no such block.
 - `FakeRuntimeGuard.appliesProtections` in `testing.dart`: set it to false to test a system with no protection.
+- New widget `RuntimeGuardProtectedKeyboard`: on macOS, other programs cannot read the keys while a field in it has the focus.
 
 ## 0.3.0
 

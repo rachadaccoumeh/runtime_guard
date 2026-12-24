@@ -496,6 +496,10 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// each other system.
   Future<bool> clearSensitiveCopy() => _systemProtection((calls) => calls.clearSensitiveCopy());
 
+  /// For `RuntimeGuardProtectedKeyboard`, which counts the fields.
+  @internal
+  Future<bool> setKeyboardProtected(bool isOn) => _systemProtection((calls) => calls.setKeyboardProtected(isOn));
+
   /// Handles a result as if the platform sent it. For tests only.
   @visibleForTesting
   ThreatResult? debugHandleNativeResult(CheckResultMessage message) => _handle(message);

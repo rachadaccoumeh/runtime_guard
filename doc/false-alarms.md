@@ -92,11 +92,13 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `CFDictionaryGetTypeID` | macOS | The type of a dictionary | No check in this version |
 | `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | No check in this version |
 | `objc_msgSend` | macOS | Calls the clipboard of macOS (`NSPasteboard`) to write a text with its mark, to read the count of changes and to empty it. The package never reads the text | `copySensitive()` |
+| `EnableSecureEventInput` | macOS | Hides the keys from other programs | `RuntimeGuardProtectedKeyboard` |
+| `DisableSecureEventInput` | macOS | Ends this | `RuntimeGuardProtectedKeyboard` |
 | `objc_getClass` | macOS | Finds a class of macOS | `copySensitive()` |
 | `sel_registerName` | macOS | Finds a function of a class | `copySensitive()` |
 | `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()` |
 | `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()` |
-| `pthread_main_np` | macOS | Tells if this is the main thread | `copySensitive()` |
+| `pthread_main_np` | macOS | Tells if this is the main thread | `copySensitive()`, `RuntimeGuardProtectedKeyboard` |
 
 ### Linux
 

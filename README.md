@@ -229,6 +229,12 @@ RuntimeGuardCaptureBlock(
 It works on Android and Windows. iOS, macOS, Linux and web have no public call for it, so `onResult` gets `false`
 there. On Windows, screen sharing, remote support and a magnifier show an empty window too.
 
+### Password fields on macOS
+
+`RuntimeGuardProtectedKeyboard(child: TextField(obscureText: true))` stops other programs of the Mac from reading the
+keys while a field in it has the focus. Text tools and shortcuts of other apps do not work in that time, so it ends when
+the field or the app loses the focus. On each other system it does nothing.
+
 ### Hidden values (`secrets.env`)
 
 Values from a `secrets.env` file that the package encrypts at each build, with an optional signer binding and tool check. This hides values from a text search. It does not make them secret: the key is in the same file. See [doc/hidden-values.md](doc/hidden-values.md).

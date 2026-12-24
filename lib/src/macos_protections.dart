@@ -62,6 +62,28 @@ class MacClipboard extends SensitiveClipboard {
       systemCall('objc_msgSend', 0, () => _sendTwo(item, macSelector('setString:forType:'), text, type)) != 0;
 }
 
+/// Hides the keys from other programs. macOS counts the calls for each program, so
+/// this makes one call for each change.
+class MacKeyboard {
+  bool _isOn = false;
+
+  /// True when the keyboard is as [isOn] says. It needs the main thread.
+  bool set({required bool isOn}) {
+    if (isOn == _isOn) return true;
+    if (!isMacMainThread()) return false;
+    final error = isOn
+        ? systemCall('EnableSecureEventInput', -1, _enableSecureInput)
+        : systemCall('DisableSecureEventInput', -1, _disableSecureInput);
+    if (error != 0) return false;
+    _isOn = isOn;
+    return true;
+  }
+}
+
+final DynamicLibrary _carbon = openFramework('Carbon');
+final _enableSecureInput = _carbon.lookupFunction<Int32 Function(), int Function()>('EnableSecureEventInput');
+final _disableSecureInput = _carbon.lookupFunction<Int32 Function(), int Function()>('DisableSecureEventInput');
+
 const int _currentHostOnly = 1; // NSPasteboardContentsCurrentHostOnly
 
 /// A Flutter app has AppKit already.

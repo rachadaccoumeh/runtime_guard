@@ -464,6 +464,8 @@ version has no such check yet.
   delay the timer. Other programs can read the text until then, and a clipboard program can ignore the marks. On
   Windows the package needs an open window of the app: before the first frame the call copies nothing and gives `false`.
   When a mark cannot be set, the old content of the clipboard is lost too.
+- **`RuntimeGuardProtectedKeyboard`** stops also honest programs that read the keys, for example text tools and shortcuts
+  of other apps, while the field has the focus. Use it only around password fields.
 - **`closeApp: true` on a desktop** ends the app also when the user has data that is not saved. Save it in `beforeClose`,
   or use `blockScreen`.
 - **`RuntimeGuardSecrets`:** the key of the hidden values is in the same file. `binding` and `toolCheck`

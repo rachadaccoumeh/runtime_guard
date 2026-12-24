@@ -17,6 +17,7 @@ class MacosChecks extends SystemChecks {
 /// The calls of macOS.
 class MacosCalls extends SystemCalls {
   MacClipboard? _clipboard;
+  MacKeyboard? _keyboard;
 
   @override
   Future<bool> copySensitive(String text, int expiryMilliseconds) =>
@@ -24,4 +25,7 @@ class MacosCalls extends SystemCalls {
 
   @override
   FutureOr<bool> clearSensitiveCopy() => _clipboard?.clear() ?? false;
+
+  @override
+  bool setKeyboardProtected(bool isOn) => (_keyboard ??= MacKeyboard()).set(isOn: isOn);
 }

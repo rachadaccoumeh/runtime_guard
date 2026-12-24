@@ -55,6 +55,9 @@ class SystemCalls {
   /// have that code.
   FutureOr<bool> clearSensitiveCopy() => false;
 
+  /// True when the system hides the keys from other programs, or shows them again.
+  FutureOr<bool> setKeyboardProtected(bool isOn) => false;
+
   /// Null when the system has no such information.
   FutureOr<InstallSourceMessage?> installSource() => null;
 

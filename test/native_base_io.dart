@@ -95,6 +95,26 @@ void main() {
       expect(isMacMainThread(), isA<bool>());
     });
 
+    test('the protected keyboard turns on and off one time for each change', () {
+      final isEnabled = openFramework('Carbon')
+          .lookupFunction<Uint8 Function(), int Function()>('IsSecureEventInputEnabled');
+      if (isEnabled() != 0) return markTestSkipped('Another app of this Mac has a password field open.');
+      final keyboard = MacKeyboard();
+      addTearDown(() => keyboard.set(isOn: false));
+      addTearDown(() => failingSystemCall = null);
+
+      failingSystemCall = 'EnableSecureEventInput';
+      expect((keyboard.set(isOn: true), isEnabled()), (false, 0));
+      failingSystemCall = null;
+      expect((keyboard.set(isOn: true), isEnabled()), (true, 1));
+      expect((keyboard.set(isOn: true), isEnabled()), (true, 1));
+      failingSystemCall = 'DisableSecureEventInput';
+      expect((keyboard.set(isOn: false), isEnabled()), (false, 1));
+      failingSystemCall = null;
+      expect((keyboard.set(isOn: false), isEnabled()), (true, 0));
+      expect((keyboard.set(isOn: false), isEnabled()), (true, 0));
+    });
+
     group('the sensitive copy', () {
       const expiry = Duration(milliseconds: 300);
       const text = 'public.utf8-plain-text';
