@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'clock_file_device.dart';
+import 'system_call.dart';
 
 /// The clocks of Linux.
 class LinuxClockDevice extends ClockFileDevice {
@@ -16,7 +17,9 @@ class LinuxClockDevice extends ClockFileDevice {
   @override
   int tick() {
     final time = Struct.create<_Timespec>();
-    if (_clockGettime(_clockBoottime, time.address) != 0) throw StateError('clock_gettime failed');
+    if (systemCall('clock_gettime', -1, () => _clockGettime(_clockBoottime, time.address)) != 0) {
+      throw StateError('clock_gettime failed');
+    }
     return time.seconds * 1000 + time.nanoseconds ~/ 1000000;
   }
 
@@ -40,9 +43,9 @@ class LinuxClockDevice extends ClockFileDevice {
   /// stays the same for an AppImage or a Snap, where the path changes.
   @override
   String? get appId {
-    final app = _applicationDefault();
+    final app = systemCall('g_application_get_default', nullptr, _applicationDefault);
     if (app == nullptr) return null;
-    final id = _applicationId(app);
+    final id = systemCall('g_application_get_application_id', nullptr, () => _applicationId(app));
     if (id == nullptr) return null;
     var length = 0;
     while (id[length] != 0) {
@@ -54,7 +57,9 @@ class LinuxClockDevice extends ClockFileDevice {
   @override
   void protect(File file) {
     final path = Uint8List.fromList([...utf8.encode(file.path), 0]);
-    if (_chmod(path.address, _ownerOnly) != 0) throw FileSystemException('chmod failed', file.path);
+    if (systemCall('chmod', -1, () => _chmod(path.address, _ownerOnly)) != 0) {
+      throw FileSystemException('chmod failed', file.path);
+    }
   }
 }
 

@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:ffi';
 
+import 'system_call.dart';
+
 // What the macOS code needs for each native call: memory, frameworks, and the
 // values of CoreFoundation and Objective-C.
 //
@@ -24,7 +26,7 @@ class MacMemory {
 
   /// Gives a new block of [bytes].
   Pointer<T> call<T extends NativeType>(int bytes) {
-    final block = _calloc(1, bytes);
+    final block = systemCall('calloc', nullptr, () => _calloc(1, bytes));
     if (block == nullptr) throw const OutOfMemoryError();
     _blocks.add(block);
     return block.cast();
@@ -47,7 +49,8 @@ class MacMemory {
 
   /// Gives [text] as a `CFString`.
   Pointer<Void> text(String text) {
-    final object = own(_createText(nullptr, cText(text), _utf8));
+    final object =
+        own(systemCall('CFStringCreateWithCString', nullptr, () => _createText(nullptr, cText(text), _utf8)));
     if (object == nullptr) throw StateError('CFStringCreateWithCString failed');
     return object;
   }
@@ -84,7 +87,7 @@ String? macText(Pointer<Void> object) {
     // One unit of UTF-16 has at most 3 bytes in UTF-8.
     final size = length * 3 + 1;
     final bytes = memory<Uint8>(size);
-    if (_textBytes(object, bytes, size, _utf8) == 0) return null;
+    if (systemCall('CFStringGetCString', 0, () => _textBytes(object, bytes, size, _utf8)) == 0) return null;
     var end = 0;
     while (bytes[end] != 0) {
       end++;
@@ -100,7 +103,7 @@ int? macNumber(Pointer<Void> object) => !_hasType(object, _numberType)
     ? null
     : withMacMemory((memory) {
         final value = memory<Int64>(sizeOf<Int64>());
-        return _numberValue(object, _int64, value) == 0 ? null : value.value;
+        return systemCall('CFNumberGetValue', 0, () => _numberValue(object, _int64, value)) == 0 ? null : value.value;
       });
 
 /// The value of a `CFBoolean`, or null.
@@ -112,11 +115,15 @@ int? macCount(Pointer<Void> object) => _hasType(object, _arrayType) ? _arrayCoun
 /// The value of [key] in a `CFDictionary`, or a null pointer. The dictionary
 /// owns it, so do not release it and do not use it after the dictionary.
 Pointer<Void> macValue(Pointer<Void> dictionary, String key) => _hasType(dictionary, _dictionaryType)
-    ? withMacMemory((memory) => _dictionaryValue(dictionary, memory.text(key)))
+    ? withMacMemory(
+        (memory) =>
+            systemCall('CFDictionaryGetValue', nullptr, () => _dictionaryValue(dictionary, memory.text(key))),
+      )
     : nullptr;
 
 /// The Objective-C class with this name, or a null pointer. Open its framework first.
-Pointer<Void> macClass(String name) => withMacMemory((memory) => _class(memory.cText(name)));
+Pointer<Void> macClass(String name) =>
+    withMacMemory((memory) => systemCall('objc_getClass', nullptr, () => _class(memory.cText(name))));
 
 /// The Objective-C selector with this name.
 Pointer<Void> macSelector(String name) => withMacMemory((memory) => _selector(memory.cText(name)));

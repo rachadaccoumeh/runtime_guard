@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/src/macos_native.dart';
 import 'package:runtime_guard/src/slow_reads.dart';
+import 'package:runtime_guard/src/system_call.dart';
 import 'package:runtime_guard/src/windows_native.dart';
 
 const _limit = Duration(seconds: 20);
@@ -48,6 +49,12 @@ void main() {
         }
         expect(macNumber(text), isNull);
         expect(macNumber(nullptr), isNull);
+
+        addTearDown(() => failingSystemCall = null);
+        failingSystemCall = 'CFDictionaryGetValue';
+        expect(macValue(dictionary, 'text'), nullptr);
+        failingSystemCall = 'CFNumberGetValue';
+        expect(macNumber(number), isNull);
       });
     });
 

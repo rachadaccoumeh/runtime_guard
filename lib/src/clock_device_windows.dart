@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'clock_file_device.dart';
 import 'sha256.dart';
+import 'system_call.dart';
 import 'windows_native.dart';
 
 /// The clocks of Windows.
@@ -22,18 +23,32 @@ class WindowsClockDevice extends ClockFileDevice {
   String bootId() => withMemory((memory) {
         final handle = memory<IntPtr>(sizeOf<IntPtr>());
         final path = memory.wide('Software\\runtime_guard_$appName');
-        final opened =
-            _createKey(_currentUser, path, 0, nullptr, _volatile, _queryAndSetValue, nullptr, handle, nullptr);
+        final opened = systemCall(
+          'RegCreateKeyExW',
+          _accessDenied,
+          () => _createKey(_currentUser, path, 0, nullptr, _volatile, _queryAndSetValue, nullptr, handle, nullptr),
+        );
         if (opened != 0) throw StateError('RegCreateKeyExW gave $opened');
         try {
           final name = memory.wide('session');
           final size = memory<Uint32>(sizeOf<Uint32>())..value = _sessionBytes;
           final data = memory<Uint8>(_sessionBytes);
-          final found = _queryValue(handle.value, name, nullptr, nullptr, data, size) == 0;
-          if (!found || size.value != _sessionBytes) {
+          final read = systemCall(
+            'RegQueryValueExW',
+            _accessDenied,
+            () => _queryValue(handle.value, name, nullptr, nullptr, data, size),
+          );
+          // Each other error must not replace a session that is there.
+          if (read == _notFound || size.value != _sessionBytes) {
             data.asTypedList(_sessionBytes).setAll(0, randomHex().codeUnits);
-            final saved = _setValue(handle.value, name, 0, _binary, data, _sessionBytes);
+            final saved = systemCall(
+              'RegSetValueExW',
+              _accessDenied,
+              () => _setValue(handle.value, name, 0, _binary, data, _sessionBytes),
+            );
             if (saved != 0) throw StateError('RegSetValueExW gave $saved');
+          } else if (read != 0) {
+            throw StateError('RegQueryValueExW gave $read');
           }
           return String.fromCharCodes(data.asTypedList(_sessionBytes));
         } finally {
@@ -56,21 +71,32 @@ class WindowsClockDevice extends ClockFileDevice {
         const characters = 128;
         final size = memory<Uint32>(sizeOf<Uint32>())..value = characters;
         final name = memory<Uint16>(characters * sizeOf<Uint16>());
-        if (_packageFamilyName(size, name) != 0) return null;
+        if (systemCall('GetCurrentPackageFamilyName', _noPackage, () => _packageFamilyName(size, name)) != 0) return null;
         // The size includes the zero at the end.
         return String.fromCharCodes(name.asTypedList(size.value - 1));
       });
 
   @override
   Uint8List seal(Uint8List bytes) =>
-      _convert(bytes, (input, output) => _protectData(input, nullptr, nullptr, nullptr, nullptr, _noWindow, output)) ??
+      _convert(
+        bytes,
+        (input, output) => systemCall(
+          'CryptProtectData',
+          0,
+          () => _protectData(input, nullptr, nullptr, nullptr, nullptr, _noWindow, output),
+        ),
+      ) ??
       (throw StateError('CryptProtectData failed'));
 
   @override
   Uint8List unseal(Uint8List bytes) =>
       _convert(
         bytes,
-        (input, output) => _unprotectData(input, nullptr, nullptr, nullptr, nullptr, _noWindow, output),
+        (input, output) => systemCall(
+          'CryptUnprotectData',
+          0,
+          () => _unprotectData(input, nullptr, nullptr, nullptr, nullptr, _noWindow, output),
+        ),
       ) ??
       Uint8List(0);
 
@@ -103,6 +129,9 @@ const int _volatile = 1; // REG_OPTION_VOLATILE
 const int _queryAndSetValue = 0x0001 | 0x0002; // KEY_QUERY_VALUE | KEY_SET_VALUE
 const int _binary = 3; // REG_BINARY
 const int _sessionBytes = 32;
+const int _notFound = 2; // ERROR_FILE_NOT_FOUND
+const int _accessDenied = 5; // ERROR_ACCESS_DENIED
+const int _noPackage = 15700; // APPMODEL_ERROR_NO_PACKAGE
 const int _noWindow = 1; // CRYPTPROTECT_UI_FORBIDDEN
 
 final DynamicLibrary _advapi32 = openSystemLibrary('advapi32.dll');

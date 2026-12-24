@@ -1,5 +1,7 @@
 import 'dart:ffi';
 
+import 'system_call.dart';
+
 // What the Windows code needs for each native call: memory, texts and the
 // libraries of the system.
 //
@@ -13,7 +15,7 @@ class WindowsMemory {
 
   /// Gives a new block of [bytes].
   Pointer<T> call<T extends NativeType>(int bytes) {
-    final block = _localAlloc(_zeros, bytes);
+    final block = systemCall('LocalAlloc', nullptr, () => _localAlloc(_zeros, bytes));
     if (block == nullptr) throw const OutOfMemoryError();
     _blocks.add(block);
     return block.cast();
@@ -50,7 +52,7 @@ final DynamicLibrary kernel32 = DynamicLibrary.open('kernel32.dll');
 final String _systemFolder = withMemory((memory) {
   const characters = 261; // MAX_PATH and the zero
   final path = memory<Uint16>(characters * sizeOf<Uint16>());
-  final length = _getSystemDirectory(path, characters);
+  final length = systemCall('GetSystemDirectoryW', 0, () => _getSystemDirectory(path, characters));
   // Zero is an error, and a larger number is the size that Windows needs.
   if (length == 0 || length >= characters) throw StateError('GetSystemDirectoryW gave $length');
   return String.fromCharCodes(path.asTypedList(length));

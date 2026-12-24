@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'clock_file_device.dart';
 import 'macos_native.dart';
+import 'system_call.dart';
 
 /// The clocks of macOS. Each call also works in the App Sandbox.
 class MacosClockDevice extends ClockFileDevice {
@@ -14,7 +15,7 @@ class MacosClockDevice extends ClockFileDevice {
 
   @override
   int tick() {
-    final nanoseconds = _clockGettimeNanoseconds(_clockMonotonicRaw);
+    final nanoseconds = systemCall('clock_gettime_nsec_np', 0, () => _clockGettimeNanoseconds(_clockMonotonicRaw));
     if (nanoseconds == 0) throw StateError('clock_gettime_nsec_np failed');
     return nanoseconds ~/ 1000000;
   }
@@ -43,7 +44,7 @@ class MacosClockDevice extends ClockFileDevice {
         final id = memory<Uint8>(_idBytes);
         // The longest wait: one second and zero nanoseconds.
         final wait = memory<Int64>(2 * sizeOf<Int64>())..value = 1;
-        if (_getHostUuid(id, wait) != 0) throw StateError('gethostuuid failed');
+        if (systemCall('gethostuuid', -1, () => _getHostUuid(id, wait)) != 0) throw StateError('gethostuuid failed');
         return base64.encode(id.asTypedList(_idBytes));
       });
 
@@ -57,15 +58,18 @@ class MacosClockDevice extends ClockFileDevice {
   /// The bundle identifier.
   @override
   String? get appId {
-    final bundle = _mainBundle();
-    return bundle == nullptr ? null : macText(_bundleIdentifier(bundle));
+    final bundle = systemCall('CFBundleGetMainBundle', nullptr, _mainBundle);
+    if (bundle == nullptr) return null;
+    return macText(systemCall('CFBundleGetIdentifier', nullptr, () => _bundleIdentifier(bundle)));
   }
 
   static Uint8List _system(String name) {
     final value = Uint8List(64);
     final size = Uint64List(1)..[0] = value.length;
     final key = Uint8List.fromList([...ascii.encode(name), 0]);
-    if (_sysctl(key.address, value.address, size.address, nullptr, 0) != 0) throw StateError('$name failed');
+    final error =
+        systemCall('sysctlbyname', -1, () => _sysctl(key.address, value.address, size.address, nullptr, 0));
+    if (error != 0) throw StateError('$name failed');
     return Uint8List.sublistView(value, 0, size[0]);
   }
 
