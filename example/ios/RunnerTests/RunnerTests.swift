@@ -1040,7 +1040,8 @@ struct ClockRecordStoreTests {
 /// The real Keychain of the simulator. An app with no signature has none.
 @Suite(.serialized) struct KeychainTests {
   private static let item = DeviceOnlyKeychainItem(service: "runtime_guard.test", account: "replace")
-  private static var hasKeychain: Bool { item.write("probe") && item.delete() }
+  /// Replaces, because an item of a test run that stopped must not turn these tests off.
+  private static let hasKeychain = item.replace(with: "probe") && item.delete()
 
   private func attributes(_ item: DeviceOnlyKeychainItem) -> [String: Any]? {
     var found: CFTypeRef?
