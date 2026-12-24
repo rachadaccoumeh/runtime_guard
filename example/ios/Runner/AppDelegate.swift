@@ -56,8 +56,9 @@ final class LocationReader: NSObject, CLLocationManagerDelegate {
     guard let location = locations.last else { return }
     reply(
       String(
-        format: "%.5f, %.5f (accuracy %.0f m)",
-        location.coordinate.latitude, location.coordinate.longitude, location.horizontalAccuracy))
+        format: "%.5f, %.5f (accuracy %.0f m, delegate: %@, stored: %@)",
+        location.coordinate.latitude, location.coordinate.longitude, location.horizontalAccuracy,
+        mark(of: location), mark(of: CLLocationManager().location)))
   }
 
   func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
@@ -70,6 +71,14 @@ final class LocationReader: NSObject, CLLocationManagerDelegate {
     case .authorizedWhenInUse, .authorizedAlways: manager.requestLocation()
     default: reply("The location permission is off.")
     }
+  }
+
+  /// The package reads the stored location of a new manager, and an app reads
+  /// the location of the delegate. The marks of the two can be different.
+  private func mark(of location: CLLocation?) -> String {
+    guard let location else { return "no location" }
+    guard #available(iOS 15.0, *), let source = location.sourceInformation else { return "no source information" }
+    return source.isSimulatedBySoftware ? "simulated" : "not simulated"
   }
 
   private func reply(_ text: String) {
