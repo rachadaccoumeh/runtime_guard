@@ -119,6 +119,14 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   - A key change (APK Signature Scheme v3.1) gives the new certificate to Android 13 and later, and
     the old one to Android 9 to 12. The package accepts a match on any certificate of the history of
     the app, so give both.
+  - Android 17 can read a signature with two keys: a normal key and an ML-DSA key (APK Signature
+    Scheme v3.2). Google Play turns this on for new apps, and a key upgrade of an existing app
+    gives it too. Such an app has 3 certificates: one for Android 16 and earlier, and two for
+    Android 17 and later. The Play Console shows them on the page of the app signing key. Give all 3,
+    and add the new ones in an update before you ask for a key upgrade. From the
+    [Play Console help](https://support.google.com/googleplay/android-developer/answer/9842756) and the
+    source code of Android 17, which puts both new certificates into the history of the app. Not tested
+    with such an app.
   - Play internal app sharing signs each build again with a test certificate of its own. Such a
     build reports the certificate signs.
   - Other stores that sign the app again (for example a store of a phone maker) have their own
@@ -203,6 +211,10 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   changes the code of the function itself is not found. A library that a company adds to manage its apps
   can replace the Keychain functions for an honest reason, so the reason is weak. A debug build does not
   run this test, because the tools of Xcode replace functions too.
+- **`hooks`** on iOS: `system_code_changed:<function>` finds changed code of the watched functions, which
+  `security_function_replaced` cannot see. Proven with a test that changes such a page on the simulator, and
+  not yet run on a real iPhone, so the reason is weak. When all functions look changed, there is no sign.
+  Other functions are not tested.
 - **`bootloader`:** a rooted device can change the values that this check reads. A changed app can give a false key
   attestation also with no root, so the `attested_*` reasons of `bootloader` and `appIntegrity` can be absent.
   A server check (key attestation or Play Integrity) is the proof. Also this proof can be false for a time: in 2026 a

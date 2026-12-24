@@ -13,6 +13,24 @@ optional: nothing changes until you add the file.
 **First, restrict each key at its provider.** This helps more than hiding it. For example, Google Maps can
 limit a key to [your app and to selected services](https://developers.google.com/maps/api-security-best-practices).
 
+**Keep a real key on your server.** This is also the first choice of
+[OWASP](https://mas.owasp.org/MASWE/MASVS-STORAGE/MASWE-0004/) and
+[Google](https://developer.android.com/privacy-and-security/risks/insecure-api-usage):
+
+| Value | Where it belongs |
+|---|---|
+| A key that its provider limits to your app, for example a maps key. The Firebase configuration | In the app. `secrets.env` hides it from scanners |
+| A key that costs money, reads private data or changes data | Only on your server. The app calls your server, and your server calls the provider with the key |
+| The proof of the signed-in user | A token with a short life from your server, for example 1 hour |
+
+- Your server then checks the user, limits the count of requests, and can ask for a device proof, see
+  [Server report](server.md).
+- **To stop a stolen key, cancel it at its provider.** A value that a person copied works until then. An update
+  of the app or a flag from your server does not stop it.
+- **Do not put a real key into Firebase Remote Config** or a file that the app loads: the user can read
+  [each value](https://firebase.google.com/docs/remote-config) that the app gets. A flag that turns off an old
+  app version is a good use of it.
+
 **Export form of Apple.** The values open with ChaCha20 in Dart, which is not from the system of Apple. For such
 encryption, App Store Connect can ask for a
 [French declaration](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption)
@@ -110,7 +128,7 @@ If a key is lost or changes:
 | Event | Effect on the binding |
 |---|---|
 | You lose the upload key (Play App Signing on) | None. Google gives you a new upload key. Phones keep the Google key, and the binding checks that key. Add the new upload key only for builds that you sign yourself. |
-| Google Play key upgrade (key rotation) | None, if you add the new hash in an update before the upgrade. Keep the old hash too. |
+| Google Play key upgrade (key rotation) | None, if you add the new hashes in an update before the upgrade. For Android 17 an upgrade gives two new certificates, see `appIntegrity` in [Limits](limits.md). Keep the old hash too. |
 | You lose the app signing key (Play App Signing off) | Android refuses all updates of the app, so you must publish a new app with a new list. The binding adds no new problem. |
 | The iOS certificate expires or you renew it | None. The binding checks the Team ID, and the Team ID does not change. |
 | The app moves to an other Apple account | Add the new Team ID in an update before the transfer. |

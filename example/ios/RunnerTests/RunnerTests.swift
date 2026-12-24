@@ -343,6 +343,48 @@ struct JailbreakLibraryTests {
   }
 }
 
+/// The last test changes a code page of the system in this process, and the
+/// page stays a private copy, so the tests run one by one.
+@Suite(.serialized) struct SystemCodeTests {
+  private var checkTrust: UnsafeRawPointer {
+    let function: @convention(c) (SecTrust, UnsafeMutablePointer<CFError?>?) -> Bool = SecTrustEvaluateWithError
+    return unsafeBitCast(function, to: UnsafeRawPointer.self)
+  }
+
+  @Test func theCodeOfTheSystemIsShared() {
+    #expect(SystemCode.isPrivateCopy(checkTrust) == false)
+    #expect(SystemCode.changedFunctions().isEmpty)
+  }
+
+  @Test func memoryWithNoFileIsAPrivateCopy() {
+    let memory = UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1)
+    defer { memory.deallocate() }
+    memory.storeBytes(of: 1, as: UInt8.self)
+    #expect(SystemCode.isPrivateCopy(memory) == true)
+  }
+
+  @Test func whenEachFunctionLooksChangedThereIsNoSign() {
+    #expect(SystemCode.changed(in: [("a", true), ("b", true), ("c", nil)]).isEmpty)
+    #expect(SystemCode.changed(in: [("a", nil)]).isEmpty)
+    #expect(SystemCode.changed(in: [("a", true), ("b", false), ("c", nil)]) == ["a"])
+  }
+
+  /// Writes the byte that is already there: the kernel makes the private
+  /// copy at the write, as for a hook, and the code stays correct.
+  @Test func aChangedCodePageIsFound() {
+    let size = UInt(vm_page_size)
+    let page = UInt(bitPattern: checkTrust) & ~(size - 1)
+    let copy: vm_prot_t = 0x10
+    #expect(vm_protect(mach_task_self_, page, size, 0, VM_PROT_READ | VM_PROT_WRITE | copy) == KERN_SUCCESS)
+    let byte = UnsafeMutablePointer<UInt8>(bitPattern: page)!
+    byte.pointee = byte.pointee
+    #expect(vm_protect(mach_task_self_, page, size, 0, VM_PROT_READ | VM_PROT_EXECUTE) == KERN_SUCCESS)
+
+    #expect(SystemCode.isPrivateCopy(checkTrust) == true)
+    #expect(SystemCode.changedFunctions() == ["SecTrustEvaluateWithError"])
+  }
+}
+
 struct LooseLibraryTests {
   private static let bundle = "/private/var/containers/Bundle/Application/1/Runner.app"
 

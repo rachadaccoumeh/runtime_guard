@@ -63,6 +63,26 @@ the device proof: use the service of Google or a library for that, and do it fir
 
 The answer for the user must not say which check found something. A person must be able to ask for help from a human.
 
+## Read the answer of Play Integrity
+
+From the documentation of Google, read on 2026-12-24. Read the
+[page of the verdicts](https://developer.android.com/google/play/integrity/verdicts) again before you build.
+
+| Value | What it says | Use |
+|---|---|---|
+| `MEETS_DEVICE_INTEGRITY` | A certified Android device. On Android 13 and later with a hardware proof that the bootloader is locked | The main sign for the device |
+| `MEETS_STRONG_INTEGRITY` | On Android 13 and later also a security update from the last year. On Android 12 and earlier only a hardware proof of the start | More trust when it is there. Do not block when it is missing: a good phone with old updates does not have it |
+| `MEETS_BASIC_INTEGRITY` | Little: the bootloader can be open | Never alone |
+| `PLAY_RECOGNIZED` | The app and its certificate are the ones that Google Play has | The main sign for the app |
+
+- **Honest users can fail:** a phone with no Google Play services, an app from another store, a user who is not
+  signed in to Google Play, a bad network. By default a project also has a limit of 10,000 requests for each day.
+- **Start with no block.** Save the answers first, then ask for one more step, and block only the most
+  sensitive actions. For an error that can go away, try again after 5, 10 and 20 seconds.
+- **Google has dialogs that help the user** to repair the problem, for example to install the app from Google Play.
+- **A good answer is not a full proof.** Google changes its answers when it finds a stolen key. No public number
+  says how many changed phones pass until then.
+
 ## When you check an Android key attestation yourself
 
 This package does not give you the certificate chain. When another package does, follow the

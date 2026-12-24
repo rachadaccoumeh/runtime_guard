@@ -11,14 +11,16 @@ import Security
 /// library.
 ///
 /// Limit: a tool that changes the first instructions of the function
-/// leaves the address as it is, and is not found.
+/// leaves the address as it is, and is not found here: see ``SystemCode``.
 enum SecuritySelfTest {
   /// The names of the functions whose code is not from the system.
   static func replacedFunctions(isSystemCode: (String) -> Bool = { isSystemCode($0) }) -> [String] {
-    (functions + methods)
+    watched
       .filter { !(codeOwner($0.address).map(isSystemCode) ?? false) }
       .map(\.name)
   }
+
+  static var watched: [(name: String, address: UnsafeRawPointer)] { functions + methods }
 
   /// A path alone is no proof: a host app can give its own library a false
   /// path in `/usr/lib/`. Such a library is not in the cache of the system.

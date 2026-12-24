@@ -49,6 +49,15 @@ enum LocationSelfTest {
     path.contains(systemLibraryPart)
   }
 
+  /// The code of the watched methods. A method that this system version
+  /// does not have is not in the list.
+  static var watched: [(name: String, address: UnsafeRawPointer)] {
+    watchedMethods.compactMap { type, selector in
+      class_getInstanceMethod(type, selector)
+        .map { (NSStringFromSelector(selector), UnsafeRawPointer(method_getImplementation($0))) }
+    }
+  }
+
   private static var watchedMethods: [(type: AnyClass, selector: Selector)] {
     var methods: [(type: AnyClass, selector: Selector)] = [
       (CLLocation.self, #selector(getter: CLLocation.coordinate)),

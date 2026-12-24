@@ -133,7 +133,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.hooks, 'library_count_mismatch', _android, _detected, 'The library list of the system loader is shorter than its own counters say.'),
   ReasonInfo(Threat.hooks, 'library_from_memory_file', _android, _detected, 'A loaded library has its code in a memory file and not in a file on disk.'),
   ReasonInfo(Threat.hooks, 'library_outside_loader', _android, _detected, 'Executable memory looks like a library that the system loader does not know.'),
-  ReasonInfo(Threat.hooks, 'system_code_changed', _android, _detected, 'The code of a system library in memory is not the code of its file. The part after `:` is the name of the library.'),
+  ReasonInfo(Threat.hooks, 'system_code_changed', _both, _detected, 'Android: the code of a system library in memory is not the code of its file. iOS: the code of a system function is a changed private copy. The part after `:` is the library or the function.'),
   ReasonInfo(Threat.hooks, 'threads_unreadable', _android, _unknown, 'The threads of the app could not be read.'),
   ReasonInfo(Threat.hooks, 'memory_map_unreadable', _android, _unknown, 'The memory map of the app could not be read.'),
   ReasonInfo(Threat.hooks, 'descriptors_unreadable', _android, _unknown, 'The open files of the app could not be read.'),

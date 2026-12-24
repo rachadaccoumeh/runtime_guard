@@ -57,6 +57,7 @@ enum HookCheck {
       // The debug tools of Xcode also replace functions of the system.
       #if !DEBUG
         signals += SecuritySelfTest.replacedFunctions().map { "security_function_replaced:\($0)" }
+        signals += SystemCode.changedFunctions().map { "system_code_changed:\($0)" }
       #endif
     }
     return verdict(.hooks, signals: signals)
