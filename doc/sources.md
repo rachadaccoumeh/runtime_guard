@@ -65,5 +65,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | Meaning of the network signs | Dart source `security_context_linux.cc` (certificate folders on Android) and `http_impl.dart` (proxy from environment variables), Dart advisory GHSA-frr6-h895-5pxp, Android documentation "Network security configuration" and "Back up user data with Auto Backup" | Dart 3.13.7 and 3.14.3 | 2026-12-24 |
 | Overlay and screen control protections | Android source `View.java` (`calculateAccessibilityDataSensitive`, `onFilterTouchEventForSecurity`) | Android 14 and 16 | 2026-12-24 |
 | TVs, watches, cars, Chromebooks | Android feature lists for these devices, ChromeOS source (`arc_vm.cc`, `arc_keymint_context.cc`). No device test | 2026-12 | 2026-12-24 |
+| Honest code that looks like a hook tool (Android) | Android Open Source Project (`jit_code_cache.cc`, `jit_memory_region.cc`, `image_space.cc`, `linker_phdr_16kib_compat.cpp`), [ShadowHook](https://github.com/bytedance/android-inline-hook), [ByteHook](https://github.com/bytedance/bhook), [LSPlant](https://github.com/LSPosed/LSPlant) | Android 7 to 17 | 2026-12-24 |
+| Security level of a key (Android) | Android Open Source Project: `KeyProperties.java` (`SECURITY_LEVEL_UNKNOWN_SECURE`) | Android 12 and later | 2026-12-24 |
 | Standards page | [OWASP MASVS](https://github.com/OWASP/masvs), OWASP MASTG, RBI digital payment directions 2026 | 2026-12 | 2026-12-24 |
 | All other checks | Official Android and Apple API documentation | 2026-12 | 2026-12-02 |

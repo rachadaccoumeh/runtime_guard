@@ -307,7 +307,10 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 - **`hooks`** on Android: some honest libraries change system code inside their own app, for example
   [ShadowHook](https://github.com/bytedance/android-inline-hook) and
   [ByteHook](https://github.com/bytedance/bhook), which some tools for crash and speed reports use. An app with such
-  a library can report `system_code_changed` with no tool on the device. Look at your own release build first.
+  a library can report `system_code_changed` with no tool on the device. An app that contains the hook engine
+  LSPlant, or a packer that uses a memory file with an empty name, gets the strong `unnamed_executable_memory`. No
+  part of Android itself is known to do this (search in the public source code, 2026-12-24; closed code of phone makers
+  and graphics drivers was not checked). Look at your own release build first.
 - **`hooks`:** `system_code_changed` compares the code of `libart.so` and `libc.so` in memory with the files of
   the system. It is weak, because no data from many phone models exists yet, and an app with its own hook
   engine has it too. After a time in `report` with no such reason, make it strong:
