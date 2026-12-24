@@ -379,6 +379,7 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 - [Server report](doc/server.md): a fresh report for one sensitive action, and a tested sample for the server.
 - [False alarms](doc/false-alarms.md): each system call on desktop and web, and what to do when an antivirus product
   gives an alarm.
+- [Check a finished build](doc/build-check.md): release mistakes in a web, macOS or Windows build, and how to sign it.
 - [Privacy](doc/privacy.md): what each check reads and stores, and what to declare in the stores.
 - [Network and storage](doc/network-and-storage.md): user certificates, proxies, pinning, backups.
 - [Security policy](SECURITY.md): how to report a vulnerability in private.
@@ -394,6 +395,19 @@ the names of other apps need `<queries>` entries in the manifest of your app.
 **iOS.** The jailbreak check needs a list of URL schemes in `Info.plist` for one of its signals.
 
 The entries to copy are in [doc/platform-setup.md](doc/platform-setup.md).
+
+## Check a finished build
+
+Before you publish a web or desktop app, let the package read the finished build:
+
+```sh
+dart run runtime_guard:check_build build/web
+```
+
+It prints release mistakes, for example a public source map, a file with a private key, a missing signature or a
+debug build. It is not a part of your app and has no network code. For a macOS app it starts `codesign`, the tool of
+Apple. The exit code is 1 for a mistake and 2 when a part was not checked, so it also works in CI. See
+[doc/build-check.md](doc/build-check.md).
 
 ## Sources
 

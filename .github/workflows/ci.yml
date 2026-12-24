@@ -74,6 +74,18 @@ jobs:
         run: flutter test --platform chrome
       - name: Test as WebAssembly
         run: flutter test --platform chrome --wasm
+      - name: Check a finished build
+        run: |
+          flutter create --platforms=web --project-name runtime_guard_example .
+          flutter build web --release
+          dart run runtime_guard:check_build build/web
+          flutter build web --release --source-maps
+          code=0
+          dart run runtime_guard:check_build build/web > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'FAIL  main.dart.js.map: ' check.log
+        working-directory: example
 
   android:
     name: Android
@@ -162,7 +174,7 @@ jobs:
       # document test could fail on Windows because of its line ends.
       - name: Test the native reads
         if: matrix.platform != 'linux'
-        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart
+        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart test/check_build_test.dart
       - name: Create the platform folder
         run: flutter create --empty --platforms=${{ matrix.platform }} .
         working-directory: tool/start_app
@@ -172,6 +184,31 @@ jobs:
         working-directory: tool/start_app
       - name: Build
         run: flutter build ${{ matrix.platform }} --release --obfuscate --split-debug-info=build/symbols
+        working-directory: tool/start_app
+      - name: Check the finished macOS build
+        if: matrix.name == 'macOS'
+        run: |
+          code=0
+          dart run runtime_guard:check_build build/macos/Build/Products/Release/start_app.app > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'FAIL  start_app.app: the signature is ad hoc' check.log
+          grep 'WARN  start_app.app: the Hardened Runtime is off' check.log
+          cp -R build/macos/Build/Products/Release/start_app.app signed.app
+          /usr/libexec/PlistBuddy -c 'Add :com.apple.security.get-task-allow bool true' debug.entitlements
+          codesign --force --deep --sign - --options runtime --entitlements debug.entitlements signed.app
+          code=0
+          dart run runtime_guard:check_build signed.app > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'FAIL  signed.app: the entitlement com.apple.security.get-task-allow' check.log
+          if grep -E 'Hardened Runtime is off|does not accept|NOT CHECKED  ' check.log; then exit 1; fi
+        working-directory: tool/start_app
+      - name: Check the finished Windows build
+        if: matrix.platform == 'windows'
+        run: |
+          dart run runtime_guard:check_build build/windows/*/runner/Release | tee check.log
+          grep 'WARN  start_app.exe: no signature' check.log
         working-directory: tool/start_app
       - &start
         name: Start
