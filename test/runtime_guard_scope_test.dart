@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -253,5 +254,32 @@ void main() {
       expect(messages.describe(threat), isNot(matches(RegExp('phone|tablet|official store'))));
     }
     expect(messages.describe(Threat.riskyAccessibilityService), isNot(contains('turn')));
+  });
+
+  test('the texts of a desktop and of a browser are not the ones of a phone', () {
+    const messages = RuntimeGuardMessages();
+    String textOn(TargetPlatform platform, Threat threat) {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        return messages.describe(threat);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+
+    for (final platform in TargetPlatform.values) {
+      // A phone browser gives the name of a phone.
+      final isPhone = !kIsWeb && (platform == TargetPlatform.android || platform == TargetPlatform.iOS);
+      String text(Threat threat) => textOn(platform, threat);
+      expect(text(Threat.privilegedAccess), contains(isPhone ? 'rooted' : 'administrator'));
+      expect(text(Threat.simulator), contains(isPhone ? 'emulator' : 'virtual machine'));
+      expect(text(Threat.deviceBinding), contains(isPhone ? 'install the app again' : 'sign in again'));
+      expect(text(Threat.appIntegrity), contains(kIsWeb ? 'translated' : 'changed'));
+      if (isPhone) continue;
+      // A computer has no Developer options and no USB debugging.
+      for (final threat in Threat.values.toSet().difference({Threat.devMode, Threat.adbEnabled})) {
+        expect(text(threat), isNot(matches(RegExp('mobile|fingerprint|rooted|in Settings'))), reason: threat.name);
+      }
+    }
   });
 }

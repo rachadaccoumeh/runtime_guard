@@ -16,8 +16,33 @@ class RuntimeGuardMessages {
   String get checkAgain => 'Check again';
 
   /// One sentence that tells the end user what is wrong and, when the
-  /// user can fix it, what to do.
-  String describe(Threat threat) => switch (threat) {
+  /// user can fix it, what to do. A desktop app and a web page have other texts
+  /// than a phone where the phone text does not fit.
+  String describe(Threat threat) => (_isPhone ? null : _describeOnComputer(threat)) ?? _describe(threat);
+
+  /// A browser on a phone gives the name of the phone system, so web comes first.
+  static bool get _isPhone =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.iOS);
+
+  static String? _describeOnComputer(Threat threat) => switch (threat) {
+        Threat.privilegedAccess =>
+          'The app runs with administrator rights. Please close it and start it normally.',
+        Threat.simulator => 'This computer is a virtual machine. The app cannot run in it.',
+        Threat.appIntegrity => kIsWeb
+            ? 'This page is not the original app, for example because it was translated. '
+                'Please open the app from its original address.'
+            : 'This copy of the app was changed. Please install the app from its publisher.',
+        // A new install on a computer does not remove the data.
+        Threat.deviceBinding => 'The app data came from a different device. Please sign in again.',
+        Threat.unsecureWifi => 'This Wi-Fi network is not secure. Please use a different network.',
+        Threat.passcode => 'Your account on this computer has no password. Please set one to continue.',
+        Threat.timeSpoofing =>
+          'The date and time of this device are not correct. Please set them to automatic in the system settings.',
+        _ => null,
+      };
+
+  static String _describe(Threat threat) => switch (threat) {
         Threat.privilegedAccess =>
           'This device is rooted or jailbroken. To keep your data safe, the app cannot run on it.',
         Threat.hooks => 'A tool that changes how apps work is active on this device.',
