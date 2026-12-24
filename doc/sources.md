@@ -67,5 +67,7 @@ techniques. When one of them changes, compare it from the version in this table.
 | TVs, watches, cars, Chromebooks | Android feature lists for these devices, ChromeOS source (`arc_vm.cc`, `arc_keymint_context.cc`). No device test | 2026-12 | 2026-12-24 |
 | Honest code that looks like a hook tool (Android) | Android Open Source Project (`jit_code_cache.cc`, `jit_memory_region.cc`, `image_space.cc`, `linker_phdr_16kib_compat.cpp`), [ShadowHook](https://github.com/bytedance/android-inline-hook), [ByteHook](https://github.com/bytedance/bhook), [LSPlant](https://github.com/LSPosed/LSPlant) | Android 7 to 17 | 2026-12-24 |
 | Security level of a key (Android) | Android Open Source Project: `KeyProperties.java` (`SECURITY_LEVEL_UNKNOWN_SECURE`) | Android 12 and later | 2026-12-24 |
+| Boot hash (Android) | Android Open Source Project: CTS `KeyAttestationTest.java` (equal hashes are a rule from first API level 34), [AttestationSamples](https://github.com/GrapheneOS-Archive/AttestationSamples) | Android 8 to 15 | 2026-12-24 |
+| False alarms of other packages | Issue lists of freeRASP, IOSSecuritySuite, RootBeer and DetectFrida; Apple Developer Forums 724013 (Keychain errors) | 2026-12 | 2026-12-24 |
 | Standards page | [OWASP MASVS](https://github.com/OWASP/masvs), OWASP MASTG, RBI digital payment directions 2026 | 2026-12 | 2026-12-24 |
 | All other checks | Official Android and Apple API documentation | 2026-12 | 2026-12-02 |

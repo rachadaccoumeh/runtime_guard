@@ -99,7 +99,9 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   then reads the key again. An error at exactly that second read can still look like a missing key.
 - **`deviceBinding`** on iOS: the system does not promise what happens to Keychain items when the
   app is deleted, and a restore to the same device can lose them. Both cases report
-  `device_key_missing`.
+  `device_key_missing`. An update of your app with other Keychain groups or another App ID prefix can also
+  [make the items look lost](https://developer.apple.com/forums/thread/724013) for each user. Do not block in the
+  first release after such a change.
 - **Keychain items on iOS** have the bundle identifier in their name, so apps of one team that share a Keychain
   group do not share the record of this package. The value of version 0.3.0 and earlier is copied one time, also by
   a second app of the team that can read it. The old item stays.
@@ -237,6 +239,9 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   changed app used [a leaked factory key](https://promon.io/security-news/watching-the-apps-we-protect-how-we-found-hirudo-by-accident)
   that was not on the list of Google yet (report of a security company). A device that gives no boot state,
   for example an emulator, reports `unknown`.
+- **`bootloader`:** in [public samples](https://github.com/GrapheneOS-Archive/AttestationSamples) of 92 locked phone
+  models with Android 8 to 12, 13 models with Android 9 attest a hash of only zeros. It counts as no hash. No model
+  had another hash that differs. For Android 13 and later there is little data, so the reasons stay weak.
 - **`bootloader`:** `boot_hash_mismatch` needs a phone that gives the hash in both places. When one is
   missing, or when they are hashes of different kinds, there is no sign and no error. A tool that writes the
   correct hash into the system values passes. Some root tools start only after the system, on a locked phone
