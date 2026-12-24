@@ -233,7 +233,6 @@ guard.results.where((result) => result.isThreat).listen((result) {
 final results = await guard.scan();
 await api.post('/security/report', {
   'results': [for (final result in results) report(result)],
-  'deviceId': (await guard.deviceId()).toJson(),
 });
 ```
 
@@ -244,10 +243,13 @@ await api.post('/security/report', {
   For one sensitive action, `serverReport(challenge)` gives a text that such a proof can cover, see
   [Server report](doc/server.md).
 - For `ThreatAction.close`, send in `beforeClose`: the app ends after it.
-- The package asks for no permission. On Android the app needs the INTERNET permission for its
-  own requests, as for each server call.
-- The data that you send goes into the privacy forms of the stores (App Store privacy details,
-  Google Play data safety).
+- Do not send `riskyAccessibilityService` with an account when you do not need it. The key alone can show
+  that a person uses a screen reader, and that can point to a disability.
+- Send `deviceId()` only when you need it, and read [Device id](doc/device-id.md) first.
+- The package shows no permission prompt. It adds 4 install-time permissions on Android. The app needs the
+  INTERNET permission for its own requests.
+- The data that you send goes into the privacy forms of the stores and into your privacy text: see
+  [Privacy](doc/privacy.md).
 
 ### Test your app
 
@@ -280,8 +282,9 @@ example `Threat.screenshot`.
   only while no debugger is attached.
 - A debugger that is attached before the first scan is not blocked. `Threat.debug` reports it.
 - On a jailbroken device, a hook on `ptrace` removes the block.
-- `ptrace` is not a public iOS API. The package finds it at run time. App Store review can ask
-  about it, so the switch is off by default.
+- `ptrace` is not a public iOS API. The package finds it at run time. Apple
+  [permits only public APIs](https://developer.apple.com/app-store/review/guidelines/) (rule 2.5.1), so App
+  Review can refuse an app that uses this switch. It is off by default.
 - Not tested on a real iPhone.
 
 ## Checks
@@ -343,6 +346,7 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 - [Reasons](doc/reasons.md): each reason, with its platform, its strength and what it means.
 - [Rollout](doc/rollout.md): from `report` to a block, step by step.
 - [Server report](doc/server.md): a fresh report for one sensitive action, and a tested sample for the server.
+- [Privacy](doc/privacy.md): what each check reads and stores, and what to declare in the stores.
 - [Network and storage](doc/network-and-storage.md): user certificates, proxies, pinning, backups.
 - [Standards](doc/standards.md): what the package, your app and your server do for OWASP MASVS.
 

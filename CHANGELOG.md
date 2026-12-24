@@ -75,6 +75,8 @@
 - **Change:** `multiInstance` on iOS finds a host app that runs other apps, for example LiveContainer: new weak reasons `data_folder_inside_other_app` and `main_program_is_library`. Before, the check was `notSupported` on iOS. It still is on the simulator and on a Mac. A path or a header that cannot be read gives `unknown`.
 - `hooks` on iOS: new weak reason `security_function_replaced:<name>`, a call of a security function (Keychain, certificate check, Face ID and others) that goes to code outside the system. Release builds only.
 - New call `RuntimeGuard.serverReport(challenge)`: runs a new scan and gives one JSON text for your server, with the challenge, the time of the device, and the state, `isThreat` and reason keys of each check. It has no name of another app and no device id. It throws when the guard is not started, or stops before the report is ready. It is a report, not a proof. New page `doc/server.md`, with a tested server sample in Python (`doc/server_report.py`).
+- Documents: new page `doc/privacy.md`: what each check reads, what it stores, and what to declare in the stores. A test proves that each check has a row, and another one that the package code uses no network client. **Correction:** `doc/device-id.md` said that an app without `deviceId()` stores no identifier. On iOS `appReinstalled` stores a copy of the vendor identifier. The README example no longer sends `deviceId()` together with a signed-in user, because that can break a Google Play policy.
+- The podspec of the iOS part names the MIT license.
 
 ## 0.3.0
 

@@ -1,0 +1,125 @@
+# Privacy
+
+**This page is information, not legal advice.** You are responsible for the store forms and the privacy text of
+your app. Compared with the code on 2026-12-24 (after version 0.3.0).
+
+- The code of this package makes no network call. It has no analytics, no ads and no tracking.
+- The author gets no data of your users.
+- A result leaves the device only when **your app** sends it.
+- No check is on by default, and a check that you do not select does not run. One exception:
+  `RuntimeGuardSecrets` with `binding` or `toolCheck` runs the checks that it needs.
+
+## What each check reads
+
+The last column is for an app that sends the result to a server. The types are our suggestion: no store confirmed
+them.
+
+| Check or call | What it reads | If your app sends it |
+|---|---|---|
+| `privilegedAccess` | Android: known files, mounts, system values, 9 names of root apps. iOS: known paths outside the app folder, 7 URL schemes, class names in your app, and one write test outside the app folder | Diagnostics. With an app name: Installed apps |
+| `hooks`, `debug` | Threads, memory, open files, libraries and debugger state of your own app. Android also: the mount table | Diagnostics |
+| `simulator`, `automation` | Model and build values, known files, system values and libraries of your app. Android also: 5 names of test and emulator apps | Diagnostics. With an app name: Installed apps |
+| `appIntegrity`, `appSigners()` | Name, file path and certificate of your app (Android), its bundle identifier and Team ID (iOS) | Diagnostics |
+| `unofficialStore`, `installSource()` | Android: the names of the apps that installed your app and that can update it. iOS: the distributor, the provisioning profile and the name of the store receipt | Diagnostics. With an app name: Installed apps |
+| `obfuscationIssues` | Names in the code of your app | Nothing about the user |
+| `bootloader` (Android) | Boot values, and the certificate of a key that the check makes and deletes. The certificate also names your app. Android itself can [get certificates for such keys](https://android-developers.googleblog.com/2022/03/upgrading-android-attestation-remote.html) from a server | Diagnostics |
+| `secureHardwareNotAvailable` | If keys are in secure hardware | Diagnostics |
+| `passcode`, `devMode`, `adbEnabled` | If a screen lock exists, and developer settings. iOS: if a developer disk image is mounted. Never the code of the lock | Diagnostics |
+| `systemVPN`, `proxy`, `unsecureWifi` | If a VPN, a proxy, a private DNS server, a user certificate (Android) or an open Wi-Fi is in use. Never traffic or web addresses. The answer of the system can also hold the address of the proxy, the name of the DNS server or, on iOS, the name of the Wi-Fi. The package does not use these | Diagnostics |
+| `timeSpoofing`, `setTrustedTime()` | The clock, the time since the start of the device, and the saved values in the next table. Android also: the build date of the system and the automatic time setting | Diagnostics. On iOS keep it on the device, see [Apple](#apple) |
+| `locationSpoofing` | The last location, when your app already has the permission. Android also: new locations that the device gives while the app is on the screen, and the visible apps that ask for the mock location permission. The result never holds the position | Diagnostics. With an app name: Installed apps |
+| `multiInstance` | Folder, process and header of your app. Android also: its loaded files, user id, profile and environment names | Diagnostics |
+| `riskyAccessibilityService` (Android) | Names and rights of the accessibility services | Best: do not send it. If you do: Installed apps, and possible health data |
+| `malware`, `installedApp()` (Android) | Name, permissions, installer, certificate and icon of other apps that your manifest makes visible | Installed apps |
+| `deviceBinding` | A key (Android) or a random value (iOS) that the package made | Diagnostics |
+| `appReinstalled` (iOS) | The vendor identifier. It is not in the result | Diagnostics |
+| `screenshot`, `screenRecording`, `ongoingCall` | That it happens. Never the picture, the sound or the number | App activity |
+| `deviceId()` | Android: `ANDROID_ID`. iOS: a random value, or the identifier that your app gave | Device or other IDs (Google), Device ID (Apple) |
+| `serverReport()` | A new scan of all your selected checks, and the clock. The text has your challenge, states and reason keys: no name of another app, no device id | Each type of the checks in it |
+| `RuntimeGuardSecrets` | A file of your app. `binding` also runs `appIntegrity`, `toolCheck` also runs `hooks` and `debug` | Nothing about the user. Its status: Diagnostics |
+| `copySensitive()` | Nothing. It puts your text on the clipboard | Not a result |
+
+**Send `reasonKeys`, not `reasons`.** A reason can hold the name of another app after the first `:`.
+
+## What stays on the device
+
+| System | What is stored | When | How it goes away |
+|---|---|---|---|
+| Android | The key of `deviceBinding`, and a file with its hash | The check runs | `resetDeviceBinding()`, or the user clears the data or removes the app |
+| Android | A key for the hardware test | `secureHardwareNotAvailable` or `deviceBinding` runs | The user clears the data or removes the app |
+| Android | A file with the trusted time, the time since the start of the device, and salted hashes of `ANDROID_ID` and of the boot identifier | `setTrustedTime()` | The user clears the data or removes the app |
+| iOS | Keychain: the random value of `deviceBinding`. The same value is in a file of the app that is in the backup | The check runs | `resetDeviceBinding()` |
+| iOS | Keychain: a plain copy of the vendor identifier | `appReinstalled` runs | `resetDeviceBinding()` |
+| iOS | Keychain: the value of `deviceId()` | You call it | Erase of the device. The package has no call for it |
+| iOS | Keychain: the trusted time and the time since the start of the device. No identifier | `setTrustedTime()` | Erase of the device. The package has no call for it |
+| iOS | Keychain: a fixed test word, no data of the user | `appIntegrity` with `teamIds`, `appSigners()` or `binding` | Erase of the device. The package has no call for it |
+| macOS, Linux | A file with the trusted time, the time since the start of the device, and salted hashes of the boot identifier and of the computer identifier | `setTrustedTime()` | The user deletes the file |
+| Windows | An encrypted file with the same data, but with a hash of the computer name. Also a random value in the registry | `setTrustedTime()` | The user deletes the file. The registry value goes away at sign-out |
+| Web | One item in `localStorage`: the trusted time, the time since the page opened, and hashes of a random value | `setTrustedTime()` | The user clears the site data |
+
+- `setTrustedTime()` stores its value also when `timeSpoofing` is not selected.
+- Keychain items normally stay when the user removes the app. They do not sync to other devices.
+- The text of `copySensitive()` is on the clipboard of the system. iOS removes it after `expiry`, Android has no
+  expiry. The package keeps no copy.
+
+## Google Play: Data safety
+
+- **You send nothing:** nothing to declare for this package. Google does
+  [not count data](https://support.google.com/googleplay/android-developer/answer/10787469) that stays on the device.
+- **You send results:** we suggest "App info and performance", then "Diagnostics". Purpose: "Fraud prevention,
+  security, and compliance".
+- **You send names of other apps:** also "Installed apps". Google treats this list as
+  [personal and sensitive data](https://support.google.com/googleplay/android-developer/answer/10144311). Tell the
+  user in the app and ask for consent first.
+- **You send `deviceId()`:** also "Device or other IDs". Read [Device id](device-id.md) first.
+- **Apps for children:** this package was not checked for them. Google names the Android ID in its
+  [Families policy](https://support.google.com/googleplay/android-developer/answer/9893335). Do not send
+  `deviceId()` from such an app.
+
+## Apple
+
+- The package has a privacy manifest: no tracking, no collected data, and the boot time reason `35F9.1`. You do not
+  copy it into your app.
+- **With this reason, Apple [permits an app to send](https://developer.apple.com/documentation/bundleresources/app-privacy-configuration/nsprivacyaccessedapitypes/nsprivacyaccessedapitype)
+  only the time between two events in the app.** It is not clear if a `timeSpoofing` result may leave the device.
+  The careful choice is to keep it there. `serverReport()` has each selected check, so it has this one too.
+- **You send nothing:** nothing to declare for this package.
+- **You send results:** we suggest [these types](https://developer.apple.com/app-store/app-privacy-details/): "Other
+  Diagnostic Data", for names of other apps "Other Data Types", for `deviceId()` "Device ID". Purpose: "App
+  Functionality". Say "linked to the user" when you send it with an account.
+- [Guideline 5.1.1(ii)](https://developer.apple.com/app-store/review/guidelines/) asks for consent also for anonymous
+  usage data, or for the full GDPR terms on legitimate interest. A paid function must not depend on this consent.
+- Do not combine results to identify a device. Apple
+  [forbids it](https://developer.apple.com/support/user-privacy-and-data-use/).
+
+## European Union and United Kingdom
+
+- **A read that stays on the device:** the European data protection board says that it is
+  [not "access"](https://www.edpb.europa.eu/system/files/documents/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf)
+  while the information, and all that is made from it, stays there (paragraph 44).
+- **A stored value is a separate case.** The law
+  [names storage](https://eur-lex.europa.eu/eli/dir/2002/58/2009-12-19/eng) next to access (Article 5(3)). We found no
+  source that says if a value that never leaves the device needs consent. Use the checks of the table above only when
+  the service that the user asked for needs them, and name them in your privacy text.
+- **A result that you send, also only a key:** you need consent, or it must be strictly necessary for the service that
+  the user asked for. Protection of a login or a payment fits best. A report at each start of the app fits badly.
+- **GDPR:** fraud prevention can be a [legitimate interest](https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng)
+  (recital 47). Write down your test, the storage time and who gets the data. Give a way to object.
+- **United Kingdom:** the law [names fraud](https://www.legislation.gov.uk/uksi/2003/2426/schedule/A1) in connection with
+  the requested service as an example of "strictly necessary". It is no general permission to inspect a device.
+- **An accessibility service can point to a disability.** Treat the result as possible health data. Also the key alone
+  can show it.
+
+## Text for your privacy policy
+
+Change the parts in brackets, and delete what you do not use:
+
+> To protect your account from fraud, the app checks on your device if [the system or the app was changed]. We receive
+> only [the result, the time, the app version and the system version] when you [sign in or make a payment]. We use this
+> only for security and keep it for [90 days]. If a check stops you by mistake, contact [address].
+
+> The app stores [a random value] on your device to [see if its data was copied to a different device]. This value does
+> not leave your device.
+
+> We receive an identifier of this app on your device. It can stay the same after you install the app again. We use it
+> only to [recognise your devices].

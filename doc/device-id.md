@@ -2,20 +2,21 @@
 
 `deviceId()` gives one identifier for this app on this device. The identifier stays the same when
 the user removes the app and installs it again. It is information for the app, not a check: it has
-no state and no action, and the guard does not need to be started. An example of its use: your
-server records the device of a user at sign-in.
+no state and no action, and the guard does not need to be started. An example of its use: the app
+compares it with the value that it saved before.
 
 ```dart
 final id = await RuntimeGuard.instance.deviceId();
 if (id.value != null) {
-  // Send id.value to your server with the sign-in request.
+  // Before you send id.value, read "Privacy and store rules" below.
 }
 ```
 
 The call needs no permission and shows no prompt. The package sends nothing: your app decides if
-the value leaves the device. An app that does not use the call stores no identifier. One check also
-reads the `ANDROID_ID`: `timeSpoofing`, after `setTrustedTime`. It saves only a salted hash, see
-[Network and storage](network-and-storage.md).
+the value leaves the device. An app that does not use the call stores no value of `deviceId()`. Some
+checks store a value of their own on the device. On iOS, `appReinstalled` stores a copy of the vendor
+identifier. On Android, `setTrustedTime` stores a salted hash of the `ANDROID_ID`. The full list is in
+[Privacy](privacy.md#what-stays-on-the-device).
 
 | Platform | `kind` | Source of the value | Stays the same after | New value after |
 |---|---|---|---|---|
@@ -76,9 +77,11 @@ The package only gives the value. An app that sends it to a server must do these
 - Never link the value to an advertising identifier.
 - **Google Play:** read the User Data policy before you use the call on Android. It prohibits a link
   between a persistent device identifier and personal data, with IMEI, IMSI and SIM serial number as
-  its examples. It does not name `ANDROID_ID`. Google's guidance for identifiers prefers a value that
-  is new after a reinstall, and Play Integrity for protection against abuse. The app owner decides if
-  the use fits the policy.
+  its examples. It does not name `ANDROID_ID`. But Google calls it (SSAID) a persistent device identifier
+  in its [policy on the advertising identifier](https://support.google.com/googleplay/android-developer/answer/9857753).
+  So a link between this value and a signed-in user can break the policy. Google's guidance for
+  identifiers prefers a value that is new after a reinstall, and Play Integrity for protection against
+  abuse. The app owner decides if the use fits the policy.
 - **Apple:** an app must not derive data from a device to identify it. The value here is random and
   is not derived from the device.
 

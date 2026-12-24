@@ -81,7 +81,7 @@ This package does not give you the certificate chain. When another package does,
 
 ## Privacy
 
-This is information, not legal advice.
+This is information, not legal advice. [Privacy](privacy.md) has what each check reads and the store forms.
 
 - **Do not send a report at each start of the app.** A result that leaves the phone starts the privacy duties of your
   app, also when it is only a key. In the EU the read must then have consent, or be strictly necessary for the

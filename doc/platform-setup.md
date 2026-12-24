@@ -138,3 +138,7 @@ signal is off and the other signals still work.
   <string>palera1n</string>
 </array>
 ```
+
+An app that links with the iOS 27 SDK can declare
+[25 names at most](https://developer.apple.com/documentation/uikit/uiapplication/canopenurl(_:)), and this list uses 7.
+Apple deprecated the call that reads them in iOS 27.

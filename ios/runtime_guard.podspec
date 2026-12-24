@@ -4,6 +4,7 @@ Pod::Spec.new do |s|
   s.summary          = 'Runtime application self-protection checks for Flutter apps.'
   s.description      = 'Runtime application self-protection checks for Flutter apps on Android and iOS.'
   s.homepage         = 'https://github.com/rachadaccoumeh/runtime_guard'
+  s.license          = { :type => 'MIT', :file => '../LICENSE' }
   s.author           = 'runtime_guard'
   s.source           = { :path => '.' }
   s.source_files     = 'runtime_guard/Sources/runtime_guard/**/*.swift'
