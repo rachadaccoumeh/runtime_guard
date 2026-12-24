@@ -422,6 +422,32 @@ class CheckLogicTest {
     }
 
     @Test
+    fun `a left over service of a removed accepted app stays reported, an app that can be hidden is unknown`() {
+        val service = "service_not_listed:com.reader/.Service"
+        fun remove(leftOver: Set<String>, hash: String? = hashA, signers: Set<String> = emptySet()) =
+            AcceptedApps.remove(listOf(service), listOf(AcceptedAppMessage("com.reader", hash)), leftOver) { signers }
+
+        assertEquals(listOf(service) to emptyList(), remove(setOf(service)))
+        assertEquals(emptyList<String>() to listOf("accepted_app_certificate_unreadable"), remove(emptySet()))
+        assertEquals(emptyList<String>() to listOf("bad_hash_configuration"), remove(setOf(service), hash = "aa"))
+        assertEquals(emptyList<String>() to emptyList(), remove(setOf(service), hash = null))
+        assertEquals(emptyList<String>() to emptyList(), remove(setOf(service), signers = setOf(hashA)))
+    }
+
+    @Test
+    fun `the system shows all apps only before Android 11, to an old target or with the permission, in one profile`() {
+        fun sees(sdk: Int, targetSdk: Int = 36, hasQueryPermission: Boolean = false, profiles: Int = 1) =
+            seesAllApps(sdk, targetSdk, hasQueryPermission, profiles)
+
+        assertTrue(sees(sdk = 29))
+        assertFalse(sees(sdk = 30))
+        assertTrue(sees(sdk = 30, targetSdk = 29))
+        assertTrue(sees(sdk = 36, hasQueryPermission = true))
+        assertFalse(sees(sdk = 29, profiles = 2))
+        assertFalse(sees(sdk = 36, hasQueryPermission = true, profiles = 2))
+    }
+
+    @Test
     fun `a service that is only in the setting is reported, a listed or a safe one is not`() {
         fun notListed(setting: String?, listed: List<String> = emptyList(), safe: List<String> = emptyList()) =
             AccessibilityCheck.notListed(setting, listed) { safe }

@@ -100,7 +100,9 @@ android: AndroidGuardConfig(
 
 Give the hash: an app from outside a store can copy a package name, but not a certificate. To
 compare it, Android must show that app to your app, so keep the `<queries>` entries above. When the
-certificate cannot be read, the app gives `unknown` (`accepted_app_certificate_unreadable`).
+certificate cannot be read, the app gives `unknown` (`accepted_app_certificate_unreadable`). On Android 11
+and later this can also be an app that the user removed, when its accessibility service stays in the
+system setting: Android does not tell your app if an app is hidden or not installed.
 
 The second `<intent>` entry of the manifest is important: an app that hides its icon and takes control through an
 accessibility service is the usual form of banking malware. Not tested on a device with such an app.

@@ -1,8 +1,10 @@
 package dev.runtimeguard.runtime_guard.checks
 
+import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.UserManager
 import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.NativeConfigMessage
@@ -57,3 +59,26 @@ internal fun PackageManager.isInstalled(packageName: String): Boolean = try {
 } catch (_: PackageManager.NameNotFoundException) {
     false
 }
+
+/**
+ * True only when the package is not installed and the system would show
+ * it. For an app that it hides, the system gives the same answer as for
+ * an app that is not there.
+ */
+internal fun Context.isSurelyNotInstalled(packageName: String): Boolean = runCatching {
+    val seesAllApps = seesAllApps(
+        sdk = Build.VERSION.SDK_INT,
+        targetSdk = applicationInfo.targetSdkVersion,
+        hasQueryPermission =
+            checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) == PackageManager.PERMISSION_GRANTED,
+        profiles = getSystemService(UserManager::class.java).userProfiles.size,
+    )
+    seesAllApps && !packageManager.isInstalled(packageName)
+}.getOrDefault(false)
+
+/**
+ * Android 11 and later hide apps from an app that targets them. An app of
+ * another profile, for example a work profile, is hidden on each version.
+ */
+internal fun seesAllApps(sdk: Int, targetSdk: Int, hasQueryPermission: Boolean, profiles: Int): Boolean =
+    profiles == 1 && (sdk < Build.VERSION_CODES.R || targetSdk < Build.VERSION_CODES.R || hasQueryPermission)

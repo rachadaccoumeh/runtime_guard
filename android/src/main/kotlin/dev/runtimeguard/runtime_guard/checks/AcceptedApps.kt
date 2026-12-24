@@ -12,6 +12,8 @@ internal object AcceptedApps {
      *
      * @param signals reasons that end with a package name, or with the
      *   name of a service ("package/class")
+     * @param leftOver the signals about an app that is surely not
+     *   installed. They stay: no app is there to accept.
      * @param signersOf the certificate hashes of an installed app, empty
      *   when they cannot be read
      * @return the signals that stay, and the unreadable sources
@@ -19,11 +21,12 @@ internal object AcceptedApps {
     fun remove(
         signals: List<String>,
         accepted: List<AcceptedAppMessage>,
+        leftOver: Set<String> = emptySet(),
         signersOf: (packageName: String) -> Set<String>,
     ): Pair<List<String>, List<String>> {
         val unreadable = mutableSetOf<String>()
         val kept = signals.filter { signal ->
-            val packageName = signal.substringAfterLast(':').substringBefore('/')
+            val packageName = packageOf(signal)
             val entries = accepted.filter { it.packageName == packageName }
             if (entries.isEmpty()) return@filter true
             if (entries.any { it.certificateHash == null }) return@filter false
@@ -32,6 +35,7 @@ internal object AcceptedApps {
             when {
                 hashes.any(signers::contains) -> return@filter false
                 !hashes.all(IntegrityCheck::isSha256Hex) -> unreadable += "bad_hash_configuration"
+                signers.isEmpty() && signal in leftOver -> return@filter true
                 signers.isEmpty() -> unreadable += "accepted_app_certificate_unreadable"
                 else -> return@filter true
             }
@@ -39,4 +43,6 @@ internal object AcceptedApps {
         }
         return kept to unreadable.toList()
     }
+
+    fun packageOf(signal: String): String = signal.substringAfterLast(':').substringBefore('/')
 }

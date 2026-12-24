@@ -40,7 +40,8 @@ internal object AccessibilityCheck {
                 safeIds = { manager.installedAccessibilityServiceList.filterNot(::isRisky).mapNotNull { it.id } },
             )
         }.getOrNull()
-        val (signals, unreadable) = AcceptedApps.remove(risky + notListed.orEmpty(), config.androidAcceptedApps) {
+        val leftOver = notListed.orEmpty().filter { context.isSurelyNotInstalled(AcceptedApps.packageOf(it)) }.toSet()
+        val (signals, unreadable) = AcceptedApps.remove(risky + notListed.orEmpty(), config.androidAcceptedApps, leftOver) {
             IntegrityCheck.certificateHashes(context.packageManager, it)
         }
         return verdict(
