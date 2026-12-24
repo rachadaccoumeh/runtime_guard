@@ -34,8 +34,10 @@ Each line has a level, the file and what to do:
 | All | `FAIL` | A file type for keys: `*.p12`, `*.pfx`, `*.jks`, `*.keystore` |
 | All | `FAIL` | A private key as text in a `*.pem`, `*.key`, `*.p8`, `*.crt`, `*.cer`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` or JSON file. A public certificate gives no line. |
 | All | `NOT CHECKED` | A file or folder that is not readable, or a link that leaves the folder |
-| Web | `FAIL` | A source map (`*.map`), but not the `flutter.js.map` of Flutter itself |
+| Web | `FAIL` | A source map of your app (`main.dart.*.map`), or `main.dart.js.info.json` from `--dump-info` |
 | Web | `FAIL` | `flutter_bootstrap.js` is missing or has no build settings |
+| Web | `WARN` | Another source map, for example of a JavaScript library. The `flutter.js.map` of Flutter itself does not count. |
+| Web | `WARN` | `main.dart.js` has all names of your code: a debug or profile build, or `--no-minify-js` |
 | Web | `WARN` | [Hidden values](hidden-values.md) of this package: each visitor gets the file and its key |
 | Web | `WARN` | `flutter_service_worker.js` is missing: a visitor of an old version can keep the old app |
 | Web | `INFO` | The engine files can come from `www.gstatic.com`. The build has WebAssembly. |
