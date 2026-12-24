@@ -83,7 +83,7 @@ void main() {
 
   test('the other calls answer and do not throw', () async {
     await guard.setTrustedTime(DateTime.now());
-    expect(await guard.updateTrustedTime(() async => DateTime.now()), isFalse);
+    expect(await guard.updateTrustedTime(() => throw StateError('no request without a time check')), isFalse);
     expect((await guard.trustedNow()).earliest, isNull);
     await guard.resetDeviceBinding();
     expect((await guard.installSource()).signals, [platformNotSupported]);

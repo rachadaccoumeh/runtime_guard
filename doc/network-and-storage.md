@@ -58,6 +58,8 @@ final isFresh = await RuntimeGuard.instance.updateTrustedTime(() async {
 
 - **`false`: ask again.** The request took more than 10 seconds, the system stopped the app in that time, or a
   clock changed or could not be read. The earlier trusted time stays. An error of your request goes to your app.
+  A system with no time check, for example tvOS, always gives `false` and does not run your request. So limit how
+  often you ask again.
 - **On the server:** read the time last, just before the answer. Put it in the body, and send
   `Cache-Control: no-store`. Monitor the clock of the server.
 - **How exact it is.** Linux, macOS, Windows and web save half of the request time plus 2 seconds as the error.
@@ -96,7 +98,10 @@ final isOpen = earliest != null && !earliest.isBefore(unlockDate);
 - **What `earliest` does not count after a restart:** the time when the device was off, and the time between the
   last check (or call of `trustedNow`) and the restart. A Mac normally counts both. On web it does not count the
   time when the page was closed. So it can be days behind, and an unlock date can open late until the next
-  answer of your server. With a right server time, it is never later than the real time of an honest user.
+  answer of your server. With a right server time and an error of the device timer below 100 parts in a million, it
+  is never later than the real time of an honest user.
+- **A slow clock correction on Linux.** A time service can correct a wrong clock slowly, and that also moves the
+  timer. When it corrects one minute after the trusted time, both ends can be wrong by up to one minute.
 - **On Android and iOS the unlock rule never opens.** Ask your server there.
 - **The user can change or delete the saved time** on desktop and web. `isProved` is about the restart, and no proof
   against that user. A virtual machine that was paused can also be later than `latest`.

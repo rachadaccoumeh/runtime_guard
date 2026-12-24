@@ -208,7 +208,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Returns false when the request took more than 10 seconds, also when the
   /// system stopped the app in that time. Ask again then. An error of [fetch]
   /// goes to your app. Give the request a time limit in [fetch]: this call
-  /// waits for it.
+  /// waits for it. A system with no time check, for example tvOS, always
+  /// returns false and does not run [fetch].
   ///
   /// ```dart
   /// final isFresh = await RuntimeGuard.instance.updateTrustedTime(readServerTime);
