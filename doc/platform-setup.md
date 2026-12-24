@@ -142,3 +142,9 @@ signal is off and the other signals still work.
 An app that links with the iOS 27 SDK can declare
 [25 names at most](https://developer.apple.com/documentation/uikit/uiapplication/canopenurl(_:)), and this list uses 7.
 Apple deprecated the call that reads them in iOS 27.
+
+## Desktop and web
+
+Before you publish, run `dart run runtime_guard:check_build <path>` on the finished build. It finds a missing
+signature, a Hardened Runtime that is off (the Flutter template does not turn it on), a debug build, public source maps
+and files with keys. [Check a finished build](build-check.md) also has the steps to sign a macOS app and a Windows app.

@@ -1,0 +1,86 @@
+# Check a finished build
+
+This command reads a finished build on your computer or in CI and prints release mistakes before a user sees
+them. It is not a part of your app, so it cannot block a user.
+
+```sh
+dart run runtime_guard:check_build build/web
+dart run runtime_guard:check_build "build/macos/Build/Products/Release/My App.app"
+dart run runtime_guard:check_build build/windows/x64/runner/Release
+```
+
+It changes nothing and opens no connection. It never prints the content of a file, only its place.
+
+Each line has a level, the file and what to do:
+
+| Level | Meaning |
+|---|---|
+| `FAIL` | A mistake. Correct it before you publish. |
+| `WARN` | Often a mistake. Read it and decide. |
+| `INFO` | A fact for your server or your configuration. |
+| `NOT CHECKED` | A file or a tool gave no answer. This is not a pass. |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | No `FAIL`, and all parts were checked |
+| 1 | One `FAIL` or more |
+| 2 | Wrong use, or no `FAIL` but a part was not checked |
+
+## What it finds
+
+| Build | Level | Point |
+|---|---|---|
+| All | `FAIL` | A file with values or keys: `.env`, `.env.*`, `*.env`, `*.pem`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, or a JSON file with `"private_key"`. A file that `RuntimeGuardSecrets` encrypted does not count. |
+| All | `NOT CHECKED` | A file or folder that is not readable, or a link that leaves the folder |
+| Web | `FAIL` | A source map (`*.map`), but not the `flutter.js.map` of Flutter itself |
+| Web | `FAIL` | `flutter_bootstrap.js` is missing or has no build settings |
+| Web | `WARN` | [Hidden values](hidden-values.md) of this package: each visitor gets the file and its key |
+| Web | `WARN` | `flutter_service_worker.js` is missing: a visitor of an old version can keep the old app |
+| Web | `INFO` | The engine files can come from `www.gstatic.com`. The build has WebAssembly. |
+| macOS | `FAIL` | No signature, an ad hoc signature, a signature that is not valid, or the entitlement `com.apple.security.get-task-allow` |
+| macOS | `WARN` | The Hardened Runtime is off, `com.apple.security.cs.disable-library-validation` is on, or the certificate has no Apple team |
+| macOS | `INFO` | The `teamIds` and `bundleIds` for `MacosGuardConfig`, and the command for the notarization test |
+| Windows | `FAIL` | `data/app.so` is missing, so this is a debug build |
+| Windows | `WARN` | An `.exe` or `.dll` with no signature, or a `*.pdb` file |
+
+## Limits
+
+- **Names, not proofs.** The command knows a key file by its name. A key inside your code or in a file with
+  another name is not found. A public certificate with the ending `.pem` gives a `FAIL` too: give it the
+  ending `.crt`.
+- **Windows:** it tests only if a signature is there. It does not verify the signature. For this, use
+  `signtool verify /pa <file>` on Windows.
+- **macOS:** the signature part needs a Mac, because it uses the tool `codesign`. On another system it is
+  `NOT CHECKED`, and the exit code is 2 or 1.
+- **Notarization:** the command prints the test for you and does not run it, because that test can use the network.
+- **Linux and phones:** there is no part for these builds.
+- A build with no `FAIL` is not a proof that the app is secure.
+
+## Sign a macOS app
+
+The Flutter template does not turn on the Hardened Runtime. With it, macOS itself refuses a debugger and
+libraries of other teams. This is stronger than a check inside the app.
+
+1. In Xcode, open the target `Runner`, then **Signing & Capabilities**, and add **Hardened Runtime**.
+2. Do not permit an exception that your app does not need.
+3. Outside the Mac App Store, sign with a Developer ID certificate and
+   [notarize the app](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
+   Apple requires the Hardened Runtime for this.
+4. Run this command on the signed app, and then the `spctl` command that it prints.
+
+## Sign a Windows app
+
+`flutter build windows` signs nothing.
+
+1. Sign the `.exe` and each `.dll` with [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)
+   and a time stamp, before you make the installer. Then sign the installer.
+2. Install the app in a folder that a normal user cannot write, for example `Program Files`. Else another program
+   of the user can replace a file of your app.
+3. Never ask real users to trust a certificate that you made yourself.
+
+## Tested
+
+On 2026-12-25 with Flutter 3.50.3, on a Mac: three release builds of the example app for web (JavaScript, with
+source maps, and with WebAssembly), and a small macOS app with no signature, an ad hoc signature, a debug
+entitlement and a changed file. The good macOS signature has a test with a text in the form of `codesign`, not
+with a real certificate. The Windows files are made in the test.

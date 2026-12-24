@@ -1,0 +1,297 @@
+/// Reads a finished build and prints release mistakes before a user sees them:
+///
+/// ```sh
+/// dart run runtime_guard:check_build build/web
+/// ```
+///
+/// It changes nothing, opens no connection and never prints the content of a
+/// file. See doc/build-check.md.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:runtime_guard/src/secrets_file.dart';
+
+const _usage = 'Use: dart run runtime_guard:check_build <path>\n'
+    'The path is a finished build: build/web, build/macos/Build/Products/Release/<name>.app\n'
+    'or build/windows/x64/runner/Release.';
+
+enum Level {
+  fail('FAIL'),
+  warn('WARN'),
+  info('INFO'),
+  notChecked('NOT CHECKED');
+
+  const Level(this.label);
+
+  final String label;
+}
+
+void main(List<String> args) => exitCode = checkBuild(args, stdout.writeln);
+
+/// Writes one line for each point. Returns 1 when a point is a FAIL, 2 for a
+/// wrong use or when a part was not checked, and else 0.
+int checkBuild(List<String> args, void Function(String line) write, {String codesign = '/usr/bin/codesign'}) {
+  if (args.length != 1 || args.single.startsWith('-')) {
+    write(_usage);
+    return 2;
+  }
+  final _BuildCheck check;
+  try {
+    check = _BuildCheck(Directory(args.single).resolveSymbolicLinksSync(), codesign);
+  } on FileSystemException {
+    write('The folder is missing or not readable: ${args.single}');
+    return 2;
+  }
+  if (!check.run()) {
+    write('This folder is not a finished build for web, macOS or Windows: ${args.single}\n$_usage');
+    return 2;
+  }
+  final counts = {for (final level in Level.values) level: 0};
+  for (final (level, name, text) in check.findings) {
+    counts[level] = counts[level]! + 1;
+    write('${level.label}  ${name.replaceAll(RegExp(r'[\x00-\x1f\x7f]'), '?')}: $text');
+  }
+  write('check_build: ${counts.entries.map((entry) => '${entry.value} ${entry.key.label}').join(', ')}');
+  if (counts[Level.fail]! > 0) return 1;
+  return counts[Level.notChecked]! > 0 ? 2 : 0;
+}
+
+class _BuildCheck {
+  _BuildCheck(this.root, this.codesign);
+
+  /// The full path, so it never starts with `-` as an argument of codesign.
+  final String root;
+  final String codesign;
+  final List<(Level, String name, String text)> findings = [];
+
+  /// Returns false when the folder is no build that this command knows.
+  bool run() {
+    if (root.toLowerCase().endsWith('.app') && Directory('$root/Contents').existsSync()) {
+      _checkFiles(Directory(root), (_, _) {});
+      _checkSignature();
+    } else if (_file('flutter_windows.dll').existsSync()) {
+      _checkFiles(Directory(root), _checkWindowsFile);
+      if (!_file('data/app.so').existsSync()) {
+        _add(Level.fail, 'data/app.so', 'missing, so this is a debug build. Build with --release.');
+      }
+    } else if (_file('flutter_bootstrap.js').existsSync() || _file('index.html').existsSync()) {
+      _checkFiles(Directory(root), _checkWebFile);
+      _checkWebStart();
+    } else {
+      return false;
+    }
+    return true;
+  }
+
+  File _file(String name) => File('$root/$name');
+
+  void _add(Level level, String name, String text) => findings.add((level, name, text));
+
+  String _name(FileSystemEntity entity) =>
+      entity.path.substring(root.length + 1).replaceAll(Platform.pathSeparator, '/');
+
+  /// Looks for secrets in each file and gives it to [checkFile]. It does not
+  /// follow links: the target of a link inside the folder has its own turn.
+  void _checkFiles(Directory folder, void Function(File file, String name) checkFile) {
+    final List<FileSystemEntity> entities;
+    try {
+      entities = folder.listSync(followLinks: false)..sort((a, b) => a.path.compareTo(b.path));
+    } on FileSystemException {
+      _add(Level.notChecked, folder.path == root ? '.' : _name(folder), 'the folder is not readable.');
+      return;
+    }
+    for (final entity in entities) {
+      final name = _name(entity);
+      try {
+        switch (entity) {
+          case Directory():
+            _checkFiles(entity, checkFile);
+          case File():
+            _checkSecret(entity, name);
+            checkFile(entity, name);
+          case Link():
+            if (!'${entity.resolveSymbolicLinksSync()}${Platform.pathSeparator}'
+                .startsWith('$root${Platform.pathSeparator}')) {
+              _add(Level.notChecked, name, 'the link leaves the folder. Replace it with a copy of the file.');
+            }
+        }
+      } on FileSystemException {
+        _add(Level.notChecked, name, 'not readable.');
+      } on FormatException catch (error) {
+        _add(Level.notChecked, name, error.message);
+      }
+    }
+  }
+
+  void _checkSecret(File file, String name) {
+    if (_isSealed(file)) return;
+    final base = name.split('/').last.toLowerCase();
+    if (RegExp(r'^\.env\.|\.env$').hasMatch(base)) {
+      _add(Level.fail, name, 'values as readable text. Each person with the build can read them. Remove the file.');
+    } else if (RegExp(r'\.(pem|p12|pfx|jks|keystore)$').hasMatch(base)) {
+      _add(Level.fail, name, 'a file type for keys. Remove it. Give a public certificate the ending .crt.');
+    } else if (base.endsWith('.json') && _contains(file, RegExp(r'"private_key"\s*:'))) {
+      _add(Level.fail, name, 'it has a "private_key" value. Remove the file and replace the key at its provider.');
+    }
+  }
+
+  void _checkWebFile(File file, String name) {
+    if (name.toLowerCase().endsWith('.map') && name != 'flutter.js.map') {
+      _add(Level.fail, name, 'a source map shows your code to each visitor. Build without --source-maps.');
+    }
+    if (_isSealed(file)) {
+      _add(Level.warn, name, 'hidden values of runtime_guard. On web, each visitor gets the file and its key.');
+    }
+  }
+
+  void _checkWebStart() {
+    const name = 'flutter_bootstrap.js';
+    final file = _file(name);
+    try {
+      // flutter.js is a part of this file and also has the name, so look for the `=`.
+      if (!file.existsSync() || !_contains(file, RegExp(r'_flutter\.buildConfig\s*=\s*\{'))) {
+        _add(Level.fail, name, 'missing, or without the build settings. Build again with flutter build web.');
+      } else {
+        if (!_contains(file, RegExp(r'"useLocalCanvasKit"\s*:\s*true'))) {
+          _add(Level.info, name, 'the engine files can come from www.gstatic.com. Permit this host in your '
+              'Content-Security-Policy, or build with --no-web-resources-cdn.');
+        }
+        if (_contains(file, RegExp(r'"compileTarget"\s*:\s*"dart2wasm"'))) {
+          _add(Level.info, name, 'the build has WebAssembly. Serve .wasm as application/wasm, and test the '
+              'JavaScript build too.');
+        }
+      }
+    } on FileSystemException {
+      _add(Level.notChecked, name, 'the build settings are not readable.');
+    }
+    if (!_file('flutter_service_worker.js').existsSync()) {
+      _add(Level.warn, 'flutter_service_worker.js', 'missing. A visitor of an old version can keep the old app.');
+    }
+  }
+
+  void _checkWindowsFile(File file, String name) {
+    final lower = name.toLowerCase();
+    if (lower.endsWith('.pdb')) {
+      _add(Level.warn, name, 'symbols help a person who studies the program. Keep them, but do not ship them.');
+    } else if ((lower.endsWith('.exe') || lower.endsWith('.dll')) && !hasCertificateTable(file)) {
+      _add(Level.warn, name, 'no signature. Sign it before you make the installer.');
+    }
+  }
+
+  void _checkSignature() {
+    final name = root.split(Platform.pathSeparator).last;
+    ProcessResult run(List<String> args) =>
+        Process.runSync(codesign, [...args, root], stdoutEncoding: latin1, stderrEncoding: latin1);
+    try {
+      final verified = run(['--verify', '--deep', '--strict']).exitCode == 0;
+      final details = run(['-dvv']).stderr as String;
+      final entitlements = run(['-d', '--entitlements', '-', '--xml']);
+      for (final (level, text) in signatureFindings(
+          verified, details, entitlements.exitCode == 0 ? entitlements.stdout as String : null)) {
+        _add(level, name, text);
+      }
+    } on ProcessException {
+      _add(Level.notChecked, name, 'the signature needs a Mac with the tool codesign.');
+    }
+  }
+}
+
+/// The points in the answers of codesign: the result of `--verify`, the text of
+/// `-dvv`, and the entitlements, or null when codesign gave none because of an
+/// error.
+List<(Level, String text)> signatureFindings(bool verified, String details, String? entitlements) {
+  if (details.contains('code object is not signed at all')) {
+    return const [(Level.fail, 'it has no signature. Sign it with a certificate of your Apple team.')];
+  }
+  String? value(String pattern) => RegExp('^$pattern', multiLine: true).firstMatch(details)?[1];
+  final identifier = value(r'Identifier=(.+)$');
+  final flags = int.tryParse(value(r'CodeDirectory .*\bflags=(0x[0-9a-f]+)') ?? '');
+  final team = value(r'TeamIdentifier=(.+)$');
+  final adHoc = value('Signature=(adhoc)') != null;
+  bool allows(String name) => RegExp('<key>${RegExp.escape(name)}</key>\\s*<true\\s*/>').hasMatch(entitlements ?? '');
+  return [
+    if (!verified) (Level.fail, 'the signature is not valid. A file changed after the signature, or a part has none.'),
+    if (identifier == null || flags == null || team == null)
+      (Level.notChecked, 'the answer of codesign has an unknown form.')
+    else ...[
+      if (adHoc) (Level.fail, 'the signature is ad hoc. Sign it with a certificate of your Apple team.'),
+      if (flags & 0x10000 == 0)
+        (Level.warn, 'the Hardened Runtime is off. Sign with --options runtime. A Mac App Store build can be without it.'),
+      if (entitlements == null) (Level.notChecked, 'codesign did not give the entitlements.'),
+      if (allows('com.apple.security.get-task-allow'))
+        (Level.fail, 'the entitlement com.apple.security.get-task-allow permits a debugger. Remove it.'),
+      if (allows('com.apple.security.cs.disable-library-validation'))
+        (
+          Level.warn,
+          'the entitlement com.apple.security.cs.disable-library-validation permits libraries of other teams. '
+              'Remove it if your app loads none.'
+        ),
+      if (team != 'not set') ...[
+        (Level.info, "use MacosGuardConfig(teamIds: ['$team'], bundleIds: ['$identifier'])."),
+        (Level.info, 'after the notarization, test it on your Mac: spctl -a -vv <path of the app>'),
+      ] else if (!adHoc)
+        (Level.warn, 'the signature has no Apple team. Other Macs can refuse the app.'),
+    ],
+  ];
+}
+
+/// True when the program or library [file] has a certificate table. This does
+/// not verify the signature. Throws a [FormatException] for another file or a
+/// file that is cut.
+bool hasCertificateTable(File file) {
+  final input = file.openSync();
+  try {
+    ByteData read(int offset, int length) {
+      input.setPositionSync(offset);
+      final bytes = input.readSync(length);
+      if (bytes.length < length) throw const FormatException('the file is cut or is not a program.');
+      return ByteData.sublistView(bytes);
+    }
+
+    final start = read(0x3c, 4).getUint32(0, Endian.little);
+    final header = read(start, 26);
+    // The tables of a 64-bit program start 16 bytes later.
+    final tables = switch (header.getUint16(24, Endian.little)) { 0x10b => 96, 0x20b => 112, _ => 0 };
+    if (read(0, 2).getUint16(0) != 0x4d5a || header.getUint32(0) != 0x50450000 || tables == 0) {
+      throw const FormatException('the file is cut or is not a program.');
+    }
+    if (read(start + 24 + tables - 4, 4).getUint32(0, Endian.little) <= 4) return false;
+    final table = read(start + 24 + tables + 4 * 8, 8);
+    final size = table.getUint32(4, Endian.little);
+    if (size == 0) return false;
+    read(table.getUint32(0, Endian.little) + size - 1, 1);
+    return true;
+  } finally {
+    input.closeSync();
+  }
+}
+
+bool _isSealed(File file) {
+  final input = file.openSync();
+  try {
+    return isSealed(input.readSync(4));
+  } finally {
+    input.closeSync();
+  }
+}
+
+/// Reads in parts, so the size of the file does not matter. [pattern] must
+/// match less than 200 characters.
+bool _contains(File file, RegExp pattern) {
+  final input = file.openSync();
+  try {
+    var text = '';
+    while (true) {
+      final bytes = input.readSync(1 << 20);
+      if (bytes.isEmpty) return false;
+      text = text.substring(max(0, text.length - 200)) + latin1.decode(bytes);
+      if (pattern.hasMatch(text)) return true;
+    }
+  } finally {
+    input.closeSync();
+  }
+}
