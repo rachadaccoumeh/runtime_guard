@@ -306,6 +306,8 @@ class CheckLogicTest {
 
         assertTrue(BootloaderCheck.signals(locked).isEmpty())
         assertFalse(locked.isEmpty)
+        // Some phones of Huawei and Honor write it so.
+        assertTrue(BootloaderCheck.signals(locked.copy(verifiedBootState = "GREEN")).isEmpty())
     }
 
     @Test
