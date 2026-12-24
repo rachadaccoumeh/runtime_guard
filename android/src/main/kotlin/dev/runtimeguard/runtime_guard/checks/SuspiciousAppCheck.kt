@@ -58,13 +58,16 @@ internal object SuspiciousAppCheck {
         val apps = others.map { it.toInstalledApp(packages) }
         val probed = blockedNames.filter(packages::isInstalled).map { BLOCKED_APP + it } +
             watchedNames.filter(packages::isInstalled).map { WATCHED_APP + it }
-        val signals = (probed +
+        val found = (probed +
             signals(apps, blockedNames, riskySets, config.androidTrustedAppSources.toSet(), blockedSigners)).distinct()
-        return when {
-            signals.isNotEmpty() -> result(Threat.MALWARE, CheckState.DETECTED, *signals.toTypedArray())
-            apps.none { !it.isSystemApp } -> result(Threat.MALWARE, CheckState.UNKNOWN, "no_visible_apps")
-            else -> result(Threat.MALWARE, CheckState.CLEAN)
+        val (signals, unreadable) = AcceptedApps.remove(found, config.androidAcceptedApps) {
+            IntegrityCheck.certificateHashes(packages, it)
         }
+        return verdict(
+            Threat.MALWARE,
+            signals,
+            unreadable.ifEmpty { if (apps.none { !it.isSystemApp }) listOf("no_visible_apps") else emptyList() },
+        )
     }
 
     /**

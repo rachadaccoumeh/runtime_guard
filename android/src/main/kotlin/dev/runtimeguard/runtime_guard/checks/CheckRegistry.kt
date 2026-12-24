@@ -26,7 +26,7 @@ internal object CheckRegistry {
         Threat.TIME_SPOOFING to TimeCheck::check,
         Threat.LOCATION_SPOOFING to { context, _ -> LocationCheck.check(context) },
         Threat.AUTOMATION to { context, _ -> AutomationCheck.check(context) },
-        Threat.RISKY_ACCESSIBILITY_SERVICE to { context, _ -> AccessibilityCheck.check(context) },
+        Threat.RISKY_ACCESSIBILITY_SERVICE to AccessibilityCheck::check,
         Threat.MALWARE to SuspiciousAppCheck::check,
         Threat.BOOTLOADER to { _, _ -> BootloaderCheck.check() },
         Threat.PASSCODE to { context, _ -> ScreenLockCheck.check(context) },

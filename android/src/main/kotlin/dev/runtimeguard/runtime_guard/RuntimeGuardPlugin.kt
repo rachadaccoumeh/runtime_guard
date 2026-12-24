@@ -126,11 +126,7 @@ class RuntimeGuardPlugin :
         withContext(CheckRunner.dispatcher) { InstalledAppReader.read(applicationContext, packageName) }
 
     override suspend fun appSigners(): List<String> = withContext(CheckRunner.dispatcher) {
-        runCatching {
-            val info = applicationContext.packageManager
-                .getPackageInfo(applicationContext.packageName, IntegrityCheck.SIGNER_FLAG)
-            IntegrityCheck.certificateHashes(info).toList()
-        }.getOrDefault(emptyList())
+        IntegrityCheck.certificateHashes(applicationContext.packageManager, applicationContext.packageName).toList()
     }
 
     override fun closeApp() {

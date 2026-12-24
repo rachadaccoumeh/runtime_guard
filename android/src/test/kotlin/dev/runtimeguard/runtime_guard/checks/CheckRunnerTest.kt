@@ -23,6 +23,7 @@ class CheckRunnerTest {
         androidBlockedSigningCertificateHashes = emptyList(),
         androidRiskyPermissionSets = emptyList(),
         androidTrustedAppSources = emptyList(),
+        androidAcceptedApps = emptyList(),
         iosBundleIds = emptyList(),
         iosTeamIds = emptyList(),
         iosAllowedMarketplaces = emptyList(),

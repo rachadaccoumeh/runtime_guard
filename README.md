@@ -111,6 +111,7 @@ Weak by default:
 | `appIntegrity` | `app_file_in_data_folder` | Android: the app runs from a file in its own folder, and not from the file that the system installed. A host app that makes a copy of an app (see `multiInstance`) gives such a path too. Not tested with a tool yet, see [Status](doc/status.md). |
 | `proxy` | `user_certificate` | Android: the user added a certificate authority. A tool that reads HTTPS traffic needs one, but a company device and some filter apps add one too. |
 | `proxy` | `private_dns_server` | Android 9+: the network uses a private DNS server with a fixed name. It sees the name of each server that the app contacts, but an ad blocker and a company device use one too. The automatic mode of Android gives no reason. |
+| `riskyAccessibilityService` | `service_not_listed:<service>` | Android: the service is on in the system setting, but the system leaves it out of its list. Before Android 14 a service can cause this itself. The setting can also keep the name of a service that was removed. |
 | `malware` | `watched_app:<package>` | Android: an app of `watchedPackageNames` is installed. |
 | `malware` | `risky_permissions:<package>` | Android: the app requests all permissions of a set, but does not have all of them. With all of them, the reason is `risky_permissions_granted:<package>`, which is strong. |
 
@@ -252,7 +253,7 @@ await api.post('/security/report', {
 | `timeSpoofing` | yes | yes | Needs `setTrustedTime`; without it the result is `unknown`. "Automatic time off" is a reason only, never a threat alone. |
 | `locationSpoofing` | yes | yes | A mock or simulated location, or a selected mock location app. Scan and live event on Android (the live listener works only while the app is on the screen), scan on iOS. See [Location spoofing](doc/location-spoofing.md). |
 | `automation` | yes | yes | |
-| `riskyAccessibilityService` | yes | no | Not in freeRASP. |
+| `riskyAccessibilityService` | yes | no | Not in freeRASP. An honest password manager also gives the strong reason `service:<service>`, and so does a screen reader on Android 7 to 11: permit the apps that your users need with `acceptedApps`, see [Platform setup](#platform-setup). |
 | `bootloader` | yes | no | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. A local signal only: a server check is the proof. |
 | `passcode` | yes | yes | The device has no screen lock. `notSupported` on a device with Android 10 or later that has no such function, for example many TVs. |
 | `multiInstance` | yes | no | The app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 4 signals: the data folder, the app file, app code that the process loaded from the data area of an app, and a process user id that belongs to a different app. A work profile and a secondary user are normal. |
@@ -341,6 +342,21 @@ android: AndroidGuardConfig(
 <package android:name="com.minhui.networkcapture.pro" />
 <package android:name="org.proxydroid" />
 ```
+
+To permit an app that your users need, for example a screen reader or a password manager, add it to
+`acceptedApps`. Its reasons are then removed from `riskyAccessibilityService` and `malware`:
+
+```dart
+android: AndroidGuardConfig(
+  acceptedApps: [
+    AcceptedApp('com.example.reader', certificateHash: '<SHA-256 of its signing certificate>'),
+  ],
+),
+```
+
+Give the hash: an app from outside a store can copy a package name, but not a certificate. To
+compare it, Android must show that app to your app, so keep the `<queries>` entries above. When the
+certificate cannot be read, the app gives `unknown` (`accepted_app_certificate_unreadable`).
 
 The second `<intent>` entry is important: an app that hides its icon and takes control through an
 accessibility service is the usual form of banking malware. Not tested on a device with such an app.

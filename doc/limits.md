@@ -112,6 +112,10 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
   (key attestation or Play Integrity) proves a locked bootloader. A device that gives no boot state,
   for example an emulator, reports `unknown`.
+- **`riskyAccessibilityService`:** "assistive tool" is a declaration of the service itself, and
+  Android 7 to 11 have no such declaration. So an honest screen reader from a store is reported
+  there, and an honest password manager on each version. Permit them with `acceptedApps`. An entry
+  with no certificate hash also permits an app that only copies the package name.
 - **`malware`:** `watched_app` for a network capture app shows only that the app is installed, not that
   it reads your traffic. Certificate pinning in your app protects the traffic.
 - **`malware`:** the check sees only the apps that Android shows to your app. An app with no launcher

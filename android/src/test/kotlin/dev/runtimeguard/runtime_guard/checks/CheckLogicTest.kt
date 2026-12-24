@@ -3,6 +3,7 @@ package dev.runtimeguard.runtime_guard.checks
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.net.wifi.WifiInfo
+import dev.runtimeguard.runtime_guard.AcceptedAppMessage
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.DeviceIdKind
 import dev.runtimeguard.runtime_guard.InstallSourceKind
@@ -376,6 +377,63 @@ class CheckLogicTest {
         val signals = SuspiciousAppCheck.signals(apps, emptySet(), riskySets, setOf("com.android.vending"))
 
         assertEquals(listOf("risky_permissions:com.sideloaded"), signals)
+    }
+
+    private val hashA = "aa".repeat(32)
+    private val hashB = "bb".repeat(32)
+
+    private fun withoutAccepted(vararg accepted: AcceptedAppMessage, signers: Set<String> = setOf(hashA)) =
+        AcceptedApps.remove(
+            listOf("service:com.reader/.Service", "blocked_app:com.reader", "service:com.other/com.reader.Service"),
+            accepted.toList(),
+        ) { signers }
+
+    @Test
+    fun `an accepted app loses its reasons, an app with a similar service name keeps them`() {
+        val other = listOf("service:com.other/com.reader.Service")
+
+        assertEquals(other to emptyList(), withoutAccepted(AcceptedAppMessage("com.reader")))
+        assertEquals(
+            other to emptyList(),
+            withoutAccepted(AcceptedAppMessage("com.reader", hashB), AcceptedAppMessage("com.reader", "AA:".repeat(32))),
+        )
+        assertEquals(3, withoutAccepted().first.size)
+    }
+
+    @Test
+    fun `an app that only copies the accepted name keeps its reasons`() {
+        val (signals, unreadable) = withoutAccepted(AcceptedAppMessage("com.reader", hashB))
+
+        assertEquals(3, signals.size)
+        assertTrue(unreadable.isEmpty())
+    }
+
+    @Test
+    fun `an accepted app whose certificate cannot be compared is unknown, the other apps keep their reasons`() {
+        val other = listOf("service:com.other/com.reader.Service")
+
+        for (bad in listOf("", "aa", "zz".repeat(32))) {
+            assertEquals(other to listOf("bad_hash_configuration"), withoutAccepted(AcceptedAppMessage("com.reader", bad)))
+        }
+        assertEquals(
+            other to listOf("accepted_app_certificate_unreadable"),
+            withoutAccepted(AcceptedAppMessage("com.reader", hashA), signers = emptySet()),
+        )
+    }
+
+    @Test
+    fun `a service that is only in the setting is reported, a listed or a safe one is not`() {
+        fun notListed(setting: String?, listed: List<String> = emptyList(), safe: List<String> = emptyList()) =
+            AccessibilityCheck.notListed(setting, listed) { safe }
+
+        assertTrue(notListed(null).isEmpty())
+        assertTrue(notListed("").isEmpty())
+        assertTrue(notListed("com.a/com.a.Reader", listed = listOf("com.a/.Reader")).isEmpty())
+        assertTrue(notListed("com.a/com.a.Reader", safe = listOf("com.a/.Reader")).isEmpty())
+        assertEquals(
+            listOf("service_not_listed:com.b/.Hidden", "service_not_listed:com.c/com.cc.Hidden"),
+            notListed("com.a/.Reader:com.b/com.b.Hidden:com.c/com.cc.Hidden:broken", listed = listOf("com.a/.Reader")),
+        )
     }
 
     /** Encodes one DER element. The content must be shorter than 128 bytes for a 1-byte length. */

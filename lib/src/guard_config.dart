@@ -18,6 +18,25 @@ enum ThreatAction {
   close,
 }
 
+/// An other app that is permitted on the device, for
+/// [AndroidGuardConfig.acceptedApps].
+@immutable
+class AcceptedApp {
+  /// Accepts the app [packageName], with [certificateHash] only when it has
+  /// that certificate.
+  const AcceptedApp(this.packageName, {this.certificateHash});
+
+  /// The package name of the app.
+  final String packageName;
+
+  /// The SHA-256 hash of a certificate that signs the app, in the form of
+  /// [AndroidGuardConfig.signingCertificateHashes].
+  ///
+  /// Null accepts the package name alone. An app from outside a store can
+  /// copy a name, but not a certificate, so give the hash.
+  final String? certificateHash;
+}
+
 /// Expected values for the Android checks.
 @immutable
 class AndroidGuardConfig {
@@ -31,6 +50,7 @@ class AndroidGuardConfig {
     this.blockedSigningCertificateHashes = const [],
     this.riskyPermissionSets = const [],
     this.trustedAppSources = const [],
+    this.acceptedApps = const [],
   });
 
   /// SHA-256 hashes of the certificates that can sign the app, as 64 hex
@@ -122,6 +142,19 @@ class AndroidGuardConfig {
   /// Installer package names, for example `com.android.vending`. Apps
   /// that came from them are exempt from [riskyPermissionSets].
   final List<String> trustedAppSources;
+
+  /// Other apps that are permitted, for example the screen reader or the
+  /// password manager of your users. Each reason about such an app is
+  /// removed from [Threat.riskyAccessibilityService] and [Threat.malware],
+  /// also when an other list names the app. For more than one certificate,
+  /// add the app one time for each.
+  ///
+  /// When the certificate of an accepted app cannot be compared, that app
+  /// gives [CheckState.unknown], not a threat: the reason is
+  /// `bad_hash_configuration` for a value that is not a SHA-256 hash, and
+  /// `accepted_app_certificate_unreadable` when the system does not show
+  /// the app to your app (see the `<queries>` block in the README).
+  final List<AcceptedApp> acceptedApps;
 }
 
 /// Expected values for the iOS checks.

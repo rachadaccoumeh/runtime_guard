@@ -215,6 +215,17 @@ class InstalledAppMessage {
   Uint8List? icon;
 }
 
+/// An other app that the configuration accepts.
+class AcceptedAppMessage {
+  AcceptedAppMessage({required this.packageName, this.certificateHash});
+
+  String packageName;
+
+  /// The SHA-256 hash of a certificate that signs the app. Null accepts
+  /// the package name alone.
+  String? certificateHash;
+}
+
 class NativeConfigMessage {
   NativeConfigMessage({
     required this.androidSigningCertificateHashes,
@@ -225,6 +236,7 @@ class NativeConfigMessage {
     required this.androidBlockedSigningCertificateHashes,
     required this.androidRiskyPermissionSets,
     required this.androidTrustedAppSources,
+    required this.androidAcceptedApps,
     required this.iosBundleIds,
     required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
@@ -241,6 +253,7 @@ class NativeConfigMessage {
   List<String> androidBlockedSigningCertificateHashes;
   List<List<String>> androidRiskyPermissionSets;
   List<String> androidTrustedAppSources;
+  List<AcceptedAppMessage> androidAcceptedApps;
   List<String> iosBundleIds;
   List<String> iosTeamIds;
   List<String> iosAllowedMarketplaces;

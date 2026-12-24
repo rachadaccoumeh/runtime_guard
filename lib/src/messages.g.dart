@@ -446,6 +446,59 @@ class InstalledAppMessage {
   }
 }
 
+/// An other app that the configuration accepts.
+class AcceptedAppMessage {
+  AcceptedAppMessage({
+    required this.packageName,
+    this.certificateHash,
+  });
+
+  String packageName;
+
+  /// The SHA-256 hash of a certificate that signs the app. Null accepts
+  /// the package name alone.
+  String? certificateHash;
+
+  List<Object?> _toList() {
+    return <Object?>[
+      packageName,
+      certificateHash,
+    ];
+  }
+
+  Object encode() {
+    return _toList();  }
+
+  static AcceptedAppMessage decode(Object result) {
+    result as List<Object?>;
+    return AcceptedAppMessage(
+      packageName: result[0]! as String,
+      certificateHash: result[1] as String?,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! AcceptedAppMessage || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(packageName, other.packageName) && _deepEquals(certificateHash, other.certificateHash);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'AcceptedAppMessage(packageName: $packageName, certificateHash: $certificateHash)';
+  }
+}
+
 class NativeConfigMessage {
   NativeConfigMessage({
     required this.androidSigningCertificateHashes,
@@ -456,6 +509,7 @@ class NativeConfigMessage {
     required this.androidBlockedSigningCertificateHashes,
     required this.androidRiskyPermissionSets,
     required this.androidTrustedAppSources,
+    required this.androidAcceptedApps,
     required this.iosBundleIds,
     required this.iosTeamIds,
     required this.iosAllowedMarketplaces,
@@ -480,6 +534,8 @@ class NativeConfigMessage {
 
   List<String> androidTrustedAppSources;
 
+  List<AcceptedAppMessage> androidAcceptedApps;
+
   List<String> iosBundleIds;
 
   List<String> iosTeamIds;
@@ -502,6 +558,7 @@ class NativeConfigMessage {
       androidBlockedSigningCertificateHashes,
       androidRiskyPermissionSets,
       androidTrustedAppSources,
+      androidAcceptedApps,
       iosBundleIds,
       iosTeamIds,
       iosAllowedMarketplaces,
@@ -525,12 +582,13 @@ class NativeConfigMessage {
       androidBlockedSigningCertificateHashes: (result[5]! as List<Object?>).cast<String>(),
       androidRiskyPermissionSets: (result[6]! as List<Object?>).cast<List<String>>(),
       androidTrustedAppSources: (result[7]! as List<Object?>).cast<String>(),
-      iosBundleIds: (result[8]! as List<Object?>).cast<String>(),
-      iosTeamIds: (result[9]! as List<Object?>).cast<String>(),
-      iosAllowedMarketplaces: (result[10]! as List<Object?>).cast<String>(),
-      iosAccessoryLocationIsThreat: result[11]! as bool,
-      iosDenyDebugger: result[12]! as bool,
-      timeToleranceSeconds: result[13]! as int,
+      androidAcceptedApps: (result[8]! as List<Object?>).cast<AcceptedAppMessage>(),
+      iosBundleIds: (result[9]! as List<Object?>).cast<String>(),
+      iosTeamIds: (result[10]! as List<Object?>).cast<String>(),
+      iosAllowedMarketplaces: (result[11]! as List<Object?>).cast<String>(),
+      iosAccessoryLocationIsThreat: result[12]! as bool,
+      iosDenyDebugger: result[13]! as bool,
+      timeToleranceSeconds: result[14]! as int,
     );
   }
 
@@ -543,7 +601,7 @@ class NativeConfigMessage {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidWatchedPackageNames, other.androidWatchedPackageNames) && _deepEquals(androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && _deepEquals(iosDenyDebugger, other.iosDenyDebugger) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
+    return _deepEquals(androidSigningCertificateHashes, other.androidSigningCertificateHashes) && _deepEquals(androidPackageNames, other.androidPackageNames) && _deepEquals(androidAllowedInstallers, other.androidAllowedInstallers) && _deepEquals(androidBlockedPackageNames, other.androidBlockedPackageNames) && _deepEquals(androidWatchedPackageNames, other.androidWatchedPackageNames) && _deepEquals(androidBlockedSigningCertificateHashes, other.androidBlockedSigningCertificateHashes) && _deepEquals(androidRiskyPermissionSets, other.androidRiskyPermissionSets) && _deepEquals(androidTrustedAppSources, other.androidTrustedAppSources) && _deepEquals(androidAcceptedApps, other.androidAcceptedApps) && _deepEquals(iosBundleIds, other.iosBundleIds) && _deepEquals(iosTeamIds, other.iosTeamIds) && _deepEquals(iosAllowedMarketplaces, other.iosAllowedMarketplaces) && _deepEquals(iosAccessoryLocationIsThreat, other.iosAccessoryLocationIsThreat) && _deepEquals(iosDenyDebugger, other.iosDenyDebugger) && _deepEquals(timeToleranceSeconds, other.timeToleranceSeconds);
   }
 
   @override
@@ -552,7 +610,7 @@ class NativeConfigMessage {
 
   @override
   String toString() {
-    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidWatchedPackageNames: $androidWatchedPackageNames, androidBlockedSigningCertificateHashes: $androidBlockedSigningCertificateHashes, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, iosAccessoryLocationIsThreat: $iosAccessoryLocationIsThreat, iosDenyDebugger: $iosDenyDebugger, timeToleranceSeconds: $timeToleranceSeconds)';
+    return 'NativeConfigMessage(androidSigningCertificateHashes: $androidSigningCertificateHashes, androidPackageNames: $androidPackageNames, androidAllowedInstallers: $androidAllowedInstallers, androidBlockedPackageNames: $androidBlockedPackageNames, androidWatchedPackageNames: $androidWatchedPackageNames, androidBlockedSigningCertificateHashes: $androidBlockedSigningCertificateHashes, androidRiskyPermissionSets: $androidRiskyPermissionSets, androidTrustedAppSources: $androidTrustedAppSources, androidAcceptedApps: $androidAcceptedApps, iosBundleIds: $iosBundleIds, iosTeamIds: $iosTeamIds, iosAllowedMarketplaces: $iosAllowedMarketplaces, iosAccessoryLocationIsThreat: $iosAccessoryLocationIsThreat, iosDenyDebugger: $iosDenyDebugger, timeToleranceSeconds: $timeToleranceSeconds)';
   }
 }
 
@@ -588,8 +646,11 @@ class _PigeonCodec extends StandardMessageCodec {
     }    else if (value is InstalledAppMessage) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    }    else if (value is NativeConfigMessage) {
+    }    else if (value is AcceptedAppMessage) {
       buffer.putUint8(137);
+      writeValue(buffer, value.encode());
+    }    else if (value is NativeConfigMessage) {
+      buffer.putUint8(138);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -620,6 +681,8 @@ class _PigeonCodec extends StandardMessageCodec {
       case 136:
         return InstalledAppMessage.decode(readValue(buffer)!);
       case 137:
+        return AcceptedAppMessage.decode(readValue(buffer)!);
+      case 138:
         return NativeConfigMessage.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);

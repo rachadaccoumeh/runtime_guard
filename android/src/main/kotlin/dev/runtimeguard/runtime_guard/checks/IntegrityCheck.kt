@@ -165,6 +165,11 @@ internal object IntegrityCheck {
         certificates.orEmpty().map { it.sha256() }.toSet()
     }.getOrDefault(emptySet())
 
+    /** The [certificateHashes] of an installed app. Empty when the system does not show the app or gives none. */
+    internal fun certificateHashes(packages: PackageManager, packageName: String): Set<String> = runCatching {
+        certificateHashes(packages.getPackageInfo(packageName, SIGNER_FLAG))
+    }.getOrDefault(emptySet())
+
     private fun Signature.sha256(): String =
         MessageDigest.getInstance("SHA-256").digest(toByteArray()).joinToString("") { "%02x".format(it) }
 }

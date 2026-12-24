@@ -865,6 +865,41 @@ void main() {
     expect(host.lastConfig?.iosDenyDebugger, isFalse);
   });
 
+  test('the accepted apps go to the platform, a hash that is not SHA-256 is an error in debug', () async {
+    RuntimeGuardConfig accepting(AcceptedApp app) => RuntimeGuardConfig(
+          enforce: true,
+          checks: const {Threat.malware: ThreatAction.blockScreen},
+          android: AndroidGuardConfig(acceptedApps: [app]),
+        );
+
+    await guard.start(accepting(AcceptedApp('com.reader', certificateHash: 'AB:' * 32)));
+    final sent = host.lastConfig!.androidAcceptedApps.single;
+    expect((sent.packageName, sent.certificateHash), ('com.reader', 'AB:' * 32));
+    await guard.stop();
+
+    await guard.start(accepting(const AcceptedApp('com.reader')));
+    expect(host.lastConfig!.androidAcceptedApps.single.certificateHash, isNull);
+    await guard.stop();
+
+    await expectLater(
+      guard.start(accepting(const AcceptedApp('com.reader', certificateHash: 'abc'))),
+      throwsAssertionError,
+    );
+  });
+
+  test('a service that is only in the system setting is weak, a listed service is a threat', () async {
+    await guard.start(config({Threat.riskyAccessibilityService: ThreatAction.blockScreen}));
+
+    CheckResultMessage service(String reason) => CheckResultMessage(
+          threat: Threat.riskyAccessibilityService,
+          state: CheckState.detected,
+          reasons: [reason],
+        );
+
+    expect(guard.debugHandleNativeResult(service('service_not_listed:com.a/.S'))!.isThreat, isFalse);
+    expect(guard.debugHandleNativeResult(service('service:com.a/.S'))!.isThreat, isTrue);
+  });
+
   test('a permission set that an app only requests is a weak malware reason', () async {
     await guard.start(config({Threat.malware: ThreatAction.blockScreen}));
 

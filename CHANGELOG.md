@@ -38,6 +38,8 @@
 - **Fix:** `unsecureWifi` on Android reported `clean` when the system gives no details for the active network. Now it is `unknown` (`network_details_unavailable`), as for `systemVPN`. No network is still `clean`.
 - **Fix:** `bootloader`: a failed hardware attestation stayed for the full run of the app. Now the next scan tries again.
 - **Fix:** the native library of the package also protects its read-only data correctly on a device with 16 KB memory pages when the app uses the Android NDK r27 or lower.
+- `riskyAccessibilityService` and `malware` on Android: new list `AndroidGuardConfig.acceptedApps` of apps that you permit, for example a screen reader or a password manager. Each entry is an `AcceptedApp` with a package name and an optional certificate hash. All reasons about these apps are removed. An accepted app whose certificate cannot be compared gives `unknown` (`bad_hash_configuration` or `accepted_app_certificate_unreadable`), not a threat.
+- `riskyAccessibilityService` on Android: new weak reason `service_not_listed:<service>`, for a service that is on in the system setting and that the system leaves out of its list. Before, the result was `clean`. When the setting cannot be read and no sign is found, the state is `unknown` (`service_setting_unreadable`). With `strictThreats: {Threat.riskyAccessibilityService}` the new reason is a threat.
 
 ## 0.3.0
 
