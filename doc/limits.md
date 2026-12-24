@@ -269,7 +269,8 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   stops it. Android can then end the screen of the app, so the user can lose data that is not saved. Two things
   can still get the back action first: a `WidgetsBindingObserver` that your app added before the
   `RuntimeGuardScope`, and the back gesture when the scope is around the `MaterialApp` and the covered app opens a
-  page by itself. So put the scope in `MaterialApp.builder`.
+  page by itself. With the scope around the `MaterialApp`, back on the first page can also end the screen of the
+  app after a block, until the app opens or closes a page. So put the scope in `MaterialApp.builder`.
 - **`copySensitive`** gives the system a mark or a time limit. It does not stop an app that can read the
   clipboard, for example a keyboard. On Android the mark only hides the text in the copy preview of Android 13
   and later: the text has no time limit, and the package does not delete it later, because that could delete

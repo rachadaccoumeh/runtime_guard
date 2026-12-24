@@ -174,16 +174,34 @@ void main() {
       expect(appHandlesBack, isTrue);
     }, variant: android);
 
-    testWidgets('the covered app on its first page does not take back after the block', (tester) async {
+    testWidgets('an app on its first page does not take back after the block', (tester) async {
       await tester.pumpWidget(inBuilder());
-      await openSecondPage(tester);
       await block(tester);
-      navigator.currentState!.pop();
-      await tester.pump();
-      await tester.pump();
 
       await unblock(tester);
       expect(appHandlesBack, isFalse);
+    }, variant: android);
+
+    testWidgets('the system handles back when the app starts under the block screen', (tester) async {
+      await block(tester);
+      await tester.pumpWidget(inBuilder());
+      expect(appHandlesBack, isFalse);
+    }, variant: android);
+
+    testWidgets('an app that told Android only once still gets back after the block', (tester) async {
+      await SystemNavigator.setFrameworkHandlesBack(true);
+      await tester.pumpWidget(WidgetsApp(
+        color: _color,
+        pageRouteBuilder: _pageRoute,
+        onNavigationNotification: (_) => true,
+        builder: (_, child) => scope(child!),
+        home: const Text('first'),
+      ));
+      await block(tester);
+      expect(appHandlesBack, isFalse);
+
+      await unblock(tester);
+      expect(appHandlesBack, isTrue);
     }, variant: android);
 
     testWidgets('an app with its own answer to Android gives it again after the block', (tester) async {

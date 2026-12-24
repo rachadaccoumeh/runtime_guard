@@ -103,10 +103,6 @@ class _CoverableApp extends StatefulWidget {
 class _CoverableAppState extends State<_CoverableApp> with WidgetsBindingObserver {
   final FocusNode _focusNode = FocusNode();
 
-  /// True when this widget is inside the app widget, for example in
-  /// `MaterialApp.builder`.
-  late final bool _isInApp;
-
   /// The last word of the app: does it handle the next back action, or does
   /// Android? True until the app says it, because then Flutter always gets
   /// the back action and can still leave the app.
@@ -118,9 +114,7 @@ class _CoverableAppState extends State<_CoverableApp> with WidgetsBindingObserve
     WidgetsBinding.instance.addObserver(this);
     // The first observer that handles a back action ends it, and the app widget
     // is before this one. So it goes behind it. The pages come later in any case.
-    final app = context.findAncestorStateOfType<State<WidgetsApp>>();
-    _isInApp = app != null;
-    if (app case final WidgetsBindingObserver observer) {
+    if (context.findAncestorStateOfType<State<WidgetsApp>>() case final WidgetsBindingObserver observer) {
       WidgetsBinding.instance
         ..removeObserver(observer)
         ..addObserver(observer);
@@ -148,12 +142,11 @@ class _CoverableAppState extends State<_CoverableApp> with WidgetsBindingObserve
   void _giveBackToSystem() => unawaited(SystemNavigator.setFrameworkHandlesBack(false));
 
   void _giveBackToApp() {
-    if (_isInApp) {
-      // The app widget tells Android, or the app does it with its own handler.
-      NavigationNotification(canHandlePop: _appHandlesBack).dispatch(context);
-    } else {
-      unawaited(SystemNavigator.setFrameworkHandlesBack(_appHandlesBack));
-    }
+    // For an app that does not answer the notification: it told Android only
+    // once, or its app widget is under this widget.
+    unawaited(SystemNavigator.setFrameworkHandlesBack(true));
+    // The app widget corrects it, or the app does it with its own handler.
+    NavigationNotification(canHandlePop: _appHandlesBack).dispatch(context);
   }
 
   bool _onNavigation(NavigationNotification notification) {
