@@ -1,6 +1,7 @@
 package dev.runtimeguard.runtime_guard.checks
 
 import android.content.pm.PackageInstaller
+import android.content.pm.PackageManager
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.DeviceIdKind
 import dev.runtimeguard.runtime_guard.InstallSourceKind
@@ -871,5 +872,22 @@ class CheckLogicTest {
         assertEquals(CheckState.DETECTED, state(secure = false, feature = true, sdk = 29))
         assertEquals(CheckState.DETECTED, state(secure = false, feature = false, sdk = 28))
         assertEquals(CheckState.CLEAN, state(secure = true, feature = false, sdk = 28))
+    }
+
+    @Test
+    fun `an empty certificate list is no answer, not a wrong certificate`() {
+        assertNull(IntegrityCheck.signersOf(emptyList(), mustAllMatch = true))
+        assertNull(IntegrityCheck.signersOf(emptyList(), mustAllMatch = false))
+        assertEquals(listOf("aa"), IntegrityCheck.signersOf(listOf("aa"), mustAllMatch = false)?.hashes)
+    }
+
+    @Test
+    @Suppress("DEPRECATION")
+    fun `the certificates are read with both flags since android 9`() {
+        val bothFlags = PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+
+        assertEquals(PackageManager.GET_SIGNATURES, IntegrityCheck.signerReadFlags(sdk = 27))
+        assertEquals(bothFlags, IntegrityCheck.signerReadFlags(sdk = 28))
+        assertEquals(bothFlags, IntegrityCheck.signerReadFlags(sdk = 33))
     }
 }

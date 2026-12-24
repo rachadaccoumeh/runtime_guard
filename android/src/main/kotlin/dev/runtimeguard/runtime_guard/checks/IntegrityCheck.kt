@@ -119,19 +119,34 @@ internal object IntegrityCheck {
 
     /** Null when the system gives no certificate for this read. */
     private fun signers(read: (Int) -> PackageInfo?): Signers? = runCatching {
+        val info = read(signerReadFlags(Build.VERSION.SDK_INT))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val signingInfo = read(PackageManager.GET_SIGNING_CERTIFICATES)?.signingInfo
+            val signingInfo = info?.signingInfo
             if (signingInfo != null) {
                 return@runCatching if (signingInfo.hasMultipleSigners()) {
-                    Signers(signingInfo.apkContentsSigners.orEmpty().map { it.sha256() }, mustAllMatch = true)
+                    signersOf(signingInfo.apkContentsSigners.orEmpty().map { it.sha256() }, mustAllMatch = true)
                 } else {
-                    Signers(signingInfo.signingCertificateHistory.orEmpty().map { it.sha256() }, mustAllMatch = false)
+                    signersOf(signingInfo.signingCertificateHistory.orEmpty().map { it.sha256() }, mustAllMatch = false)
                 }
             }
         }
         @Suppress("DEPRECATION")
-        read(PackageManager.GET_SIGNATURES)?.signatures?.let { all -> Signers(all.map { it.sha256() }, mustAllMatch = true) }
+        signersOf(info?.signatures.orEmpty().map { it.sha256() }, mustAllMatch = true)
     }.getOrNull()
+
+    /** An empty list is no answer of the system, so it must not count as a wrong certificate. */
+    internal fun signersOf(hashes: List<String>, mustAllMatch: Boolean): Signers? =
+        if (hashes.isEmpty()) null else Signers(hashes, mustAllMatch)
+
+    /**
+     * Both flags in one read. For an app file, Android 9, 10 and 13 read
+     * the certificates only when the old flag is set, and the old flag
+     * alone gives only the oldest certificate after a key change.
+     */
+    @Suppress("DEPRECATION")
+    internal fun signerReadFlags(sdk: Int): Int =
+        if (sdk >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES or PackageManager.GET_SIGNATURES
+        else PackageManager.GET_SIGNATURES
 
     /** The flag that makes the system put the certificates into a [PackageInfo]. */
     @Suppress("DEPRECATION")
