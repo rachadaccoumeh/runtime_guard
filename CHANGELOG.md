@@ -17,7 +17,7 @@
 - **Change:** the `rescanInterval` timer does not scan while the app is in the background (hidden or paused). `rescanOnResume` still scans when the app comes back.
 - **Fix:** an older scan result replaced a live result that came during the scan, and so removed the block screen. Now the live result stays, unless it is `unknown`.
 - **Fix:** a scan from before `stop()` could give its results to the next `start()` when the app used the same configuration object again. Now these results are dropped.
-- **Fix:** `setTrustedTime()` now runs the `timeSpoofing` check at once, when the check is selected and the guard is started. Before, the result stayed `unknown` until the next scan. The call does not wait for the check, and a failed check does not make it fail.
+- **Fix:** `setTrustedTime()` now runs the `timeSpoofing` check at once, when the check is selected and the guard is started. Before, the result stayed `unknown` until the next scan. The call does not wait for the check, and a failed check does not make it fail. A result that is equal to the latest one is not published again.
 - **Fix:** a `timeTolerance` below one second became zero, so each clock was wrong. Now it is an error in a debug build and counts as one second in a release build.
 
 ## 0.3.0

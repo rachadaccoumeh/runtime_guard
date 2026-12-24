@@ -133,12 +133,17 @@ class RuntimeGuard with WidgetsBindingObserver {
   ///
   /// When the guard is started and [Threat.timeSpoofing] is selected, that
   /// check then runs at once. This call does not wait for it: the result
-  /// goes to [results].
+  /// goes to [results] when it is not equal to the latest one.
   Future<void> setTrustedTime(DateTime serverTime) async {
     await _host.setTrustedTime(serverTime.millisecondsSinceEpoch);
     final config = _config;
     if (config == null || !config.checks.containsKey(Threat.timeSpoofing)) return;
-    unawaited(_checkAndHandle(Threat.timeSpoofing, _nativeConfig(config), config.scanTimeout));
+    unawaited(_checkAndHandle(
+      Threat.timeSpoofing,
+      _nativeConfig(config),
+      config.scanTimeout,
+      onlyChange: true,
+    ));
   }
 
   /// Accepts this device as the new home of the app data. Call it after
@@ -398,14 +403,15 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<ThreatResult?> _checkAndHandle(
     Threat threat,
     NativeConfigMessage nativeConfig,
-    Duration timeout,
-  ) async {
+    Duration timeout, {
+    bool onlyChange = false,
+  }) async {
     final run = _run;
     final order = ++_order;
     final message = await _runCheck(threat, nativeConfig, timeout);
     if (run != _run) return null;
     if ((_latestOrder[threat] ?? 0) > order) return _latest[threat];
-    return _handle(message, order);
+    return _handle(message, order, onlyChange);
   }
 
   /// A check that did not run is "unknown". It is never "clean".
@@ -446,15 +452,21 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Publishes one native result and applies its action. Returns null for
   /// a threat that the configuration does not select. A live result has no
   /// [order]: it is the newest, but "unknown" is no news for a running check.
-  ThreatResult? _handle(CheckResultMessage message, [int? order]) {
+  ThreatResult? _handle(CheckResultMessage message, [int? order, bool onlyChange = false]) {
     final config = _config;
     final action = config?.checks[message.threat];
     if (config == null || action == null) return null;
 
     final result = judgeResult(message, config, action);
+    final latest = _latest[result.threat];
     _latest[result.threat] = result;
     if (order != null || result.state != CheckState.unknown) {
       _latestOrder[result.threat] = order ?? ++_order;
+    }
+    // An app that sends each result to its server and gives each response time
+    // to setTrustedTime() would make an endless loop.
+    if (onlyChange && latest?.state == result.state && listEquals(latest?.reasons, result.reasons)) {
+      return result;
     }
     _results.add(result);
     _apply(result, config);

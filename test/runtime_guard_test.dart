@@ -438,6 +438,27 @@ void main() {
       expect(guard.blockingThreats.value.single.threat, Threat.timeSpoofing);
     });
 
+    test('an equal result is not published again, so a report to the server makes no loop', () async {
+      host.states[Threat.timeSpoofing] = CheckState.detected;
+      await guard.start(config({Threat.timeSpoofing: ThreatAction.report}));
+      await pumpEventQueue();
+      var reports = 0;
+      // The app sends each threat to its server, and each response has the server time.
+      final subscription = guard.results.listen((_) {
+        if (++reports < 5) unawaited(guard.setTrustedTime(DateTime.now()));
+      });
+
+      await guard.setTrustedTime(DateTime.now());
+      await pumpEventQueue();
+      expect(reports, 0);
+
+      host.states[Threat.timeSpoofing] = CheckState.clean;
+      await guard.setTrustedTime(DateTime.now());
+      await pumpEventQueue();
+      expect(reports, 1);
+      await subscription.cancel();
+    });
+
     test('does not run when the check is not selected or the guard is not started', () async {
       await guard.setTrustedTime(DateTime.now());
       await guard.start(config({Threat.debug: ThreatAction.report}));
