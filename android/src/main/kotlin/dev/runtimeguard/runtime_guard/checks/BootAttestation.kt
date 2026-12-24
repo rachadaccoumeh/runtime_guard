@@ -1,5 +1,6 @@
 package dev.runtimeguard.runtime_guard.checks
 
+import android.os.SystemClock
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import java.security.KeyPairGenerator
@@ -21,6 +22,9 @@ internal object BootAttestation {
     private const val KEY_DESCRIPTION_OID = "1.3.6.1.4.1.11129.2.1.17"
     private const val CHALLENGE_SIZE = 16
 
+    /** After a failed read, the next one waits this many times as long as the failure took. */
+    private const val WAIT_FACTOR = 60
+
     /** Position of the hardware-enforced list in the key description. */
     private const val HARDWARE_ENFORCED_INDEX = 7
     private const val ROOT_OF_TRUST_TAG = 704
@@ -39,14 +43,28 @@ internal object BootAttestation {
 
     private val lock = Any()
     private var cached: RootOfTrust? = null
+    private var nextRead = 0L
 
     /**
      * Returns null when the device gives no hardware answer. The boot
      * state cannot change while the process runs, so an answer is read one
-     * time. A failure can be short, so the next call tries again.
+     * time. A failure can be short, so a later call tries again. A slow
+     * failure makes that wait longer: with a slow read in each scan, no
+     * scan would end in its time.
+     *
+     * @param now a clock in milliseconds that also counts the sleep of the device
      */
-    fun read(extension: () -> ByteArray? = ::attestationExtension): RootOfTrust? = synchronized(lock) {
-        cached ?: runCatching { parseRootOfTrust(extension()) }.getOrNull().also { cached = it }
+    fun read(
+        now: () -> Long = SystemClock::elapsedRealtime,
+        extension: () -> ByteArray? = ::attestationExtension,
+    ): RootOfTrust? = synchronized(lock) {
+        cached?.let { return it }
+        val start = now()
+        if (start < nextRead) return null
+        cached = runCatching { parseRootOfTrust(extension()) }.getOrNull()
+        val end = now()
+        nextRead = end + (end - start) * WAIT_FACTOR
+        cached
     }
 
     fun signals(rootOfTrust: RootOfTrust): List<String> = buildList {

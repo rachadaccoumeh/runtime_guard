@@ -572,16 +572,32 @@ class CheckLogicTest {
     }
 
     @Test
-    fun `a failed attestation is read again, an answer is kept`() {
+    fun `a failed attestation is read again, after a wait when it was slow, an answer is kept`() {
         val locked = attestationExtension(
             softwareEnforced = ByteArray(0),
             hardwareEnforced = rootOfTrust(isLocked = true, bootState = 0),
         )
 
-        assertNull(BootAttestation.read { throw ProviderException() })
-        assertNull(BootAttestation.read { null })
-        assertEquals(true, BootAttestation.read { locked }?.isDeviceLocked)
-        assertEquals(true, BootAttestation.read { throw ProviderException() }?.isDeviceLocked)
+        var time = 1_000L
+        var reads = 0
+        fun read(duration: Long, answer: () -> ByteArray?) = BootAttestation.read(now = { time }) {
+            reads++
+            time += duration
+            answer()
+        }
+
+        assertNull(read(duration = 0) { null })
+        assertNull(read(duration = 20_000) { throw ProviderException() })
+        assertEquals(2, reads, "a failure that took no time is read again at once")
+
+        time += 20_000 * 60 - 1
+        assertNull(read(duration = 0) { locked })
+        assertEquals(2, reads, "a slow failure is not repeated in the next scans")
+
+        time += 1
+        assertEquals(true, read(duration = 0) { locked }?.isDeviceLocked)
+        assertEquals(true, read(duration = 0) { throw ProviderException() }?.isDeviceLocked)
+        assertEquals(3, reads)
     }
 
     @Test
