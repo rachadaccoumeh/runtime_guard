@@ -141,8 +141,8 @@ to remove the screen.
 
 ### Idle timeout
 
-`RuntimeGuardIdleTimeout` calls your app when the user does not touch the app for a time that you
-set. Use it for an app that must not stay open on a phone that the user left on a table. Your app
+`RuntimeGuardIdleTimeout` calls your app when the user does not use the app for a time that you
+set. Use it for an app that must not stay open on a device that the user left on a table. Your app
 decides what to do, for example lock the screen and ask for the fingerprint again.
 
 ```dart
@@ -155,8 +155,9 @@ MaterialApp(
 )
 ```
 
-- A touch on the app starts the time again. The time in the background counts.
-- Text from the keyboard of the system is not a touch on the app. Call
+- A touch, a key of a hardware keyboard, the mouse wheel, the trackpad and a mouse movement start the
+  time again. The time in the background and in the sleep of the device counts.
+- Text from the keyboard on the screen is not such an action. Call
   `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
 - It works alone: `RuntimeGuard.start` is not necessary for it.
 

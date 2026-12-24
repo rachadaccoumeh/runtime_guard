@@ -23,6 +23,8 @@
 - The default block screen works with the keyboard: "Check again" takes the focus and reacts to Enter, Space and Select. A screen reader announces the title when the screen comes.
 - **Fix:** when `ThreatAction.close` cannot end the app, each scan called `beforeClose` again. Now it runs one time for a threat. It runs again when that threat went away and came back, after `dismiss()`, and after a new `start()`. Each scan still tries to close the app.
 - **Change:** 4 texts of `RuntimeGuardMessages`. `simulator`, `appIntegrity` and `unofficialStore` no longer say "phone" or "official store". `riskyAccessibilityService` tells the problem and no longer tells the user to turn off the service, because it can be an assistive tool.
+- **Fix:** `RuntimeGuardIdleTimeout` counted only a touch. So it called the timeout while the user typed on a hardware keyboard or used the mouse wheel. Now a key, the mouse wheel, the trackpad and a mouse movement also start the time again.
+- **Fix:** `RuntimeGuardIdleTimeout`: after a sleep of the device with no lifecycle event, the first touch started a new period. Now the first action calls `onTimeout` when the time is over. This also applies to `reset()`.
 
 ## 0.3.0
 

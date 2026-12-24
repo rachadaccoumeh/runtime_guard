@@ -1,10 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-/// Calls [onTimeout] when the user does not touch the app for [timeout].
+/// Calls [onTimeout] when the user does not use the app for [timeout].
 ///
-/// Use it for an app that must not stay open on a phone that the user left
+/// Use it for an app that must not stay open on a device that the user left
 /// on a table, for example a banking app. In [onTimeout], lock the app or
 /// ask the user to sign in again. The package only tells the time; your
 /// app decides what to do.
@@ -21,10 +22,13 @@ import 'package:flutter/widgets.dart';
 /// )
 /// ```
 ///
-/// A touch on the app starts the time again. The time in the background
-/// counts. After [onTimeout], the time starts again with the next touch.
+/// Each action of the user starts the time again: a touch, a key of a
+/// hardware keyboard, the mouse wheel, the trackpad and a movement of the
+/// mouse. The time in the background and in the sleep of the device counts:
+/// when it is over, the first action calls [onTimeout]. After [onTimeout],
+/// the time starts again with the next action.
 ///
-/// Text from the keyboard of the system is not a touch on the app. Call
+/// Text from the keyboard on the screen is not such an action. Call
 /// [reset] for it, for example in `TextField.onChanged`.
 class RuntimeGuardIdleTimeout extends StatefulWidget {
   /// Creates the idle timeout.
@@ -44,9 +48,11 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
   /// The app content.
   final Widget child;
 
-  /// Counts as an action of the user and starts the time again.
+  /// Counts as an action of the user and starts the time again. When
+  /// [timeout] already passed, for example in the sleep of the device, it
+  /// calls [onTimeout].
   static void reset(BuildContext context) =>
-      context.findAncestorStateOfType<_RuntimeGuardIdleTimeoutState>()?._restart();
+      context.findAncestorStateOfType<_RuntimeGuardIdleTimeoutState>()?._onAction();
 
   /// The clock. A test replaces it.
   @visibleForTesting
@@ -64,6 +70,7 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_onKey);
     _restart();
   }
 
@@ -76,6 +83,7 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    HardwareKeyboard.instance.removeHandler(_onKey);
     _timer?.cancel();
     super.dispose();
   }
@@ -92,6 +100,30 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     } else {
       _start(widget.timeout - idle);
     }
+  }
+
+  void _onAction() {
+    // A computer can sleep with no lifecycle event, and the timer then stops.
+    // A clock that went back does not count here: a small correction of the
+    // clock between two actions must not call the timeout.
+    final idle = RuntimeGuardIdleTimeout.debugNow().difference(_lastAction);
+    if (_timer != null && idle >= widget.timeout) {
+      _expire();
+    } else {
+      _restart();
+    }
+  }
+
+  /// Only looks at the key. False lets the app handle it.
+  bool _onKey(KeyEvent event) {
+    // Flutter makes a synthesized event itself, to correct its key state.
+    if (event is KeyDownEvent && !event.synthesized) _onAction();
+    return false;
+  }
+
+  void _onHover(PointerHoverEvent event) {
+    // A window that opens under a still mouse gives an event with no movement.
+    if (!event.synthesized && event.delta != Offset.zero) _onAction();
   }
 
   void _restart() {
@@ -114,7 +146,10 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
   Widget build(BuildContext context) {
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: (_) => _restart(),
+      onPointerDown: (_) => _onAction(),
+      onPointerSignal: (_) => _onAction(),
+      onPointerPanZoomStart: (_) => _onAction(),
+      onPointerHover: _onHover,
       child: widget.child,
     );
   }
