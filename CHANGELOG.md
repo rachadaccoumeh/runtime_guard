@@ -15,7 +15,7 @@
 - **Fix:** `SecretsStatus.tools` is `notSupported`, not `clean`, when the platform has no tool check.
 - **Change:** each result of a scan goes to `results`, and its action runs, when its check is ready. Before, a strong sign waited for the slowest check, up to `scanTimeout`. So `ThreatAction.close` can end the app before the other checks are ready, and the order in `results` can change. `scan()` and `start()` still return all results in the order of the checks, and `blockingThreats` now also has that order.
 - **Change:** the `rescanInterval` timer does not scan while the app is in the background (hidden or paused). `rescanOnResume` still scans when the app comes back.
-- **Fix:** an older scan result replaced a live result that came during the scan, and so removed the block screen. Now the live result stays.
+- **Fix:** an older scan result replaced a live result that came during the scan, and so removed the block screen. Now the live result stays, unless it is `unknown`.
 - **Fix:** a scan from before `stop()` could give its results to the next `start()` when the app used the same configuration object again. Now these results are dropped.
 - **Fix:** `setTrustedTime()` now runs the `timeSpoofing` check at once, when the check is selected and the guard is started. Before, the result stayed `unknown` until the next scan. The call does not wait for the check, and a failed check does not make it fail.
 - **Fix:** a `timeTolerance` below one second became zero, so each clock was wrong. Now it is an error in a debug build and counts as one second in a release build.

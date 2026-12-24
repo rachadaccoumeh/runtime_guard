@@ -326,6 +326,19 @@ void main() {
       expect(guard.blockingThreats.value, isEmpty);
     });
 
+    test('a live result unknown does not replace the result of a scan that runs', () async {
+      await guard.start(config({Threat.locationSpoofing: ThreatAction.blockScreen}));
+      host.scanDelay = const Duration(milliseconds: 20);
+      host.states[Threat.locationSpoofing] = CheckState.detected;
+
+      final scan = guard.scan();
+      // Android sends it when the guard starts before the app has an activity.
+      guard.debugHandleNativeResult(location(CheckState.unknown));
+
+      expect((await scan).single.state, CheckState.detected);
+      expect(guard.blockingThreats.value, hasLength(1));
+    });
+
     test('stop during a scan drops the results that come later', () async {
       host.scanDelay = const Duration(milliseconds: 20);
       host.slowThreats.add(Threat.hooks);

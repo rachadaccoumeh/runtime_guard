@@ -445,7 +445,7 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   /// Publishes one native result and applies its action. Returns null for
   /// a threat that the configuration does not select. A live result has no
-  /// [order]: it is the newest.
+  /// [order]: it is the newest, but "unknown" is no news for a running check.
   ThreatResult? _handle(CheckResultMessage message, [int? order]) {
     final config = _config;
     final action = config?.checks[message.threat];
@@ -453,7 +453,9 @@ class RuntimeGuard with WidgetsBindingObserver {
 
     final result = judgeResult(message, config, action);
     _latest[result.threat] = result;
-    _latestOrder[result.threat] = order ?? ++_order;
+    if (order != null || result.state != CheckState.unknown) {
+      _latestOrder[result.threat] = order ?? ++_order;
+    }
     _results.add(result);
     _apply(result, config);
     return result;
