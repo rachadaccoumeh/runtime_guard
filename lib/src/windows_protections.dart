@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ffi';
 
+import 'sensitive_clipboard.dart';
 import 'system_call.dart';
 import 'windows_native.dart';
 
@@ -42,6 +43,105 @@ class WindowsDesktop {
 
   /// Ends this process at once, with the exit code 0.
   bool endProcess() => systemCall('TerminateProcess', 0, () => _terminate(_currentProcess(), 0)) != 0;
+
+  /// Opens the clipboard for [window]. While it is open, no other program can use it.
+  bool openClipboard(int window) => systemCall('OpenClipboard', 0, () => _openClipboard(window)) != 0;
+
+  /// Removes all and makes the window of [openClipboard] the owner.
+  bool emptyClipboard() => systemCall('EmptyClipboard', 0, _emptyClipboard) != 0;
+
+  /// The number of the clipboard format with this name, or 0.
+  int formatOf(String name) => withMemory((memory) {
+        final text = memory.wide(name);
+        return systemCall('RegisterClipboardFormatW', 0, () => _registerFormat(text));
+      });
+
+  /// Adds [bytes] with this format.
+  bool putOnClipboard(int format, List<int> bytes) {
+    final block = systemCall('GlobalAlloc', nullptr, () => _globalAlloc(_moveable, bytes.length));
+    if (block == nullptr) return false;
+    final data = systemCall('GlobalLock', nullptr, () => _globalLock(block));
+    if (data != nullptr) {
+      data.cast<Uint8>().asTypedList(bytes.length).setAll(0, bytes);
+      _globalUnlock(block);
+      // Windows owns the block after this.
+      if (systemCall('SetClipboardData', nullptr, () => _setClipboardData(format, block)) != nullptr) return true;
+    }
+    _globalFree(block);
+    return false;
+  }
+
+  /// Goes up with each change of the clipboard. 0 when Windows does not tell it.
+  int clipboardNumber() => systemCall('GetClipboardSequenceNumber', 0, _clipboardNumber);
+
+  /// The window whose program put the content there, or 0.
+  int clipboardOwner() => systemCall('GetClipboardOwner', 0, _clipboardOwner);
+
+  /// Closes the clipboard for the next program.
+  void closeClipboard() => _closeClipboard();
+}
+
+/// The clipboard of Windows. The text gets the three marks that keep it out of the
+/// clipboard history, out of other devices and away from clipboard programs.
+class WindowsClipboard extends SensitiveClipboard {
+  /// Creates the clipboard.
+  WindowsClipboard([this._desktop = const WindowsDesktop()]);
+
+  static const int _text = 13; // CF_UNICODETEXT
+  static const List<int> _zero = [0, 0, 0, 0];
+  static const List<String> _marks = [
+    'ExcludeClipboardContentFromMonitorProcessing',
+    'CanIncludeInClipboardHistory',
+    'CanUploadToCloudClipboard',
+  ];
+
+  final WindowsDesktop _desktop;
+
+  @override
+  Future<int?> write(String text) async {
+    // Windows takes no data from a program with no window.
+    final window = _desktop.windows().firstOrNull;
+    if (window == null || !await _open(window)) return null;
+    try {
+      final units = [...text.codeUnits, 0];
+      final isCopied = _desktop.emptyClipboard() &&
+          _marks.every((mark) => _put(_desktop.formatOf(mark), _zero)) &&
+          _put(_text, [for (final unit in units) ...[unit & 0xff, unit >> 8]]);
+      if (!isCopied) {
+        _desktop.emptyClipboard();
+        return null;
+      }
+    } finally {
+      _desktop.closeClipboard();
+    }
+    // Windows can add other text formats when it closes, so the number comes after
+    // that. With another owner, it belongs to the text of another program.
+    final number = _desktop.clipboardNumber();
+    return _desktop.clipboardOwner() == window ? number : 0;
+  }
+
+  @override
+  Future<bool?> empty(int number) async {
+    if (_desktop.clipboardNumber() != number) return false;
+    if (!await _open(0)) return null;
+    try {
+      if (_desktop.clipboardNumber() != number) return false;
+      return _desktop.emptyClipboard() ? true : null;
+    } finally {
+      _desktop.closeClipboard();
+    }
+  }
+
+  bool _put(int format, List<int> bytes) => format != 0 && _desktop.putOnClipboard(format, bytes);
+
+  /// Another program can have the clipboard open for a moment.
+  Future<bool> _open(int window) async {
+    for (var i = 0; i < 5; i++) {
+      if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 20));
+      if (_desktop.openClipboard(window)) return true;
+    }
+    return false;
+  }
 }
 
 /// Asks the windows of the app to close. An app can refuse it, for example to ask
@@ -57,6 +157,7 @@ Future<void> closeWindowsApp([WindowsDesktop desktop = const WindowsDesktop()]) 
 }
 
 const int _close = 0x0010; // WM_CLOSE
+const int _moveable = 0x0002; // GMEM_MOVEABLE
 
 final DynamicLibrary _user32 = openSystemLibrary('user32.dll');
 
@@ -78,3 +179,23 @@ final _isVisible = _user32.lookupFunction<Int32 Function(IntPtr), int Function(i
 
 final _postMessage = _user32
     .lookupFunction<Int32 Function(IntPtr, Uint32, IntPtr, IntPtr), int Function(int, int, int, int)>('PostMessageW');
+
+final _openClipboard = _user32.lookupFunction<Int32 Function(IntPtr), int Function(int)>('OpenClipboard');
+final _emptyClipboard = _user32.lookupFunction<Int32 Function(), int Function()>('EmptyClipboard');
+final _closeClipboard = _user32.lookupFunction<Int32 Function(), int Function()>('CloseClipboard');
+final _clipboardNumber = _user32.lookupFunction<Uint32 Function(), int Function()>('GetClipboardSequenceNumber');
+final _clipboardOwner = _user32.lookupFunction<IntPtr Function(), int Function()>('GetClipboardOwner');
+
+final _registerFormat =
+    _user32.lookupFunction<Uint32 Function(Pointer<Uint16>), int Function(Pointer<Uint16>)>('RegisterClipboardFormatW');
+
+final _setClipboardData = _user32
+    .lookupFunction<Pointer<Void> Function(Uint32, Pointer<Void>), Pointer<Void> Function(int, Pointer<Void>)>('SetClipboardData');
+
+final _globalAlloc =
+    kernel32.lookupFunction<Pointer<Void> Function(Uint32, Size), Pointer<Void> Function(int, int)>('GlobalAlloc');
+final _globalLock =
+    kernel32.lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('GlobalLock');
+final _globalUnlock = kernel32.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>('GlobalUnlock');
+final _globalFree =
+    kernel32.lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('GlobalFree');

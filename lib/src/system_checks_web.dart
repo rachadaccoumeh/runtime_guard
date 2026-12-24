@@ -10,6 +10,9 @@ SystemChecks? macosChecks(MacosGuardConfig config) => null;
 /// Null, as [windowsChecks].
 SystemChecks? linuxChecks(LinuxGuardConfig config) => null;
 
+/// A browser page has none of these calls.
+SystemCalls systemCalls() => const SystemCalls();
+
 /// The checks of a browser page.
 SystemChecks? webChecks(WebGuardConfig config) => WebChecks(config);
 

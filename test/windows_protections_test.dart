@@ -24,6 +24,59 @@ class _FakeDesktop extends WindowsDesktop {
   bool askToClose(int window) => _call('close $window');
   @override
   bool endProcess() => _call('end');
+
+  /// The formats on the clipboard, with the bytes of each one.
+  final Map<int, List<int>> clipboard = {};
+  int number = 40;
+  int owner = 0;
+  int _window = 0;
+
+  /// Runs when the clipboard closes, as another program that waits for it.
+  void Function()? onClose;
+
+  @override
+  bool openClipboard(int window) {
+    _window = window;
+    return _call('open $window');
+  }
+
+  @override
+  bool emptyClipboard() {
+    if (!_call('empty')) return false;
+    clipboard.clear();
+    owner = _window;
+    number++;
+    return true;
+  }
+
+  @override
+  int formatOf(String name) => _call(name) ? 0xC000 + name.length : 0;
+  @override
+  bool putOnClipboard(int format, List<int> bytes) {
+    if (!_call('put $format')) return false;
+    clipboard[format] = bytes;
+    number++;
+    return true;
+  }
+
+  @override
+  int clipboardNumber() => number;
+  @override
+  int clipboardOwner() => owner;
+  @override
+  void closeClipboard() {
+    _call('closed');
+    onClose?.call();
+  }
+
+  /// A copy of another program.
+  void otherCopy() {
+    clipboard
+      ..clear()
+      ..[13] = [0x62, 0, 0, 0];
+    owner = 99;
+    number += 2;
+  }
 }
 
 void main() {
@@ -55,5 +108,128 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(codes, [0]);
     });
+  });
+
+  group('the sensitive copy', () {
+    late WindowsClipboard clipboard;
+    setUp(() => clipboard = WindowsClipboard(desktop));
+
+    const expiry = Duration(seconds: 30);
+    const exclude = 'ExcludeClipboardContentFromMonitorProcessing';
+    const history = 'CanIncludeInClipboardHistory';
+    const cloud = 'CanUploadToCloudClipboard';
+    const marks = [exclude, history, cloud];
+
+    /// Runs [copy] to its end, and gives its answer.
+    Future<bool> copy(WidgetTester tester, [String text = 'aé']) async {
+      bool? answer;
+      clipboard.copy(text, expiry).then((value) => answer = value);
+      await tester.pump(const Duration(milliseconds: 100));
+      return answer!;
+    }
+
+    testWidgets('puts the marks before the text, and removes it after its time', (tester) async {
+      expect(await copy(tester), isTrue);
+
+      expect(desktop.calls, [
+        'windows', 'open 7', 'empty', //
+        for (final mark in marks) ...[mark, 'put ${0xC000 + mark.length}'],
+        'put 13', 'closed',
+      ]);
+      expect(desktop.clipboard, {
+        for (final mark in marks) 0xC000 + mark.length: [0, 0, 0, 0],
+        13: [0x61, 0, 0xe9, 0, 0, 0],
+      });
+
+      await tester.pump(const Duration(seconds: 29));
+      expect(desktop.clipboard, isNotEmpty);
+      await tester.pump(const Duration(seconds: 1));
+      expect(desktop.clipboard, isEmpty);
+      expect(await clipboard.clear(), isFalse, reason: 'nothing is left to remove');
+    });
+
+    testWidgets('a text that another program copied later stays', (tester) async {
+      await copy(tester);
+      desktop.otherCopy();
+      await tester.pump(expiry);
+      expect(desktop.clipboard, isNotEmpty);
+      expect(await clipboard.clear(), isFalse);
+      expect(desktop.clipboard, isNotEmpty);
+    });
+
+    testWidgets('a text that another program copied at the end of the call stays', (tester) async {
+      desktop.onClose = desktop.otherCopy;
+      expect(await copy(tester), isTrue);
+      desktop.onClose = null;
+      await tester.pump(expiry);
+      expect(desktop.clipboard, isNotEmpty);
+    });
+
+    testWidgets('Windows can add formats at the end of the call, and the text still goes away', (tester) async {
+      desktop.onClose = () => desktop.number += 3;
+      expect(await copy(tester), isTrue);
+      desktop.onClose = null;
+      await tester.pump(expiry);
+      expect(desktop.clipboard, isEmpty);
+    });
+
+    testWidgets('with no number of Windows, nothing is removed', (tester) async {
+      desktop.onClose = () => desktop.number = 0;
+      expect(await copy(tester), isTrue);
+      await tester.pump(expiry);
+      expect(desktop.clipboard, isNotEmpty);
+    });
+
+    testWidgets('a second copy has its own time', (tester) async {
+      await copy(tester);
+      await tester.pump(const Duration(seconds: 20));
+      await copy(tester, 'b');
+      await tester.pump(const Duration(seconds: 20));
+      expect(desktop.clipboard[13], [0x62, 0, 0, 0]);
+      await tester.pump(const Duration(seconds: 10));
+      expect(desktop.clipboard, isEmpty);
+    });
+
+    testWidgets('clear() removes the text at once', (tester) async {
+      await copy(tester);
+      expect(await clipboard.clear(), isTrue);
+      expect(desktop.clipboard, isEmpty);
+      desktop.calls.clear();
+      await tester.pump(expiry);
+      expect(desktop.calls, isEmpty);
+    });
+
+    testWidgets('waits for another program 5 times, and then copies nothing', (tester) async {
+      desktop.failing.add('open 7');
+      expect(await copy(tester), isFalse);
+      expect(desktop.calls, ['windows', for (var i = 0; i < 5; i++) 'open 7']);
+    });
+
+    testWidgets('tries again when it cannot open the clipboard at the end', (tester) async {
+      await copy(tester);
+      desktop.failing.add('open 0');
+      await tester.pump(expiry);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(desktop.clipboard, isNotEmpty);
+      desktop.failing.clear();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(desktop.clipboard, isEmpty);
+    });
+
+    testWidgets('without a window it copies nothing', (tester) async {
+      desktop.open = [];
+      expect(await copy(tester), isFalse);
+      expect(desktop.calls, ['windows']);
+    });
+
+    for (final failed in [...marks, 'put ${0xC000 + history.length}', 'put 13', 'empty']) {
+      testWidgets('leaves no text without its protection when "$failed" fails', (tester) async {
+        desktop.failing.add(failed);
+        expect(await copy(tester), isFalse);
+        expect(desktop.clipboard, isNot(contains(13)));
+        expect(desktop.calls.last, 'closed');
+      });
+    }
   });
 }

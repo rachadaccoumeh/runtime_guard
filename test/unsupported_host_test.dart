@@ -104,6 +104,7 @@ void main() {
 
     expect(await guard.copySensitive('1234'), isFalse);
     expect(calls, isEmpty);
+    expect(await guard.clearSensitiveCopy(), isFalse);
   });
 
   test('the tool check of the hidden values is not clean', () async {

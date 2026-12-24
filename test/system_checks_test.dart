@@ -62,6 +62,8 @@ class _FakeCalls extends SystemCalls {
   @override
   Future<bool> copySensitive(String text, int expiryMilliseconds) async => _answer(true);
   @override
+  Future<bool> clearSensitiveCopy() async => _answer(true);
+  @override
   InstallSourceMessage installSource() =>
       _answer(InstallSourceMessage(kind: InstallSourceKind.localBuild, signals: ['mac_a']));
   @override
@@ -276,6 +278,7 @@ void main() {
       final guard = RuntimeGuard.withHost(const UnsupportedHost(calls: _FakeCalls(null)));
       expect(await guard.setScreenCaptureBlocked(true), isTrue);
       expect(await guard.copySensitive('a'), isTrue);
+      expect(await guard.clearSensitiveCopy(), isTrue);
       expect((await guard.installSource()).kind, InstallSourceKind.localBuild);
       expect((await guard.deviceId()).value, 'id');
       expect(await guard.appSigners(), ['ABCDE12345']);
@@ -285,6 +288,7 @@ void main() {
       final guard = RuntimeGuard.withHost(UnsupportedHost(calls: _FakeCalls(ArgumentError('no such symbol'))));
       expect(await guard.setScreenCaptureBlocked(true), isFalse);
       expect(await guard.copySensitive('a'), isFalse);
+      expect(await guard.clearSensitiveCopy(), isFalse);
       expect((await guard.installSource()).signals, ['platform_error']);
       expect((await guard.deviceId()).signals, ['platform_error']);
       expect(await guard.appSigners(), isEmpty);

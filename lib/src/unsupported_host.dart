@@ -8,6 +8,7 @@ import 'clock_rule.dart';
 import 'guard_config.dart';
 import 'messages.g.dart';
 import 'system_checks.dart';
+import 'system_checks_io.dart' if (dart.library.js_interop) 'system_checks_web.dart';
 import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
 import 'trusted_time_range.dart';
 
@@ -26,7 +27,7 @@ RuntimeGuardHostApi platformHost({String? system}) => switch (system ?? systemNa
 
 UnsupportedHost _unsupportedHost() {
   final device = systemClockDevice();
-  return UnsupportedHost(clock: device == null ? null : ClockRecordStore(device));
+  return UnsupportedHost(clock: device == null ? null : ClockRecordStore(device), calls: systemCalls());
 }
 
 /// True when the app runs on a platform with checks and has no list of
@@ -132,9 +133,12 @@ class UnsupportedHost implements RuntimeGuardHostApi {
   Future<TrustedTimeRange> trustedNow(Duration tolerance, {required Duration limit}) async =>
       await clock?.trustedNow(tolerance.inMilliseconds, limit: limit) ?? const TrustedTimeRange();
 
+  /// Runs one protection call of this system. An error is false.
+  Future<bool> protect(FutureOr<bool> Function(SystemCalls calls) call) => _orElse(() => call(calls), () => false);
+
   @override
   Future<bool> setScreenCaptureBlocked(bool blocked) =>
-      _orElse(() => calls.setScreenCaptureBlocked(blocked), () => false);
+      protect((calls) => calls.setScreenCaptureBlocked(blocked));
 
   @override
   Future<bool> setOverlayWindowsBlocked(bool blocked) async => false;
@@ -147,7 +151,7 @@ class UnsupportedHost implements RuntimeGuardHostApi {
 
   @override
   Future<bool> copySensitive(String text, int expiryMilliseconds) =>
-      _orElse(() => calls.copySensitive(text, expiryMilliseconds), () => false);
+      protect((calls) => calls.copySensitive(text, expiryMilliseconds));
 
   @override
   Future<void> resetDeviceBinding() async {}
@@ -159,7 +163,9 @@ class UnsupportedHost implements RuntimeGuardHostApi {
   /// block screen covers the app.
   Future<void> closeSystemApp(RuntimeGuardConfig config) => _orElse(() async {
         final checks = _checksOf(config);
-        if (checks != null && checks.closesApp) await checks.closeApp();
+        if (checks == null || !checks.closesApp) return;
+        await protect((calls) => calls.clearSensitiveCopy());
+        await checks.closeApp();
       }, () {});
 
   @override

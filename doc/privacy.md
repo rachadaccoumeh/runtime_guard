@@ -62,7 +62,8 @@ them.
   `updateTrustedTime()` is code of your app: the package makes none.
 - Keychain items normally stay when the user removes the app. They do not sync to other devices.
 - The text of `copySensitive()` is on the clipboard of the system. iOS removes it after `expiry`, Android has no
-  expiry. The package keeps no copy.
+  expiry. On Windows and macOS the app removes it after `expiry`, or when you call `clearSensitiveCopy()`, but not when
+  the app ended before. The package keeps no copy and never reads the clipboard.
 
 ## Google Play: Data safety
 

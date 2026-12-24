@@ -1,9 +1,11 @@
 import 'dart:async';
 import 'dart:ffi';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/src/macos_native.dart';
+import 'package:runtime_guard/src/macos_protections.dart';
 import 'package:runtime_guard/src/slow_reads.dart';
 import 'package:runtime_guard/src/system_call.dart';
 import 'package:runtime_guard/src/windows_native.dart';
@@ -92,6 +94,49 @@ void main() {
       });
       expect(isMacMainThread(), isA<bool>());
     });
+
+    group('the sensitive copy', () {
+      const expiry = Duration(milliseconds: 300);
+      const text = 'public.utf8-plain-text';
+      const mark = 'org.nspasteboard.ConcealedType';
+      // The clipboard of the developer stays as it is.
+      final clipboard = _TestClipboard();
+      tearDownAll(clipboard.release);
+      tearDown(() => failingSystemCall = null);
+
+      test('has the mark, and goes away after its time', () async {
+        expect(await clipboard.copy('Grüße 😀', expiry), isTrue);
+        expect((clipboard.read(text), clipboard.read(mark)), ('Grüße 😀', ''));
+        await Future<void>.delayed(expiry * 2);
+        expect(clipboard.read(text), isNull);
+        expect(await clipboard.clear(), isFalse);
+      });
+
+      test('a later copy stays', () async {
+        await clipboard.copy('a', expiry);
+        MacClipboard(name: clipboard.name).write('b');
+        expect(await clipboard.clear(), isFalse);
+        await Future<void>.delayed(expiry * 2);
+        expect(clipboard.read(text), 'b');
+      });
+
+      test('clear() removes the text at once', () async {
+        await clipboard.copy('a', expiry);
+        expect(await clipboard.clear(), isTrue);
+        expect(clipboard.read(text), isNull);
+      });
+
+      test('a failed call copies nothing and throws nothing', () async {
+        failingSystemCall = 'objc_msgSend';
+        expect(await clipboard.copy('secret', expiry), isFalse);
+        failingSystemCall = null;
+        expect(clipboard.read(text), isNull);
+      });
+
+      test('the clipboard of the user is not used outside the main thread', () async {
+        expect(await Isolate.run(_writeOutsideMainThread), (false, null));
+      });
+    });
   }, skip: !Platform.isMacOS);
 
   group('slow reads', () {
@@ -146,6 +191,25 @@ void main() {
   });
 }
 
+/// An own clipboard that a test can read.
+class _TestClipboard extends MacClipboard {
+  _TestClipboard() : super(name: 'runtime_guard_test_$pid');
+
+  String? read(String type) => withAutoreleasePool(
+        () => withMacMemory(
+          (memory) => macText(_message(board(memory), macSelector('stringForType:'), memory.text(type))),
+        ),
+      );
+
+  // It gives no value, so nothing reads the answer.
+  void release() => withAutoreleasePool(
+        () => withMacMemory((memory) => _message(board(memory), macSelector('releaseGlobally'), nullptr)),
+      );
+}
+
+(bool, int?) _writeOutsideMainThread() =>
+    (isMacMainThread(), isMacMainThread() ? 0 : MacClipboard().write('a'));
+
 /// A read that writes one file at its start, so a test can count the runs. A
 /// closure of a test also holds the variables of the group, which cannot go to
 /// another isolate.
@@ -161,6 +225,8 @@ int _missingSymbol() =>
 
 // The functions that make the test objects.
 final _process = DynamicLibrary.process();
+final _message = _process.lookupFunction<Pointer<Void> Function(Pointer<Void>, Pointer<Void>, Pointer<Void>),
+    Pointer<Void> Function(Pointer<Void>, Pointer<Void>, Pointer<Void>)>('objc_msgSend');
 final _number = _process.lookupFunction<Pointer<Void> Function(Pointer<Void>, Long, Pointer<Void>),
     Pointer<Void> Function(Pointer<Void>, int, Pointer<Void>)>('CFNumberCreate');
 final _characters = _process.lookupFunction<Pointer<Void> Function(Pointer<Void>, Pointer<Uint16>, Long),

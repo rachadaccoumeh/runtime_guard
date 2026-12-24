@@ -19,5 +19,13 @@ SystemChecks? macosChecks(MacosGuardConfig config) => Platform.isMacOS && !_isTe
 /// The checks of Linux, as [windowsChecks].
 SystemChecks? linuxChecks(LinuxGuardConfig config) => Platform.isLinux && !_isTest ? LinuxChecks(config) : null;
 
+/// The calls of this desktop system that need no configuration.
+SystemCalls systemCalls() {
+  if (_isTest) return const SystemCalls();
+  if (Platform.isWindows) return WindowsCalls();
+  if (Platform.isMacOS) return MacosCalls();
+  return const SystemCalls();
+}
+
 /// Null, because this is not a browser.
 SystemChecks? webChecks(WebGuardConfig config) => null;

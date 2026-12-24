@@ -44,6 +44,12 @@ class SystemCalls {
   /// True when the text is copied with the protection of the system.
   FutureOr<bool> copySensitive(String text, int expiryMilliseconds) => false;
 
+  /// True when the text of [copySensitive] was there and is removed.
+  ///
+  /// The close action calls it in each app. So it must reach the code of the
+  /// clipboard only through an object that [copySensitive] makes.
+  FutureOr<bool> clearSensitiveCopy() => false;
+
   /// Null when the system has no such information.
   FutureOr<InstallSourceMessage?> installSource() => null;
 

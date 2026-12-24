@@ -14,6 +14,7 @@ import 'installed_app.dart';
 import 'messages.g.dart';
 import 'reason_table.dart';
 import 'result_judge.dart';
+import 'system_checks.dart';
 import 'threat_result.dart';
 import 'trusted_time_range.dart';
 import 'unsupported_host.dart';
@@ -422,9 +423,9 @@ class RuntimeGuard with WidgetsBindingObserver {
       _protection(() => _host.setAppSwitcherCovered(covered));
 
   /// Copies a secret, for example a password, with the protection of the
-  /// system. Returns false when the text is not copied: on web and desktop,
-  /// and when the platform side fails. This call then never copies without
-  /// the protection. The app can tell the user, or copy with `Clipboard`.
+  /// system. Returns false when the text is not copied: on web and Linux, and
+  /// when the platform side fails. This call then never copies without the
+  /// protection. The app can tell the user, or copy with `Clipboard`.
   ///
   /// Android: the text has the "sensitive" mark, so the copy preview of
   /// Android 13 and later hides it. Android 12 and earlier copy the text,
@@ -435,6 +436,12 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// another Apple device, and iOS removes it after [expiry]. The default of
   /// 2 minutes gives time to open another app and paste.
   ///
+  /// Windows: the text stays out of the clipboard history and does not go to
+  /// other devices. macOS: it does not go to other Apple devices, and it has the
+  /// mark of a secret, which some clipboard programs obey. On both, the app
+  /// removes it after [expiry], when no other text came. **The text stays when
+  /// the app ends first:** call [clearSensitiveCopy] before.
+  ///
   /// It does not stop an app that can read the clipboard in that time, for
   /// example the keyboard of the user.
   Future<bool> copySensitive(String text, {Duration expiry = const Duration(minutes: 2)}) {
@@ -443,6 +450,13 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
     return _protection(() => _host.copySensitive(text, expiry.inMilliseconds));
   }
+
+  /// Windows and macOS: removes the text of the last [copySensitive] now, for
+  /// example at a sign-out or before the app ends. A text that came later stays.
+  ///
+  /// Returns true when the text was still there and is removed. Always false on
+  /// each other system.
+  Future<bool> clearSensitiveCopy() => _systemProtection((calls) => calls.clearSensitiveCopy());
 
   /// Handles a result as if the platform sent it. For tests only.
   @visibleForTesting
@@ -563,6 +577,12 @@ class RuntimeGuard with WidgetsBindingObserver {
       return false;
     }
   }
+
+  /// Runs a call that only desktop systems have.
+  Future<bool> _systemProtection(FutureOr<bool> Function(SystemCalls calls) call) async => switch (_host) {
+        final UnsupportedHost host => await host.protect(call),
+        _ => false,
+      };
 
   void _forgetClose(Threat threat) {
     _closeReported.remove(threat);

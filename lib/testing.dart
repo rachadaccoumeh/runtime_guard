@@ -56,6 +56,14 @@ class FakeRuntimeGuard extends RuntimeGuard {
     return false;
   }
 
+  /// Gives true one time after each [copySensitive].
+  @override
+  Future<bool> clearSensitiveCopy() async {
+    final hasCopy = _host.sensitiveCopy != null;
+    _host.sensitiveCopy = null;
+    return hasCopy;
+  }
+
   /// Sets what the next scans give for [threat].
   ///
   /// `doc/reasons.md` lists the [reasons] of the real checks. Without

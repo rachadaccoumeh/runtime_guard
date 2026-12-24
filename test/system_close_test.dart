@@ -30,6 +30,19 @@ class _Windows extends WindowsGuardConfig {
   SystemChecks systemChecks() => _checks;
 }
 
+class _Calls extends SystemCalls {
+  _Calls(this.onClear);
+  final void Function() onClear;
+  int cleared = 0;
+
+  @override
+  bool clearSensitiveCopy() {
+    cleared++;
+    onClear();
+    return true;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -83,6 +96,21 @@ void main() {
     report.complete();
     await pumpEventQueue();
     expect(checks.closeCalls, 1);
+  });
+
+  test('the sensitive copy goes away before the app ends, also when that fails', () async {
+    for (final error in [null, ArgumentError('no such symbol')]) {
+      final checks = _Checks(closesApp: true);
+      final calls = _Calls(() {
+        expect(checks.closeCalls, 0);
+        if (error != null) throw error;
+      });
+      guard = RuntimeGuard.withHost(UnsupportedHost(calls: calls));
+      await startWithThreat(windows: _Windows(checks));
+      await pumpEventQueue();
+      expect((calls.cleared, checks.closeCalls), (1, 1));
+      await guard.stop();
+    }
   });
 
   test('an error of the system leaves the app covered', () async {

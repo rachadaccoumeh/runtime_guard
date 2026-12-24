@@ -21,8 +21,11 @@ On desktop it reads only its own app and the values in the table below. It does 
 
 "The time check" means: `Threat.timeSpoofing` is in `checks`, or your app calls `updateTrustedTime()`,
 `setTrustedTime()` or `trustedNow()`. Before the first trusted time it reads only the name of the app and looks if there
-is a record. With none of them, the package makes no system call of this table. The names of the functions for the time
-check are in each app of that system, also when your app does not use it.
+is a record. The names of the functions for the time check are in each app of that system, also when your app does not use
+it.
+
+Each other row names the call or the option of your app that needs the function. Without it, the package does not call
+the function. "Each call that needs a window" means `copySensitive()` and `closeApp: true`.
 
 "No check in this version" is code for later checks.
 
@@ -32,22 +35,33 @@ check are in each app of that system, also when your app does not use it.
 |---|---|---|---|
 | `GetTickCount64` | Windows | The time since the start of the computer | The time check |
 | `GetCurrentPackageFamilyName` | Windows | The name of a store or MSIX app, for the name of its record | The time check |
-| `GetSystemDirectoryW` | Windows | The system folder, so that no library comes from the folder of the app | The time check |
+| `GetSystemDirectoryW` | Windows | The system folder, so that no library comes from the folder of the app | Each call of this table |
 | `RegCreateKeyExW` | Windows | Opens the registry key of this app below `HKEY_CURRENT_USER\Software`. Windows keeps it only in memory | The time check |
 | `RegQueryValueExW` | Windows | Reads the random value of this sign-in | The time check |
 | `RegSetValueExW` | Windows | Writes this value one time after each sign-in | The time check |
 | `RegCloseKey` | Windows | Closes the key | The time check |
 | `CryptProtectData` | Windows | Encrypts the record for this user, with no window | The time check |
 | `CryptUnprotectData` | Windows | Opens the record, with no window | The time check |
-| `FindWindowExW` | Windows | Goes through the windows of the desktop to find the ones of this app. It reads no title and no content | `closeApp: true` |
-| `GetWindowThreadProcessId` | Windows | Tells if a window belongs to this app | `closeApp: true` |
-| `GetCurrentProcessId` | Windows | The number of this app, for the same test | `closeApp: true` |
-| `IsWindowVisible` | Windows | Leaves out the windows that nobody sees | `closeApp: true` |
+| `FindWindowExW` | Windows | Goes through the windows of the desktop to find the ones of this app. It reads no title and no content | Each call that needs a window |
+| `GetWindowThreadProcessId` | Windows | Tells if a window belongs to this app | Each call that needs a window |
+| `GetCurrentProcessId` | Windows | The number of this app, for the same test | Each call that needs a window |
+| `IsWindowVisible` | Windows | Leaves out the windows that nobody sees | Each call that needs a window |
 | `PostMessageW` | Windows | Asks a window of this app to close | `closeApp: true` |
 | `TerminateProcess` | Windows | Ends this app, never another one | `closeApp: true` |
 | `GetCurrentProcess` | Windows | This app, for the call before | `closeApp: true` |
-| `LocalAlloc` | Windows | Memory for these calls | The time check |
-| `LocalFree` | Windows | Frees this memory | The time check |
+| `OpenClipboard` | Windows | Opens the clipboard to write or to empty it. The package never reads it | `copySensitive()` |
+| `EmptyClipboard` | Windows | Empties it before the copy, and after `expiry` when the text is still from this app | `copySensitive()` |
+| `RegisterClipboardFormatW` | Windows | The numbers of the three marks that keep a text out of the clipboard history | `copySensitive()` |
+| `SetClipboardData` | Windows | Puts the marks and the text there | `copySensitive()` |
+| `CloseClipboard` | Windows | Closes it for the next program | `copySensitive()` |
+| `GetClipboardSequenceNumber` | Windows | The count of changes, so a later text of another program stays | `copySensitive()` |
+| `GetClipboardOwner` | Windows | Tells if the content is still from this app | `copySensitive()` |
+| `GlobalAlloc` | Windows | Memory for the clipboard | `copySensitive()` |
+| `GlobalLock` | Windows | Gives the address of this memory | `copySensitive()` |
+| `GlobalUnlock` | Windows | Gives it back to Windows | `copySensitive()` |
+| `GlobalFree` | Windows | Frees it when the copy failed | `copySensitive()` |
+| `LocalAlloc` | Windows | Memory for these calls | Each call of this table |
+| `LocalFree` | Windows | Frees this memory | Each call of this table |
 
 ### macOS
 
@@ -62,10 +76,10 @@ check are in each app of that system, also when your app does not use it.
 | `CFStringGetTypeID` | macOS | The same, for a text | The time check |
 | `CFStringGetLength` | macOS | The length of a text | The time check |
 | `CFStringGetCString` | macOS | Reads a text | The time check |
-| `calloc` | macOS | Memory for these calls | The time check |
-| `free` | macOS | Frees this memory | The time check |
-| `CFRelease` | macOS | Releases an object of the package | No check in this version |
-| `CFStringCreateWithCString` | macOS | Makes a text | No check in this version |
+| `calloc` | macOS | Memory for these calls | The time check, `copySensitive()` |
+| `free` | macOS | Frees this memory | The time check, `copySensitive()` |
+| `CFRelease` | macOS | Releases an object of the package | `copySensitive()` |
+| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()` |
 | `CFNumberGetTypeID` | macOS | The type of a number | No check in this version |
 | `CFNumberGetValue` | macOS | Reads a number | No check in this version |
 | `CFBooleanGetTypeID` | macOS | The type of a yes or no value | No check in this version |
@@ -74,11 +88,12 @@ check are in each app of that system, also when your app does not use it.
 | `CFArrayGetCount` | macOS | The size of a list | No check in this version |
 | `CFDictionaryGetTypeID` | macOS | The type of a dictionary | No check in this version |
 | `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | No check in this version |
-| `objc_getClass` | macOS | Finds a class of macOS | No check in this version |
-| `sel_registerName` | macOS | Finds a function of a class | No check in this version |
-| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | No check in this version |
-| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | No check in this version |
-| `pthread_main_np` | macOS | Tells if this is the main thread | No check in this version |
+| `objc_msgSend` | macOS | Calls the clipboard of macOS (`NSPasteboard`) to write a text with its mark, to read the count of changes and to empty it. The package never reads the text | `copySensitive()` |
+| `objc_getClass` | macOS | Finds a class of macOS | `copySensitive()` |
+| `sel_registerName` | macOS | Finds a function of a class | `copySensitive()` |
+| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()` |
+| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()` |
+| `pthread_main_np` | macOS | Tells if this is the main thread | `copySensitive()` |
 
 ### Linux
 

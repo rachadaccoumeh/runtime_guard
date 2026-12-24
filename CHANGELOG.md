@@ -130,6 +130,8 @@ All changes:
 - Documents: new page `doc/false-alarms.md` with each system call on desktop and web, its purpose and its setting, and what to do when an antivirus product gives an alarm. The privacy page tells that Windows itself can use the company network for the encryption of the file of the time check.
 - The clock check on Windows opens `advapi32.dll` and `crypt32.dll` by their full path in the system folder. Before, Windows could take a file with this name from the folder of the app. Not tested on Windows yet: the CI job does it.
 - New option in use: with `closeApp: true` in `WindowsGuardConfig`, `MacosGuardConfig` or `LinuxGuardConfig`, `ThreatAction.close` ends the app on that system. Windows: each window is asked to close, and the process ends after 3 seconds. macOS and Linux: Flutter ends the app, and the process ends after 2 seconds. Data that is not saved is lost. Without this option, the action only covers the app there, as before.
+- **Change:** `copySensitive()` works on Windows and macOS. **An app that already calls it there now copies the text and gets `true`.** Before, it copied nothing and returned `false`. Windows keeps the text out of the clipboard history and of other devices. macOS keeps it on this Mac and marks it as a secret. The app removes it after `expiry` when no other text came. On Linux and web nothing changes. Not tested on Windows yet: the CI job does it.
+- New call `RuntimeGuard.clearSensitiveCopy()`: on Windows and macOS it removes the text of the last `copySensitive()` now, and never a text that came later. `ThreatAction.close` does it before the app ends.
 
 ## 0.3.0
 

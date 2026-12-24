@@ -455,5 +455,12 @@ version has no such check yet.
   clipboard, for example a keyboard. On Android the mark only hides the text in the copy preview of Android 13
   and later: the text has no time limit, and the package does not delete it later, because that could delete
   other data of the user.
+- **`copySensitive` on Windows and macOS:** the removal is a timer of the app. When the app ends or crashes first, the
+  text stays. Call `clearSensitiveCopy()` when your app closes. A sleep of the computer or a window in the background can
+  delay the timer. Other programs can read the text until then, and a clipboard program can ignore the marks. On
+  Windows the package needs an open window of the app: before the first frame the call copies nothing and gives `false`.
+  When a mark cannot be set, the old content of the clipboard is lost too.
+- **`closeApp: true` on a desktop** ends the app also when the user has data that is not saved. Save it in `beforeClose`,
+  or use `blockScreen`.
 - **`RuntimeGuardSecrets`:** the key of the hidden values is in the same file. `binding` and `toolCheck`
   protect the use of the values in the app, not the file. See [Hidden values](hidden-values.md).

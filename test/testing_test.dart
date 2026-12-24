@@ -81,6 +81,13 @@ void main() {
     );
   });
 
+  test('a sensitive copy can be removed one time', () async {
+    expect(await guard.clearSensitiveCopy(), isFalse);
+    expect(await guard.copySensitive('1234'), isTrue);
+    expect(await guard.clearSensitiveCopy(), isTrue);
+    expect(await guard.clearSensitiveCopy(), isFalse);
+  });
+
   test('the trusted time follows what the test sets', () async {
     expect(await guard.updateTrustedTime(() async => DateTime.now()), isTrue);
     expect((await guard.trustedNow()).earliest, isNull);

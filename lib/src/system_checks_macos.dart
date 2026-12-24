@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'exit_app.dart';
 import 'guard_config.dart';
+import 'macos_protections.dart';
 import 'system_checks.dart';
 
 /// The checks of macOS. This version has none yet.
@@ -9,4 +12,16 @@ class MacosChecks extends SystemChecks {
 
   @override
   Future<void> closeApp() => closeFlutterApp();
+}
+
+/// The calls of macOS.
+class MacosCalls extends SystemCalls {
+  MacClipboard? _clipboard;
+
+  @override
+  Future<bool> copySensitive(String text, int expiryMilliseconds) =>
+      (_clipboard ??= MacClipboard()).copy(text, Duration(milliseconds: expiryMilliseconds));
+
+  @override
+  FutureOr<bool> clearSensitiveCopy() => _clipboard?.clear() ?? false;
 }
