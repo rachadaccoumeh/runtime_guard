@@ -99,7 +99,10 @@ If a key is lost or changes:
 
 Limit of the binding: a person who also hooks the signature check can get past it. The binding stops a
 copy of the app that someone changed and signed again. It does not stop a skilled attacker on a
-rooted phone.
+rooted phone. A tool can also keep the original app file in the folder of the app, so that the
+certificate reads see the original signer. Such a copy can show only the weak reason
+`app_file_in_data_folder`, and then the values open. To close them, make that reason strong as shown
+above. Start with `report`: a host app that makes a copy of an app can give the same reason.
 
 **Tool check (optional)**
 
