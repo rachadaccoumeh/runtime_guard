@@ -471,7 +471,7 @@ class CheckLogicTest {
     /** Encodes one DER element. The content must be shorter than 128 bytes for a 1-byte length. */
     private fun der(tag: ByteArray, content: ByteArray): ByteArray {
         val length = if (content.size < 128) byteArrayOf(content.size.toByte())
-        else byteArrayOf(0x81.toByte(), content.size.toByte())
+        else byteArrayOf(0x82.toByte(), (content.size shr 8).toByte(), content.size.toByte())
         return tag + length + content
     }
 
@@ -555,6 +555,7 @@ class CheckLogicTest {
         assertEquals(setOf("com.example.app", "com.example.other"), app.packageNames)
         assertEquals(setOf("cd".repeat(32)), app.certificateHashes)
         assertTrue(app.isComplete)
+        assertFalse(attestedApp(List(20) { "com.example.application$it" })!!.isComplete)
     }
 
     @Test
@@ -585,6 +586,10 @@ class CheckLogicTest {
         // No answer is no sign.
         assertTrue(signals(app = null, name = "com.example.copy").isEmpty())
         assertTrue(signals(installed = null, expected = setOf(hashA)).isEmpty())
+        // Apps with one user id: the certificates are from the first app only, and it can have an older key.
+        val shared = attestedApp(listOf("com.example.first", "com.example.app"))
+        assertTrue(signals(app = shared, installed = listOf(hashA), expected = setOf(hashA)).isEmpty())
+        assertEquals(listOf("attested_package_name"), signals(app = shared, name = "com.example.copy", installed = listOf(hashA)))
         // Many apps with one user id: the system leaves out the names that do not fit.
         val cut = attested!!.copy(isComplete = false)
         assertTrue(signals(app = cut, name = "com.example.copy").isEmpty())

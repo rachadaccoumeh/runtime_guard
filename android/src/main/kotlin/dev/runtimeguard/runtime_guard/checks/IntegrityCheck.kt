@@ -88,7 +88,8 @@ internal object IntegrityCheck {
         readInstalledHashes: () -> List<String>?,
     ): List<String> {
         if (attested == null) return emptyList()
-        val installedHashes = readInstalledHashes()
+        // With more than one app the certificates are from the first one, which can have an older key.
+        val installedHashes = if (attested.packageNames.size == 1) readInstalledHashes() else null
         return buildList {
             if (attested.isComplete && packageName !in attested.packageNames) add("attested_package_name")
             if (installedHashes != null && attested.certificateHashes.none { it in expectedHashes || it in installedHashes }) {

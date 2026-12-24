@@ -57,7 +57,7 @@ internal object BootAttestation {
      * The app that asked for the key. The system server finds it by the
      * user id of the process, not from data of the app.
      *
-     * @property certificateHashes SHA-256 in hex. After a key change it is the oldest certificate
+     * @property certificateHashes SHA-256 in hex, of the first app only. After a key change it is the oldest certificate
      * @property isComplete false when the system can have left out an app with the same user id
      */
     data class ApplicationId(
