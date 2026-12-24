@@ -117,6 +117,7 @@ All changes:
 - Documents: `doc/limits.md` tells what an attacker can change, that a key attestation can be false also with no root, that `ro_debuggable` and `ro_secure_off` do not come on a normal phone from Android 14, and what a background isolate needs. `doc/rollout.md` tells what to do when your server does not answer, the Google Play rule 2.2.4, and points for users in the European Union.
 - Documents: new page `SECURITY.md`: how to report a vulnerability in private, which versions get fixes, and the runtime dependencies.
 - The podspec of the iOS part names the MIT license.
+- **Change:** new values at the end of 2 enums: `InstallSourceKind.microsoftStore`, `flatpak`, `snap`, `appImage`, `systemPackage`, `developerId` and `localBuild`, and `DeviceIdKind.localFile`. No call gives them yet. A `switch` of your app over one of these enums with no `default` or `_` case does not compile until you add one.
 
 ## 0.3.0
 

@@ -286,6 +286,20 @@ enum InstallSourceKind: Int, CaseIterable {
   case enterprise = 10
   /// The platform gives no answer.
   case unknown = 11
+  /// Windows: the Microsoft Store.
+  case microsoftStore = 12
+  /// Linux: a Flatpak.
+  case flatpak = 13
+  /// Linux: a Snap.
+  case snap = 14
+  /// Linux: an AppImage file.
+  case appImage = 15
+  /// Linux: a package of the system, for example a deb or rpm file.
+  case systemPackage = 16
+  /// macOS: from outside the App Store, signed with a Developer ID of Apple.
+  case developerId = 17
+  /// macOS: a build with no certificate of Apple, as `flutter build` makes it.
+  case localBuild = 18
 }
 
 /// Where the device identifier comes from.
@@ -297,6 +311,9 @@ enum DeviceIdKind: Int, CaseIterable {
   case keychain = 1
   /// No identifier. The signals give the reason.
   case unknown = 2
+  /// Desktop: a random identifier that the package keeps in a file of the
+  /// user.
+  case localFile = 3
 }
 
 /// Generated class from Pigeon that represents data sent in messages.

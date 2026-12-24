@@ -320,7 +320,21 @@ enum class InstallSourceKind(val raw: Int) {
   /** iOS: an in-house build of an enterprise account. */
   ENTERPRISE(10),
   /** The platform gives no answer. */
-  UNKNOWN(11);
+  UNKNOWN(11),
+  /** Windows: the Microsoft Store. */
+  MICROSOFT_STORE(12),
+  /** Linux: a Flatpak. */
+  FLATPAK(13),
+  /** Linux: a Snap. */
+  SNAP(14),
+  /** Linux: an AppImage file. */
+  APP_IMAGE(15),
+  /** Linux: a package of the system, for example a deb or rpm file. */
+  SYSTEM_PACKAGE(16),
+  /** macOS: from outside the App Store, signed with a Developer ID of Apple. */
+  DEVELOPER_ID(17),
+  /** macOS: a build with no certificate of Apple, as `flutter build` makes it. */
+  LOCAL_BUILD(18);
 
   companion object {
     private val pigeonValues = values()
@@ -341,7 +355,12 @@ enum class DeviceIdKind(val raw: Int) {
    */
   KEYCHAIN(1),
   /** No identifier. The signals give the reason. */
-  UNKNOWN(2);
+  UNKNOWN(2),
+  /**
+   * Desktop: a random identifier that the package keeps in a file of the
+   * user.
+   */
+  LOCAL_FILE(3);
 
   companion object {
     private val pigeonValues = values()

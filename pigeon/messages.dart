@@ -155,6 +155,27 @@ enum InstallSourceKind {
 
   /// The platform gives no answer.
   unknown,
+
+  /// Windows: the Microsoft Store.
+  microsoftStore,
+
+  /// Linux: a Flatpak.
+  flatpak,
+
+  /// Linux: a Snap.
+  snap,
+
+  /// Linux: an AppImage file.
+  appImage,
+
+  /// Linux: a package of the system, for example a deb or rpm file.
+  systemPackage,
+
+  /// macOS: from outside the App Store, signed with a Developer ID of Apple.
+  developerId,
+
+  /// macOS: a build with no certificate of Apple, as `flutter build` makes it.
+  localBuild,
 }
 
 class InstallSourceMessage {
@@ -185,6 +206,10 @@ enum DeviceIdKind {
 
   /// No identifier. The signals give the reason.
   unknown,
+
+  /// Desktop: a random identifier that the package keeps in a file of the
+  /// user.
+  localFile,
 }
 
 class DeviceIdMessage {

@@ -204,7 +204,21 @@ enum InstallSourceKind {
   /// iOS: an in-house build of an enterprise account.
   enterprise,
   /// The platform gives no answer.
-  unknown;
+  unknown,
+  /// Windows: the Microsoft Store.
+  microsoftStore,
+  /// Linux: a Flatpak.
+  flatpak,
+  /// Linux: a Snap.
+  snap,
+  /// Linux: an AppImage file.
+  appImage,
+  /// Linux: a package of the system, for example a deb or rpm file.
+  systemPackage,
+  /// macOS: from outside the App Store, signed with a Developer ID of Apple.
+  developerId,
+  /// macOS: a build with no certificate of Apple, as `flutter build` makes it.
+  localBuild;
 }
 
 /// Where the device identifier comes from.
@@ -215,7 +229,10 @@ enum DeviceIdKind {
   /// device.
   keychain,
   /// No identifier. The signals give the reason.
-  unknown;
+  unknown,
+  /// Desktop: a random identifier that the package keeps in a file of the
+  /// user.
+  localFile;
 }
 
 class CheckResultMessage {
