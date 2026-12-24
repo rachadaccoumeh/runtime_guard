@@ -36,6 +36,7 @@ Changes for nobody: the new fields `windows`, `macos`, `linux` and `web`. Withou
 
 All changes:
 
+- **Fix:** `timeSpoofing` on desktop: one failed read of the identifier of the computer reduced the saved trusted time for good, and the check then stayed `unknown` until the next `setTrustedTime`. Now the same boot identifier is enough.
 - New command `dart run runtime_guard:check_build <path>` for the developer or for CI. It reads a finished build for web, macOS or Windows and prints release mistakes: a public source map, a file with a private key, a missing, ad hoc or development signature, a Hardened Runtime that is off, a debug entitlement, or a debug or profile build. It is not a part of your app, has no network code and never prints the content of a file. For a macOS app it starts `codesign`, the tool of Apple. A part that it cannot read is `NOT CHECKED`, never a pass. See `doc/build-check.md`.
 - **Change:** the lowest versions are now Flutter 3.44 and Dart 3.12. Before, the package named Flutter 3.24 and Dart 3.5, but its Android build form needs Flutter 3.44. An app with an older Flutter stays on 0.3.0.
 - **Change:** `timeSpoofing` on Android saves the trusted time, so it still counts after a restart of the app. A changed clock then gives the strong `clock_skew`, which can block. Before, the result was `unknown` (`no_trusted_time`). A wrong server time now also stays, until the next `setTrustedTime`. The file also holds a salted hash of the `ANDROID_ID`, so the check now reads this identifier after `setTrustedTime`.

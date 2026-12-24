@@ -202,7 +202,12 @@ bool _isSameBoot(ClockRecord record, ClockReading now) =>
 
 /// Makes the record a lower limit when the device or its run is not surely the same.
 ClockRecord _prepare(ClockRecord record, ClockReading now) {
-  final isOtherDevice = !now.isSameProcess && (now.device.isEmpty || now.device != record.device);
+  // One failed read of the identifier must not cost the user the trusted time:
+  // the same run of a device is also the same device.
+  final isDeviceKnown = record.device.isNotEmpty && now.device.isNotEmpty;
+  final isOtherDevice = isDeviceKnown
+      ? !now.isSameProcess && now.device != record.device
+      : !_isSameBoot(record, now);
   final isTickLower = now.tick < record.lastTick - _tickMargin;
   final isBootKnown = record.boot.isNotEmpty && now.boot.isNotEmpty;
 

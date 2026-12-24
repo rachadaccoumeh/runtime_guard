@@ -7,7 +7,13 @@ import 'dart:io';
 /// The open handles (Windows) or the open files (macOS, Linux).
 int openHandles() => Platform.isWindows
     ? _numberAt(8, 0, (block) => _handleCount(_currentProcess(), block.cast())) & 0xffffffff
-    : Directory('/dev/fd').listSync(followLinks: false).length;
+    : Platform.isMacOS
+        // `PROC_PIDLISTFDS`, 8 bytes for each file. A listing of /dev/fd can stop
+        // with an error, because it also has the file of the listing.
+        ? _withBlock(_maxFiles * 8, (block) => _processInfo(pid, 1, 0, block, _maxFiles * 8)) ~/ 8
+        : Directory('/dev/fd').listSync(followLinks: false).length;
+
+const _maxFiles = 8192;
 
 /// The memory that belongs only to this process, in bytes.
 ///
@@ -22,12 +28,16 @@ int privateMemory() {
 }
 
 /// Calls [read] with a block of [size] bytes and gives the number at [offset].
-int _numberAt(int size, int offset, int Function(Pointer<Uint8> block) read) {
+int _numberAt(int size, int offset, int Function(Pointer<Uint8> block) read) => _withBlock(size, (block) {
+      final answer = read(block);
+      if (Platform.isWindows ? answer == 0 : answer != 0) throw StateError('no usage: $answer');
+      return (block + offset).cast<Int64>().value;
+    });
+
+int _withBlock(int size, int Function(Pointer<Uint8> block) read) {
   final block = allocate(size);
   try {
-    final answer = read(block);
-    if (Platform.isWindows ? answer == 0 : answer != 0) throw StateError('no usage: $answer');
-    return (block + offset).cast<Int64>().value;
+    return read(block);
   } finally {
     release(block);
   }
@@ -46,6 +56,8 @@ final _calloc = _process.lookupFunction<Pointer<Uint8> Function(Size, Size), Poi
 final _free = _process.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('free');
 final _resourceUse = _process
     .lookupFunction<Int Function(Int, Int, Pointer<Uint8>), int Function(int, int, Pointer<Uint8>)>('proc_pid_rusage');
+final _processInfo = _process.lookupFunction<Int Function(Int, Int, Uint64, Pointer<Uint8>, Int),
+    int Function(int, int, int, Pointer<Uint8>, int)>('proc_pidinfo');
 
 final _localAlloc =
     _kernel32.lookupFunction<Pointer<Uint8> Function(Uint32, Size), Pointer<Uint8> Function(int, int)>('LocalAlloc');

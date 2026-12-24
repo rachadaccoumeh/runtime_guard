@@ -69,6 +69,23 @@ void main() {
     expect(_assess(13 * _hour, 0).result, _behind);
   });
 
+  test('a computer identifier that cannot be read changes nothing when the boot identifier is the same', () {
+    final failed = _assess(13 * _hour, _t + 3 * _hour, device: '');
+    expect(failed.result, _clean);
+    expect(_assess(14 * _hour, _t + 4 * _hour, saved: failed.record).result, _clean);
+    expect(_assess(13 * _hour, _t + 27 * _hour, device: '').result, _ahead);
+
+    // With no proof of the same run, or with another computer, it is a lower limit only.
+    for (final other in [
+      _assess(13 * _hour, _t + 3 * _hour, device: '', boot: 'other'),
+      _assess(13 * _hour, _t + 3 * _hour, device: '', boot: ''),
+      _assess(13 * _hour, _t + 3 * _hour, device: 'other'),
+    ]) {
+      expect(other.result, _notVerified);
+      expect(other.record!.isExact, isFalse);
+    }
+  });
+
   test('the limit is the tolerance plus the error of the trusted time and of the tick', () {
     const limit = _tolerance + _minute + 10 * _hour ~/ 10000;
     expect(_assess(20 * _hour, _t + 10 * _hour + limit).result, _clean);
@@ -141,8 +158,9 @@ void main() {
   });
 
   test('the tick and the counter of another device or page or of a copied virtual machine are not added', () {
-    for (final device in ['other', '']) {
-      final copied = _assess(100 * _hour, _t + 3 * _hour, device: device, counter: 9000 * _hour);
+    // An identifier that cannot be read is another device only without the same boot identifier.
+    for (final (device, boot) in [('other', 'boot'), ('', 'other'), ('', '')]) {
+      final copied = _assess(100 * _hour, _t + 3 * _hour, device: device, boot: boot, counter: 9000 * _hour);
       expect(copied.result, _notVerified);
       expect(copied.record!.trusted, _t + 2 * _hour - _minute - 2 * _hour ~/ 10000);
       expect(copied.record!.trustedTick, 100 * _hour);

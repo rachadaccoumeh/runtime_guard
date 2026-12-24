@@ -32,8 +32,6 @@ final Map<String, String> _nextStart = switch (Platform.operatingSystem) {
   'macos' => {
       'clock_gettime_nsec_np': 'clock_not_readable',
       'sysctlbyname': 'same_boot_not_proved',
-      'gethostuuid': 'not_verified_since_reboot',
-      'calloc': 'not_verified_since_reboot',
     },
   'windows' => {
       'GetSystemDirectoryW': 'state_not_readable',
@@ -45,12 +43,13 @@ final Map<String, String> _nextStart = switch (Platform.operatingSystem) {
   _ => {'clock_gettime': 'clock_not_readable'},
 };
 
-/// With these the record is not saved, or the app gets its name from its path, as
-/// this test program always does. The answer stays right.
+/// With these the record is not saved, the boot identifier alone proves the same
+/// computer, or the app gets its name from its path, as this test program always
+/// does. The answer stays right.
 final Set<String> _notNeeded = switch (Platform.operatingSystem) {
   'windows' => {'CryptProtectData', 'RegSetValueExW', 'GetCurrentPackageFamilyName'},
   'linux' => {'chmod', 'g_application_get_default', 'g_application_get_application_id'},
-  _ => {'CFBundleGetMainBundle', 'CFBundleGetIdentifier', 'CFStringGetCString'},
+  _ => {'gethostuuid', 'calloc', 'CFBundleGetMainBundle', 'CFBundleGetIdentifier', 'CFStringGetCString'},
 };
 
 void main() {
@@ -112,7 +111,7 @@ void main() {
     }
     expect(answers, [
       'state_not_readable', 'state_not_readable', // exists, read
-      if (Platform.isLinux) ...['same_boot_not_proved', 'not_verified_since_reboot'], // the two identifiers
+      if (Platform.isLinux) ...['same_boot_not_proved', 'clean'], // the identifiers of the boot and of the computer
       'clean', 'clean', 'clean', // create, write, rename
     ]);
   });
