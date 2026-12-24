@@ -168,7 +168,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | Call | Use |
 |---|---|
 | `scan()` | Runs the selected checks now, for example before a payment. |
-| `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. |
+| `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. When `timeSpoofing` is selected and the guard is started, the check then runs at once. |
 | `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `appReinstalled` reported a threat and your app verified the user again. |
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](doc/install-source.md). |
 | `deviceId()` | Gives one identifier for this app on this device, which stays when the app is removed and installed again. See [Device id](doc/device-id.md). |

@@ -412,6 +412,56 @@ void main() {
     expect(host.trustedTime, 1234567);
   });
 
+  group('time check after setTrustedTime', () {
+    test('runs at once when the check is selected and the guard is started', () async {
+      await guard.start(config({Threat.timeSpoofing: ThreatAction.blockScreen, Threat.debug: ThreatAction.report}));
+      host.scans.clear();
+      host.states[Threat.timeSpoofing] = CheckState.detected;
+
+      await guard.setTrustedTime(DateTime.now());
+      await pumpEventQueue();
+
+      expect(host.scannedThreats, [Threat.timeSpoofing]);
+      expect(guard.blockingThreats.value.single.threat, Threat.timeSpoofing);
+    });
+
+    test('does not run when the check is not selected or the guard is not started', () async {
+      await guard.setTrustedTime(DateTime.now());
+      await guard.start(config({Threat.debug: ThreatAction.report}));
+      host.scans.clear();
+
+      await guard.setTrustedTime(DateTime.now());
+      await pumpEventQueue();
+
+      expect(host.scans, isEmpty);
+    });
+
+    test('a failed check gives unknown, and the call does not fail', () async {
+      await guard.start(config({Threat.timeSpoofing: ThreatAction.report}));
+      host.scanError = Exception('channel failure');
+
+      await guard.setTrustedTime(DateTime.now());
+      await pumpEventQueue();
+
+      expect(guard.latestResults[Threat.timeSpoofing]?.state, CheckState.unknown);
+    });
+  });
+
+  test('a time tolerance below one second is an error in debug, and one second in release', () async {
+    const tooSmall = RuntimeGuardConfig(
+      checks: {Threat.timeSpoofing: ThreatAction.report},
+      enforce: true,
+      timeTolerance: Duration(milliseconds: 500),
+    );
+
+    await expectLater(guard.start(tooSmall), throwsAssertionError);
+    expect(guard.isStarted, isFalse);
+
+    // checkOnce has no assert, so it shows the value of a release build.
+    await guard.checkOnce(Threat.timeSpoofing, tooSmall);
+    expect(host.lastConfig?.timeToleranceSeconds, 1);
+  });
+
   test('a device binding reset goes to the platform', () async {
     await guard.resetDeviceBinding();
 

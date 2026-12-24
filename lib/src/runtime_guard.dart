@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -129,8 +130,16 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   /// Gives the time check a trusted time from your server. Call it after
   /// each response that carries the server time.
-  Future<void> setTrustedTime(DateTime serverTime) =>
-      _host.setTrustedTime(serverTime.millisecondsSinceEpoch);
+  ///
+  /// When the guard is started and [Threat.timeSpoofing] is selected, that
+  /// check then runs at once. This call does not wait for it: the result
+  /// goes to [results].
+  Future<void> setTrustedTime(DateTime serverTime) async {
+    await _host.setTrustedTime(serverTime.millisecondsSinceEpoch);
+    final config = _config;
+    if (config == null || !config.checks.containsKey(Threat.timeSpoofing)) return;
+    unawaited(_checkAndHandle(Threat.timeSpoofing, _nativeConfig(config), config.scanTimeout));
+  }
 
   /// Accepts this device as the new home of the app data. Call it after
   /// [Threat.deviceBinding] or [Threat.appReinstalled] reported a threat and
@@ -275,6 +284,10 @@ class RuntimeGuard with WidgetsBindingObserver {
       ].every(_isSha256Hex),
       'signingCertificateHashes and blockedSigningCertificateHashes must hold '
       'SHA-256 hashes: 64 hex characters each.',
+    );
+    assert(
+      config.timeTolerance >= const Duration(seconds: 1),
+      'timeTolerance must be one second or more.',
     );
     _config = config;
     WidgetsFlutterBinding.ensureInitialized().addObserver(this);
@@ -426,7 +439,8 @@ class RuntimeGuard with WidgetsBindingObserver {
         iosAccessoryLocationIsThreat: config.ios.accessoryLocationIsThreat,
         // A development build must stay open for the debugger.
         iosDenyDebugger: config.ios.denyDebugger && kReleaseMode,
-        timeToleranceSeconds: config.timeTolerance.inSeconds,
+        // With zero, each clock is wrong.
+        timeToleranceSeconds: max(1, config.timeTolerance.inSeconds),
       );
 
   /// Publishes one native result and applies its action. Returns null for
