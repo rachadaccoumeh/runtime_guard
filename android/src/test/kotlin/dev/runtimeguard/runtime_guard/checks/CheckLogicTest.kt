@@ -810,6 +810,21 @@ class CheckLogicTest {
     }
 
     @Test
+    fun `a mapping that does not fit does not stop the memory scan`() {
+        val megabyte = 1024L * 1024
+        fun line(start: Long, size: Long) = "%x-%x r--p 00000000 00:00 0".format(start, start + size)
+        val small = 900 * megabyte
+        // 60 MB fit, the next 60 MB do not, and 1 MB after them does.
+        val map = listOf(line(100 * megabyte, 60 * megabyte), line(200 * megabyte, 60 * megabyte), line(small, megabyte))
+        val reader = MemoryScan.Reader { address, buffer, offset, length ->
+            if (address == small) "frida:rpc".toByteArray().copyInto(buffer, offset)
+            length
+        }
+
+        assertEquals(MemoryScan.Outcome.FOUND, MemoryScan.scan(map, reader))
+    }
+
+    @Test
     fun `memory scan finds a marker through the reader and skips failed reads`() {
         val map = listOf("1000-2000 r--p 00000000 00:00 0")
         val marker = "frida:rpc".toByteArray()

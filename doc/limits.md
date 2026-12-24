@@ -55,6 +55,8 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 - **`clean` does not prove that each source was read.** Most sources that cannot be read give `unknown`.
   These cases do not:
   - `hooks` on Android: memory that the system does not let the package read counts as memory with no sign.
+    The search for the texts of Frida also reads 96 MB at most, and no single part above 64 MB. In a very
+    large app it can leave out a file.
   - `privilegedAccess` on Android: when only one of the 2 mount tables can be read, some signs did not run.
     From Android 14, a normal phone also closes the values of `ro_debuggable` and `ro_secure_off`
     [to normal apps](https://android.googlesource.com/platform/system/sepolicy/+/refs/heads/android17-release/private/property_contexts),

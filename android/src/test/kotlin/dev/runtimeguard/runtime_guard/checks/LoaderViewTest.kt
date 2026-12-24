@@ -141,7 +141,13 @@ class LoaderViewTest {
 
     @Test
     fun `memory of a file is not reported`() {
-        val paths = listOf("/apex/com.android.art/javalib/arm64/boot.oat", "/data/app/~~a/b/oat/arm64/base.odex", "[vdso]")
+        val paths = listOf(
+            "/apex/com.android.art/javalib/arm64/boot.oat",
+            "/data/app/~~a/b/oat/arm64/base.odex",
+            "[vdso]",
+            // Android 11 to 13 can compile the system classes into memory at the start.
+            "/memfd:boot-framework.oat (deleted)",
+        )
 
         for (path in paths) {
             val mappings = listOf(mapping(0x9000, 0xA000, "r-xp", path))

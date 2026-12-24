@@ -10,6 +10,8 @@ import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.Threat
 import java.io.File
+import java.io.IOException
+import java.io.RandomAccessFile
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -40,8 +42,10 @@ internal object KeystoreCheck {
     private const val KEY_ALIAS = "runtime_guard_device_key"
     private const val HARDWARE_KEY_ALIAS = "runtime_guard_hardware_key"
     private const val MARKER_FILE = "runtime_guard_device_key.marker"
+    private const val LOCK_FILE = "runtime_guard_device_key.lock"
 
     // One lock for both checks: every Flutter engine of the process shares these keys.
+    // Two processes of the app share them too, so the binding also has a lock file.
 
     @Synchronized
     fun checkSecureHardware(context: Context): CheckResultMessage {
@@ -52,7 +56,9 @@ internal object KeystoreCheck {
     }
 
     @Synchronized
-    fun checkDeviceBinding(context: Context): CheckResultMessage {
+    fun checkDeviceBinding(context: Context): CheckResultMessage = withProcessLock(context) { readBinding(context) }
+
+    private fun readBinding(context: Context): CheckResultMessage {
         val marker = File(context.noBackupFilesDir, MARKER_FILE)
         val recorded = if (marker.exists()) marker.readText() else null
         if (recorded.isNullOrEmpty()) {
@@ -100,11 +106,31 @@ internal object KeystoreCheck {
         }
     }
 
-    /** Removes the key and the marker. The next check records this device. */
+    /**
+     * Removes the marker and the key. The next check records this device.
+     * The marker goes first: a key with no marker is safe, a marker with no
+     * key looks like moved app data.
+     */
     @Synchronized
-    fun resetDeviceBinding(context: Context) {
+    fun resetDeviceBinding(context: Context) = withProcessLock(context) {
+        val marker = File(context.noBackupFilesDir, MARKER_FILE)
+        if (!marker.delete() && marker.exists()) throw IOException("The file $MARKER_FILE cannot be deleted.")
         keyStore().deleteEntry(KEY_ALIAS)
-        File(context.noBackupFilesDir, MARKER_FILE).delete()
+    }
+
+    /**
+     * Without it, two processes that start together can each make a key,
+     * and the marker of one records the key that the other one replaced.
+     * The lock ends with the process. When the file system gives no lock,
+     * [action] runs without it.
+     */
+    private fun <T> withProcessLock(context: Context, action: () -> T): T {
+        val file = runCatching { RandomAccessFile(File(context.noBackupFilesDir, LOCK_FILE), "rw") }.getOrNull()
+            ?: return action()
+        return file.use {
+            runCatching { it.channel.lock() }
+            action()
+        }
     }
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }

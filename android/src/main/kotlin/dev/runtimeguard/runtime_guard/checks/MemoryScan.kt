@@ -18,7 +18,8 @@ import java.io.RandomAccessFile
  * a debug build can open.
  *
  * Limits: an agent that removes or changes these texts is not found.
- * The scan stops after [MAXIMUM_TOTAL_SIZE] bytes.
+ * The scan reads [MAXIMUM_TOTAL_SIZE] bytes at most, and leaves out what
+ * does not fit.
  */
 internal object MemoryScan {
     /** [FOUND_IN_APP_FILE]: only a file in the folder of the app has the text. The code of the app itself can hold it. */
@@ -80,9 +81,11 @@ internal object MemoryScan {
         val candidates = memoryMap.mapNotNull(::parseMapping).filter { isCandidate(it, appFolder) }
             .sortedBy { isAppFile(it, appFolder) }
         val found = candidates.firstOrNull { mapping ->
+            // One large mapping that does not fit must not stop the search of the smaller ones after it.
+            if (mapping.size > remaining) return@firstOrNull false
             remaining -= mapping.size
             // A mapping can go away during the scan. Its read then fails, which is normal.
-            remaining >= 0 && runCatching { contains(reader, mapping, buffer, overlap, markers) }.getOrDefault(false)
+            runCatching { contains(reader, mapping, buffer, overlap, markers) }.getOrDefault(false)
         }
         return when {
             found == null -> Outcome.NOT_FOUND
