@@ -43,6 +43,7 @@
 - `bootloader`: new list `AndroidGuardConfig.trustedBootKeys` of boot keys of other systems that you permit, for example GrapheneOS. A locked device whose hardware attestation shows such a key gives no reason. Before, it always gave the strong reasons `verified_boot_yellow` and `attested_boot_self_signed`. An unlocked device is always reported. A key that cannot be compared gives `unknown` (`bad_hash_configuration` or `boot_key_unreadable`).
 - **Fix:** `appIntegrity` on iOS reported the strong threat `team_identifier` for each user when a value of `teamIds` had a wrong form, for example a space or a lower case letter. Now it is `unknown` (`bad_team_id_configuration`). A wrong bundle identifier is still reported.
 - **Fix:** the live listeners on iOS stayed after the Flutter engine ended. Now they end with it.
+- **Fix:** `setAppSwitcherCovered` in an iPad app with several windows covered and uncovered all windows together. So a window could stay covered while the user worked in it, and a window in the background lost its cover. Now each window has its own cover. An app with one window works as before.
 
 ## 0.3.0
 

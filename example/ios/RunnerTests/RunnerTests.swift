@@ -363,19 +363,80 @@ struct IntegrityTests {
 }
 
 @MainActor struct AppSwitcherCoverTests {
+  private let cover = AppSwitcherCover()
+
+  private func post(_ name: Notification.Name, _ object: Any? = nil) {
+    NotificationCenter.default.post(name: name, object: object)
+  }
+
   @Test func theCoverShowsOnlyWhileTheAppIsNotActive() {
-    let cover = AppSwitcherCover.shared
     defer { cover.setEnabled(false) }
 
     cover.setEnabled(true)
-    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    post(UIApplication.willResignActiveNotification)
     #expect(cover.coverCount > 0)
 
-    NotificationCenter.default.post(name: UIApplication.didBecomeActiveNotification, object: nil)
+    post(UIApplication.didBecomeActiveNotification)
     #expect(cover.coverCount == 0)
 
     cover.setEnabled(false)
-    NotificationCenter.default.post(name: UIApplication.willResignActiveNotification, object: nil)
+    post(UIApplication.willResignActiveNotification)
     #expect(cover.coverCount == 0)
+  }
+
+  @Test func aWindowStaysCoveredWhenAnotherWindowMakesTheAppActive() throws {
+    defer { cover.setEnabled(false) }
+    let scene = try #require(windowScenes.first)
+
+    cover.setEnabled(true)
+    post(UIScene.willDeactivateNotification, scene)
+    post(UIApplication.willResignActiveNotification)
+    #expect(cover.coverCount == scene.windows.count)
+
+    post(UIApplication.didBecomeActiveNotification)
+    #expect(cover.coverCount == scene.windows.count)
+
+    post(UIScene.didActivateNotification, scene)
+    #expect(cover.coverCount == 0)
+  }
+
+  /// Runs only on an iPad, and only when `UIApplicationSupportsMultipleScenes`
+  /// is true in the Info.plist of the example. It is false there, so set it
+  /// for the run.
+  @Test(.enabled { await MainActor.run { UIApplication.shared.supportsMultipleScenes } })
+  func onlyTheWindowThatIsNotActiveIsCovered() async throws {
+    let first = try #require(windowScenes.first)
+    cover.setEnabled(true)
+    defer { cover.setEnabled(false) }
+
+    UIApplication.shared.requestSceneSessionActivation(nil, userActivity: nil, options: nil, errorHandler: nil)
+    var second: UIWindowScene?
+    for _ in 0..<100 where second == nil {
+      try await Task.sleep(nanoseconds: 100_000_000)
+      second = windowScenes.first { $0 !== first && $0.activationState == .foregroundActive && !$0.windows.isEmpty }
+    }
+    let other = try #require(second)
+    defer { UIApplication.shared.requestSceneSessionDestruction(other.session, options: nil, errorHandler: nil) }
+
+    post(UIScene.didActivateNotification, first)
+    post(UIScene.didActivateNotification, other)
+    #expect(!isCovered(first) && !isCovered(other))
+
+    post(UIScene.willDeactivateNotification, first)
+    #expect(isCovered(first) && !isCovered(other))
+
+    post(UIScene.willDeactivateNotification, other)
+    #expect(isCovered(first) && isCovered(other))
+
+    post(UIScene.didActivateNotification, other)
+    #expect(isCovered(first) && !isCovered(other))
+  }
+
+  private var windowScenes: [UIWindowScene] {
+    UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+  }
+
+  private func isCovered(_ scene: UIWindowScene) -> Bool {
+    scene.windows.contains { $0.subviews.contains { $0 is UIVisualEffectView } }
   }
 }
