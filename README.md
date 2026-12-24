@@ -243,7 +243,7 @@ await api.post('/security/report', {
 | `secureHardwareNotAvailable` | yes | yes | `notSupported` on the iOS simulator. |
 | `systemVPN` | yes | heuristic | iOS has no interface that reports a VPN. Use `report` on iOS. |
 | `proxy` | yes | yes | Not in freeRASP. Android also reports a certificate authority that the user added (`user_certificate`) and a private DNS server with a fixed name (`private_dns_server`), both weak. |
-| `unsecureWifi` | Android 12+ | iOS 15+ | iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
+| `unsecureWifi` | Android 12+ | iOS 15+ | Android needs no location permission and the check reads no location data. iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
 | `devMode` | yes | partly | iOS finds only the developer disk image that a computer mounts on the device (`developer_image_mounted`). The Developer Mode setting has no public value. `notSupported` on the iOS simulator and on a Mac. |
 | `adbEnabled` | yes | no | USB and wireless debugging. |
 | `screenshot` | Android 14+ | yes | Live event. |

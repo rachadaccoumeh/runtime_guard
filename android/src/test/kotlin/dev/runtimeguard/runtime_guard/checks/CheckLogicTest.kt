@@ -2,6 +2,7 @@ package dev.runtimeguard.runtime_guard.checks
 
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
+import android.net.wifi.WifiInfo
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.DeviceIdKind
 import dev.runtimeguard.runtime_guard.InstallSourceKind
@@ -449,6 +450,33 @@ class CheckLogicTest {
         assertNull(BootAttestation.parseRootOfTrust(softwareOnly))
         assertNull(BootAttestation.parseRootOfTrust(null))
         assertNull(BootAttestation.parseRootOfTrust(byteArrayOf(0x04, 0x7F, 0x30)))
+    }
+
+    @Test
+    fun `a failed attestation is read again, an answer is kept`() {
+        val locked = attestationExtension(
+            softwareEnforced = ByteArray(0),
+            hardwareEnforced = rootOfTrust(isLocked = true, bootState = 0),
+        )
+
+        assertNull(BootAttestation.read { throw ProviderException() })
+        assertNull(BootAttestation.read { null })
+        assertEquals(true, BootAttestation.read { locked }?.isDeviceLocked)
+        assertEquals(true, BootAttestation.read { throw ProviderException() }?.isDeviceLocked)
+    }
+
+    @Test
+    fun `a network with no details is unknown for the wifi check, no network is clean`() {
+        fun state(hasNetwork: Boolean, isWifi: Boolean?, securityType: Int? = null) =
+            NetworkCheck.classifyWifi(hasNetwork, isWifi) { securityType }.state
+
+        assertEquals(CheckState.CLEAN, state(hasNetwork = false, isWifi = null))
+        assertEquals(CheckState.UNKNOWN, state(hasNetwork = true, isWifi = null))
+        assertEquals(CheckState.CLEAN, state(hasNetwork = true, isWifi = false))
+        assertEquals(CheckState.UNKNOWN, state(hasNetwork = true, isWifi = true))
+        assertEquals(CheckState.DETECTED, state(hasNetwork = true, isWifi = true, WifiInfo.SECURITY_TYPE_OPEN))
+        assertEquals(CheckState.DETECTED, state(hasNetwork = true, isWifi = true, WifiInfo.SECURITY_TYPE_WEP))
+        assertEquals(CheckState.CLEAN, state(hasNetwork = true, isWifi = true, WifiInfo.SECURITY_TYPE_PSK))
     }
 
     @Test

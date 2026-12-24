@@ -74,11 +74,24 @@ internal object NetworkCheck {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return result(Threat.UNSECURE_WIFI, CheckState.NOT_SUPPORTED, "needs_android_12")
         }
-        val capabilities = activeCapabilities(context)
-        if (capabilities == null || !capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
-            return result(Threat.UNSECURE_WIFI, CheckState.CLEAN)
-        }
-        return when (currentWifiSecurityType(context)) {
+        val manager = connectivity(context)
+        val network = manager.activeNetwork
+        return classifyWifi(
+            hasNetwork = network != null,
+            isWifi = manager.getNetworkCapabilities(network)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+            securityType = { currentWifiSecurityType(context) },
+        )
+    }
+
+    /**
+     * @param isWifi null when the system gives no details for the network
+     * @param securityType is read only for a Wi-Fi network
+     */
+    internal fun classifyWifi(hasNetwork: Boolean, isWifi: Boolean?, securityType: () -> Int?): CheckResultMessage {
+        if (!hasNetwork) return result(Threat.UNSECURE_WIFI, CheckState.CLEAN)
+        if (isWifi == null) return result(Threat.UNSECURE_WIFI, CheckState.UNKNOWN, "network_details_unavailable")
+        if (!isWifi) return result(Threat.UNSECURE_WIFI, CheckState.CLEAN)
+        return when (securityType()) {
             null, WifiInfo.SECURITY_TYPE_UNKNOWN -> result(Threat.UNSECURE_WIFI, CheckState.UNKNOWN, "security_type_unavailable")
             WifiInfo.SECURITY_TYPE_OPEN -> result(Threat.UNSECURE_WIFI, CheckState.DETECTED, "open_network")
             WifiInfo.SECURITY_TYPE_WEP -> result(Threat.UNSECURE_WIFI, CheckState.DETECTED, "wep_network")
@@ -89,18 +102,18 @@ internal object NetworkCheck {
     private fun connectivity(context: Context): ConnectivityManager =
         context.getSystemService(ConnectivityManager::class.java)
 
-    private fun activeCapabilities(context: Context): NetworkCapabilities? {
-        val manager = connectivity(context)
-        return manager.getNetworkCapabilities(manager.activeNetwork ?: return null)
-    }
-
-    /** Waits a short time for the Wi-Fi details. Call it on a background thread. */
+    /**
+     * Waits a short time for the Wi-Fi details. Call it on a background
+     * thread. The callback has no location flag: the system then removes
+     * the network name and keeps the security type, and it records no
+     * location use of the app.
+     */
     @TargetApi(Build.VERSION_CODES.S)
     private fun currentWifiSecurityType(context: Context): Int? {
         val manager = connectivity(context)
         val securityType = AtomicReference<Int?>(null)
         val received = CountDownLatch(1)
-        val callback = object : ConnectivityManager.NetworkCallback(FLAG_INCLUDE_LOCATION_INFO) {
+        val callback = object : ConnectivityManager.NetworkCallback() {
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                 val wifiInfo = capabilities.transportInfo as? WifiInfo ?: return
                 securityType.set(wifiInfo.currentSecurityType)

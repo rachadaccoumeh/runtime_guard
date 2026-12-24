@@ -32,19 +32,15 @@ internal object BootAttestation {
     data class RootOfTrust(val isDeviceLocked: Boolean, val verifiedBootState: Int)
 
     private val lock = Any()
-    private var isRead = false
     private var cached: RootOfTrust? = null
 
     /**
      * Returns null when the device gives no hardware answer. The boot
-     * state cannot change while the process runs, so it is read one time.
+     * state cannot change while the process runs, so an answer is read one
+     * time. A failure can be short, so the next call tries again.
      */
-    fun read(): RootOfTrust? = synchronized(lock) {
-        if (!isRead) {
-            cached = runCatching { parseRootOfTrust(attestationExtension()) }.getOrNull()
-            isRead = true
-        }
-        cached
+    fun read(extension: () -> ByteArray? = ::attestationExtension): RootOfTrust? = synchronized(lock) {
+        cached ?: runCatching { parseRootOfTrust(extension()) }.getOrNull().also { cached = it }
     }
 
     fun signals(rootOfTrust: RootOfTrust): List<String> = buildList {
