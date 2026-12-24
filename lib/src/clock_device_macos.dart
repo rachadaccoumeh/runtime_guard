@@ -10,6 +10,7 @@ import 'macos_native.dart';
 class MacosClockDevice extends ClockFileDevice {
   /// Counts the time in sleep, as `mach_continuous_time` does.
   static const int _clockMonotonicRaw = 4;
+  static const int _idBytes = 16;
 
   @override
   int tick() {
@@ -38,12 +39,13 @@ class MacosClockDevice extends ClockFileDevice {
   String bootId() => _text(_system('kern.bootsessionuuid'));
 
   @override
-  String deviceId() {
-    final id = Uint8List(16);
-    // The longest wait: one second and zero nanoseconds.
-    if (_getHostUuid(id.address, Int64List.fromList([1, 0]).address) != 0) throw StateError('gethostuuid failed');
-    return base64.encode(id);
-  }
+  String deviceId() => withMacMemory((memory) {
+        final id = memory<Uint8>(_idBytes);
+        // The longest wait: one second and zero nanoseconds.
+        final wait = memory<Int64>(2 * sizeOf<Int64>())..value = 1;
+        if (_getHostUuid(id, wait) != 0) throw StateError('gethostuuid failed');
+        return base64.encode(id.asTypedList(_idBytes));
+      });
 
   /// In the App Sandbox, `HOME` is the container of the app.
   @override
@@ -79,7 +81,8 @@ external int _clockGettimeNanoseconds(int clock);
 )
 external int _sysctl(Pointer<Uint8> name, Pointer<Uint8> value, Pointer<Uint64> size, Pointer<Void> next, int nextSize);
 
-@Native<Int Function(Pointer<Uint8>, Pointer<Int64>)>(symbol: 'gethostuuid', isLeaf: true)
+// Not a leaf call, because it can wait.
+@Native<Int Function(Pointer<Uint8>, Pointer<Int64>)>(symbol: 'gethostuuid')
 external int _getHostUuid(Pointer<Uint8> id, Pointer<Int64> wait);
 
 @Native<Pointer<Void> Function()>(symbol: 'CFBundleGetMainBundle')
