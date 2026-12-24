@@ -15,7 +15,8 @@ action, for example a sign-in or a payment.
 - `time` is the clock of the device. The user can change it, so your server uses its own clock.
 - `results` has each check that your app selected, also with the state `unknown` or `notSupported`. `screenshot`,
   `screenRecording` and `ongoingCall` are never in it: they are events, and a scan does not read them.
-- `isThreat` follows the configuration of your app, for example `ignoredReasons`.
+- The text follows the configuration of your app. A reason in `ignoredReasons` is not in it, and `state` is `clean`
+  when no other reason is left. With `unknownIsThreat`, also `unknown` has `isThreat: true`.
 - `reasons` has the keys only. [Reasons](reasons.md) tells what each one means.
 
 ## In the app
@@ -53,6 +54,8 @@ the device proof: use the service of Google or a library for that, and do it fir
 3. **Delete the challenge in one step** when you read it. Then a replay finds nothing.
 4. **List the checks that must answer,** one list for each system. A missing check is no good report. Leave out
    the checks that often give `unknown` on honest phones, for example `locationSpoofing` with no permission.
+   In the sample, a threat of a check in this list refuses the action. A threat of another check asks for one more
+   step, because an honest user can have it, for example a VPN. See [Rollout](rollout.md#3-read-the-reasons-that-honest-users-have).
 5. **`unknown` is not good, and it is not an attack.** Ask for one more step, for example the password or a code.
    Do the same when the proof service has an error, and when an honest phone cannot give a proof.
 6. **Set a lowest app version.** An old changed copy has none of the new checks. Play Integrity gives the version
@@ -85,7 +88,8 @@ This is information, not legal advice.
   service that the user asked for. One report for one sign-in or payment fits best.
 - **The report has each selected check.** `riskyAccessibilityService` can show that a person uses a screen reader, also
   with no name of the service, and that can point to a disability. `malware` tells about the other apps of
-  the user. Do not select a check when your server does not need its answer.
+  the user. A check that you select only for the app is in the text too. Do not store the answers that your server
+  does not use.
 - Do not add `deviceId()` to the report. Do not put data of the user into the challenge.
 - Keep the reports for a short time, name the purpose in your privacy policy, and add them to the privacy forms of the
   stores (App Store privacy details, Google Play data safety).

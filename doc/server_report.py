@@ -10,7 +10,8 @@ import json
 import secrets
 import time
 
-# The checks that your app selects and that must answer. Use one list for each system.
+# The checks that your app selects and that must answer. A threat of one of them refuses the
+# action, so leave out the checks that honest users fail. Use one list for each system.
 EXPECTED = {"hooks", "appIntegrity"}
 LOWEST_APP_VERSION = 42
 CHALLENGE_SECONDS = 120
@@ -38,7 +39,8 @@ def check_report(user, action, report, proved_hash, app_version, now=None):
 
     report:      the bytes that the server received, not changed and not read before.
     proved_hash: the hash from a device proof that you verified before this call.
-    app_version: from that proof when it has one, else from the request.
+    app_version: a number, from that proof when it has one, else from the request.
+                 Play Integrity gives versionCode as text: use int().
     """
     # First the hash of the received bytes. Before it, the text can be from anyone.
     if len(report) > MAX_REPORT_BYTES or not hmac.compare_digest(
@@ -48,8 +50,9 @@ def check_report(user, action, report, proved_hash, app_version, now=None):
     try:
         data = json.loads(report)
         saved = challenges.pop(data["challenge"], None)
-        states = {r["threat"]: r["state"] for r in data["results"]}
-        is_threat = any(r["isThreat"] is not False for r in data["results"])
+        states = {(r["threat"], r["state"]) for r in data["results"]}
+        # With unknownIsThreat in the app, a slow honest phone gives isThreat with "unknown".
+        threats = {r["threat"] for r in data["results"] if r["isThreat"] is not False and r["state"] != "unknown"}
         known_format = data["format"] == 1
     except (ValueError, KeyError, TypeError, RecursionError):
         return "refuse: text"
@@ -63,14 +66,17 @@ def check_report(user, action, report, proved_hash, app_version, now=None):
         return "refuse: old challenge"
     if app_version < LOWEST_APP_VERSION:
         return "refuse: old app version"
-    if EXPECTED - states.keys():
+    if EXPECTED - {threat for threat, _ in states}:
         return "refuse: missing check"
-    if is_threat:
+    if EXPECTED & threats:
         return "refuse: threat"
     # "detected" is here only with weak reasons, which an honest user can have too.
     # "unknown" and "notSupported" are no attack, but they are not good either.
-    if any(states[check] not in ("clean", "detected") for check in EXPECTED):
+    if any(threat in EXPECTED and state not in ("clean", "detected") for threat, state in states):
         return "ask_more: no answer"
+    # An honest user can have some threats, for example a VPN.
+    if threats:
+        return "ask_more: other threat"
     return "ok"
 
 
@@ -116,6 +122,13 @@ def test():
     # The same check two times must not hide the threat.
     expect("refuse: threat", answer(changed(app, app + b',{"threat":"hooks","state":"clean","isThreat":true}')))
     expect("ok", answer(changed(hooks, b'"hooks","state":"detected","isThreat":false,"reasons":["loose_library"]')))
+    # An honest user can have a VPN, and a slow phone gives unknown also with unknownIsThreat.
+    vpn = b',{"threat":"systemVPN","state":"detected","isThreat":true,"reasons":["vpn_transport"]}'
+    expect("ask_more: other threat", answer(changed(app, app + vpn)))
+    slow = b'"hooks","state":"unknown","isThreat":true,"reasons":["scan_timeout"]'
+    expect("ask_more: no answer", answer(changed(hooks, slow)))
+    # The same check two times must not hide the unknown.
+    expect("ask_more: no answer", answer(changed(b'{"threat":' + hooks, b'{"threat":' + slow + b'},{"threat":' + hooks)))
     for state in (b"unknown", b"notSupported", b"a_new_state"):
         text = changed(hooks, b'"hooks","state":"' + state + b'","isThreat":false,"reasons":["scan_timeout"]')
         expect("ask_more: no answer", answer(text))
