@@ -23,6 +23,9 @@ class FakeHost implements RuntimeGuardHostApi {
   int? trustedTime;
   int bindingResets = 0;
 
+  /// The text and the expiry in milliseconds of the last sensitive copy.
+  (String, int)? sensitiveCopy;
+
   /// How long a check takes.
   Duration scanDelay = Duration.zero;
 
@@ -95,6 +98,14 @@ class FakeHost implements RuntimeGuardHostApi {
 
   @override
   Future<bool> setAppSwitcherCovered(bool covered) async => true;
+
+  @override
+  Future<bool> copySensitive(String text, int expiryMilliseconds) async {
+    final error = protectionError;
+    if (error != null) throw error;
+    sensitiveCopy = (text, expiryMilliseconds);
+    return true;
+  }
 
   @override
   Future<void> resetDeviceBinding() async => bindingResets++;

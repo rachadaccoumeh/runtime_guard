@@ -65,6 +65,9 @@ class UnsupportedHost implements RuntimeGuardHostApi {
   Future<bool> setAppSwitcherCovered(bool covered) async => false;
 
   @override
+  Future<bool> copySensitive(String text, int expiryMilliseconds) async => false;
+
+  @override
   Future<void> resetDeviceBinding() async {}
 
   @override

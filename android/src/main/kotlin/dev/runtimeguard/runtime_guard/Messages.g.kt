@@ -817,6 +817,11 @@ interface RuntimeGuardHostApi {
    */
   fun setAppSwitcherCovered(covered: Boolean): Boolean
   /**
+   * Copies [text] with the protection of the system. Android has no expiry.
+   * Returns true when the text is copied with the protection.
+   */
+  fun copySensitive(text: String, expiryMilliseconds: Long): Boolean
+  /**
    * Removes the device binding and device identifier records. The next
    * check records this device.
    */
@@ -982,6 +987,24 @@ interface RuntimeGuardHostApi {
             val coveredArg = args[0] as Boolean
             val wrapped: List<Any?> = try {
               listOf(api.setAppSwitcherCovered(coveredArg))
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.copySensitive$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val textArg = args[0] as String
+            val expiryMillisecondsArg = args[1] as Long
+            val wrapped: List<Any?> = try {
+              listOf(api.copySensitive(textArg, expiryMillisecondsArg))
             } catch (exception: Throwable) {
               MessagesPigeonUtils.wrapError(exception)
             }

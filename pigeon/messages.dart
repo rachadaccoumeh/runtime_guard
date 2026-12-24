@@ -306,6 +306,10 @@ abstract class RuntimeGuardHostApi {
   /// picture shows the cover. Returns true when the protection is applied.
   bool setAppSwitcherCovered(bool covered);
 
+  /// Copies [text] with the protection of the system. Android has no expiry.
+  /// Returns true when the text is copied with the protection.
+  bool copySensitive(String text, int expiryMilliseconds);
+
   /// Removes the device binding and device identifier records. The next
   /// check records this device.
   @async

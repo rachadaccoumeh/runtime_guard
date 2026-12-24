@@ -1,8 +1,11 @@
 package dev.runtimeguard.runtime_guard
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.location.Location
+import android.os.PersistableBundle
 import dev.runtimeguard.runtime_guard.checks.CheckRegistry
 import dev.runtimeguard.runtime_guard.checks.CheckRunner
 import dev.runtimeguard.runtime_guard.checks.DeviceIdReader
@@ -111,6 +114,15 @@ class RuntimeGuardPlugin :
 
     /** Android: setScreenCaptureBlocked also hides the app in the recent-apps view. */
     override fun setAppSwitcherCovered(covered: Boolean): Boolean = false
+
+    /** Android has no expiry for a clip. */
+    override fun copySensitive(text: String, expiryMilliseconds: Long): Boolean {
+        val clip = ClipData.newPlainText("", text)
+        // The value of ClipDescription.EXTRA_IS_SENSITIVE, which exists from Android 13. Earlier versions ignore it.
+        clip.description.extras = PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        applicationContext.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        return true
+    }
 
     /** Off the main thread: it waits for a check that makes a key. */
     override suspend fun resetDeviceBinding() =

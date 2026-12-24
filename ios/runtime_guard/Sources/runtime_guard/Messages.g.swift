@@ -760,6 +760,9 @@ protocol RuntimeGuardHostApi {
   /// iOS: covers the app while it is not active, so that the app switcher
   /// picture shows the cover. Returns true when the protection is applied.
   func setAppSwitcherCovered(covered: Bool) throws -> Bool
+  /// Copies [text] with the protection of the system. Android has no expiry.
+  /// Returns true when the text is copied with the protection.
+  func copySensitive(text: String, expiryMilliseconds: Int64) throws -> Bool
   /// Removes the device binding and device identifier records. The next
   /// check records this device.
   func resetDeviceBinding() async throws
@@ -914,6 +917,24 @@ class RuntimeGuardHostApiSetup {
       }
     } else {
       setAppSwitcherCoveredChannel.setMessageHandler(nil)
+    }
+    /// Copies [text] with the protection of the system. Android has no expiry.
+    /// Returns true when the text is copied with the protection.
+    let copySensitiveChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.copySensitive\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      copySensitiveChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let textArg = args[0] as! String
+        let expiryMillisecondsArg = args[1] as! Int64
+        do {
+          let result = try api.copySensitive(text: textArg, expiryMilliseconds: expiryMillisecondsArg)
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      copySensitiveChannel.setMessageHandler(nil)
     }
     /// Removes the device binding and device identifier records. The next
     /// check records this device.

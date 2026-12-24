@@ -863,6 +863,26 @@ class RuntimeGuardHostApi {
     return pigeonVar_replyValue! as bool;
   }
 
+  /// Copies [text] with the protection of the system. Android has no expiry.
+  /// Returns true when the text is copied with the protection.
+  Future<bool> copySensitive(String text, int expiryMilliseconds) async {
+    final pigeonVar_channelName = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.copySensitive$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(<Object?>[text, expiryMilliseconds]);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+        pigeonVar_replyList,
+        pigeonVar_channelName,
+        isNullValid: false,
+    )
+    ;
+    return pigeonVar_replyValue! as bool;
+  }
+
   /// Removes the device binding and device identifier records. The next
   /// check records this device.
   Future<void> resetDeviceBinding() async {

@@ -52,6 +52,7 @@
 - New: `ThreatResult.reasonKeys`, the reasons without the part after the `:`. They name no other app, so send them to your server or your log.
 - New page `doc/reasons.md`: each reason with its platform, its default strength and its meaning. In a debug build, a key in `reasonStrengths` or `ignoredReasons` that no check gives now prints one message. It never throws.
 - New library `package:runtime_guard/testing.dart` for the tests of your app: `FakeRuntimeGuard` gives the results that the test sets and calls no platform code.
+- New call `RuntimeGuard.copySensitive(text)`: copies a secret. Android marks it as sensitive, so the copy preview of Android 13 and later hides it. iOS keeps it on this device and removes it after `expiry`, 2 minutes by default. Android has no expiry. On web and desktop the call copies nothing and returns `false`.
 
 ## 0.3.0
 

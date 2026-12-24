@@ -287,6 +287,29 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<bool> setAppSwitcherCovered(bool covered) =>
       _protection(() => _host.setAppSwitcherCovered(covered));
 
+  /// Copies a secret, for example a password, with the protection of the
+  /// system. Returns false when the text is not copied: on web and desktop,
+  /// and when the platform side fails. This call then never copies without
+  /// the protection. The app can tell the user, or copy with `Clipboard`.
+  ///
+  /// Android: the text has the "sensitive" mark, so the copy preview of
+  /// Android 13 and later hides it. Android 12 and earlier copy the text,
+  /// but do not use the mark. Android has no expiry, so [expiry] does nothing
+  /// there and the text stays until the system or a new copy removes it.
+  ///
+  /// iOS: the text stays on this device, so the user cannot paste it on
+  /// another Apple device, and iOS removes it after [expiry]. The default of
+  /// 2 minutes gives time to open another app and paste.
+  ///
+  /// It does not stop an app that can read the clipboard in that time, for
+  /// example the keyboard of the user.
+  Future<bool> copySensitive(String text, {Duration expiry = const Duration(minutes: 2)}) {
+    if (expiry < const Duration(milliseconds: 1)) {
+      throw ArgumentError.value(expiry, 'expiry', 'must be one millisecond or more');
+    }
+    return _protection(() => _host.copySensitive(text, expiry.inMilliseconds));
+  }
+
   /// Handles a result as if the platform sent it. For tests only.
   @visibleForTesting
   ThreatResult? debugHandleNativeResult(CheckResultMessage message) => _handle(message);

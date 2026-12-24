@@ -414,6 +414,28 @@ void main() {
 
       expect(await guard.setScreenCaptureBlocked(true), isFalse);
     });
+
+    test('a sensitive copy sends the text and its time limit', () async {
+      expect(await guard.copySensitive('1234'), isTrue);
+      expect(host.sensitiveCopy, ('1234', 120000));
+
+      await guard.copySensitive('5678', expiry: const Duration(milliseconds: 1500));
+      expect(host.sensitiveCopy, ('5678', 1500));
+    });
+
+    test('a failed sensitive copy returns false', () async {
+      host.protectionError = Exception('no clipboard');
+
+      expect(await guard.copySensitive('1234'), isFalse);
+    });
+
+    test('a sensitive copy with no time is an error that does not have the text', () {
+      expect(
+        () => guard.copySensitive('1234', expiry: Duration.zero),
+        throwsA(isA<ArgumentError>().having((e) => '$e', 'text', isNot(contains('1234')))),
+      );
+      expect(host.sensitiveCopy, isNull);
+    });
   });
 
   group('results of a scan', () {

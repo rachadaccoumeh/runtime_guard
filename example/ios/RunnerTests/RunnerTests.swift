@@ -455,3 +455,32 @@ struct IntegrityTests {
     scene.windows.contains { $0.subviews.contains { $0 is UIVisualEffectView } }
   }
 }
+
+/// The tests share the clipboard of the simulator, so they run one by one.
+@Suite(.serialized) @MainActor struct CopySensitiveTests {
+  private let plugin = RuntimeGuardPlugin(messenger: NoMessenger())
+
+  @Test func theTextIsOnTheClipboard() throws {
+    defer { UIPasteboard.general.items = [] }
+
+    #expect(try plugin.copySensitive(text: "1234", expiryMilliseconds: 60_000))
+    #expect(UIPasteboard.general.string == "1234")
+  }
+
+  @Test func theTextGoesAwayAfterTheExpiry() async throws {
+    defer { UIPasteboard.general.items = [] }
+
+    #expect(try plugin.copySensitive(text: "1234", expiryMilliseconds: 1_000))
+    try await Task.sleep(nanoseconds: 3_000_000_000)
+    #expect(!UIPasteboard.general.hasStrings)
+  }
+}
+
+private final class NoMessenger: NSObject, FlutterBinaryMessenger {
+  func send(onChannel channel: String, message: Data?) {}
+  func send(onChannel channel: String, message: Data?, binaryReply callback: FlutterBinaryReply?) {}
+  func setMessageHandlerOnChannel(
+    _ channel: String, binaryMessageHandler handler: FlutterBinaryMessageHandler?
+  ) -> FlutterBinaryMessengerConnection { 0 }
+  func cleanUpConnection(_ connection: FlutterBinaryMessengerConnection) {}
+}

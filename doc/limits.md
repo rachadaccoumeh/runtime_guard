@@ -265,5 +265,9 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   actions. It does not stop touches that a service injects at a place on the screen: before Android 16 the
   system has no such filter, and in Android 16 the filter depends on a switch of the system.
 - **`setScreenCaptureBlocked`** has no effect on iOS: the system has no public interface for it.
+- **`copySensitive`** gives the system a mark or a time limit. It does not stop an app that can read the
+  clipboard, for example a keyboard. On Android the mark only hides the text in the copy preview of Android 13
+  and later: the text has no time limit, and the package does not delete it later, because that could delete
+  other data of the user.
 - **`RuntimeGuardSecrets`:** the key of the hidden values is in the same file. `binding` and `toolCheck`
   protect the use of the values in the app, not the file. See [Hidden values](hidden-values.md).

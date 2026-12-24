@@ -45,7 +45,8 @@ Not available: a jailbroken device, an install from a store, a real phone with M
 | `appReinstalled` | no | built | A changed identifier is not tested. Clean on real iPhones. |
 
 Also built and not tested on a device: the 3 window protections for Android (`setScreenCaptureBlocked`,
-`setOverlayWindowsBlocked`, `setScreenControlBlocked`). The actions `blockScreen` and `close` work
+`setOverlayWindowsBlocked`, `setScreenControlBlocked`) and `copySensitive` on Android. On iOS, the text and the
+expiry of `copySensitive` are tested on the simulator, not the limit to one device. The actions `blockScreen` and `close` work
 on devices. Also not tested on a device: Android 7 and 7.1, iOS 13 to 17, the present code on Android 8 to
 11 and on a real iPhone (the cloud lab had an older version), the
 registration of the location listener after a late location permission, and a `start()` that runs

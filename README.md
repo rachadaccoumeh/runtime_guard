@@ -194,6 +194,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | `setOverlayWindowsBlocked(bool)` | Protects against windows that other apps draw over the app (Android). On Android 14+ it also hides the content from accessibility services that are not assistive tools. |
 | `setScreenControlBlocked(bool)` | Lets only assistive tools read the content and use its accessibility actions (Android 14+). It does not stop touches that a service injects, see [Limits](doc/limits.md). |
 | `setAppSwitcherCovered(bool)` | Covers the app with a blur while it is not active, so the app switcher picture shows no data (iOS). The cover also shows for a short time when the user opens Control Center or the notifications, and during a Face ID prompt. On Android use `setScreenCaptureBlocked`. |
+| `copySensitive(text)` | Copies a secret. Android 13+ hides it in the copy preview, and has no expiry. iOS keeps it on this device and removes it after `expiry` (2 minutes by default). On web and desktop it copies nothing and returns `false`. |
 
 Each protection call returns `false` when the device has no such protection.
 

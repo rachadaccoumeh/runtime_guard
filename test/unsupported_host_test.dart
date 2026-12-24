@@ -91,6 +91,19 @@ void main() {
     expect(await guard.setScreenCaptureBlocked(true), isFalse);
   });
 
+  test('a sensitive copy answers false and does not copy the text', () async {
+    final calls = <String>[];
+    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(SystemChannels.platform, null));
+
+    expect(await guard.copySensitive('1234'), isFalse);
+    expect(calls, isEmpty);
+  });
+
   test('the tool check of the hidden values is not clean', () async {
     RuntimeGuardSecrets.debugReleaseMode = true;
     addTearDown(() => RuntimeGuardSecrets.debugReleaseMode = kReleaseMode);

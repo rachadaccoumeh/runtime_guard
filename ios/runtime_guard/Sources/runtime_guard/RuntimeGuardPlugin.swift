@@ -58,6 +58,16 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
     return true
   }
 
+  func copySensitive(text: String, expiryMilliseconds: Int64) throws -> Bool {
+    UIPasteboard.general.setItems(
+      [["public.utf8-plain-text": text]],
+      options: [
+        .localOnly: true,
+        .expirationDate: Date(timeIntervalSinceNow: Double(expiryMilliseconds) / 1000),
+      ])
+    return true
+  }
+
   func resetDeviceBinding() async throws {
     await Task.detached(priority: .userInitiated) {
       DeviceBindingCheck.reset()
