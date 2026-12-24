@@ -13,7 +13,9 @@ if (id.value != null) {
 ```
 
 The call needs no permission and shows no prompt. The package sends nothing: your app decides if
-the value leaves the device. An app that does not use the call reads nothing and stores nothing.
+the value leaves the device. An app that does not use the call stores no identifier. One check also
+reads the `ANDROID_ID`: `timeSpoofing`, after `setTrustedTime`. It saves only a salted hash, see
+[Network and storage](network-and-storage.md).
 
 | Platform | `kind` | Source of the value | Stays the same after | New value after |
 |---|---|---|---|---|

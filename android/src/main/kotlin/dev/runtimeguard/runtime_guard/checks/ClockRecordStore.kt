@@ -6,13 +6,13 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /**
- * What the check needs from the device.
+ * What the check needs from the device. The identifiers are read only when there is a trusted time.
  *
  * @property file gives the file of the record. It throws when the storage of the app is locked.
- * @property bootId empty when it cannot be read
- * @property deviceId empty when it cannot be read
+ * @property bootId gives an empty text when it cannot be read
+ * @property deviceId gives an empty text when it cannot be read
  */
-internal class ClockDevice(val file: () -> File, val bootId: String, val deviceId: String)
+internal class ClockDevice(val file: () -> File, val bootId: () -> String, val deviceId: () -> String)
 
 /**
  * Keeps the trusted time in a file, so that it is still there after a
@@ -42,14 +42,24 @@ internal class ClockRecordStore(private val tick: () -> Long, private val wall: 
     @Synchronized
     fun save(device: ClockDevice) {
         val own = latest
-        if (own != null && own !== saved) write(own, device, newRecord(own, device))
+        if (own != null && own !== saved && !isReplaced(own, device)) write(own, device, newRecord(own, device))
+    }
+
+    /**
+     * True when another process saved a newer trusted time before this one was written, for example
+     * because the system stopped this process. The boot identifier proves that the ticks fit together.
+     */
+    private fun isReplaced(own: TrustedTime, device: ClockDevice): Boolean {
+        val other = runCatching { read(device.file()) }.getOrNull() ?: return false
+        return other.isExact && other.trustedTick > own.tick &&
+            other.boot.isNotEmpty() && other.boot == hash(other.salt, device.bootId())
     }
 
     @Synchronized
     fun check(device: ClockDevice, tolerance: Long, buildTime: Long): ClockAnswer {
         val own = latest
         var isReadable = true
-        val loaded = if (own !== saved) {
+        val loaded = if (own != null && own !== saved && !isReplaced(own, device)) {
             null
         } else {
             try {
@@ -69,8 +79,8 @@ internal class ClockRecordStore(private val tick: () -> Long, private val wall: 
         val now = ClockReading(
             tick = tickNow,
             wall = wallNow,
-            boot = record?.let { hash(it.salt, device.bootId) }.orEmpty(),
-            device = record?.let { hash(it.salt, device.deviceId) }.orEmpty(),
+            boot = record?.let { hash(it.salt, device.bootId()) }.orEmpty(),
+            device = record?.let { hash(it.salt, device.deviceId()) }.orEmpty(),
             isSameProcess = own != null && record != null && record.isExact &&
                 record.trusted == own.milliseconds && record.trustedTick == own.tick,
         )
@@ -97,8 +107,8 @@ internal class ClockRecordStore(private val tick: () -> Long, private val wall: 
             trustedTick = own.tick,
             lastTick = own.tick,
             isExact = true,
-            boot = hash(salt, device.bootId),
-            device = hash(salt, device.deviceId),
+            boot = hash(salt, device.bootId()),
+            device = hash(salt, device.deviceId()),
             salt = salt,
         )
     }

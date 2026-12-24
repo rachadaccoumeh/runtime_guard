@@ -45,8 +45,8 @@ internal object TimeCheck {
 
     private fun device(context: Context) = ClockDevice(
         file = { recordFile(context) },
-        bootId = readLinesOrNull(BOOT_ID_FILE)?.firstOrNull()?.trim().orEmpty(),
-        deviceId = runCatching { DeviceIdReader.androidId(context) }.getOrNull().orEmpty(),
+        bootId = { readLinesOrNull(BOOT_ID_FILE)?.firstOrNull()?.trim().orEmpty() },
+        deviceId = { runCatching { DeviceIdReader.androidId(context) }.getOrNull().orEmpty() },
     )
 
     private fun recordFile(context: Context): File {

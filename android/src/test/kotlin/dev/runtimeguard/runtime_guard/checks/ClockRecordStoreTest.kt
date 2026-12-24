@@ -6,6 +6,8 @@ import java.io.IOException
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
+import kotlin.math.abs
+import kotlin.random.Random
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,7 +16,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private const val HOUR = 3_600_000L
+private const val MINUTE = 60_000L
+private const val HOUR = 60 * MINUTE
 private const val T = 1_800_000_000_000L
 private const val BOOT_ID = "0f3c9a52-9b1f-4c1e-8f0a-4a5f3f6f2f11"
 private const val DEVICE_ID = "9774d56d682e549c"
@@ -24,8 +27,8 @@ class ClockRecordStoreTest {
     private val file = File(folder, "clock.record")
     private val tick = AtomicLong(10 * HOUR)
     private val wall = AtomicLong(T)
-    private val device = ClockDevice({ file }, BOOT_ID, DEVICE_ID)
-    private val lockedDevice = ClockDevice({ throw IOException("locked") }, BOOT_ID, DEVICE_ID)
+    private val device = ClockDevice({ file }, { BOOT_ID }, { DEVICE_ID })
+    private val lockedDevice = ClockDevice({ throw IOException("locked") }, { BOOT_ID }, { DEVICE_ID })
 
     @AfterTest
     fun removeFolder() {
@@ -153,8 +156,27 @@ class ClockRecordStoreTest {
     }
 
     @Test
+    fun `a trusted time that waited for its write does not replace a newer one`() {
+        // The server time was wrong, and the system stopped the process before the write.
+        val stopped = process().apply { setTrustedTime(T - 24 * HOUR) }
+        pass(HOUR)
+        process().apply { setTrustedTime(wall.get()); save(device) }
+
+        stopped.save(device)
+        assertEquals(clean, process().answer())
+        assertEquals(clean, stopped.answer())
+        assertEquals(clean, process().answer())
+    }
+
+    @Test
+    fun `with no trusted time the identifiers are not read`() {
+        val app = process()
+        assertEquals(noTrustedTime, app.answer(ClockDevice({ file }, { error("boot") }, { error("device") })))
+    }
+
+    @Test
     fun `the first trusted time after a restart wins over the record from before it`() {
-        val noBootId = ClockDevice({ file }, "", DEVICE_ID)
+        val noBootId = ClockDevice({ file }, { "" }, { DEVICE_ID })
         process().apply { setTrustedTime(T); save(noBootId) }
 
         tick.set(HOUR)
@@ -220,5 +242,81 @@ class ClockRecordStoreTest {
 
         assertEquals(setOf(clean), answers.toSet())
         assertEquals(T, savedRecord().trusted)
+    }
+
+    /**
+     * Two processes share the file. At each read of the file or of a clock, the system can stop the
+     * process, or the other process can check or get a trusted time.
+     */
+    @Test
+    fun `random histories of two processes give no false alarm and no false clean`() {
+        repeat(1_000) { seed ->
+            file.delete()
+            tick.set(10 * HOUR)
+            wall.set(T)
+            val random = Random(seed)
+            val isHonest = seed % 2 == 0
+            var boot = 0
+            var change = 0L
+            var isNested = false
+            val apps = arrayOfNulls<ClockRecordStore>(2)
+
+            fun device() = ClockDevice(
+                { if (random.nextInt(20) == 0) throw IOException("locked") else file },
+                { if (seed % 3 == 0) "" else "$boot" },
+                { DEVICE_ID },
+            )
+
+            fun use(number: Int) {
+                val app = apps[number]!!
+                if (random.nextInt(3) == 0) {
+                    // A stop here would make the time late. No check can see that.
+                    val wasNested = isNested
+                    isNested = true
+                    app.setTrustedTime(wall.get() - random.nextLong(MINUTE))
+                    isNested = wasNested
+                    if (random.nextBoolean()) app.save(device())
+                    return
+                }
+                val answer = app.answer(device()).first
+                if (isHonest) assertNotEquals(CheckState.DETECTED, answer, "seed $seed")
+                if (abs(change) > HOUR) assertNotEquals(CheckState.CLEAN, answer, "seed $seed")
+            }
+
+            fun interrupt(number: Int) {
+                if (isNested) return
+                isNested = true
+                when (random.nextInt(20)) {
+                    0 -> pass(random.nextLong(10 * HOUR))
+                    1 -> use(1 - number)
+                }
+                isNested = false
+            }
+
+            fun startApp(number: Int) {
+                apps[number] = ClockRecordStore(
+                    { interrupt(number); tick.get() },
+                    { interrupt(number); wall.get() + change },
+                )
+            }
+
+            fun startApps() = repeat(2, ::startApp)
+            startApps()
+            repeat(30) {
+                when (random.nextInt(10)) {
+                    0, 1 -> pass(random.nextLong(72 * HOUR))
+                    2 -> startApp(random.nextInt(2))
+                    3 -> {
+                        wall.addAndGet(random.nextLong(1_000 * HOUR))
+                        tick.set(random.nextLong(3_000, 2 * MINUTE))
+                        wall.addAndGet(tick.get())
+                        boot++
+                        startApps()
+                    }
+                    4 -> if (!isHonest) change = random.nextLong(-200 * HOUR, 200 * HOUR)
+                    else -> use(random.nextInt(2))
+                }
+            }
+        }
     }
 }

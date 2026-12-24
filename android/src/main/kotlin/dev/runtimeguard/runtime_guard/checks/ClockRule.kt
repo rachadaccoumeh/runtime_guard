@@ -62,8 +62,8 @@ internal object ClockRule {
     /**
      * @param tolerance the permitted difference
      * @param buildTime the date of the system. It counts only with no record: a clock before it is
-     *   also before each later trusted time, and a trusted time before it shows that the date is
-     *   wrong, as a changed system can have it.
+     *   also before each later trusted time. A trusted time before it shows that the date is wrong, as
+     *   a changed system can have it, or that the system got an update later.
      */
     fun assess(saved: ClockRecord?, now: ClockReading, tolerance: Long, buildTime: Long): ClockAnswer {
         if (saved == null) {
