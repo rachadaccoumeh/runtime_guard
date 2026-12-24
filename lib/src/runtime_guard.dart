@@ -95,6 +95,12 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// another one. Each gets its own call after it.
   final Map<Threat, ThreatResult> _closeWaiting = {};
 
+  /// The last value of [setScreenCaptureBlocked].
+  bool _blocksCapture = false;
+
+  /// The secret pages that are open now, see [openSecretPage].
+  int _secretPages = 0;
+
   /// The longest time that [RuntimeGuardConfig.beforeClose] can delay the
   /// close action.
   static const Duration _beforeCloseLimit = Duration(seconds: 3);
@@ -392,10 +398,42 @@ class RuntimeGuard with WidgetsBindingObserver {
     _setBlocking(threat, null);
   }
 
-  /// Hides the app content in screenshots, recordings and the recent-apps
-  /// view. Returns false when the protection is not applied.
-  Future<bool> setScreenCaptureBlocked(bool blocked) =>
-      _protection(() => _host.setScreenCaptureBlocked(blocked));
+  /// Hides the app content in screenshots and recordings, on Android also in the
+  /// recent-apps view. Returns false when the protection is not applied: always
+  /// on iOS, macOS, Linux and web, which have no public call for it.
+  ///
+  /// For one secret page, use `RuntimeGuardCaptureBlock`. While such a page is
+  /// open, false waits until it closes.
+  ///
+  /// Windows: a picture shows the window with no content, also for screen sharing,
+  /// remote support and a magnifier. True means that each window of the app has the
+  /// setting. A new window gets it at the next scan and when the app comes back to
+  /// the front. Before the first frame the app has no window, and the answer is
+  /// false: call it again then. **Microsoft says that this is not a security
+  /// feature:** a photo of the screen or a changed app can still show the content.
+  Future<bool> setScreenCaptureBlocked(bool blocked) {
+    _blocksCapture = blocked;
+    return applyCaptureBlock();
+  }
+
+  /// Applies the block again. For `RuntimeGuardCaptureBlock`.
+  @internal
+  Future<bool> applyCaptureBlock() =>
+      _protection(() => _host.setScreenCaptureBlocked(_blocksCapture || _secretPages > 0));
+
+  /// Counts one more secret page. For `RuntimeGuardCaptureBlock`.
+  @internal
+  Future<bool> openSecretPage() {
+    _secretPages++;
+    return applyCaptureBlock();
+  }
+
+  /// The end of one [openSecretPage].
+  @internal
+  Future<void> closeSecretPage() async {
+    _secretPages--;
+    if (_secretPages == 0) await applyCaptureBlock();
+  }
 
   /// Protects the app against windows that other apps draw over it.
   /// Returns false when the protection is not applied.
@@ -656,6 +694,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Each check is a call of its own with its own time limit: a slow
   /// check loses only its own result, not the results of the others.
   Future<List<ThreatResult>> _scan(RuntimeGuardConfig config) async {
+    if (_host case final UnsupportedHost host) unawaited(host.renewCaptureBlock());
     final run = _run;
     final threats = config.checks.keys.where((t) => !_liveOnlyThreats.contains(t));
     final results = await Future.wait([

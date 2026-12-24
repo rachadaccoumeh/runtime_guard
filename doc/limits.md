@@ -444,7 +444,11 @@ version has no such check yet.
 - **`setScreenControlBlocked(true)`** hides the content from such services and refuses their accessibility
   actions. It does not stop touches that a service injects at a place on the screen: before Android 16 the
   system has no such filter, and in Android 16 the filter depends on a switch of the system.
-- **`setScreenCaptureBlocked`** has no effect on iOS: the system has no public interface for it.
+- **`setScreenCaptureBlocked`** has no effect on iOS, macOS, Linux and web: these systems have no public call for it.
+- **`setScreenCaptureBlocked` on Windows** hides each window of the app also from support staff in a remote session, from
+  screen sharing and from a magnifier. So use it only while a secret is on the screen, and give the user a switch to turn
+  it off. Microsoft says that the setting [is not a security feature](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity).
+  A new window or a native dialog has no block until the next scan or until the app comes back to the front.
 - **The back action under the block screen** leaves the app, also when the covered page has a `PopScope` that
   stops it. Android can then end the screen of the app, so the user can lose data that is not saved. Two things
   can still get the back action first: a `WidgetsBindingObserver` that your app added before the

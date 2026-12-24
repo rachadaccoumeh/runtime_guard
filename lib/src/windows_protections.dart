@@ -44,6 +44,16 @@ class WindowsDesktop {
   /// Ends this process at once, with the exit code 0.
   bool endProcess() => systemCall('TerminateProcess', 0, () => _terminate(_currentProcess(), 0)) != 0;
 
+  /// Sets who can see the window in a picture of the screen.
+  bool setAffinity(int window, int value) =>
+      systemCall('SetWindowDisplayAffinity', 0, () => _setAffinity(window, value)) != 0;
+
+  /// The value of [setAffinity] that Windows uses now, or null.
+  int? affinityOf(int window) => withMemory((memory) {
+        final value = memory<Uint32>(sizeOf<Uint32>());
+        return systemCall('GetWindowDisplayAffinity', 0, () => _getAffinity(window, value)) == 0 ? null : value.value;
+      });
+
   /// Opens the clipboard for [window]. While it is open, no other program can use it.
   bool openClipboard(int window) => systemCall('OpenClipboard', 0, () => _openClipboard(window)) != 0;
 
@@ -79,6 +89,39 @@ class WindowsDesktop {
 
   /// Closes the clipboard for the next program.
   void closeClipboard() => _closeClipboard();
+}
+
+/// Keeps the windows of the app out of screenshots and recordings.
+class WindowsCaptureBlock {
+  /// Creates the block, which is off.
+  WindowsCaptureBlock([this._desktop = const WindowsDesktop()]);
+
+  // The value that hides the window completely needs Windows 10 2004, and a helper
+  // on the phone then does not see that something is hidden.
+  static const int _onlyMonitor = 1; // WDA_MONITOR
+
+  final WindowsDesktop _desktop;
+  bool _isOn = false;
+
+  /// True only when Windows gives the setting back for each window.
+  bool set({required bool isOn}) {
+    _isOn = isOn;
+    return _apply();
+  }
+
+  /// Gives the block to the windows that came after the last call.
+  void renew() {
+    if (_isOn) _apply();
+  }
+
+  bool _apply() {
+    final value = _isOn ? _onlyMonitor : 0;
+    final windows = _desktop.windows();
+    for (final window in windows) {
+      _desktop.setAffinity(window, value);
+    }
+    return windows.isNotEmpty && windows.every((window) => _desktop.affinityOf(window) == value);
+  }
 }
 
 /// The clipboard of Windows. The text gets the three marks that keep it out of the
@@ -179,6 +222,11 @@ final _isVisible = _user32.lookupFunction<Int32 Function(IntPtr), int Function(i
 
 final _postMessage = _user32
     .lookupFunction<Int32 Function(IntPtr, Uint32, IntPtr, IntPtr), int Function(int, int, int, int)>('PostMessageW');
+
+final _setAffinity =
+    _user32.lookupFunction<Int32 Function(IntPtr, Uint32), int Function(int, int)>('SetWindowDisplayAffinity');
+final _getAffinity = _user32
+    .lookupFunction<Int32 Function(IntPtr, Pointer<Uint32>), int Function(int, Pointer<Uint32>)>('GetWindowDisplayAffinity');
 
 final _openClipboard = _user32.lookupFunction<Int32 Function(IntPtr), int Function(int)>('OpenClipboard');
 final _emptyClipboard = _user32.lookupFunction<Int32 Function(), int Function()>('EmptyClipboard');

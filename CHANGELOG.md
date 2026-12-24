@@ -132,6 +132,9 @@ All changes:
 - New option in use: with `closeApp: true` in `WindowsGuardConfig`, `MacosGuardConfig` or `LinuxGuardConfig`, `ThreatAction.close` ends the app on that system. Windows: each window is asked to close, and the process ends after 3 seconds. macOS and Linux: Flutter ends the app, and the process ends after 2 seconds. Data that is not saved is lost. Without this option, the action only covers the app there, as before.
 - **Change:** `copySensitive()` works on Windows and macOS. **An app that already calls it there now copies the text and gets `true`.** Before, it copied nothing and returned `false`. Windows keeps the text out of the clipboard history and of other devices. macOS keeps it on this Mac and marks it as a secret. The app removes it after `expiry` when no other text came. On Linux and web nothing changes. Not tested on Windows yet: the CI job does it.
 - New call `RuntimeGuard.clearSensitiveCopy()`: on Windows and macOS it removes the text of the last `copySensitive()` now, and never a text that came later. `ThreatAction.close` does it before the app ends.
+- **Change:** `setScreenCaptureBlocked()` works on Windows. **An app that already calls it there now gets a window with no content in screenshots, recordings, screen sharing and remote support.** Before, it returned `false` and did nothing. True means that Windows gave the setting back for each window. Not tested on Windows yet: the CI job does it.
+- New widget `RuntimeGuardCaptureBlock`: keeps the app out of screenshots and recordings while a page with a secret is open (Android and Windows). It counts the open pages, so the block ends only after the last one closes, and `onResult` tells when the system has no such block.
+- `FakeRuntimeGuard.appliesProtections` in `testing.dart`: set it to false to test a system with no protection.
 
 ## 0.3.0
 

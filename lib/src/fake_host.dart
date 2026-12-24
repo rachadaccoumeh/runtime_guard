@@ -23,6 +23,12 @@ class FakeHost implements RuntimeGuardHostApi {
   int? trustedTime;
   int bindingResets = 0;
 
+  /// What the protection calls give.
+  bool protects = true;
+
+  /// The value of each capture block call, in call order.
+  final List<bool> captureBlocks = [];
+
   /// The text and the expiry in milliseconds of the last sensitive copy.
   (String, int)? sensitiveCopy;
 
@@ -87,24 +93,25 @@ class FakeHost implements RuntimeGuardHostApi {
   Future<bool> setScreenCaptureBlocked(bool blocked) async {
     final error = protectionError;
     if (error != null) throw error;
-    return true;
+    captureBlocks.add(blocked);
+    return protects;
   }
 
   @override
-  Future<bool> setOverlayWindowsBlocked(bool blocked) async => true;
+  Future<bool> setOverlayWindowsBlocked(bool blocked) async => protects;
 
   @override
   Future<bool> setScreenControlBlocked(bool blocked) async => false;
 
   @override
-  Future<bool> setAppSwitcherCovered(bool covered) async => true;
+  Future<bool> setAppSwitcherCovered(bool covered) async => protects;
 
   @override
   Future<bool> copySensitive(String text, int expiryMilliseconds) async {
     final error = protectionError;
     if (error != null) throw error;
-    sensitiveCopy = (text, expiryMilliseconds);
-    return true;
+    if (protects) sensitiveCopy = (text, expiryMilliseconds);
+    return protects;
   }
 
   @override

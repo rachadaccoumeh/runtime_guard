@@ -56,6 +56,12 @@ class FakeRuntimeGuard extends RuntimeGuard {
     return false;
   }
 
+  /// What the protection calls give, for example [setScreenCaptureBlocked]. Set it to
+  /// false to test a system with no such protection. [setScreenControlBlocked] is
+  /// always false, as on most phones.
+  bool get appliesProtections => _host.protects;
+  set appliesProtections(bool value) => _host.protects = value;
+
   /// Gives true one time after each [copySensitive].
   @override
   Future<bool> clearSensitiveCopy() async {

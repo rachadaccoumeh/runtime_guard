@@ -88,6 +88,14 @@ void main() {
     expect(await guard.clearSensitiveCopy(), isFalse);
   });
 
+  test('the protection calls can answer as a system with no protection', () async {
+    expect(await guard.setScreenCaptureBlocked(true), isTrue);
+    guard.appliesProtections = false;
+    expect(await guard.setScreenCaptureBlocked(true), isFalse);
+    expect(await guard.copySensitive('1234'), isFalse);
+    expect(await guard.clearSensitiveCopy(), isFalse);
+  });
+
   test('the trusted time follows what the test sets', () async {
     expect(await guard.updateTrustedTime(() async => DateTime.now()), isTrue);
     expect((await guard.trustedNow()).earliest, isNull);

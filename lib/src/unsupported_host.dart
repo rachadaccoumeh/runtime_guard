@@ -140,6 +140,9 @@ class UnsupportedHost implements RuntimeGuardHostApi {
   Future<bool> setScreenCaptureBlocked(bool blocked) =>
       protect((calls) => calls.setScreenCaptureBlocked(blocked));
 
+  /// Gives the capture block to the windows that came after the last call.
+  Future<void> renewCaptureBlock() => _orElse(() => calls.renewCaptureBlock(), () {});
+
   @override
   Future<bool> setOverlayWindowsBlocked(bool blocked) async => false;
 

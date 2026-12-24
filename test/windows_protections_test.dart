@@ -69,6 +69,19 @@ class _FakeDesktop extends WindowsDesktop {
     onClose?.call();
   }
 
+  /// The capture setting of each window.
+  final Map<int, int> affinities = {};
+
+  @override
+  bool setAffinity(int window, int value) {
+    if (!_call('affinity $window $value')) return false;
+    affinities[window] = value;
+    return true;
+  }
+
+  @override
+  int? affinityOf(int window) => affinities[window];
+
   /// A copy of another program.
   void otherCopy() {
     clipboard
@@ -231,5 +244,38 @@ void main() {
         expect(desktop.calls.last, 'closed');
       });
     }
+  });
+
+  group('the capture block', () {
+    late WindowsCaptureBlock block;
+    setUp(() => block = WindowsCaptureBlock(desktop));
+
+    test('counts only when each window has it', () {
+      expect(block.set(isOn: true), isTrue);
+      expect(desktop.affinities, {7: 1, 8: 1});
+      expect(block.set(isOn: false), isTrue);
+      expect(desktop.affinities, {7: 0, 8: 0});
+
+      desktop.failing.add('affinity 8 1');
+      expect(block.set(isOn: true), isFalse);
+      expect(desktop.affinities[7], 1);
+    });
+
+    test('without a window it is not applied, and a new window gets it later', () {
+      desktop.open = [];
+      expect(block.set(isOn: true), isFalse);
+      desktop.open = [7, 9];
+      block.renew();
+      expect(desktop.affinities, {7: 1, 9: 1});
+    });
+
+    test('is not applied again after its end', () {
+      block
+        ..set(isOn: true)
+        ..set(isOn: false);
+      desktop.calls.clear();
+      block.renew();
+      expect(desktop.calls, isEmpty);
+    });
   });
 }

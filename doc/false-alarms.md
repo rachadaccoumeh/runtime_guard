@@ -25,7 +25,8 @@ is a record. The names of the functions for the time check are in each app of th
 it.
 
 Each other row names the call or the option of your app that needs the function. Without it, the package does not call
-the function. "Each call that needs a window" means `copySensitive()` and `closeApp: true`.
+the function. "Each call that needs a window" means `copySensitive()`,
+`setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` and `closeApp: true`.
 
 "No check in this version" is code for later checks.
 
@@ -49,6 +50,8 @@ the function. "Each call that needs a window" means `copySensitive()` and `close
 | `PostMessageW` | Windows | Asks a window of this app to close | `closeApp: true` |
 | `TerminateProcess` | Windows | Ends this app, never another one | `closeApp: true` |
 | `GetCurrentProcess` | Windows | This app, for the call before | `closeApp: true` |
+| `SetWindowDisplayAffinity` | Windows | Hides the windows of this app in screenshots and recordings | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` |
+| `GetWindowDisplayAffinity` | Windows | Reads this setting back | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` |
 | `OpenClipboard` | Windows | Opens the clipboard to write or to empty it. The package never reads it | `copySensitive()` |
 | `EmptyClipboard` | Windows | Empties it before the copy, and after `expiry` when the text is still from this app | `copySensitive()` |
 | `RegisterClipboardFormatW` | Windows | The numbers of the three marks that keep a text out of the clipboard history | `copySensitive()` |

@@ -72,6 +72,16 @@ class _FakeCalls extends SystemCalls {
   List<String> appSigners() => _answer(['ABCDE12345']);
 }
 
+class _RenewedCalls extends SystemCalls {
+  int renewed = 0;
+
+  @override
+  void renewCaptureBlock() {
+    renewed++;
+    throw ArgumentError('no such symbol');
+  }
+}
+
 class _SecretsBundle extends CachingAssetBundle {
   @override
   Future<ByteData> load(String key) async => ByteData.sublistView(sealSecrets(const {'KEY': 'abc'}));
@@ -274,6 +284,15 @@ void main() {
   });
 
   group('the calls with no configuration', () {
+    test('each scan applies the capture block again, also when that fails', () async {
+      final calls = _RenewedCalls();
+      final guard = RuntimeGuard.withHost(UnsupportedHost(calls: calls));
+      addTearDown(guard.stop);
+      await guard.start(_strictest());
+      await guard.scan();
+      expect(calls.renewed, 2);
+    });
+
     test('give the answer of the system', () async {
       final guard = RuntimeGuard.withHost(const UnsupportedHost(calls: _FakeCalls(null)));
       expect(await guard.setScreenCaptureBlocked(true), isTrue);

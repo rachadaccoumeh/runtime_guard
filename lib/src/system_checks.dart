@@ -41,13 +41,18 @@ class SystemCalls {
   /// True when the system hides the windows of the app from a capture.
   FutureOr<bool> setScreenCaptureBlocked(bool blocked) => false;
 
+  /// Applies the block of [setScreenCaptureBlocked] again. Each scan calls it, so
+  /// it has the same rule as [clearSensitiveCopy].
+  void renewCaptureBlock() {}
+
   /// True when the text is copied with the protection of the system.
   FutureOr<bool> copySensitive(String text, int expiryMilliseconds) => false;
 
   /// True when the text of [copySensitive] was there and is removed.
   ///
-  /// The close action calls it in each app. So it must reach the code of the
-  /// clipboard only through an object that [copySensitive] makes.
+  /// The close action calls it in each app. So it must reach its code only through
+  /// an object that [copySensitive] makes: then an app that never copies does not
+  /// have that code.
   FutureOr<bool> clearSensitiveCopy() => false;
 
   /// Null when the system has no such information.

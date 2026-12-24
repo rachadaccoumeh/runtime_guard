@@ -213,6 +213,22 @@ MaterialApp(
   `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
 - It works alone: `RuntimeGuard.start` is not necessary for it.
 
+### Secret pages
+
+`RuntimeGuardCaptureBlock` keeps the app out of screenshots and recordings while a page with a secret is open. It
+counts the open pages, so two of them do not end the block of each other.
+
+```dart
+RuntimeGuardCaptureBlock(
+  // False: this system has no such block. Tell the user, or do not show the secret.
+  onResult: (isBlocked) => setState(() => showsWarning = !isBlocked),
+  child: const RecoveryPhrase(),
+)
+```
+
+It works on Android and Windows. iOS, macOS, Linux and web have no public call for it, so `onResult` gets `false`
+there. On Windows, screen sharing, remote support and a magnifier show an empty window too.
+
 ### Hidden values (`secrets.env`)
 
 Values from a `secrets.env` file that the package encrypts at each build, with an optional signer binding and tool check. This hides values from a text search. It does not make them secret: the key is in the same file. See [doc/hidden-values.md](doc/hidden-values.md).
@@ -230,7 +246,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](doc/install-source.md). |
 | `deviceId()` | Gives one identifier for this app on this device, which stays when the app is removed and installed again. See [Device id](doc/device-id.md). |
 | `appSigners()` | Gives the SHA-256 hashes of the certificates of this installed app (Android) or its Team ID (iOS), for `signingCertificateHashes` and `teamIds`. |
-| `setScreenCaptureBlocked(bool)` | Hides the app in screenshots, recordings and the recent-apps view (Android). |
+| `setScreenCaptureBlocked(bool)` | Hides the app in screenshots and recordings (Android, Windows) and in the recent-apps view (Android). For one secret page, put `RuntimeGuardCaptureBlock` around it: see [Secret pages](#secret-pages). |
 | `setOverlayWindowsBlocked(bool)` | Protects against windows that other apps draw over the app (Android). On Android 14+ it also hides the content from accessibility services that are not assistive tools. |
 | `setScreenControlBlocked(bool)` | Lets only assistive tools read the content and use its accessibility actions (Android 14+). It does not stop touches that a service injects, see [Limits](doc/limits.md). |
 | `setAppSwitcherCovered(bool)` | Covers the app with a blur while it is not active, so the app switcher picture shows no data (iOS). The cover also shows for a short time when the user opens Control Center or the notifications, and during a Face ID prompt. On Android use `setScreenCaptureBlocked`. |

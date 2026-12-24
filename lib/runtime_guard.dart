@@ -11,6 +11,7 @@ export 'src/installed_app.dart';
 export 'src/reason_strength.dart' show ReasonStrength;
 export 'src/messages.g.dart' show CheckState, DeviceIdKind, InstallSourceKind, Threat;
 export 'src/runtime_guard.dart';
+export 'src/runtime_guard_capture_block.dart';
 export 'src/runtime_guard_idle_timeout.dart';
 export 'src/runtime_guard_secrets.dart';
 export 'src/runtime_guard_scope.dart';
