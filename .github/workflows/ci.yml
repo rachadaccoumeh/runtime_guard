@@ -116,8 +116,9 @@ jobs:
         run: flutter build ios --release --no-codesign
         working-directory: example
 
-  # The package has no native checks here. It must say so and must not block the
-  # app. Then the app compares the real clock with trusted times.
+  # The strictest configuration must not block the app, with and without a
+  # configuration for the system. Then the app compares the real clock with
+  # trusted times. The cases are in tool/start_app/lib/main.dart.
   start:
     name: Start on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
@@ -129,7 +130,14 @@ jobs:
           - name: macOS
             runner: macos-26
             platform: macos
-            app: build/macos/Build/Products/Release/start_app.app/Contents/MacOS/start_app
+            app: &macos_app build/macos/Build/Products/Release/start_app.app/Contents/MacOS/start_app
+            # The Flutter template signs a release build with the App Sandbox.
+            sandbox: '"app_sandbox","value":"'
+          - name: macOS with no App Sandbox
+            runner: macos-26
+            platform: macos
+            app: *macos_app
+            sandbox: '"app_sandbox","value":null'
           - name: Windows x64
             runner: windows-2025
             platform: windows
@@ -150,19 +158,63 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev xvfb
+      # Only the files that read real values. The Dart job runs them on Linux. A
+      # document test could fail on Windows because of its line ends.
+      - name: Test the native reads
+        if: matrix.platform != 'linux'
+        run: flutter test test/clock_device_test.dart test/native_base_test.dart
+      - name: Create the platform folder
+        run: flutter create --empty --platforms=${{ matrix.platform }} .
+        working-directory: tool/start_app
+      - name: Remove the App Sandbox
+        if: endsWith(matrix.sandbox, 'null')
+        run: /usr/libexec/PlistBuddy -c 'Delete :com.apple.security.app-sandbox' macos/Runner/Release.entitlements
+        working-directory: tool/start_app
       - name: Build
+        run: flutter build ${{ matrix.platform }} --release --obfuscate --split-debug-info=build/symbols
+        working-directory: tool/start_app
+      - &start
+        name: Start
+        timeout-minutes: 10
         run: |
-          flutter create --empty --platforms="$PLATFORM" .
-          flutter build "$PLATFORM" --release --obfuscate --split-debug-info=build/symbols
+          for case in '' new raw soak; do
+            echo "case: ${case:-not set}"
+            START_APP_CASE=$case $APP | tee start.log
+            grep -q START_APP_OK start.log
+          done
         env:
-          PLATFORM: ${{ matrix.platform }}
+          APP: ${{ matrix.app }}
         working-directory: tool/start_app
-      - name: Start
-        timeout-minutes: 2
-        run: |
-          ${{ matrix.app }} | tee start.log
-          grep -q START_APP_OK start.log
+      - name: Compare the App Sandbox
+        if: matrix.sandbox
+        run: grep -F "$SANDBOX" start.log
+        env:
+          SANDBOX: ${{ matrix.sandbox }}
         working-directory: tool/start_app
+      - name: Keep the x64 app for the Arm runner
+        if: matrix.name == 'Windows x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: start_app_x64
+          path: tool/start_app/build/windows/x64/runner/Release
+          if-no-files-found: error
+          retention-days: 1
+
+  x64_on_arm:
+    name: Start the x64 app on Windows Arm64
+    needs: start
+    if: ${{ !cancelled() }}
+    runs-on: windows-11-arm
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        app: [./start_app.exe]
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: start_app_x64
+          path: tool/start_app
+      - *start
 
   package:
     name: Package

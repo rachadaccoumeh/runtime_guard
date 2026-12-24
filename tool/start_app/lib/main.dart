@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -7,9 +8,16 @@ import 'package:runtime_guard/src/clock_device_io.dart';
 import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 
-/// Starts the strictest configuration on a system with no native checks,
-/// prints each result and ends with exit code 0 only when nothing blocks the
-/// app. Then it compares the real clock with trusted times.
+/// Starts the package on a real desktop system, prints one JSON line for each
+/// result and ends with exit code 0 only when the case passed. The environment
+/// variable `START_APP_CASE` selects the case:
+///
+/// - not set: the strictest configuration for phones, with no configuration for
+///   the desktop. Each check is not supported and nothing blocks. Then it
+///   compares the real clock with trusted times.
+/// - `new`: the same with a filled configuration for the desktop. Nothing blocks.
+/// - `raw`: the values that the package reads, with no rule.
+/// - `soak`: 1,000 scans. Nothing blocks and no answer changes.
 ///
 /// Build it with `--obfuscate`: without it, `dart_not_obfuscated` blocks the
 /// app by design.
@@ -20,7 +28,15 @@ Future<void> main() async {
     // An earlier run left a trusted time, and each check must start with none.
     final record = _clockDevice().file!;
     if (record.existsSync()) record.deleteSync();
-    passed = await _startsWithNoBlock() && await _checksTheTime();
+    // The proof that a macOS app runs in the App Sandbox.
+    _print('app_sandbox', Platform.environment['APP_SANDBOX_CONTAINER_ID']);
+    passed = await switch (Platform.environment['START_APP_CASE'] ?? '') {
+      '' => _startsAsBefore(),
+      'new' => _startsWithNoBlock(_strictest(isFilled: true)),
+      'raw' => _printsRawValues(),
+      'soak' => _scansOften(),
+      final other => throw ArgumentError.value(other, 'START_APP_CASE'),
+    };
   } on Object catch (error, stack) {
     stdout.writeln('$error\n$stack');
   }
@@ -29,30 +45,98 @@ Future<void> main() async {
   exit(passed ? 0 : 1);
 }
 
-Future<bool> _startsWithNoBlock() async {
-  final guard = RuntimeGuard.instance;
-  final all = Threat.values.toSet();
-  await guard.start(
-    RuntimeGuardConfig(
-      checks: {for (final threat in all) threat: ThreatAction.close},
+void _print(String name, Object? value) => stdout.writeln(jsonEncode({'name': name, 'value': value}));
+
+final Set<Threat> _all = Threat.values.toSet();
+
+RuntimeGuardConfig _strictest({required bool isFilled}) => RuntimeGuardConfig(
+      checks: {for (final threat in _all) threat: ThreatAction.close},
       enforce: true,
-      unknownIsThreat: all,
-      strictThreats: all,
-    ),
-  );
+      unknownIsThreat: _all,
+      strictThreats: _all,
+      windows: isFilled
+          ? WindowsGuardConfig(
+              checks: _all,
+              signers: const ['CN=Example; O=Example'],
+              allowedSources: const {InstallSourceKind.microsoftStore},
+              watchedPrograms: const ['runtime_guard_example.exe'],
+            )
+          : null,
+      macos: isFilled
+          ? MacosGuardConfig(
+              checks: _all,
+              teamIds: const ['ABCDE12345'],
+              bundleIds: const ['com.example.other'],
+              allowedSources: const {InstallSourceKind.appStore},
+              watchedPrograms: const ['com.example.watched'],
+              checkFiles: true,
+            )
+          : null,
+      linux: isFilled
+          ? LinuxGuardConfig(
+              checks: _all,
+              packageNames: const ['com.example.other'],
+              allowedSources: const {InstallSourceKind.flatpak},
+            )
+          : null,
+    );
+
+Future<bool> _startsWithNoBlock(RuntimeGuardConfig config) async {
+  final guard = RuntimeGuard.instance;
+  await guard.start(config);
   final results = guard.latestResults;
   for (final result in results.values) {
-    stdout.writeln('${result.threat.name}: ${result.state.name} ${result.reasons}');
+    stdout.writeln(jsonEncode(result.toJson()));
   }
   final blocking = guard.blockingThreats.value;
-  stdout.writeln('blocking: ${[for (final result in blocking) result.threat.name]}');
-  return blocking.isEmpty &&
-      all.every(
+  _print('blocking', [for (final result in blocking) result.threat.name]);
+  return blocking.isEmpty && results.length == _all.length;
+}
+
+Future<bool> _startsAsBefore() async {
+  if (!await _startsWithNoBlock(_strictest(isFilled: false))) return false;
+  final results = RuntimeGuard.instance.latestResults;
+  return _all.every(
         (threat) =>
             results[threat]?.state ==
             // Dart checks its own obfuscation on each system.
             (threat == Threat.obfuscationIssues ? CheckState.clean : CheckState.notSupported),
-      );
+      ) &&
+      await _checksTheTime();
+}
+
+/// The values of a computer are not in the package results, so print none that
+/// names the computer.
+Future<bool> _printsRawValues() async {
+  final device = _clockDevice();
+  _print('tick', device.tick());
+  _print('counter', device.counter());
+  _print('app_name', device.appName);
+  _print('record', device.file?.path);
+  final source = await RuntimeGuard.instance.installSource();
+  _print('install_source', source.toJson());
+  _print('app_signers', await RuntimeGuard.instance.appSigners());
+  return true;
+}
+
+Future<bool> _scansOften() async {
+  final guard = RuntimeGuard.instance;
+  await guard.start(_strictest(isFilled: true));
+  await guard.setTrustedTime(DateTime.now());
+  String answers(List<ThreatResult> results) => jsonEncode([for (final result in results) result.toJson()]);
+  final first = answers(await guard.scan());
+  final memory = ProcessInfo.currentRss;
+  final watch = Stopwatch()..start();
+  for (var i = 0; i < 1000; i++) {
+    if (answers(await guard.scan()) != first || guard.blockingThreats.value.isNotEmpty) {
+      _print('changed_at', i);
+      return false;
+    }
+  }
+  _print('milliseconds', watch.elapsedMilliseconds);
+  // shortcut: no limit for the memory, add one when a run on each system gave a normal value.
+  _print('memory_growth', ProcessInfo.currentRss - memory);
+  return true;
 }
 
 ClockFileDevice _clockDevice() => systemClockDevice()! as ClockFileDevice;
@@ -64,7 +148,7 @@ Future<bool> _checksTheTime() async {
     const RuntimeGuardConfig(checks: {Threat.timeSpoofing: ThreatAction.report}, enforce: false),
   );
   final device = _clockDevice();
-  stdout.writeln('record: ${device.file!.path}, tick: ${device.tick()}, counter: ${device.counter()}');
+  _print('record', device.file!.path);
 
   const twoDays = Duration(days: 2);
   var passed = true;
@@ -78,8 +162,10 @@ Future<bool> _checksTheTime() async {
     final result = (await guard.scan()).single;
     // A new store reads the file and the boot identifier, as the next start of the app does.
     final next = ClockRecordStore(_clockDevice()).check(const Duration(minutes: 5).inMilliseconds);
-    stdout.writeln('trusted time $change: ${result.state.name} ${result.reasons}, '
-        'next start: ${next?.state.name} ${next?.reason}');
+    _print('trusted time $change', {
+      ...result.toJson(),
+      'next_start': [next?.state.name, next?.reason],
+    });
     final state = expected == null ? CheckState.clean : CheckState.detected;
     passed = passed &&
         result.state == state &&
@@ -95,7 +181,7 @@ Future<bool> _checksTheTime() async {
     ClockRecordStore(_clockDevice()).trustedNow(const Duration(minutes: 5).inMilliseconds),
   ];
   final now = DateTime.now();
-  stdout.writeln('updateTrustedTime: $isSaved, now: ${now.toUtc()}, $ranges');
+  _print('updateTrustedTime $isSaved, now ${now.toUtc()}', ['$ranges']);
   return passed &&
       isSaved &&
       ranges.every((range) => range.isProved && range.earliest!.isBefore(now) && range.latest!.isAfter(now));
