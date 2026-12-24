@@ -50,6 +50,11 @@ const Map<Threat, Set<String>> weakReasonKeys = {
     // iOS: an app that is not from the store can have such a library.
     'loose_library',
   },
+  // iOS: not tested yet with a host app and with an install from the store.
+  Threat.multiInstance: {
+    'data_folder_inside_other_app',
+    'main_program_is_library',
+  },
 };
 
 /// The strength of [reason] for [threat]. A value in [overrides], by

@@ -46,7 +46,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   ask the system about the distributor there, because that call stops the app. It reports
   `ios_app_on_mac` and one more reason: `provisioning_profile` (`detected`), `testflight` or
   `app_store` from the file name of the store receipt (`clean`), or `no_store_receipt` (`unknown`).
-  `privilegedAccess` and `devMode` report `notSupported` with `ios_app_on_mac`, and `hooks` checks
+  `privilegedAccess`, `devMode` and `multiInstance` report `notSupported` with `ios_app_on_mac`, and `hooks` checks
   only the library names. The package does not treat a Mac as a threat: read `ios_app_on_mac` from
   `unofficialStore` when the app must know that it runs on a Mac. Not tested with an install from
   the store on a Mac.
@@ -252,6 +252,9 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   check that an app makes in managed code. The
   system has no public way to separate a clone profile from the private space: both report
   `clone_or_private_profile`.
+- **`multiInstance`** on iOS finds a host app such as LiveContainer by 2 weak signs. A host that hides
+  both gives `clean`. An app that sets its own home folder (`HOME`), for example some ported games, gives
+  `unknown` (`data_folder_unknown_form`).
 - **`close`** shows the block screen before the end of the process only when the app uses
   `RuntimeGuardScope`. The user sees it for a short time (3 seconds or less). Prefer `blockScreen`. To send the
   result to your server first, give `beforeClose`: store the result, then send it.

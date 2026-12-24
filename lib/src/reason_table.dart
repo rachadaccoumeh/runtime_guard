@@ -316,6 +316,12 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.multiInstance, 'loaded_files_unreadable', _android, _unknown, 'The list of loaded files could not be read.'),
   ReasonInfo(Threat.multiInstance, 'user_id_owners_unreadable', _android, _unknown, 'The system did not tell which app has the user id.'),
   ReasonInfo(Threat.multiInstance, 'screen_starter_unreadable', _android, _unknown, 'The class that starts the screens could not be read.'),
+  ReasonInfo(Threat.multiInstance, 'data_folder_inside_other_app', _ios, _detected, 'The data folder of the app is inside the folder of another app.'),
+  ReasonInfo(Threat.multiInstance, 'main_program_is_library', _ios, _detected, 'The program of the app was changed to a library, as a host app does to run it.'),
+  ReasonInfo(Threat.multiInstance, 'data_folder_unknown_form', _ios, _unknown, 'The path of the data folder has a form that the package does not know.'),
+  ReasonInfo(Threat.multiInstance, 'main_program_unreadable', _ios, _unknown, 'The header of the program of the app could not be read.'),
+  ReasonInfo(Threat.multiInstance, 'simulator', _ios, _notSupported, 'A simulator uses other folders, so the check does not run.'),
+  ReasonInfo(Threat.multiInstance, 'ios_app_on_mac', _ios, _notSupported, 'The app runs on a Mac, so the check does not run.'),
 
   ReasonInfo(Threat.malware, 'blocked_app', _android, _detected, 'An app of `blockedPackageNames` is installed. The part after `:` is its package name.'),
   ReasonInfo(Threat.malware, 'watched_app', _android, _detected, 'An app of `watchedPackageNames` is installed. The part after `:` is its package name.'),

@@ -345,6 +345,12 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `loaded_files_unreadable` | Android | unknown |  | The list of loaded files could not be read. |
 | `user_id_owners_unreadable` | Android | unknown |  | The system did not tell which app has the user id. |
 | `screen_starter_unreadable` | Android | unknown |  | The class that starts the screens could not be read. |
+| `data_folder_inside_other_app` | iOS | detected | weak | The data folder of the app is inside the folder of another app. |
+| `main_program_is_library` | iOS | detected | weak | The program of the app was changed to a library, as a host app does to run it. |
+| `data_folder_unknown_form` | iOS | unknown |  | The path of the data folder has a form that the package does not know. |
+| `main_program_unreadable` | iOS | unknown |  | The header of the program of the app could not be read. |
+| `simulator` | iOS | notSupported |  | A simulator uses other folders, so the check does not run. |
+| `ios_app_on_mac` | iOS | notSupported |  | The app runs on a Mac, so the check does not run. |
 
 ## `malware`
 

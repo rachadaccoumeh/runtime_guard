@@ -1,6 +1,7 @@
 import UIKit
 import CoreLocation
 import Flutter
+import MachO
 import ObjectiveC
 import Testing
 
@@ -335,6 +336,90 @@ struct LooseLibraryTests {
   @Test func aLibraryOutsideTheAppIsNoLooseLibrary() {
     #expect(!isLoose("/usr/lib/libobjc.A.dylib"))
     #expect(!isLoose("/private/var/containers/Bundle/Application/1/Runner.app.dylib"))
+  }
+}
+
+struct MultiInstanceTests {
+  private static let app = "11111111-2222-3333-4444-555555555555"
+  private static let guest = "AAAAAAAA-BBBB-CCCC-DDDD-EEEEEEEEEEEE"
+
+  @Test(arguments: [
+    "/var/mobile/Containers/Data/Application/\(app)",
+    "/private/var/mobile/Containers/Data/Application/\(app)/",
+    // An app extension, and an app of a company on its own volume.
+    "/private/var/mobile/Containers/Data/PluginKitPlugin/\(app)",
+    "/private/var/PersonaVolumes/\(guest)/Containers/Data/Application/\(app)",
+  ])
+  func theFolderThatTheSystemGivesIsNormal(path: String) {
+    #expect(MultiInstanceCheck.isInsideOtherApp(path) == false)
+  }
+
+  @Test(arguments: [
+    "/private/var/mobile/Containers/Data/Application/\(app)/Documents/Data/Application/\(guest)",
+    "/var/mobile/Containers/Shared/AppGroup/\(app)/LiveContainer/Data/Application/\(guest)",
+  ])
+  func theFolderInsideAHostAppIsFound(path: String) {
+    #expect(MultiInstanceCheck.isInsideOtherApp(path) == true)
+  }
+
+  @Test(arguments: [
+    // An app can give another home folder to its own code.
+    "/var/mobile/Containers/Data/Application/\(app)/Documents",
+    "/var/mobile/Containers/Shared/AppGroup/\(app)", "/var/mobile", "/", "",
+  ])
+  func anotherFolderIsNoAnswer(path: String) {
+    #expect(MultiInstanceCheck.isInsideOtherApp(path) == nil)
+  }
+
+  /// A program file with one load command for each value.
+  private func isLibrary(type: Int32, commands: [Int32], magic: UInt32 = MH_MAGIC_64, size: UInt32 = 16) -> Bool? {
+    var header = mach_header_64()
+    header.magic = magic
+    header.filetype = UInt32(type)
+    header.ncmds = UInt32(commands.count)
+    header.sizeofcmds = UInt32(commands.count * 16)
+    var data = withUnsafeBytes(of: header) { Data($0) }
+    for command in commands {
+      withUnsafeBytes(of: load_command(cmd: UInt32(command), cmdsize: size)) { data.append(contentsOf: $0) }
+      data.append(Data(count: 8))
+    }
+    return data.withUnsafeBytes { MultiInstanceCheck.isLibrary($0.baseAddress!) }
+  }
+
+  @Test func aProgramThatAHostMadeALibraryIsFound() {
+    #expect(isLibrary(type: MH_EXECUTE, commands: [LC_SEGMENT_64, LC_UUID, LC_CODE_SIGNATURE]) == false)
+    #expect(isLibrary(type: MH_DYLIB, commands: [LC_SEGMENT_64]) == true)
+    // The host can write the old type back. The identifier of the library stays.
+    #expect(isLibrary(type: MH_EXECUTE, commands: [LC_SEGMENT_64, LC_UUID, LC_ID_DYLIB]) == true)
+  }
+
+  @Test func aBrokenHeaderIsNoAnswer() {
+    #expect(isLibrary(type: MH_EXECUTE, commands: [LC_SEGMENT_64], magic: MH_MAGIC) == nil)
+    #expect(isLibrary(type: MH_EXECUTE, commands: [LC_SEGMENT_64], size: 0) == nil)
+    #expect(isLibrary(type: MH_EXECUTE, commands: [LC_SEGMENT_64], size: 4096) == nil)
+  }
+
+  @Test func theProgramOfThisProcessIsFoundAndIsNoLibrary() throws {
+    let header = try #require(MultiInstanceCheck.mainProgramHeader())
+    #expect(MultiInstanceCheck.isLibrary(header) == false)
+  }
+
+  @Test func aSourceWithNoAnswerIsNotClean() {
+    typealias Check = MultiInstanceCheck
+    #expect(Check.verdict(isInsideOtherApp: false, isLibrary: false) == result(.multiInstance, .clean))
+    #expect(
+      Check.verdict(isInsideOtherApp: true, isLibrary: true)
+        == result(.multiInstance, .detected, ["data_folder_inside_other_app", "main_program_is_library"]))
+    #expect(
+      Check.verdict(isInsideOtherApp: nil, isLibrary: true)
+        == result(.multiInstance, .detected, ["main_program_is_library"]))
+    #expect(
+      Check.verdict(isInsideOtherApp: nil, isLibrary: nil)
+        == result(.multiInstance, .unknown, ["data_folder_unknown_form", "main_program_unreadable"]))
+  }
+
+  @Test func theSimulatorIsNotSupported() {
+    #expect(MultiInstanceCheck.check() == result(.multiInstance, .notSupported, ["simulator"]))
   }
 }
 

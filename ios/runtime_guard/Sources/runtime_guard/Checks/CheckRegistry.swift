@@ -28,6 +28,7 @@ enum CheckRegistry {
     case .unsecureWifi: return await NetworkCheck.wifi()
     case .timeSpoofing: return TimeCheck.check(config: config)
     case .automation: return AppChecks.automation()
+    case .multiInstance: return MultiInstanceCheck.check()
     default: return result(threat, .notSupported, [unsupportedReasons[threat] ?? "not_available"])
     }
   }

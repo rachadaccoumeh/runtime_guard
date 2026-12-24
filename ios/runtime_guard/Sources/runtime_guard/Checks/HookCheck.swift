@@ -100,7 +100,7 @@ enum HookCheck {
     withoutPrivatePrefix(imagePath).hasPrefix(withoutPrivatePrefix(bundlePath) + "/")
   }
 
-  private static func withoutPrivatePrefix(_ path: String) -> String {
+  static func withoutPrivatePrefix(_ path: String) -> String {
     path.hasPrefix("/private/var/") ? String(path.dropFirst("/private".count)) : path
   }
 
