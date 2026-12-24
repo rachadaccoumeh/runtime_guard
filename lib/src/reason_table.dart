@@ -127,7 +127,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.hooks, 'frida_library', _android, _detected, 'A library of Frida is loaded in the app.'),
   ReasonInfo(Threat.hooks, 'frida_pipe', _android, _detected, 'The app has an open pipe that Frida uses to enter an app.'),
   ReasonInfo(Threat.hooks, 'hook_framework_library', _android, _detected, 'A library of a hook framework, for example Zygisk or LSPosed, is loaded in the app.'),
-  ReasonInfo(Threat.hooks, 'unnamed_executable_memory', _android, _detected, 'The app has executable memory from a memory file with no name, as LSPosed makes it.'),
+  ReasonInfo(Threat.hooks, 'unnamed_executable_memory', _android, _detected, 'The app has executable memory from a memory file with no name, as some versions of LSPosed make it.'),
   ReasonInfo(Threat.hooks, 'runtime_compiler_replaced', _android, _detected, 'A mount covers the compiler of the Android runtime.'),
   ReasonInfo(Threat.hooks, 'xposed_bridge_class', _android, _detected, 'The app can load a class of the Xposed framework.'),
   ReasonInfo(Threat.hooks, 'library_count_mismatch', _android, _detected, 'The library list of the system loader is shorter than its own counters say.'),

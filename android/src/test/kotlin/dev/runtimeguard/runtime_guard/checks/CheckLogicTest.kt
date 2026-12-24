@@ -152,8 +152,12 @@ class CheckLogicTest {
     fun `instrumentation thread names do not match common library threads`() {
         assertTrue(HookCheck.isInstrumentationThreadName("gum-js-loop"))
         assertTrue(HookCheck.isInstrumentationThreadName("pool-frida"))
+        assertTrue(HookCheck.isInstrumentationThreadName("frida-gadget"))
+        // "frida-eternal-agent": the system keeps 15 characters.
+        assertTrue(HookCheck.isInstrumentationThreadName("frida-eternal-a"))
         assertFalse(HookCheck.isInstrumentationThreadName("gmain"))
         assertFalse(HookCheck.isInstrumentationThreadName("gdbus"))
+        assertFalse(HookCheck.isInstrumentationThreadName("pool-spawner"))
     }
 
     @Test

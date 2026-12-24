@@ -59,7 +59,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `frida_library` | Android | detected | strong | A library of Frida is loaded in the app. |
 | `frida_pipe` | Android | detected | strong | The app has an open pipe that Frida uses to enter an app. |
 | `hook_framework_library` | Android | detected | strong | A library of a hook framework, for example Zygisk or LSPosed, is loaded in the app. |
-| `unnamed_executable_memory` | Android | detected | strong | The app has executable memory from a memory file with no name, as LSPosed makes it. |
+| `unnamed_executable_memory` | Android | detected | strong | The app has executable memory from a memory file with no name, as some versions of LSPosed make it. |
 | `runtime_compiler_replaced` | Android | detected | strong | A mount covers the compiler of the Android runtime. |
 | `xposed_bridge_class` | Android | detected | strong | The app can load a class of the Xposed framework. |
 | `library_count_mismatch` | Android | detected | weak | The library list of the system loader is shorter than its own counters say. |

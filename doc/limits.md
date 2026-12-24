@@ -137,9 +137,10 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   mismatch. The signs need the native library of the package, and `library_count_mismatch` needs
   Android 11 or later. Tested with Vector 2.2 in the root lab: `library_from_memory_file` with the
   Zygisk of Magisk, `library_outside_loader` with the own loader of Zygisk Next.
-  `library_count_mismatch` did not fire with these tools. An app that knows that none of its parts
-  loads a library from memory can make the first 2 strong with `reasonStrengths`, after a time in
-  `report`.
+  With LSPosed 2.2.3 and the Zygisk of Magisk, `library_from_memory_file` was the only sign. With 2 other
+  Zygisk loaders, none of the 3 fired. `library_count_mismatch` did not fire with any of these tools. An app
+  that knows that none of its parts loads a library from memory can make `library_from_memory_file` and
+  `library_outside_loader` strong with `reasonStrengths`, after a time in `report`.
 - **Not possible on iOS with a public interface:** the Developer Mode setting, and blocking of
   screenshots or recordings.
 - **`devMode`** on iOS: a computer mounts the developer disk image before it can debug an app or
@@ -231,10 +232,18 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   device (Play Integrity).
 - **`hooks`:** the sign `xposed_bridge_class` depends on a class name. A current fork of LSPosed
   can give its classes a new random name at each start of the device. The sign
-  `unnamed_executable_memory` does not depend on a name, but it has 2 holes: on a Samsung device and
-  below Android 10 the hook engine uses memory that normal code also uses, and a tool that changes
-  what the app reads from its memory map hides the sign. A hook framework is in the app process only
-  when one of its modules is set for this app.
+  `unnamed_executable_memory` does not depend on a name, but it has 3 holes: on a Samsung device and
+  below Android 10 the hook engine uses memory that normal code also uses, a tool that changes
+  what the app reads from its memory map hides the sign, and LSPosed 2.2.3 did not make this
+  memory in a test on Android 14. A hook framework is in the app process only when one of its modules is set for this app.
+- **`hooks`: a current hook framework can give no strong sign, or no sign at all.** Own test with LSPosed 2.2.3
+  and a module that hooked the app: with the Zygisk of Magisk, the only sign was the weak
+  `library_from_memory_file`, so no block. With 2 other Zygisk loaders, `hooks` was `clean`.
+  `runtime_compiler_replaced` did not fire, because the app did not see the mount. So a clean result never
+  proves that no hook is there: use a server check for each action that matters.
+- **A tool in the kernel** (for example SUSFS) can hide mounts, paths and mapped files from the app. Then the
+  mount, path and library name signs of `privilegedAccess` and `hooks` have nothing to see. This is from the source
+  code of the tool and was not tested.
 - **`locationSpoofing`:** the tools that change a location can also work only inside the system
   process. Then the app process has no changed code and no sign; only the root signs can show the
   device state. On iOS, the author of a jailbreak tool states the same for a tweak in the location

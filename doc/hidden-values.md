@@ -144,7 +144,7 @@ if (secrets.status.tools == CheckState.detected) {
   sign on an honest phone closes the values for that user.
 
 Tested on a release build (Android 12 emulator): the values open in the clean app, and stay closed in a
-changed copy with Frida Gadget (`frida_memory_marker`, `frida_thread`).
+changed copy with Frida Gadget (`frida_thread`, and the text of Frida that now has the name `frida_marker_in_app_file`).
 
 Limit of the tool check: like the binding, it does not protect the file. It checks once, when `load` runs. A tool that attaches after the values open
 is not stopped, so a skilled attacker can still read them. For the rest of the app session, use

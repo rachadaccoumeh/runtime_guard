@@ -16,7 +16,7 @@ import java.io.File
  * find a default setup, not a prepared attacker.
  */
 internal object HookCheck {
-    private val THREAD_NAME_PREFIXES = listOf("gum-js-loop", "pool-frida")
+    private val THREAD_NAME_PREFIXES = listOf("gum-js-loop", "pool-frida", "frida-")
     private val LIBRARY_NAME_PARTS = listOf("frida-agent", "frida-gadget")
 
     /** Starts of the file names of Zygisk, Riru, LSPosed and Xposed libraries. */
@@ -94,12 +94,13 @@ internal object HookCheck {
     /**
      * True for executable memory from a memory file with an empty name.
      * The runtime gives a name to each memory file of its own compiled
-     * code. The hook engine of LSPosed and its forks keeps the code that
-     * redirects a method in a memory file with an empty name. The sign
+     * code. Some hook engines, for example the one of Vector 2.2, keep the code
+     * that redirects a method in a memory file with an empty name. The sign
      * does not depend on a class name or a file name of the tool.
      *
      * Limits: on a Samsung device and below Android 10 that engine uses
-     * memory that normal code also uses, so there is no sign. A tool that
+     * memory that normal code also uses, so there is no sign. LSPosed 2.2.3
+     * did not make such memory in a test. A tool that
      * changes what this process reads from its memory map hides the sign.
      */
     internal fun isUnnamedExecutableMemory(line: String): Boolean {
