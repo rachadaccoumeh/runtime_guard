@@ -13,6 +13,7 @@ enum JailbreakCheck {
     "/Library/MobileSubstrate/MobileSubstrate.dylib", "/bin/bash", "/usr/sbin/sshd",
     "/etc/apt", "/private/var/lib/apt", "/private/var/lib/cydia", "/usr/sbin/frida-server",
     "/.installed_unc0ver", "/.bootstrapped_electra", "/var/binpack",
+    "/usr/lib/TweakInject", "/usr/lib/ellekit",
   ]
 
   /// Files of a rootless jailbreak below its `/var/jb` link.

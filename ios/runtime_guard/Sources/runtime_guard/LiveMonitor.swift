@@ -66,6 +66,8 @@ final class LiveMonitor {
       observer.setDelegate(delegate, queue: .main)
       callDelegate = delegate
       callObserver = observer
+      // The system can leave out a change while it suspends the app.
+      observe(UIApplication.didBecomeActiveNotification) { [weak self] in self?.reportCall() }
       reportCall()
     }
   }
@@ -142,8 +144,11 @@ final class LiveMonitor {
 
   /// Returns nil when no window scene exists yet, so the state is not known.
   private func isScreenCaptured() -> Bool? {
-    let scenes = windowScenes()
-    guard !scenes.isEmpty else { return nil }
+    let all = windowScenes()
+    guard !all.isEmpty else { return nil }
+    // A window in the background can keep an old state.
+    let visible = all.filter { $0.activationState == .foregroundActive || $0.activationState == .foregroundInactive }
+    let scenes = visible.isEmpty ? all : visible
     return scenes.contains { scene in
       if #available(iOS 17.0, *) {
         let state = scene.traitCollection.sceneCaptureState

@@ -209,17 +209,26 @@ class CheckLogicTest {
 
     @Test
     fun `app code loaded from a private data area is found`() {
-        assertTrue(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/user/0/com.host.cloner/virtual/data/app/com.example.app/lib/libflutter.so"))
-        assertTrue(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/data/com.host.cloner/files/apps/com.example.app/base.apk"))
+        // Flutter makes this copy itself, only in this folder.
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/data/com.example.app/app_lib/libflutter.so", "com.example.app"))
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/user/10/com.example.app/app_lib/libflutter.so", "com.example.app"))
+        assertTrue(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/data/com.host.cloner/app_lib/libflutter.so", "com.example.app"))
+        assertTrue(
+            MultiInstanceCheck.isAppCodeInsidePrivateData(
+                "/data/data/com.host.cloner/data/data/com.example.app/app_lib/libflutter.so", "com.example.app",
+            ),
+        )
+        assertTrue(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/user/0/com.host.cloner/virtual/data/app/com.example.app/lib/libflutter.so", "com.example.app"))
+        assertTrue(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/data/com.host.cloner/files/apps/com.example.app/base.apk", "com.example.app"))
     }
 
     @Test
     fun `app code loaded from the install area is normal`() {
-        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/app/~~Ab12==/com.example.app-Cd34==/lib/arm64/libflutter.so"))
-        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/app/~~Ab12==/com.example.app-Cd34==/base.apk"))
-        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/system/app/Example/base.apk"))
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/app/~~Ab12==/com.example.app-Cd34==/lib/arm64/libflutter.so", "com.example.app"))
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/app/~~Ab12==/com.example.app-Cd34==/base.apk", "com.example.app"))
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/system/app/Example/base.apk", "com.example.app"))
         // A library that the app made itself in its own data is not app code of this rule.
-        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/user/0/com.example.app/files/libpatch.so"))
+        assertFalse(MultiInstanceCheck.isAppCodeInsidePrivateData("/data/user/0/com.example.app/files/libpatch.so", "com.example.app"))
     }
 
     @Test
@@ -903,7 +912,19 @@ class CheckLogicTest {
 
         assertTrue(MountTraces.isRuntimeCompilerMount(replaced))
         assertTrue(MountTraces.isRuntimeCompilerMount(hiddenSource))
+        // Android 10 has the compiler in another module.
+        assertTrue(
+            MountTraces.isRuntimeCompilerMount(
+                mount("5024 97 7:64 /bin/dex2oat64 /apex/com.android.runtime/bin/dex2oat64 ro - ext4 /dev/block/loop8 ro"),
+            ),
+        )
         assertFalse(MountTraces.isRuntimeCompilerMount(system))
+    }
+
+    @Test
+    fun `a key level that the system does not know is not software`() {
+        // The values of KeyProperties: unknown, unknown but secure, software, trusted environment, StrongBox.
+        assertEquals(listOf(null, true, false, true, true), listOf(-2, -1, 0, 1, 2).map(KeystoreCheck::isHardwareLevel))
     }
 
     @Test

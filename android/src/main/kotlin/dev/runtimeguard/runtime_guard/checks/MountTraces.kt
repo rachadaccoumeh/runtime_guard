@@ -21,9 +21,11 @@ internal object MountTraces {
     /**
      * The compiler of the runtime. A hook framework puts its own program
      * over it, so that the compiler does not remove the calls that the
-     * framework replaces.
+     * framework replaces. The first place is for Android 11 and later, the
+     * second one for Android 10.
      */
-    private const val RUNTIME_COMPILER_PREFIX = "/apex/com.android.art/bin/dex2oat"
+    private val RUNTIME_COMPILER_PREFIXES =
+        listOf("/apex/com.android.art/bin/dex2oat", "/apex/com.android.runtime/bin/dex2oat")
 
     /** The code of the system services. A system patch for false locations replaces this file. */
     private const val SYSTEM_SERVICES_FILE = "/system/framework/services.jar"
@@ -82,7 +84,7 @@ internal object MountTraces {
 
     /** A mount over the compiler of the runtime. The system mounts the folder above it, never this file. */
     internal fun isRuntimeCompilerMount(mount: Mount): Boolean =
-        mount.mountPoint.startsWith(RUNTIME_COMPILER_PREFIX)
+        RUNTIME_COMPILER_PREFIXES.any(mount.mountPoint::startsWith)
 
     /** A mount over the file with the system services. */
     internal fun isSystemServicesMount(mount: Mount): Boolean = mount.mountPoint == SYSTEM_SERVICES_FILE

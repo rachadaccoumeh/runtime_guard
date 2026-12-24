@@ -306,6 +306,88 @@ void main() {
     });
   });
 
+  group('a block that must stay', () {
+    const block = {Threat.hooks: ThreatAction.blockScreen, Threat.screenshot: ThreatAction.blockScreen};
+
+    Future<List<int>> blockCounts(Future<void> Function() action) async {
+      final counts = <int>[];
+      void listen() => counts.add(guard.blockingThreats.value.length);
+      guard.blockingThreats.addListener(listen);
+      await action();
+      guard.blockingThreats.removeListener(listen);
+      return counts;
+    }
+
+    test('a new start does not open the app before the new result', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      await guard.start(config(block));
+      guard.debugHandleNativeResult(
+        CheckResultMessage(threat: Threat.screenshot, state: CheckState.detected, reasons: ['screenshot_taken']),
+      );
+
+      expect(await blockCounts(() => guard.start(config(block))), isNot(contains(lessThan(2))));
+      expect(guard.blockingThreats.value.map((r) => r.threat), [Threat.hooks, Threat.screenshot]);
+
+      host.states[Threat.hooks] = CheckState.clean;
+      await guard.start(config(block));
+      expect(guard.blockingThreats.value.single.threat, Threat.screenshot);
+    });
+
+    test('a new start that does not block for the threat opens the app at once', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      for (final next in [
+        config(block, enforce: false),
+        config({Threat.hooks: ThreatAction.report}),
+        config({Threat.debug: ThreatAction.blockScreen}),
+      ]) {
+        await guard.start(config(block));
+        expect(guard.blockingThreats.value, hasLength(1));
+        await guard.start(next);
+        expect(guard.blockingThreats.value, isEmpty);
+      }
+    });
+
+    test('stop opens the app', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      await guard.start(config(block));
+      await guard.stop();
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('dismiss works while start replaces the configuration', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      await guard.start(config(block));
+      guard.debugHandleNativeResult(
+        CheckResultMessage(threat: Threat.screenshot, state: CheckState.detected, reasons: ['screenshot_taken']),
+      );
+      final restart = guard.start(config(block));
+      guard.dismiss(Threat.screenshot);
+      await restart;
+      expect(guard.blockingThreats.value.single.threat, Threat.hooks);
+    });
+
+    test('a check that gives no answer keeps the block, a normal unknown removes it', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      await guard.start(config(block));
+      host.scanError = PlatformException(code: 'broken');
+      final failed = await guard.scan();
+      expect(failed.single.reasons, ['platform_error']);
+      expect(guard.blockingThreats.value.single.threat, Threat.hooks);
+
+      host.scanError = null;
+      host.states[Threat.hooks] = CheckState.unknown;
+      host.reasons[Threat.hooks] = ['no_recent_location'];
+      await guard.scan();
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('a check that gives no answer never starts a block', () async {
+      host.scanError = PlatformException(code: 'broken');
+      await guard.start(config(block));
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+  });
+
   group('unknown state', () {
     test('unknown is not a threat by default', () async {
       host.states[Threat.debug] = CheckState.unknown;

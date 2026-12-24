@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'messages.g.dart';
 import 'runtime_guard.dart';
 import 'runtime_guard_messages.dart';
 import 'threat_result.dart';
@@ -79,13 +80,20 @@ class RuntimeGuardScope extends StatelessWidget {
                     RuntimeGuardBlockScreen(
                       threats: threats,
                       messages: messages,
-                      onCheckAgain: activeGuard.isStarted ? activeGuard.scan : null,
+                      onCheckAgain: () => _checkAgain(activeGuard),
                     ),
             ],
           ),
         );
       },
     );
+  }
+
+  static Future<void> _checkAgain(RuntimeGuard guard) async {
+    // A screenshot is an event with no end, and no scan reads it.
+    guard.dismiss(Threat.screenshot);
+    // start() can replace the configuration at this moment. It scans itself.
+    if (guard.isStarted) await guard.scan();
   }
 }
 
@@ -268,7 +276,7 @@ class RuntimeGuardBlockScreen extends StatelessWidget {
                       for (final result in threats)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 12),
-                          child: Text(messages.describe(result.threat)),
+                          child: Text(messages.describeResult(result)),
                         ),
                       if (onCheckAgain != null) ...[
                         const SizedBox(height: 12),

@@ -18,7 +18,6 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleOwner
 import dev.runtimeguard.runtime_guard.checks.LocationCheck
 import java.util.function.Consumer
 
@@ -54,9 +53,11 @@ internal class LiveMonitor(
         }
     }
 
-    fun attach(newActivity: Activity) {
+    /** @param lifecycle the one that Flutter gives: an activity of a host app can have none of its own */
+    fun attach(newActivity: Activity, lifecycle: Lifecycle) {
         activity = newActivity
-        isActivityStarted = isStarted(newActivity)
+        // The plugin can get an activity that is already on the screen.
+        isActivityStarted = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         newActivity.application.registerActivityLifecycleCallbacks(this)
         if (threats.isNotEmpty()) registerAll()
     }
@@ -304,14 +305,6 @@ internal class LiveMonitor(
         private const val SCREENSHOT_API = 34
         private const val RECORDING_API = 35
         private const val CALL_POLL_MILLISECONDS = 2000L
-
-        /**
-         * The plugin can get an activity that is already on the screen. An
-         * activity that cannot tell its state counts as not started: its
-         * next start registers the listeners.
-         */
-        private fun isStarted(activity: Activity): Boolean =
-            (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
 
         /**
          * Runs one registration and tells if it worked. An error makes only

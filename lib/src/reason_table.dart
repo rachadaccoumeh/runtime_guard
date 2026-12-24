@@ -209,6 +209,8 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.deviceBinding, 'marker_unreadable', _ios, _unknown, 'The marker of the package could not be read.'),
   ReasonInfo(Threat.deviceBinding, 'marker_not_written', _ios, _unknown, 'The marker of the package could not be written.'),
 
+  ReasonInfo(Threat.secureHardwareNotAvailable, 'key_storage_level_unknown', _android, _unknown,
+      'The system does not know if the key is in secure hardware.'),
   ReasonInfo(Threat.secureHardwareNotAvailable, 'software_key_storage', _android, _detected, 'The device keeps keys in software, not in secure hardware.'),
   ReasonInfo(Threat.secureHardwareNotAvailable, 'no_secure_enclave', _ios, _detected, 'The device has no Secure Enclave.'),
   ReasonInfo(Threat.secureHardwareNotAvailable, 'simulator', _ios, _notSupported, 'A simulator has no secure hardware by design.'),
@@ -223,6 +225,8 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.proxy, 'private_dns_server', _android, _detected, 'The device uses a private DNS server with a fixed name.'),
   ReasonInfo(Threat.proxy, 'user_certificates_unreadable', _android, _unknown, 'The certificates that the user added could not be read.'),
   ReasonInfo(Threat.proxy, 'http_proxy', _ios, _detected, 'The network has an HTTP proxy.'),
+  ReasonInfo(Threat.proxy, 'https_proxy', _ios, _detected, 'The network has a proxy for HTTPS.'),
+  ReasonInfo(Threat.proxy, 'socks_proxy', _ios, _detected, 'The network has a SOCKS proxy.'),
   ReasonInfo(Threat.proxy, 'automatic_proxy', _ios, _detected, 'The network has a proxy configuration file.'),
   ReasonInfo(Threat.proxy, 'proxy_settings_unavailable', _ios, _unknown, 'The system gave no proxy settings.'),
 

@@ -18,6 +18,7 @@ import dev.runtimeguard.runtime_guard.checks.TimeCheck
 import io.flutter.embedding.engine.plugins.FlutterPlugin
 import io.flutter.embedding.engine.plugins.activity.ActivityAware
 import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
+import io.flutter.embedding.engine.plugins.lifecycle.HiddenLifecycleReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -63,7 +64,7 @@ class RuntimeGuardPlugin :
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
         wantedProtections.restore { it.apply(binding.activity, true) }
-        liveMonitor.attach(binding.activity)
+        liveMonitor.attach(binding.activity, (binding.lifecycle as HiddenLifecycleReference).lifecycle)
     }
 
     override fun onDetachedFromActivity() {

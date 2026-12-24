@@ -4,7 +4,7 @@
 
 Most checks need no setup. The plugin adds 4 install-time permissions (`ACCESS_NETWORK_STATE`,
 `DETECT_SCREEN_CAPTURE`, `DETECT_SCREEN_RECORDING`, `HIDE_OVERLAY_WINDOWS`) and a `<queries>` block
-with 26 package names. The user sees no permission prompt.
+with 30 package names. The user sees no permission prompt.
 
 ### The certificate of your app
 
@@ -118,10 +118,20 @@ final app = await RuntimeGuard.instance.installedApp(package);
 // app?.label, and app?.icon for Image.memory
 ```
 
+The README shows how to put the name into the text of the block screen (`describeResult`).
+
 The package does not use the `QUERY_ALL_PACKAGES` permission: Google Play permits it only for some
 app types.
 
 ## iOS
+
+### The security of the Wi-Fi network
+
+`unsecureWifi` needs iOS 15 and the "Access Wi-Fi Information" capability: in Xcode, open the target of
+your app, then "Signing & Capabilities". iOS also needs
+[one more condition](https://developer.apple.com/documentation/networkextension/nehotspotnetwork/fetchcurrent(completionhandler:)),
+for example the permission for the precise location. Without them, the result on Wi-Fi is always `unknown`
+(`wifi_details_unavailable`).
 
 For the jailbreak check, add these schemes to `Info.plist`. Without them the URL scheme
 signal is off and the other signals still work.

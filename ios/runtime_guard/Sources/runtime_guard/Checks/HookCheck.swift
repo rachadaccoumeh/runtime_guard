@@ -36,6 +36,9 @@ enum HookCheck {
   static let systemUpdatePrefix = "/private/preboot/Cryptexes/"
   private static let developerToolsPrefix = "/Developer/"
 
+  /// Folders that a jailbreak makes inside a folder of the system.
+  private static let tweakPrefixes = ["/usr/lib/TweakInject/", "/usr/lib/ellekit/"]
+
   /// Libraries that Xcode puts next to the frameworks: Swift for old iOS
   /// versions, the sanitizers, the tests and the preview.
   private static let xcodeLibraryStarts = ["libswift", "libclang_rt.", "libxctest", "lib_testing", "__preview."]
@@ -84,6 +87,7 @@ enum HookCheck {
   }
 
   static func isTrustedLocation(_ imagePath: String, bundlePath: String) -> Bool {
+    if tweakPrefixes.contains(where: imagePath.hasPrefix) { return false }
     if systemPrefixes.contains(where: imagePath.hasPrefix) { return true }
     #if DEBUG
       if imagePath.hasPrefix(developerToolsPrefix) { return true }

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage;
 import 'package:runtime_guard/testing.dart';
 
 void main() {
@@ -247,6 +248,52 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('"Check again" removes the block of a screenshot', (tester) async {
+    await tester.pumpWidget(app());
+    await tester.runAsync(
+      () => guard.start(
+        const RuntimeGuardConfig(enforce: true, checks: {Threat.screenshot: ThreatAction.blockScreen}),
+      ),
+    );
+    guard.debugHandleNativeResult(
+      CheckResultMessage(threat: Threat.screenshot, state: CheckState.detected, reasons: ['screenshot_taken']),
+    );
+    await tester.pump();
+    expect(find.byType(RuntimeGuardBlockScreen), findsOneWidget);
+
+    await tester.tap(find.text('Check again'));
+    await tester.pumpAndSettle();
+    expect(find.text('app content'), findsOneWidget);
+    await tester.runAsync(guard.stop);
+  });
+
+  test('the text of an unknown result does not say that a threat was found', () {
+    const messages = RuntimeGuardMessages();
+    ThreatResult result(CheckState state) => ThreatResult(
+          threat: Threat.privilegedAccess,
+          state: state,
+          reasons: const [],
+          action: ThreatAction.blockScreen,
+          isThreat: true,
+        );
+    expect(messages.describeResult(result(CheckState.unknown)), messages.couldNotCheck);
+    expect(messages.describeResult(result(CheckState.detected)), messages.describe(Threat.privilegedAccess));
+  });
+
+  test('the sample of the README names the app to remove', () {
+    ThreatResult result(Threat threat) => ThreatResult(
+          threat: threat,
+          state: CheckState.detected,
+          reasons: const ['blocked_app:com.example.bad'],
+          action: ThreatAction.blockScreen,
+          isThreat: true,
+        );
+    const messages = _NamedMessages({'com.example.bad': 'Bad'});
+    expect(messages.describeResult(result(Threat.malware)), contains('"Bad"'));
+    expect(messages.describeResult(result(Threat.hooks)), messages.describe(Threat.hooks));
+    expect(const _NamedMessages({}).describeResult(result(Threat.malware)), messages.describe(Threat.malware));
+  });
+
   test('the texts fit each device and store, and give no order to stop an assistive tool', () {
     const messages = RuntimeGuardMessages();
     for (final threat in Threat.values) {
@@ -254,4 +301,17 @@ void main() {
     }
     expect(messages.describe(Threat.riskyAccessibilityService), isNot(contains('turn')));
   });
+}
+
+/// The sample of the README.
+class _NamedMessages extends RuntimeGuardMessages {
+  const _NamedMessages(this.appNames);
+  final Map<String, String> appNames;
+
+  @override
+  String describeResult(ThreatResult result) {
+    final app = result.reasons.map((reason) => appNames[reason.split(':').last]).nonNulls.firstOrNull;
+    if (result.threat != Threat.malware || app == null) return super.describeResult(result);
+    return 'The app "$app" is not safe. Please remove it to continue.';
+  }
 }

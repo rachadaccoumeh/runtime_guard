@@ -39,7 +39,7 @@ internal object MultiInstanceCheck {
         val signals = buildList {
             if (!isOwnDataPath(context.dataDir.path, packageName)) add("data_folder_outside_app")
             if (isInsidePrivateData(context.applicationInfo.sourceDir)) add("app_file_inside_other_app")
-            if (loadedFiles?.any(::isAppCodeInsidePrivateData) == true) add("app_code_inside_other_app")
+            if (loadedFiles?.any { isAppCodeInsidePrivateData(it, packageName) } == true) add("app_code_inside_other_app")
             if (userIdOwners != null && packageName !in userIdOwners) add("user_id_of_other_app")
             if (isCloneOrPrivateProfile(context)) add("clone_or_private_profile")
             if (screenStarter != null && isFromOtherCode(screenStarter.classLoader, context.classLoader)) {
@@ -104,9 +104,13 @@ internal object MultiInstanceCheck {
      * True for app code that this process loaded from the private data
      * area of an app. The system loads app code from the install area.
      * A cloning host keeps its copy of the app in its own data area.
+     *
+     * Below Android 17, Flutter copies its engine library to one folder of
+     * the app itself when the system fails to load it. That is no sign.
      */
-    fun isAppCodeInsidePrivateData(loadedFilePath: String): Boolean =
-        appCodeFileNames.any(loadedFilePath::endsWith) && isInsidePrivateData(loadedFilePath)
+    fun isAppCodeInsidePrivateData(loadedFilePath: String, packageName: String): Boolean =
+        appCodeFileNames.any(loadedFilePath::endsWith) && isInsidePrivateData(loadedFilePath) &&
+            !Regex("^/data/(data|user/\\d+)/${Regex.escape(packageName)}/app_lib/libflutter\\.so$").matches(loadedFilePath)
 
     /** The files that this process has loaded, from the memory map. Null when the map cannot be read. */
     private fun loadedFilePaths(): List<String>? =

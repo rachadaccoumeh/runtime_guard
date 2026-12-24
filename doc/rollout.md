@@ -38,11 +38,12 @@ These reasons are strong by default, and an honest user can have them:
 |---|---|---|
 | `service:<service>` | A user of a password manager. On Android 7 to 11 also a user of a screen reader | `acceptedApps` |
 | `clone_or_private_profile` | A user of a dual app or of the private space (Android 13+) | `report`, or make it weak |
-| `system_proxy`, `http_proxy`, `automatic_proxy` | A user in a company, in a school or with some mobile carriers | `report`, or make them weak |
+| `system_proxy`, `http_proxy`, `https_proxy`, `socks_proxy`, `automatic_proxy` | A user in a company, in a school or with some mobile carriers | `report`, or make them weak |
 | `vpn_transport`, `tunnel_interface` | A user with a VPN. On iOS some system services too | `report`, or make them weak |
 | `installer:<name>` | A user of another store or of a phone transfer tool | `allowedInstallers` |
 | `installer_unknown`, `installer_of_record_only` | A user who removed the store app later, who got the phone with the app on it, or with an install from before Android 11 | `report`, or make them weak. `allowedInstallers` does not permit them |
-| `device_key_missing` | On iOS, a user who restored a backup on a new iPhone | `report`, verify the user again, then call `resetDeviceBinding()` |
+| `vendor_identifier_changed` | On iOS, a user who removed all your apps and installed one again | `report`, verify the user again, then call `resetDeviceBinding()` and `scan()`. Never `blockScreen`: it covers the sign-in page |
+| `device_key_missing` | On iOS, a user who restored a backup on a new iPhone | `report`, verify the user again, then call `resetDeviceBinding()` and `scan()` |
 | `verified_boot_yellow`, `attested_boot_self_signed` | A user of a locked phone with another system | `trustedBootKeys` |
 | `developer_options`, `usb_debugging` | A developer, or a user who changed a setting one time | `report` |
 | `computer_player_feature` | A user of Google Play Games on a computer | `ignoredReasons`, when you publish there |

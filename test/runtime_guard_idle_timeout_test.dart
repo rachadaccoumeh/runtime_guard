@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -136,5 +137,42 @@ void main() {
     // A timer that starts here fails the test.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     expect(timeouts, 0);
+  });
+
+  testWidgets('an action with a screen reader starts the time again, a focus change does not', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: RuntimeGuardIdleTimeout(
+          timeout: const Duration(minutes: 5),
+          onTimeout: () => timeouts++,
+          child: Semantics(
+            label: 'pay',
+            onTap: () => taps++,
+            onDidGainAccessibilityFocus: () {},
+            child: const SizedBox.expand(),
+          ),
+        ),
+      ),
+    );
+    void perform(SemanticsAction action) => tester.platformDispatcher.onSemanticsActionEvent!(
+          SemanticsActionEvent(
+            type: action,
+            viewId: tester.view.viewId,
+            nodeId: tester.getSemantics(find.bySemanticsLabel('pay')).id,
+          ),
+        );
+
+    await tester.pump(const Duration(minutes: 4));
+    perform(SemanticsAction.tap);
+    await tester.pump(const Duration(minutes: 4));
+    expect((taps, timeouts), (1, 0));
+
+    perform(SemanticsAction.didGainAccessibilityFocus);
+    await tester.pump(const Duration(minutes: 1));
+    expect(timeouts, 1);
+    semantics.dispose();
   });
 }

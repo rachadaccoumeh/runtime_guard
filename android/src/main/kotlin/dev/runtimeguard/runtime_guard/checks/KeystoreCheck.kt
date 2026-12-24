@@ -49,10 +49,10 @@ internal object KeystoreCheck {
 
     @Synchronized
     fun checkSecureHardware(context: Context): CheckResultMessage {
-        return verdict(
-            Threat.SECURE_HARDWARE_NOT_AVAILABLE,
-            if (isHardwareBacked(hardwareKey(context))) emptyList() else listOf("software_key_storage"),
-        )
+        val threat = Threat.SECURE_HARDWARE_NOT_AVAILABLE
+        val isHardwareBacked = isHardwareBacked(hardwareKey(context))
+            ?: return result(threat, CheckState.UNKNOWN, "key_storage_level_unknown")
+        return verdict(threat, if (isHardwareBacked) emptyList() else listOf("software_key_storage"))
     }
 
     @Synchronized
@@ -170,14 +170,24 @@ internal object KeystoreCheck {
             .apply { if (strongBox && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) setIsStrongBoxBacked(true) }
             .build()
 
-    private fun isHardwareBacked(key: PrivateKey): Boolean {
+    /** Null when the system does not know the place of the key. */
+    private fun isHardwareBacked(key: PrivateKey): Boolean? {
         val info = KeyFactory.getInstance(key.algorithm, KEYSTORE).getKeySpec(key, KeyInfo::class.java)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            info.securityLevel == KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT ||
-                info.securityLevel == KeyProperties.SECURITY_LEVEL_STRONGBOX
+            isHardwareLevel(info.securityLevel)
         } else {
             @Suppress("DEPRECATION")
             info.isInsideSecureHardware
         }
+    }
+
+    /** UNKNOWN_SECURE is at least as good as the trusted environment. UNKNOWN permits no answer. */
+    internal fun isHardwareLevel(level: Int): Boolean? = when (level) {
+        KeyProperties.SECURITY_LEVEL_TRUSTED_ENVIRONMENT,
+        KeyProperties.SECURITY_LEVEL_STRONGBOX,
+        KeyProperties.SECURITY_LEVEL_UNKNOWN_SECURE,
+        -> true
+        KeyProperties.SECURITY_LEVEL_SOFTWARE -> false
+        else -> null
     }
 }

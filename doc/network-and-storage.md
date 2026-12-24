@@ -9,7 +9,7 @@ tested on a device by this package.
 | Sign | What it shows | What it does not show |
 |---|---|---|
 | `user_certificate` (Android) | The user added a certificate authority | That a tool can read this app. By default, `dart:io` on Android [reads only system folders](https://github.com/dart-lang/sdk/blob/3.13.7/runtime/bin/security_context_linux.cc), and native code of an app that targets Android 7 or later [trusts only system certificates](https://developer.android.com/privacy-and-security/security-config) |
-| `system_proxy` (Android), `http_proxy`, `automatic_proxy` (iOS) | A proxy setting on the device | That the Dart traffic uses it. By default, `HttpClient` of `dart:io` reads a proxy only from environment variables. A web view and many native plugins use the setting |
+| `system_proxy` (Android), `http_proxy`, `https_proxy`, `socks_proxy`, `automatic_proxy` (iOS) | A proxy setting on the device | That the Dart traffic uses it. By default, `HttpClient` of `dart:io` reads a proxy only from environment variables. A web view and many native plugins use the setting |
 | `vpn_transport`, `tunnel_interface` | A VPN. On iOS it is a guess | That someone reads the traffic |
 | `private_dns_server` (Android) | A private DNS server with a fixed name | That it gives false addresses |
 

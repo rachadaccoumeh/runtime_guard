@@ -1,5 +1,9 @@
 import Foundation
 
+enum KeychainError: Error {
+  case notRemoved
+}
+
 /// A Keychain value of this app only.
 ///
 /// Apps of one team can share a Keychain group. A ``DeviceOnlyKeychainItem``

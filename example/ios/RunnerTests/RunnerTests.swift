@@ -306,6 +306,27 @@ struct JailbreakLibraryTests {
   }
 }
 
+struct TweakFolderTests {
+  @Test func aTweakFolderInsideASystemFolderIsNotTrusted() {
+    func isTrusted(_ path: String) -> Bool { HookCheck.isTrustedLocation(path, bundlePath: "/var/a/Runner.app") }
+    #expect(!isTrusted("/usr/lib/TweakInject/Neutral.dylib"))
+    #expect(!isTrusted("/usr/lib/ellekit/libinjector.dylib"))
+    #expect(isTrusted("/usr/lib/libobjc.A.dylib"))
+    #expect(isTrusted("/var/a/Runner.app/Frameworks/App.framework/App"))
+  }
+}
+
+struct ProxyTests {
+  @Test func eachKindOfProxyIsFound() {
+    #expect(NetworkCheck.proxySignals([:]).isEmpty)
+    #expect(NetworkCheck.proxySignals(["HTTPEnable": 0, "HTTPSEnable": 0, "SOCKSEnable": 0]).isEmpty)
+    #expect(NetworkCheck.proxySignals(["HTTPEnable": 1]) == ["http_proxy"])
+    #expect(NetworkCheck.proxySignals(["HTTPSEnable": 1]) == ["https_proxy"])
+    #expect(NetworkCheck.proxySignals(["SOCKSEnable": 1]) == ["socks_proxy"])
+    #expect(NetworkCheck.proxySignals(["ProxyAutoConfigEnable": 1]) == ["automatic_proxy"])
+  }
+}
+
 /// The tests change a method of the system, so they run one by one.
 @Suite(.serialized) struct SecuritySelfTestTests {
   /// A simulator has its system libraries below a longer path.

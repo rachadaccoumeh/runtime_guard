@@ -169,6 +169,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 
 | Key | Platform | State | Strength | Meaning |
 |---|---|---|---|---|
+| `key_storage_level_unknown` | Android | unknown |  | The system does not know if the key is in secure hardware. |
 | `software_key_storage` | Android | detected | strong | The device keeps keys in software, not in secure hardware. |
 | `no_secure_enclave` | iOS | detected | strong | The device has no Secure Enclave. |
 | `simulator` | iOS | notSupported |  | A simulator has no secure hardware by design. |
@@ -191,6 +192,8 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `private_dns_server` | Android | detected | weak | The device uses a private DNS server with a fixed name. |
 | `user_certificates_unreadable` | Android | unknown |  | The certificates that the user added could not be read. |
 | `http_proxy` | iOS | detected | strong | The network has an HTTP proxy. |
+| `https_proxy` | iOS | detected | strong | The network has a proxy for HTTPS. |
+| `socks_proxy` | iOS | detected | strong | The network has a SOCKS proxy. |
 | `automatic_proxy` | iOS | detected | strong | The network has a proxy configuration file. |
 | `proxy_settings_unavailable` | iOS | unknown |  | The system gave no proxy settings. |
 

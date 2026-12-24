@@ -120,7 +120,11 @@ internal object NetworkCheck {
                 received.countDown()
             }
         }
-        val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_WIFI).build()
+        // Not a second connection with no internet, for example of this app to a camera or a printer.
+        val request = NetworkRequest.Builder()
+            .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+            .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .build()
         manager.registerNetworkCallback(request, callback)
         try {
             received.await(WIFI_READ_TIMEOUT_MILLISECONDS, TimeUnit.MILLISECONDS)

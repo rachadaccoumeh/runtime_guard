@@ -16,7 +16,7 @@ them.
 
 | Check or call | What it reads | If your app sends it |
 |---|---|---|
-| `privilegedAccess` | Android: known files, mounts, system values, 9 names of root apps. iOS: known paths outside the app folder, 7 URL schemes, class names in your app, and one write test outside the app folder | Diagnostics. With an app name: Installed apps |
+| `privilegedAccess` | Android: known files, mounts, system values, 13 names of root apps. iOS: known paths outside the app folder, 7 URL schemes, class names in your app, and one write test outside the app folder | Diagnostics. With an app name: Installed apps |
 | `hooks`, `debug` | Threads, memory, open files, libraries and debugger state of your own app. Android also: the mount table | Diagnostics |
 | `simulator`, `automation` | Model and build values, known files, system values and libraries of your app. Android also: 5 names of test and emulator apps | Diagnostics. With an app name: Installed apps |
 | `appIntegrity`, `appSigners()` | Name, file path and certificate of your app (Android), its bundle identifier and Team ID (iOS) | Diagnostics |
@@ -27,7 +27,7 @@ them.
 | `passcode`, `devMode`, `adbEnabled` | If a screen lock exists, and developer settings. iOS: if a developer disk image is mounted. Never the code of the lock | Diagnostics |
 | `systemVPN`, `proxy`, `unsecureWifi` | If a VPN, a proxy, a private DNS server, a user certificate (Android) or an open Wi-Fi is in use. Never traffic or web addresses. The answer of the system can also hold the address of the proxy, the name of the DNS server, the network addresses of the device (Android), or the name and the hardware address (BSSID) of the Wi-Fi (iOS). The package does not use these | Diagnostics |
 | `timeSpoofing`, `setTrustedTime()` | The clock, the time since the start of the device, and the saved values in the next table. Android also: the build date of the system and the automatic time setting | Diagnostics. On iOS keep it on the device, see [Apple](#apple) |
-| `locationSpoofing` | The last location, when your app already has the permission. Android also: new locations that the device gives while the app is on the screen, and the permissions of all visible apps, to find an app that can give false locations. The result never holds the position | Diagnostics. With an app name: Installed apps |
+| `locationSpoofing` | The last location, when your app already has the permission. Android also: new locations that the device gives while the app is on the screen, and the permissions of all visible apps, to find an app that can give false locations. The result never holds the position. Android can count these reads as a location use of your app, for example on the privacy page of the settings | Diagnostics. With an app name: Installed apps |
 | `multiInstance` | Folder, process and header of your app. Android also: its loaded files, user id, profile, environment names and the class that starts its screens | Diagnostics. The part after `:` of `host_screen_starter` can name another app: Installed apps |
 | `riskyAccessibilityService` (Android) | Names and rights of the accessibility services | Best: do not send it. If you do: Installed apps, and possible health data |
 | `malware`, `installedApp()` (Android) | Name, permissions, installer, certificate and icon of other apps that your manifest makes visible | Installed apps |

@@ -33,19 +33,29 @@ enum LocationCheck {
   private static let maximumAgeSeconds: TimeInterval = 5 * 60
   private static let simulatedHorizontalAccuracy: CLLocationAccuracy = 5
 
+  /// The location service can answer late, and these reads wait for it. So
+  /// they must not run on the main thread. A run loop is only necessary for
+  /// the calls of a delegate, and this check has none.
+  private static let queue = DispatchQueue(label: "runtime_guard.location", qos: .userInitiated)
+
   static func check(isAccessoryThreat: Bool) async -> CheckResultMessage {
-    // A location manager must be made on a thread that has a run loop.
-    let (isPermitted, location): (Bool, CLLocation?) = await MainActor.run {
-      let manager = CLLocationManager()
-      let isPermitted = isAuthorized(manager)
-      return (isPermitted, isPermitted ? manager.location : nil)
-    }
+    let (isPermitted, location) = await lastLocation()
     let hookSignals = LocationSelfTest.isLocationClassHooked() ? ["location_class_hooked"] : []
     guard isPermitted else { return withoutLocation(hookSignals, reason: "no_location_permission") }
     guard let location = location, -location.timestamp.timeIntervalSinceNow <= maximumAgeSeconds else {
       return withoutLocation(hookSignals, reason: "no_recent_location")
     }
     return verdict(.locationSpoofing, signals: hookSignals + signals(location, isAccessoryThreat: isAccessoryThreat))
+  }
+
+  private static func lastLocation() async -> (isPermitted: Bool, location: CLLocation?) {
+    await withCheckedContinuation { continuation in
+      queue.async {
+        let manager = CLLocationManager()
+        let isPermitted = isAuthorized(manager)
+        continuation.resume(returning: (isPermitted, isPermitted ? manager.location : nil))
+      }
+    }
   }
 
   /// With no location to judge, only the signals that need none count.

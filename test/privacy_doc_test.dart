@@ -27,6 +27,17 @@ void main() {
     expect(missing, isEmpty);
   });
 
+  test('the docs have the correct number of package names', () {
+    int count(String file, Pattern name) => name.allMatches(File(file).readAsStringSync()).length;
+    final inManifest = count('android/src/main/AndroidManifest.xml', '<package android:name=');
+    for (final doc in ['README.md', 'doc/platform-setup.md']) {
+      expect(File(doc).readAsStringSync(), contains('$inManifest package names'), reason: doc);
+    }
+    final rootCheck = File('android/src/main/kotlin/dev/runtimeguard/runtime_guard/checks/RootCheck.kt');
+    final rootApps = RegExp(r'^\s+"[a-z]+(\.\w+)+",', multiLine: true).allMatches(rootCheck.readAsStringSync()).length;
+    expect(File('doc/privacy.md').readAsStringSync(), contains('$rootApps names of root apps'));
+  });
+
   // doc/privacy.md promises that the package sends nothing.
   for (final folder in ['lib', 'bin', 'android/src/main', 'ios/runtime_guard/Sources']) {
     test('$folder has no network client', () {

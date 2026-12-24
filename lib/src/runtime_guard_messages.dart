@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'messages.g.dart';
+import 'threat_result.dart';
 
 /// The texts of the default block screen, in plain words for the end
 /// user. Extend this class to translate or change them.
@@ -14,6 +15,16 @@ class RuntimeGuardMessages {
 
   /// The label of the button that runs the checks again.
   String get checkAgain => 'Check again';
+
+  /// The sentence for a check that gave no answer. It shows only for a
+  /// threat of `RuntimeGuardConfig.unknownIsThreat`.
+  String get couldNotCheck => 'The app could not check that this device is safe. Please try again.';
+
+  /// The sentence for one result on the block screen. The default is
+  /// [couldNotCheck] for an unknown result and [describe] for each other one.
+  /// Override it to use the reasons, for example the name of an app.
+  String describeResult(ThreatResult result) =>
+      result.state == CheckState.unknown ? couldNotCheck : describe(result.threat);
 
   /// One sentence that tells the end user what is wrong and, when the
   /// user can fix it, what to do.
@@ -34,14 +45,18 @@ class RuntimeGuardMessages {
         Threat.proxy => 'Please turn off the network proxy to continue.',
         Threat.unsecureWifi =>
           'This Wi-Fi network is not secure. Please use a different network or mobile data.',
+        // iOS: the check finds a developer file that a computer added. It goes away with a restart.
+        Threat.devMode when defaultTargetPlatform == TargetPlatform.iOS =>
+          'A developer tool of a computer is active on this device. Please restart the device to continue.',
         Threat.devMode => 'Please turn off Developer options in Settings to continue.',
-        Threat.adbEnabled => 'Please turn off USB debugging in Settings to continue.',
+        Threat.adbEnabled => 'Please turn off USB debugging and wireless debugging in Settings to continue.',
         Threat.screenshot => 'Screenshots are not permitted in this app.',
         Threat.screenRecording => 'Please stop the screen recording or screen sharing to continue.',
         Threat.ongoingCall => 'Please end your call to continue.',
         Threat.timeSpoofing =>
           'The date and time of this device are not correct. Please set them to automatic in Settings.',
-        Threat.locationSpoofing => 'A fake location is active. Please turn it off to continue.',
+        Threat.locationSpoofing => 
+          'This device uses a fake location, or an app for it is selected. Please turn it off to continue.',
         Threat.automation => 'An automation tool controls this device.',
         Threat.riskyAccessibilityService =>
           'An app with accessibility access can read or control the screen of this device. This app cannot continue while that access is on.',
@@ -51,6 +66,7 @@ class RuntimeGuardMessages {
         Threat.bootloader =>
           'The system software of this device is unlocked or changed. To keep your data safe, the app cannot run on it.',
         Threat.malware => 'An app on this device is not safe. Please remove it to continue.',
-        Threat.appReinstalled => 'This app was installed again. Please sign in again to continue.',
+        Threat.appReinstalled => 
+          'This app was removed and installed again. Please contact the support of the app to continue.',
       };
 }

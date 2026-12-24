@@ -23,10 +23,11 @@ enum DeviceIdCheck {
   }
 
   /// Removes the stored copy. The next check records the current identifier.
-  static func reset() {
+  /// Throws when the Keychain does not remove it, for example before the first unlock.
+  static func reset() throws {
     lock.lock()
     defer { lock.unlock() }
-    _ = storedIdentifier.clear()
+    guard storedIdentifier.clear() else { throw KeychainError.notRemoved }
     // An other app of the team must not start with this old value.
     _ = storedIdentifier.deleteShared()
   }

@@ -103,6 +103,14 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 - **Keychain items on iOS** have the bundle identifier in their name, so apps of one team that share a Keychain
   group do not share the record of this package. The value of version 0.3.0 and earlier is copied one time, also by
   a second app of the team that can read it. The old item stays.
+- **`locationSpoofing`** on iOS 13 and 14: the system has no mark for a simulated location there, so only
+  the fixed values and the hook test count. A `clean` result does not say that the mark was read. The same is
+  true on a later version when a location has no source information.
+- **`unsecureWifi`** on iOS was not tested with a VPN on. If the system then does not name Wi-Fi as the
+  network, the result is `clean`.
+- **`malware`** on Android: `trustedAppSources` also permits an app whose store name a tool wrote with
+  `adb install -i`. The system gives the same answer for an honest app that was installed before Android 11, so
+  the package does not refuse it. `blockedPackageNames` and `blockedSigningCertificateHashes` still count.
 - **App extensions** on iOS are not supported. The checks are made for the main app. In an extension, for
   example `hooks` can report a library of the main app as `untrusted_location`.
 - **`deviceBinding`** on Android does not report a normal backup or a phone transfer: its record is not a

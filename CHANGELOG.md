@@ -9,6 +9,9 @@ Can block more users, with your present configuration:
 - `hooks` on Android: when you have `frida_memory_marker` in `ignoredReasons` or `reasonStrengths` because your own app has this text, add `frida_marker_in_app_file` there too. It is a new strong reason for a text in a file of the app.
 - `hooks` on Android: the search for the texts of Frida now goes on after a file that is too large. An app that has such a text in its own library can get `frida_marker_in_app_file` for the first time.
 - `screenRecording` on iOS: a recording is also found when the system gives no capture state for the window.
+- `proxy` on iOS: a proxy only for HTTPS and a SOCKS proxy are found (`https_proxy`, `socks_proxy`).
+- `hooks` and `privilegedAccess` on iOS: the tweak folders `/usr/lib/TweakInject` and `/usr/lib/ellekit` count. No normal iPhone is known to have them.
+- A block screen stays when the next scan gives no answer, for example after a timeout. Before, the app opened.
 - `ongoingCall` on Android 13 and later: a call whose sound goes to another device counts too.
 - `simulator` on Android: the virtual device Cuttlefish is found.
 - `ThreatAction.close` can end the app earlier, because it does not wait for the slowest check.
@@ -30,6 +33,9 @@ Can block more users, only when the check is in `unknownIsThreat` (`unknown` in 
 
 Blocks fewer users:
 
+- `multiInstance` on Android: the copy of its library that Flutter itself makes on some phones is no sign (`app_code_inside_other_app`).
+- `secureHardwareNotAvailable` on Android: a key level that the system calls "unknown, but secure" is hardware, and "unknown" gives `unknown` (`key_storage_level_unknown`). Before, both gave `software_key_storage`.
+- `unsecureWifi` on Android 12 and later: a second Wi-Fi connection with no internet, for example to a camera, does not count.
 - `passcode` on a device with no screen lock function, `deviceBinding` after an error of the keystore, `appIntegrity` after a change of the signing key (Android) or with a wrong form in `teamIds` (iOS), `hooks` on iOS for libraries with a similar name, and `timeSpoofing`, whose limit is one minute wider.
 - Web, desktop and systems such as tvOS: a check that does not exist there is `notSupported` and not `unknown`.
 - `RuntimeGuardSecrets` with a binding: only a strong sign closes the values.
@@ -63,6 +69,19 @@ All changes:
 - `bootloader` on Android: new weak reasons `boot_hash_mismatch` and `boot_hash_of_nothing`. The hash of the started system must be the same in the system values and in the key attestation. The compare is proven equal on a real phone with Android 17.
 - `privilegedAccess` on Android finds 4 more root manager apps: ReSukiSU (BakaSU), MKSU, FolkPatch and Magisk Alpha.
 - **Fix:** `deviceBinding` on Android: two processes of one app that start together for the first time could record a wrong key, and each later check gave `device_key_changed`. A reset that stops in the middle no longer leaves `device_key_missing`, also on iOS. A device that already has such a result needs one `resetDeviceBinding()`. The call now throws when the record cannot be deleted.
+- **Change:** the lowest Flutter version is 3.32. The idle timeout needs it for the actions of a screen reader. The Android part already needs 3.44.
+- **Change:** the default block screen shows the new text `couldNotCheck` for an `unknown` result. Before, it said that the threat is there. An app that translates the texts must also override `couldNotCheck`.
+- `RuntimeGuardMessages.describeResult`: a text that can use the reasons, for example the name of the app to remove.
+- **Fix:** "Check again" on the default block screen also removes the block of a screenshot. Before, that block stayed until the app started again.
+- **Fix:** a second `start()` opened a blocked app until the new check was ready. Now the block stays until the first new result.
+- **Fix:** the texts for `devMode` on iOS, `adbEnabled`, `locationSpoofing` and `appReinstalled` now say what the user can do.
+- **Fix:** `RuntimeGuardIdleTimeout` ended the session of a person who works with a screen reader. Now these actions count.
+- **Fix:** `RuntimeGuardSecrets.load()` before `runApp` gave `asset_missing`.
+- **Fix:** `locationSpoofing` on iOS reads the last location off the main thread. When the location service was slow, the app could stand still.
+- **Fix:** `screenRecording` on iOS asks only the windows that the user can see, and `ongoingCall` reads the calls again when the app comes back.
+- **Fix:** `resetDeviceBinding()` on iOS throws when the Keychain does not remove the old identifier. Before, it looked like a success.
+- **Fix:** `hooks` on Android 10: a replaced compiler of the runtime is found there too.
+- **Fix:** the live listeners on Android also start at once in a host app whose activity has no lifecycle of its own.
 - **Fix:** `hooks` on Android: one large file no longer stops the search for the texts of Frida in the files after it.
 - **Fix:** `deviceBinding`, `appReinstalled` and `deviceId` on iOS: apps of one team with a shared Keychain group used the same records, so a reset in one app gave `device_key_missing` in the other one. Now each app has its own records. An app that updates keeps its values.
 - **Fix:** `screenRecording` on iOS: when the system gives no capture state for a window, the state of the screen is used. Before, the result was `clean`.

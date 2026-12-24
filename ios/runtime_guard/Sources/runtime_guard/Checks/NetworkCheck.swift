@@ -27,10 +27,17 @@ enum NetworkCheck {
     guard let settings = CFNetworkCopySystemProxySettings()?.takeRetainedValue() as? [String: Any] else {
       return result(.proxy, .unknown, ["proxy_settings_unavailable"])
     }
+    return verdict(.proxy, signals: proxySignals(settings))
+  }
+
+  static func proxySignals(_ settings: [String: Any]) -> [String] {
     var signals: [String] = []
     if isOn(settings[kCFNetworkProxiesHTTPEnable as String]) { signals.append("http_proxy") }
+    // A VPN app can set these two alone. Their constants exist only on macOS.
+    if isOn(settings["HTTPSEnable"]) { signals.append("https_proxy") }
+    if isOn(settings["SOCKSEnable"]) { signals.append("socks_proxy") }
     if isOn(settings[kCFNetworkProxiesProxyAutoConfigEnable as String]) { signals.append("automatic_proxy") }
-    return verdict(.proxy, signals: signals)
+    return signals
   }
 
   /// The system gives the Wi-Fi details only to an app that has the

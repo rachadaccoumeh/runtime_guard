@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show WidgetsFlutterBinding;
 
 import 'guard_config.dart';
 import 'messages.g.dart';
@@ -132,6 +133,11 @@ class RuntimeGuardSecrets {
       'runtime_guard: the secrets binding is on, but the list of signers for this platform is empty.',
     );
     assert(debugCheckReasonKeys(reasonStrengths.keys));
+    // Before runApp there is no binding, and the asset would look absent. A
+    // background isolate cannot have this binding.
+    if (bundle == null && (kIsWeb || RootIsolateToken.instance != null)) {
+      WidgetsFlutterBinding.ensureInitialized();
+    }
     final checker = guard ?? RuntimeGuard.instance;
     var state = CheckState.unknown;
     var reasons = const ['binding_off'];

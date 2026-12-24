@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -23,8 +24,8 @@ import 'package:flutter/widgets.dart';
 /// ```
 ///
 /// Each action of the user starts the time again: a touch, a key of a
-/// hardware keyboard, the mouse wheel, the trackpad and a movement of the
-/// mouse. The time in the background and in the sleep of the device counts:
+/// hardware keyboard, the mouse wheel, the trackpad, a movement of the
+/// mouse and an action with a screen reader. The time in the background and in the sleep of the device counts:
 /// when it is over, the first action calls [onTimeout]. After [onTimeout],
 /// the time starts again with the next action.
 ///
@@ -71,6 +72,7 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKey);
+    SemanticsBinding.instance.addSemanticsActionListener(_onSemanticsAction);
     _restart();
   }
 
@@ -84,6 +86,7 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
+    SemanticsBinding.instance.removeSemanticsActionListener(_onSemanticsAction);
     _timer?.cancel();
     super.dispose();
   }
@@ -119,6 +122,18 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     // Flutter makes a synthesized event itself, to correct its key state.
     if (event is KeyDownEvent && !event.synthesized) _onAction();
     return false;
+  }
+
+  /// A person with a screen reader or a switch uses the app with these
+  /// actions, and they give no touch. Focus changes are not in it: the
+  /// system can also move the focus itself.
+  void _onSemanticsAction(SemanticsActionEvent event) {
+    const focusChanges = {
+      SemanticsAction.didGainAccessibilityFocus,
+      SemanticsAction.didLoseAccessibilityFocus,
+      SemanticsAction.showOnScreen,
+    };
+    if (!focusChanges.contains(event.type)) _onAction();
   }
 
   void _onHover(PointerHoverEvent event) {

@@ -57,6 +57,11 @@ class RuntimeGuard with WidgetsBindingObserver {
     Threat.locationSpoofing,
   };
 
+  /// The reasons of a check that gave no answer.
+  static const String _timeoutReason = 'scan_timeout';
+  static const String _noNativeSideReason = 'native_side_missing';
+  static const String _errorReason = 'platform_error';
+
   final RuntimeGuardHostApi _host;
   final StreamController<ThreatResult> _results =
       StreamController<ThreatResult>.broadcast();
@@ -108,14 +113,19 @@ class RuntimeGuard with WidgetsBindingObserver {
   bool get isStarted => _config != null;
 
   /// Starts the guard with [config], runs the first scan and returns its
-  /// results. A second call replaces the configuration.
+  /// results. A second call replaces the configuration. A threat that blocks
+  /// the app then stays on the block screen until the new check gives its
+  /// first result, when [config] also blocks for it.
+  ///
+  /// Do not wait for it before `runApp`: it returns after the slowest check,
+  /// and the user sees only the launch screen in that time.
   ///
   /// It does not throw when the platform side fails: the checks then
   /// report [CheckState.unknown]. On a system other than Android and iOS,
   /// where this package has no native checks, they report [CheckState.notSupported].
   Future<List<ThreatResult>> start(RuntimeGuardConfig config) async {
     await _serialized(() async {
-      await _stop();
+      await _stop(next: config);
       await _setUp(config);
     });
     // A later start() or stop() can run before this line.
@@ -221,7 +231,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Accepts this device as the new home of the app data. Call it after
   /// [Threat.deviceBinding] or [Threat.appReinstalled] reported a threat and
   /// your app verified the user again, for example with a new sign-in.
-  /// The next scan records this device. Throws a [PlatformException] when
+  /// The next scan records this device and removes a block, so call [scan]
+  /// after it. Throws a [PlatformException] when
   /// the record of the old device cannot be deleted.
   Future<void> resetDeviceBinding() => _host.resetDeviceBinding();
 
@@ -312,7 +323,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   }
 
   /// Removes [threat] from the block screen. Use it for an event that has
-  /// no end, for example [Threat.screenshot].
+  /// no end, for example [Threat.screenshot]. The "Check again" button of
+  /// `RuntimeGuardScope` does this for a screenshot.
   void dismiss(Threat threat) {
     _forgetClose(threat);
     _setBlocking(threat, null);
@@ -459,7 +471,9 @@ class RuntimeGuard with WidgetsBindingObserver {
         AppLifecycleState.resumed || AppLifecycleState.inactive || null => false,
       };
 
-  Future<void> _stop() async {
+  /// With [next], the guard starts again at once: the app must not be open
+  /// between the old block and the first result of the new check.
+  Future<void> _stop({RuntimeGuardConfig? next}) async {
     if (_config == null) return;
     _config = null;
     _run++;
@@ -472,7 +486,12 @@ class RuntimeGuard with WidgetsBindingObserver {
     _latestOrder.clear();
     _closeReported.clear();
     _closeWaiting.clear();
-    _blockingThreats.value = const [];
+    final staying = [
+      for (final result in _blockingThreats.value)
+        if (next != null && next.enforce && (next.checks[result.threat] ?? ThreatAction.report) != ThreatAction.report)
+          result,
+    ];
+    if (staying.length != _blockingThreats.value.length) _blockingThreats.value = List.unmodifiable(staying);
     try {
       await _ask(_host.stopMonitoring);
     } on Exception {
@@ -546,9 +565,9 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   /// Flutter gives the code `channel-error` when nothing answers on the channel.
   static String _failure(Exception error) => switch (error) {
-        TimeoutException() => 'scan_timeout',
-        PlatformException(code: 'channel-error') => 'native_side_missing',
-        _ => 'platform_error',
+        TimeoutException() => _timeoutReason,
+        PlatformException(code: 'channel-error') => _noNativeSideReason,
+        _ => _errorReason,
       };
 
   static CheckResultMessage _unknown(Threat threat, String reason) =>
@@ -599,7 +618,7 @@ class RuntimeGuard with WidgetsBindingObserver {
         final messages = await (timeout == null ? answer : answer.timeout(timeout));
         final message = messages.firstWhere(
           (m) => m.threat == threat,
-          orElse: () => _unknown(threat, 'platform_error'),
+          orElse: () => _unknown(threat, _errorReason),
         );
         // The copy reads each reason here, so a wrong type gives its error here.
         return CheckResultMessage(threat: threat, state: message.state, reasons: [...message.reasons]);
@@ -661,7 +680,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     final acts = config.enforce && result.isThreat;
     // The close action also blocks: the app stays covered until the process ends.
     final blocks = acts && result.action != ThreatAction.report;
-    _setBlocking(result.threat, blocks ? result : null);
+    if (blocks || !_isNoAnswer(result)) _setBlocking(result.threat, blocks ? result : null);
     if (acts && result.action == ThreatAction.close) {
       unawaited(_close(result, config));
     } else if (result.state != CheckState.unknown) {
@@ -670,13 +689,22 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
+  /// True when the check did not run or gave no answer. It says nothing about
+  /// a threat that an earlier scan found, so its block stays. No scan reads a
+  /// live-only threat, so its block would stay without end.
+  static bool _isNoAnswer(ThreatResult result) =>
+      result.state == CheckState.unknown &&
+      !_liveOnlyThreats.contains(result.threat) &&
+      result.reasons.any(const {_timeoutReason, _noNativeSideReason, _errorReason}.contains);
+
   void _setBlocking(Threat threat, ThreatResult? result) {
     final blocking = {for (final r in _blockingThreats.value) r.threat: r};
     if (result == null && blocking.remove(threat) == null) return;
     if (result != null) blocking[threat] = result;
     // The order of the checks, so the block screen does not depend on which check is ready first.
     _blockingThreats.value = List.unmodifiable([
-      for (final selected in _config!.checks.keys)
+      // No configuration: start() replaces it at this moment.
+      for (final selected in _config?.checks.keys ?? blocking.keys)
         if (blocking[selected] case final r?) r,
     ]);
   }

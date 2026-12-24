@@ -18,7 +18,7 @@ Runtime application self-protection (RASP) checks for Flutter apps on Android an
 
 | | Minimum |
 |---|---|
-| Flutter | 3.24 declared, not tested. Use 3.47.8 or later |
+| Flutter | 3.32 declared, not tested. Use 3.47.8 or later |
 | Dart | 3.5 declared, not tested. Use 3.13.7 or later |
 | Android | 7.0 (API 24) |
 | iOS | 13.0 |
@@ -50,6 +50,8 @@ Start with a configuration that only reports. It blocks no user:
 ```dart
 import 'package:runtime_guard/runtime_guard.dart';
 
+// Do not wait for start() before runApp(): the user would see only the launch screen until the
+// slowest check is ready.
 // Listen first, so the results of the first scan are not lost.
 RuntimeGuard.instance.results.listen((result) {
   // Read result.threat, result.state, result.isThreat and result.reasons.
@@ -162,8 +164,29 @@ covered app keeps its state, but it gets no keyboard focus and its animations st
 goes away. The Android back action leaves the app and does not change its pages. To change the texts, extend `RuntimeGuardMessages`. To use your own screen,
 give `blockBuilder` to `RuntimeGuardScope`.
 
-A screenshot is an event with no end. With `blockScreen`, call `RuntimeGuard.instance.dismiss(Threat.screenshot)`
-to remove the screen.
+For a text that uses the reasons, override `describeResult`. The default gives `couldNotCheck` for an
+`unknown` result and `describe` for each other one. This example names the app to remove:
+
+```dart
+class MyMessages extends RuntimeGuardMessages {
+  const MyMessages(this.appNames); // package name to app name, from installedApp()
+  final Map<String, String> appNames;
+
+  @override
+  String describeResult(ThreatResult result) {
+    final app = result.reasons.map((reason) => appNames[reason.split(':').last]).nonNulls.firstOrNull;
+    if (result.threat != Threat.malware || app == null) return super.describeResult(result);
+    return 'The app "$app" is not safe. Please remove it to continue.';
+  }
+}
+```
+
+A screenshot is an event with no end. With `blockScreen`, "Check again" removes the screen. In your own
+screen, call `RuntimeGuard.instance.dismiss(Threat.screenshot)`.
+
+When a check found a threat and a later scan gives no answer (`scan_timeout`, `platform_error`,
+`native_side_missing`), the screen stays. Each other `unknown` removes it. With a second `start()`, the screen
+also stays until the first new result, when the new configuration blocks for the same threat.
 
 ### Idle timeout
 
@@ -182,7 +205,7 @@ MaterialApp(
 ```
 
 - A touch, a key of a hardware keyboard, the mouse wheel, the trackpad and a mouse movement start the
-  time again. The time in the background and in the sleep of the device counts.
+  time again. So does an action with a screen reader. The time in the background and in the sleep of the device counts.
 - Text from the keyboard on the screen is not such an action. Call
   `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
 - It works alone: `RuntimeGuard.start` is not necessary for it.
@@ -198,7 +221,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | `scan()` | Runs the selected checks now, for example before a payment. |
 | `serverReport(challenge)` | Runs a new scan and gives one text for your server, with the challenge of the server, the state of each check and the reason keys. It is a report, not a proof: see [Server report](doc/server.md). |
 | `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. Call it at once after the answer. The package saves it on the device, so a wrong time also stays until the next call: see [the server recipe](doc/network-and-storage.md#a-server-time-for-timespoofing). When `timeSpoofing` is selected and the guard is started, the check then runs at once. |
-| `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `appReinstalled` reported a threat and your app verified the user again. |
+| `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `appReinstalled` reported a threat and your app verified the user again. Then call `scan()`: it removes a block. It throws when the old record cannot be deleted. Use `report` for these two checks: a block screen also covers your sign-in page. |
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](doc/install-source.md). |
 | `deviceId()` | Gives one identifier for this app on this device, which stays when the app is removed and installed again. See [Device id](doc/device-id.md). |
 | `appSigners()` | Gives the SHA-256 hashes of the certificates of this installed app (Android) or its Team ID (iOS), for `signingCertificateHashes` and `teamIds`. |
@@ -357,7 +380,7 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 
 **Android.** No setup is necessary for most checks. The plugin adds 4 install-time permissions
 (`ACCESS_NETWORK_STATE`, `DETECT_SCREEN_CAPTURE`, `DETECT_SCREEN_RECORDING`, `HIDE_OVERLAY_WINDOWS`) and a
-`<queries>` block with 26 package names. The user sees no permission prompt. `malware`, `acceptedApps` and
+`<queries>` block with 30 package names. The user sees no permission prompt. `malware`, `acceptedApps` and
 the names of other apps need `<queries>` entries in the manifest of your app.
 
 **iOS.** The jailbreak check needs a list of URL schemes in `Info.plist` for one of its signals.
