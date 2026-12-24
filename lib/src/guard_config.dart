@@ -324,6 +324,7 @@ class RuntimeGuardConfig {
   /// start.
   ///
   /// When another threat with the close action comes while this runs and the
-  /// app cannot end, this runs for that threat too, after the first call.
+  /// app cannot end, this runs for that threat too, after the first call or
+  /// its 3 seconds.
   final Future<void> Function(ThreatResult result)? beforeClose;
 }
