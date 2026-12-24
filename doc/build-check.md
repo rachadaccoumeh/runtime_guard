@@ -30,7 +30,9 @@ Each line has a level, the file and what to do:
 
 | Build | Level | Point |
 |---|---|---|
-| All | `FAIL` | A file with values or keys: `.env`, `.env.*`, `*.env`, `*.pem`, `*.p12`, `*.pfx`, `*.jks`, `*.keystore`, or a JSON file with `"private_key"`. A file that `RuntimeGuardSecrets` encrypted does not count. |
+| All | `FAIL` | A file with values: `.env`, `.env.*` or `*.env`, but not `.env.example`, `.env.sample` or `.env.template`. A file that `RuntimeGuardSecrets` encrypted does not count. |
+| All | `FAIL` | A file type for keys: `*.p12`, `*.pfx`, `*.jks`, `*.keystore` |
+| All | `FAIL` | A private key as text in a `*.pem`, `*.key`, `*.p8`, `*.crt`, `*.cer`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` or JSON file. A public certificate gives no line. |
 | All | `NOT CHECKED` | A file or folder that is not readable, or a link that leaves the folder |
 | Web | `FAIL` | A source map (`*.map`), but not the `flutter.js.map` of Flutter itself |
 | Web | `FAIL` | `flutter_bootstrap.js` is missing or has no build settings |
@@ -45,9 +47,8 @@ Each line has a level, the file and what to do:
 
 ## Limits
 
-- **Names, not proofs.** The command knows a key file by its name. A key inside your code or in a file with
-  another name is not found. A public certificate with the ending `.pem` gives a `FAIL` too: give it the
-  ending `.crt`.
+- **Names, not proofs.** The command looks only at files with the names in the table. A key inside your code or in
+  a file with another name is not found.
 - **Windows:** it tests only if a signature is there. It does not verify the signature. For this, use
   `signtool verify /pa <file>` on Windows.
 - **macOS:** the signature part needs a Mac, because it uses the tool `codesign`. On another system it is

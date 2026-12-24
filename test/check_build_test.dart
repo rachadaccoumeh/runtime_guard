@@ -187,7 +187,7 @@ void main() {
   group('all kinds:', () {
     test('files with a key, and never their content', () {
       addWindows();
-      const names = ['.env', '.env.production', 'a.p12', 'b.PEM', 'c.pfx', 'd.jks', 'e.keystore', 'secrets.env'];
+      const names = ['.env', '.env.production', 'a.p12', 'c.pfx', 'd.jks', 'e.keystore', 'secrets.env'];
       for (final name in names) {
         add('data/$name', 'KEY=never-print-this');
       }
@@ -197,11 +197,31 @@ void main() {
       expect(lines.join(), isNot(contains('never-print-this')));
     });
 
+    test('a private key in a text file, but not a public certificate', () {
+      addWindows();
+      const names = ['a.PEM', 'b.key', 'c.p8', 'd.crt', 'e.cer', 'id_ed25519', 'id_rsa'];
+      const kinds = ['', 'RSA ', 'EC ', 'ENCRYPTED ', 'OPENSSH ', '', 'RSA '];
+      for (final (index, name) in names.indexed) {
+        add('data/$name', 'text\n-----BEGIN ${kinds[index]}PRIVATE KEY-----\nAA==\n');
+      }
+      add('data/roots.pem', '-----BEGIN CERTIFICATE-----\nAA==\n-----BEGIN PUBLIC KEY-----\n');
+      add('data/level.key', 'door 1');
+      expectLines(1, [for (final name in names) 'FAIL  data/$name: ']);
+    });
+
+    test('a template of an .env file', () {
+      addWindows();
+      add('data/.env.example', 'API_URL=');
+      add('data/.env.sample');
+      add('data/.env.template');
+      expectLines(0, []);
+    });
+
     test('a JSON file with a private key, also over the border of two reads', () {
       addWindows();
-      add('data/a.json', '{"private_key" : "x"}');
-      add('data/b.json', '${' ' * ((1 << 20) - 5)}{"private_key":"x"}');
-      add('data/good.json', '{"private_key_id":"x"}');
+      add('data/a.json', '{"private_key" : "-----BEGIN PRIVATE KEY-----"}');
+      add('data/b.json', '${' ' * ((1 << 20) - 5)}{"private_key":"-----BEGIN PRIVATE KEY-----"}');
+      add('data/en.json', '{"private_key":"Private key","private_key_id":"x"}');
       expectLines(1, ['FAIL  data/a.json: ', 'FAIL  data/b.json: ']);
     });
 
