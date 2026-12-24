@@ -18,10 +18,33 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
 | Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first `setTrustedTime`, see [Desktop and web](#desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
 
+## What an attacker can change
+
+**The checks make a change of the app more costly. They do not prevent it.** They run inside the app, and the source
+is public. These single points decide much:
+
+| Point | When a tool changes it |
+|---|---|
+| The code in Dart that decides and acts | No check blocks. `RuntimeGuardSecrets` uses the same code |
+| The native side of the package | When it is gone, each check gives `unknown` (`native_side_missing`). A false one can give `clean` |
+| The live events | No event comes, and the app sees no sign. Silence is also normal |
+| The block screen | It only covers the app. Load private data after the scan, or after your server says yes |
+
+| Who | What helps |
+|---|---|
+| A user who changes settings: VPN, proxy, clock, false location, a second copy of the app | Most checks. Here the package helps most |
+| A person with a hook tool in the original app | The memory signs of `hooks`, then your server. `appIntegrity` is `clean` here |
+| A person who changes the app and signs it again, also with no root | `appIntegrity` against a careless copy. A device proof on your server against a careful one |
+
+A server proof is stronger, but it is no guarantee either: see [Server report](server.md).
+
 ## All checks
 
 - **The guard works in the main isolate only.** A background isolate cannot receive messages of the
   platform side. The block screen covers the Flutter view, not native pages of the app.
+- **In a background isolate, call `BackgroundIsolateBinaryMessenger.ensureInitialized` first.** Without it, a call
+  such as `deviceId()` throws the `StateError` of Flutter on Android and iOS. The package does not turn this error
+  into `unknown`, because it is a mistake in the code of the app.
 
 - **A check that did not run gives `unknown`.** List a threat in `unknownIsThreat` only when you
   accept that some devices can be blocked for it.
@@ -33,6 +56,9 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   These cases do not:
   - `hooks` on Android: memory that the system does not let the package read counts as memory with no sign.
   - `privilegedAccess` on Android: when only one of the 2 mount tables can be read, some signs did not run.
+    From Android 14, a normal phone also closes the values of `ro_debuggable` and `ro_secure_off`
+    [to normal apps](https://android.googlesource.com/platform/system/sepolicy/+/refs/heads/android17-release/private/property_contexts),
+    so the 2 reasons do not come there. They can still come on a virtual phone or a changed system.
   - `bootloader`: when the key attestation fails and the system values show a locked phone, the result is
     `clean` from the system values alone. After a failure the attestation waits before it tries again (60 times
     as long as the failure took, one hour at most), so the scans in that time also use only the system values.
@@ -177,8 +203,11 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   changes the code of the function itself is not found. A library that a company adds to manage its apps
   can replace the Keychain functions for an honest reason, so the reason is weak. A debug build does not
   run this test, because the tools of Xcode replace functions too.
-- **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
-  (key attestation or Play Integrity) proves a locked bootloader. A device that gives no boot state,
+- **`bootloader`:** a rooted device can change the values that this check reads. A changed app can give a false key
+  attestation also with no root, so the `attested_*` reasons of `bootloader` and `appIntegrity` can be absent.
+  A server check (key attestation or Play Integrity) is the proof. Also this proof can be false for a time: in 2026 a
+  changed app used [a leaked factory key](https://promon.io/security-news/watching-the-apps-we-protect-how-we-found-hirudo-by-accident)
+  that was not on the list of Google yet (report of a security company). A device that gives no boot state,
   for example an emulator, reports `unknown`.
 - **`bootloader`:** a locked phone with a system of another maker, for example GrapheneOS, is reported
   with `verified_boot_yellow` and `attested_boot_self_signed`. To permit it, add the boot keys of that

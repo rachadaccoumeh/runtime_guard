@@ -91,7 +91,12 @@ await RuntimeGuard.instance.start(guardConfig(enforce: enforceFromYourServer));
 ```
 
 The switch is not a protection: a person who controls the phone can change it, as each other part of the
-app.
+app. A person can also block the request, so plan for no answer:
+
+- **Save the last value on the device and use it when the server does not answer.** Do not read "no answer" as
+  "off": then each user can turn off all blocks with no network.
+- **Choose the value for the first start with care.** With `false`, a blocked request turns the blocks off.
+  With `true`, a check that goes wrong also stops an honest user who has no network.
 
 ## 6. Be careful with `unknown`
 
@@ -123,3 +128,19 @@ turn off your VPN to continue." App Review guideline 2.4.4 says that an app must
 system settings that are [unrelated to its core functionality](https://developer.apple.com/app-store/review/guidelines/).
 We know of no app that was refused for this text. To be safe on iOS, extend `RuntimeGuardMessages` and only
 name the problem: "This app does not work while a VPN is active."
+
+On Google Play, rule 2.2.4 does not permit an app to
+[encourage or incentivize users](https://support.google.com/googleplay/android-developer/answer/17006354) to disable
+other apps or to change settings, unless it is part of a "verifiable security service". A block that ends only
+after the change can be such an incentive, with any text. So use `report`, or stop only one action.
+
+## Users in the European Union
+
+This is information, not legal advice. See also [Privacy](privacy.md#european-union-and-united-kingdom).
+
+- The French authority CNIL recommends to tell the user about a device that is not intact,
+  [and not to block](https://www.cnil.fr/sites/default/files/2025-04/recommandation-applications-mobiles-modifiee.pdf)
+  (in French).
+- Shops and consumer banks must [work with assistive technology](https://eur-lex.europa.eu/eli/dir/2019/882/oj/eng)
+  since 28 June 2025. Very small service companies are exempt. So do not block all users of
+  `riskyAccessibilityService`: on Android 7 to 11 a screen reader gives this result too.
