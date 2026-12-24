@@ -308,7 +308,7 @@ class RuntimeGuardConfig {
   /// The largest permitted difference between the device clock and the
   /// trusted time: one second or more, in full seconds. A smaller value is
   /// an error in a debug build and counts as one second in a release build.
-  /// Used by [Threat.timeSpoofing]. Android adds one minute for the time that
+  /// Used by [Threat.timeSpoofing]. The check adds one minute for the time that
   /// the answer of the server needs, and 100 parts in a million for the error
   /// of the device timer.
   final Duration timeTolerance;

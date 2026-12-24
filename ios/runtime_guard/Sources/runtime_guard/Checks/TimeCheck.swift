@@ -2,39 +2,42 @@ import Darwin
 import Foundation
 
 /// Compares the device clock with a trusted time that the app supplies
-/// from its server. The anchor uses a clock that the user cannot set and
-/// that also counts the time in sleep.
+/// from its server (see `ClockRule`). The trusted time is saved with a
+/// clock that the user cannot set and that also counts the time in sleep.
 ///
-/// Limit: the anchor is lost when the process ends. Without an anchor the
-/// result is "unknown".
+/// Limit: iOS gives an app no identifier of the run of the device. So after
+/// a restart of the app a right clock gives "unknown", not "clean".
 enum TimeCheck {
-  private static let lock = NSLock()
-  private static var anchorServerSeconds: Double = 0
-  private static var anchorTicks: UInt64 = 0
+  // One for the process: all Flutter engines share the record.
+  private static let store = ClockRecordStore(
+    tick: { milliseconds(fromTicks: mach_continuous_time()) },
+    awake: { milliseconds(fromTicks: mach_absolute_time()) },
+    wall: { Int64(Date().timeIntervalSince1970 * 1000) },
+    read: item.read, write: item.replace)
+
+  /// Apps of one team can share a Keychain group, so each app has an item
+  /// of its own. Readable for tests.
+  static let item = DeviceOnlyKeychainItem(
+    service: "runtime_guard.trusted_time", account: Bundle.main.bundleIdentifier ?? "")
 
   static func setTrustedTime(serverEpochMilliseconds: Int64) {
-    lock.lock()
-    defer { lock.unlock() }
-    anchorServerSeconds = Double(serverEpochMilliseconds) / 1000
-    anchorTicks = mach_continuous_time()
+    store.setTrustedTime(serverEpochMilliseconds)
+  }
+
+  /// Writes the trusted time to the Keychain. When it fails, each check tries again.
+  static func saveTrustedTime() {
+    store.save()
   }
 
   static func check(config: NativeConfigMessage) -> CheckResultMessage {
-    guard let skew = skewSeconds() else { return result(.timeSpoofing, .unknown, ["no_trusted_time"]) }
-    return verdict(.timeSpoofing, signals: abs(skew) > Double(config.timeToleranceSeconds) ? ["clock_skew"] : [])
+    let answer = store.check(tolerance: config.timeToleranceSeconds * 1000)
+    return result(.timeSpoofing, answer.state, answer.reason.map { [$0] } ?? [])
   }
 
-  private static func skewSeconds() -> Double? {
-    lock.lock()
-    defer { lock.unlock() }
-    guard anchorTicks != 0 else { return nil }
-    let trustedNow = anchorServerSeconds + seconds(fromTicks: mach_continuous_time() - anchorTicks)
-    return Date().timeIntervalSince1970 - trustedNow
-  }
-
-  private static func seconds(fromTicks ticks: UInt64) -> Double {
+  /// The length of a raw tick can change with an update of the app, so it is never saved.
+  private static func milliseconds(fromTicks ticks: UInt64) -> Int64 {
     var timebase = mach_timebase_info_data_t()
     mach_timebase_info(&timebase)
-    return Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1_000_000_000
+    return Int64(Double(ticks) * Double(timebase.numer) / Double(timebase.denom) / 1_000_000)
   }
 }

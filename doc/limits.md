@@ -215,18 +215,24 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   clock before the earliest possible time is found (`clock_behind`, weak). A clock that is ahead gives
   `unknown` (`not_verified_since_reboot`), because the device cannot know how long it was off. So a user
   with no network can restart the device and set the clock: ask for one network contact, or permit only a few
-  such starts. On iOS the trusted time is lost when the app ends. When Android does not let the app read the
+  such starts. When Android does not let the app read the
   boot identifier, a restart of the app gives `unknown` for a clock that is ahead.
+- **`timeSpoofing`** on iOS also saves the trusted time, in a Keychain item that stays on the device. iOS gives
+  an app no proof that the device did not start again. So only the run of the app that got the trusted time
+  gives `clean` or `clock_skew`. After a restart of the app, a clock that is behind is found (`clock_behind`,
+  weak), and a clock that is ahead only when it is too early for a restart of the device (`clock_ahead`,
+  weak). A right clock then gives `unknown` (`same_boot_not_proved`) until the next `setTrustedTime`. The
+  system normally keeps the Keychain item when the app is removed, but it does not promise it.
 - **`timeSpoofing`:** a device timer that stops, for example in a paused emulator or virtual machine, makes a
   right clock look ahead (`clock_skew`, strong). A new trusted time clears it.
 - **`timeSpoofing`:** `clock_behind` and `clock_before_build` also show on a phone with an empty battery. Do
   not accuse the user: "Set the date, or connect to the internet."
-- **`timeSpoofing`:** a wrong server time makes each right clock wrong. On Android it stays until the next
+- **`timeSpoofing`:** a wrong server time makes each right clock wrong. It stays until the next
   `setTrustedTime`, also after a restart of the app. A new trusted time always replaces the old one.
 - **`timeSpoofing`:** a change of the time zone alone is `clean`, because the clock itself is right. Compute
   days in UTC or in one fixed zone. A clock that was changed and corrected before the check is not seen, so
-  call `scan()` at the moment of the action. When the user clears the data of the app, the trusted time is
-  lost.
+  call `scan()` at the moment of the action. When the user clears the data of the app on
+  Android, the trusted time is lost.
 - **`privilegedAccess`:** the manager app of a root tool is one of the signs. Magisk 31.1 and later
   has no hidden copy of its app with another name, but it lets the user remove the app and keep
   root. A manager that is built with another package name is not found by its name.

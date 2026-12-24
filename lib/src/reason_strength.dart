@@ -52,10 +52,12 @@ const Map<Threat, Set<String>> weakReasonKeys = {
     // iOS: a tool that a company uses to manage its apps also replaces them.
     'security_function_replaced',
   },
-  // An empty battery also sets the clock back. The setting "automatic time"
-  // only adds information.
+  // An empty battery also sets the clock back. A clock that is ahead after a
+  // restart of the iOS app is not tested with a night of sleep. The setting
+  // "automatic time" only adds information.
   Threat.timeSpoofing: {
     'clock_behind',
+    'clock_ahead',
     'clock_before_build',
     'automatic_time_off',
   },

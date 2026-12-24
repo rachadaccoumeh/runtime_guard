@@ -915,13 +915,13 @@ void main() {
     expect(guard.debugHandleNativeResult(proxy(['system_proxy', 'user_certificate']))!.isThreat, isTrue);
   });
 
-  test('a clock that an honest user can have after an empty battery is weak, a skew is a threat', () async {
+  test('a clock that an honest user can have after a restart is weak, a skew is a threat', () async {
     await guard.start(config({Threat.timeSpoofing: ThreatAction.blockScreen}));
 
     CheckResultMessage time(List<String> reasons) =>
         CheckResultMessage(threat: Threat.timeSpoofing, state: CheckState.detected, reasons: reasons);
 
-    for (final reason in ['clock_behind', 'clock_before_build']) {
+    for (final reason in ['clock_behind', 'clock_ahead', 'clock_before_build']) {
       final result = guard.debugHandleNativeResult(time([reason, 'automatic_time_off']))!;
       expect(result.isThreat, isFalse, reason: reason);
     }

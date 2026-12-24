@@ -4,6 +4,7 @@ import Flutter
 import LocalAuthentication
 import MachO
 import ObjectiveC
+import Security
 import Testing
 
 @testable import runtime_guard
@@ -461,15 +462,18 @@ struct MultiInstanceTests {
   }
 }
 
+private func nativeConfig(bundleIds: [String] = [], teamIds: [String] = []) -> NativeConfigMessage {
+  NativeConfigMessage(
+    androidSigningCertificateHashes: [], androidPackageNames: [], androidAllowedInstallers: [],
+    androidBlockedPackageNames: [], androidWatchedPackageNames: [], androidBlockedSigningCertificateHashes: [],
+    androidRiskyPermissionSets: [], androidTrustedAppSources: [], androidAcceptedApps: [], androidTrustedBootKeys: [],
+    iosBundleIds: bundleIds, iosTeamIds: teamIds, iosAllowedMarketplaces: [], iosAccessoryLocationIsThreat: false,
+    iosDenyDebugger: false, timeToleranceSeconds: 300)
+}
+
 struct IntegrityTests {
   private func check(teamIds: [String], bundleIds: [String] = [], prefix: String? = "ABCDE12345") -> CheckResultMessage {
-    let config = NativeConfigMessage(
-      androidSigningCertificateHashes: [], androidPackageNames: [], androidAllowedInstallers: [],
-      androidBlockedPackageNames: [], androidWatchedPackageNames: [], androidBlockedSigningCertificateHashes: [],
-      androidRiskyPermissionSets: [], androidTrustedAppSources: [], androidAcceptedApps: [], androidTrustedBootKeys: [],
-      iosBundleIds: bundleIds, iosTeamIds: teamIds, iosAllowedMarketplaces: [], iosAccessoryLocationIsThreat: false,
-      iosDenyDebugger: false, timeToleranceSeconds: 300)
-    return AppChecks.integrity(config: config, readPrefix: { prefix })
+    AppChecks.integrity(config: nativeConfig(bundleIds: bundleIds, teamIds: teamIds), readPrefix: { prefix })
   }
 
   @Test(arguments: ["abcde12345", " ABCDE12345", "ABCDE 12345", "ABCDE1234", ""])
@@ -490,6 +494,601 @@ struct IntegrityTests {
     #expect(check(teamIds: ["ABCDE12345"]) == result(.appIntegrity, .clean))
     #expect(check(teamIds: ["ZZZZZ99999"]) == result(.appIntegrity, .detected, ["team_identifier"]))
     #expect(check(teamIds: ["ABCDE12345"], prefix: nil) == result(.appIntegrity, .unknown, ["team_identifier_unavailable"]))
+  }
+}
+
+private let second: Int64 = 1_000
+private let minute = 60 * second
+private let hour = 60 * minute
+private let day = 24 * hour
+private let tolerance = 5 * minute
+/// The trusted time of the cases.
+private let trustedTime: Int64 = 1_800_000_000_000
+
+/// The same numbers in each run.
+private struct SeededNumbers: RandomNumberGenerator {
+  var state: UInt64
+
+  mutating func next() -> UInt64 {
+    state &+= 0x9E37_79B9_7F4A_7C15
+    var value = state
+    value = (value ^ (value >> 30)) &* 0xBF58_476D_1CE4_E5B9
+    value = (value ^ (value >> 27)) &* 0x94D0_49BB_1331_11EB
+    return value ^ (value >> 31)
+  }
+}
+
+/// The cases of `ClockRuleTest.kt` with no boot identifier, and the awake time of iOS.
+struct ClockRuleTests {
+  /// The trusted time came 10 hours after the start of the device, the last
+  /// check 2 hours later. The device was in sleep for 4 of the 12 hours.
+  private let record = ClockRecord(
+    trusted: trustedTime, error: minute, trustedTick: 10 * hour, lastTick: 12 * hour, lastAwake: 8 * hour,
+    isExact: true)
+
+  /// The lower limit at the last tick of `record`.
+  private let savedFloor = trustedTime + 2 * hour - minute - 2 * hour / 10_000
+
+  /// The wall time is the time after `trustedTime`.
+  private func assess(
+    tick: Int64, wall: Int64, awake: Int64? = nil, isSameProcess: Bool = false, saved: ClockRecord? = nil
+  ) -> ClockAnswer {
+    let now = ClockReading(
+      tick: tick, awake: awake ?? tick * 2 / 3, wall: trustedTime + wall, isSameProcess: isSameProcess)
+    return ClockRule.assess(saved ?? record, now: now, tolerance: tolerance)
+  }
+
+  private func expect(
+    _ answer: ClockAnswer, _ state: CheckState, _ reason: String?, sourceLocation: SourceLocation = #_sourceLocation
+  ) {
+    #expect(answer.state == state, sourceLocation: sourceLocation)
+    #expect(answer.reason == reason, sourceLocation: sourceLocation)
+  }
+
+  private func changed(_ record: ClockRecord, _ change: (inout ClockRecord) -> Void) -> ClockRecord {
+    var copy = record
+    change(&copy)
+    return copy
+  }
+
+  @Test func inTheSameProcessARightClockIsCleanAndAWrongOneIsASkew() {
+    let moved = changed(record) {
+      $0.lastTick = 13 * hour
+      $0.lastAwake = 9 * hour
+    }
+    let right = assess(tick: 13 * hour, wall: 3 * hour, awake: 9 * hour, isSameProcess: true)
+    expect(right, .clean, nil)
+    #expect(right.record == moved)
+
+    let behind = assess(tick: 13 * hour, wall: 2 * hour, awake: 9 * hour, isSameProcess: true)
+    expect(behind, .detected, "clock_skew")
+    #expect(behind.record == moved, "the wrong clock is not saved")
+    expect(assess(tick: 13 * hour, wall: 27 * hour, isSameProcess: true), .detected, "clock_skew")
+    expect(assess(tick: 13 * hour, wall: -trustedTime, isSameProcess: true), .detected, "clock_skew")
+  }
+
+  @Test func theLimitIsTheToleranceAndTheErrorOfTheTrustedTimeAndOfTheTick() {
+    let limit = tolerance + minute + 10 * hour / 10_000
+    func answer(_ difference: Int64) -> CheckState {
+      assess(tick: 20 * hour, wall: 10 * hour + difference, isSameProcess: true).state
+    }
+
+    #expect(answer(limit) == .clean)
+    #expect(answer(limit + 1) == .detected)
+    #expect(answer(-limit) == .clean)
+    #expect(answer(-limit - 1) == .detected)
+  }
+
+  @Test func afterARestartOfTheDeviceOnlyAClockBelowTheLowerLimitIsFound() throws {
+    let behind = assess(tick: hour / 4, wall: hour, awake: hour / 8)
+    expect(behind, .detected, "clock_behind")
+    let lowerLimit = ClockRecord(
+      trusted: savedFloor, error: 0, trustedTick: 0, lastTick: hour / 4, lastAwake: hour / 8, isExact: false)
+    #expect(behind.record == lowerLimit)
+
+    expect(assess(tick: hour / 4, wall: 5 * hour / 2), .unknown, "not_verified_since_reboot")
+    expect(assess(tick: hour / 4, wall: 30 * day), .unknown, "not_verified_since_reboot")
+
+    // The next checks of the new run go on with the lower limit.
+    let next = assess(tick: hour, wall: 30 * day, saved: lowerLimit)
+    expect(next, .unknown, "not_verified_since_reboot")
+    #expect(next.record?.lastTick == hour)
+    expect(assess(tick: hour, wall: 2 * hour, saved: lowerLimit), .detected, "clock_behind")
+  }
+
+  @Test func afterARestartOfTheAppARightClockIsUnknownAndNeverClean() {
+    expect(assess(tick: 13 * hour, wall: 3 * hour), .unknown, "same_boot_not_proved")
+    expect(assess(tick: 13 * hour, wall: 2 * hour), .detected, "clock_behind")
+    expect(assess(tick: 13 * hour, wall: 6 * hour), .detected, "clock_ahead")
+    expect(assess(tick: 13 * hour, wall: 30 * day), .unknown, "not_verified_since_reboot")
+  }
+
+  /// Row A7: after a restart of the device, the clock would show the last saved time plus the full tick.
+  @Test func aClockIsAheadOnlyBeforeTheEarliestTimeOfANewRun() {
+    let earliest = savedFloor - trustedTime + 13 * hour - 13 * hour / 10_000 - tolerance
+
+    let ahead = assess(tick: 13 * hour, wall: earliest - 1)
+    expect(ahead, .detected, "clock_ahead")
+    #expect(ahead.record == record, "the tick can be the one of a new run")
+    expect(assess(tick: 13 * hour, wall: earliest), .unknown, "not_verified_since_reboot")
+
+    let limit = tolerance + minute + 3 * hour / 10_000
+    expect(assess(tick: 13 * hour, wall: 3 * hour + limit), .unknown, "same_boot_not_proved")
+    expect(assess(tick: 13 * hour, wall: 3 * hour + limit + 1), .detected, "clock_ahead")
+  }
+
+  /// Row P6: the time without sleep and the time in sleep never go down in one run.
+  @Test(arguments: [8 * hour - 5 * second - 1, 9 * hour + 5 * second + 1])
+  func aLowerAwakeOrSleepTimeProvesARestart(awake: Int64) {
+    let answer = assess(tick: 13 * hour, wall: 3 * hour, awake: awake)
+
+    expect(answer, .unknown, "not_verified_since_reboot")
+    let lowerLimit = changed(record) {
+      $0.isExact = false
+      $0.lastTick = 13 * hour
+      $0.lastAwake = awake
+    }
+    #expect(answer.record == lowerLimit)
+    // The lower limit stays, and this process is a better proof.
+    expect(assess(tick: 13 * hour, wall: 2 * hour, awake: awake), .detected, "clock_behind")
+    expect(assess(tick: 13 * hour, wall: 3 * hour, awake: awake, isSameProcess: true), .clean, nil)
+  }
+
+  @Test(arguments: [8 * hour - 5 * second, 9 * hour + 5 * second])
+  func anAwakeTimeThatIsALittleLowerProvesNoRestart(awake: Int64) {
+    expect(assess(tick: 13 * hour, wall: 3 * hour, awake: awake), .unknown, "same_boot_not_proved")
+  }
+
+  @Test func anExactRecordOfAnotherProcessGetsANewLastTickOnlyNearTheLine() {
+    #expect(assess(tick: 13 * hour, wall: 3 * hour).record?.lastTick == 13 * hour)
+    #expect(assess(tick: 13 * hour, wall: 30 * day).record == record)
+
+    // The trusted time came 2 minutes after a start, so a quick restart looks the same.
+    let early = changed(record) {
+      $0.trustedTick = 2 * minute
+      $0.lastTick = 2 * minute
+      $0.lastAwake = 2 * minute
+    }
+    #expect(assess(tick: 3 * minute, wall: minute, awake: 3 * minute, saved: early).record == early)
+  }
+
+  /// The server was 1 minute ahead, and the trusted time came 11.5 minutes
+  /// after a start. Then a quick restart, with a clock that is 5 minutes
+  /// behind for 10 hours and then right. All this is inside the limits.
+  @Test func aQuickRestartLooksLikeTheSameRunAndGivesNoFalseSignLater() {
+    var saved: ClockRecord? = changed(record) {
+      $0.trustedTick = 23 * minute / 2
+      $0.lastTick = 23 * minute / 2
+      $0.lastAwake = 23 * minute / 2
+    }
+    for (tick, clockError) in [(12 * minute, -tolerance), (10 * hour, -tolerance), (10 * hour + minute, 0)] {
+      let answer = assess(tick: tick, wall: tick - minute + clockError, awake: tick, saved: saved)
+      #expect(answer.state == .unknown, "\(answer.reason ?? "")")
+      saved = answer.record
+    }
+  }
+
+  @Test func aTickThatIsALittleLowerIsTwoReadsInTheWrongOrder() {
+    let answer = assess(tick: 12 * hour - 5 * second, wall: 2 * hour, isSameProcess: true)
+
+    expect(answer, .clean, nil)
+    #expect(answer.record == record)
+  }
+
+  @Test func withNoTrustedTimeEachClockIsUnknown() {
+    for wall in [0, trustedTime, trustedTime + 365 * day] {
+      let now = ClockReading(tick: hour, awake: hour, wall: wall, isSameProcess: false)
+      let answer = ClockRule.assess(nil, now: now, tolerance: tolerance)
+      expect(answer, .unknown, "no_trusted_time")
+      #expect(answer.record == nil)
+    }
+  }
+
+  @Test func randomHistoriesOfAnHonestUserGiveNoSignAndNoLowerLimitAboveTheRealTime() {
+    var numbers = SeededNumbers(state: 20_261_224)
+    let problems = (0..<40_000).compactMap { _ -> String? in
+      var device = HonestDevice(numbers: numbers)
+      defer { numbers = device.numbers }
+      return device.run()
+    }
+    #expect(problems.isEmpty, "\(problems.count) histories, for example \(problems.first ?? "")")
+  }
+
+  /// A device whose clock is wrong by the tolerance at most, a server that is
+  /// wrong by one minute at most, and a tick with an error of up to 80 parts
+  /// in a million.
+  private struct HonestDevice {
+    var numbers: SeededNumbers
+    private var real = trustedTime
+    private var tick: Int64
+    private var awake: Int64
+    private let speed: Double
+    private var saved: ClockRecord?
+    private var isSameProcess = false
+
+    init(numbers: SeededNumbers) {
+      var numbers = numbers
+      tick = Int64.random(in: 0..<day, using: &numbers)
+      awake = tick / 2
+      speed = 1 + Double.random(in: -80...80, using: &numbers) / 1_000_000
+      self.numbers = numbers
+    }
+
+    private mutating func random(_ range: Range<Int64>) -> Int64 { Int64.random(in: range, using: &numbers) }
+
+    /// The first problem, or nil.
+    mutating func run() -> String? {
+      for _ in 0..<20 {
+        switch random(0..<12) {
+        case 0, 1: pass(random(0..<3 * day))
+        case 2: pass(random(0..<20 * minute))
+        case 3: isSameProcess = false
+        case 4: restart(off: random(0..<90 * day))
+        case 5: restart(off: random(0..<minute))
+        case 6: receiveTrustedTime()
+        case 7:
+          // A trusted time soon after a start, then a quick restart.
+          restart(off: 0)
+          pass(random(0..<20 * minute))
+          receiveTrustedTime()
+          restart(off: 0)
+        default: if let problem = check() { return problem }
+        }
+      }
+      return check()
+    }
+
+    private mutating func pass(_ milliseconds: Int64) {
+      let ticks = Int64(Double(milliseconds) * speed)
+      real += milliseconds
+      tick += ticks
+      awake += random(0..<4) == 0 ? ticks : random(0..<ticks + 1)
+    }
+
+    private mutating func restart(off: Int64) {
+      tick = random(5 * second..<2 * minute)
+      awake = tick
+      real += off + tick
+      isSameProcess = false
+    }
+
+    private mutating func receiveTrustedTime() {
+      saved = ClockRecord(
+        trusted: real + random(-minute..<minute), error: minute, trustedTick: tick, lastTick: tick,
+        lastAwake: awake, isExact: true)
+      isSameProcess = true
+    }
+
+    private mutating func check() -> String? {
+      // Another thread can save a later tick between the two reads of this one.
+      let late = random(0..<4 * second)
+      let now = ClockReading(
+        tick: tick - late, awake: awake - random(0..<late + 1), wall: real - late + random(-tolerance..<tolerance),
+        isSameProcess: isSameProcess)
+      let answer = ClockRule.assess(saved, now: now, tolerance: tolerance)
+      if answer.state == .detected { return "\(answer.reason ?? "") \(String(describing: saved)) \(now)" }
+      if let next = answer.record, next.floor(at: now.tick) > real - late { return "\(next) is above \(real)" }
+      // Some checks cannot save.
+      if random(0..<10) != 0 { saved = answer.record }
+      return nil
+    }
+  }
+
+  @Test func aClockChangeInTheSameProcessIsAlwaysFoundAndAMoveBackAlsoAfterAnAppRestart() {
+    var numbers = SeededNumbers(state: 20_261_224)
+    for _ in 0..<1_000 {
+      let tick = 12 * hour + Int64.random(in: 0..<100 * day, using: &numbers)
+      let change = Int64.random(in: 20 * minute..<400 * day, using: &numbers)
+      for wall in [tick - 10 * hour + change, tick - 10 * hour - change] {
+        expect(assess(tick: tick, wall: wall, isSameProcess: true), .detected, "clock_skew")
+      }
+      expect(assess(tick: tick, wall: tick - 10 * hour - change), .detected, "clock_behind")
+    }
+  }
+}
+
+/// The cases of `ClockRecordStoreTest.kt` that iOS can have: one process at a time.
+struct ClockRecordStoreTests {
+  /// The clocks and the Keychain of a device that the test controls.
+  private final class FakeDevice {
+    var tick = 10 * hour
+    var awake = 8 * hour
+    var wall = trustedTime
+    var text: String?
+    var isLocked = false
+    private(set) var writes = 0
+    /// Runs at each read of the device clock.
+    var onWallRead: () -> Void = {}
+    /// Runs at each read of the Keychain.
+    var onRead: () -> Void = {}
+
+    /// Each store is one process of the app.
+    func startApp() -> ClockRecordStore {
+      ClockRecordStore(
+        tick: { self.tick }, awake: { self.awake },
+        wall: {
+          defer { self.onWallRead() }
+          return self.wall
+        },
+        read: {
+          self.onRead()
+          if self.isLocked { return .unavailable }
+          return self.text.map { .value($0, accessGroup: nil) } ?? .missing
+        },
+        write: {
+          if self.isLocked { return false }
+          self.writes += 1
+          self.text = $0
+          return true
+        })
+    }
+
+    func pass(_ milliseconds: Int64) {
+      tick += milliseconds
+      awake += milliseconds
+      wall += milliseconds
+    }
+
+    var record: ClockRecord? { text.flatMap(ClockRecordStore.decode) }
+  }
+
+  private let device = FakeDevice()
+
+  /// The reason, or "clean".
+  private func answer(_ app: ClockRecordStore) -> String {
+    let answer = app.check(tolerance: tolerance)
+    return answer.reason ?? (answer.state == .clean ? "clean" : "no reason")
+  }
+
+  private func saveTrustedTime() {
+    let app = device.startApp()
+    app.setTrustedTime(trustedTime)
+    app.save()
+  }
+
+  @Test func aCheckDirectlyAfterTheTrustedTimeSeesItAndSavesIt() {
+    let app = device.startApp()
+    #expect(answer(app) == "no_trusted_time")
+    #expect(device.writes == 0)
+    app.setTrustedTime(trustedTime)
+    #expect(answer(app) == "clean")
+    app.setTrustedTime(trustedTime - day)
+    #expect(answer(app) == "clock_skew", "a new trusted time replaces the old one, also a lower one")
+    app.setTrustedTime(trustedTime)
+    #expect(answer(app) == "clean")
+    #expect(device.record?.trusted == trustedTime)
+  }
+
+  @Test func theNextProcessFindsAClockChangeFromTheTimeWhenNoProcessRan() {
+    saveTrustedTime()
+
+    device.pass(5 * hour)
+    #expect(answer(device.startApp()) == "same_boot_not_proved")
+    device.wall += 6 * hour
+    #expect(answer(device.startApp()) == "clock_ahead")
+    device.wall -= 12 * hour
+    #expect(answer(device.startApp()) == "clock_behind")
+  }
+
+  @Test func theFirstTrustedTimeAfterARestartWinsOverTheRecordFromBeforeIt() {
+    saveTrustedTime()
+
+    device.tick = hour
+    device.awake = hour
+    device.wall += hour
+    let app = device.startApp()
+    #expect(answer(app) == "not_verified_since_reboot")
+    app.setTrustedTime(device.wall)
+    #expect(answer(app) == "clean")
+    #expect(answer(app) == "clean")
+    #expect(answer(device.startApp()) == "same_boot_not_proved")
+  }
+
+  @Test func theTickIsTheOneOfTheArrivalNotOfTheWrite() {
+    let app = device.startApp()
+    app.setTrustedTime(trustedTime)
+    device.pass(2 * hour)
+    app.save()
+
+    #expect(device.record?.trustedTick == 10 * hour)
+    #expect(answer(app) == "clean")
+  }
+
+  @Test func aLateSaveDoesNotRemoveTheLastTickOfACheck() {
+    let app = device.startApp()
+    app.setTrustedTime(trustedTime)
+    device.pass(hour)
+    _ = answer(app)
+    app.save()
+
+    #expect(device.record?.lastTick == 11 * hour)
+    #expect(device.record?.lastAwake == 9 * hour)
+  }
+
+  @Test func aBrokenAHalfAndANewerRecordCountAsNoTrustedTimeAndStayAsTheyAre() throws {
+    saveTrustedTime()
+    let full = try #require(device.text)
+    let broken = [
+      "", "x", "{}", String(full.dropLast()), String(full.prefix(full.count / 2)), full + "}",
+      full.replacingOccurrences(of: "\"version\":1", with: "\"version\":2"),
+      // A sum with it would stop the app.
+      full.replacingOccurrences(of: "\(trustedTime)", with: "\(Int64.max)"),
+    ]
+
+    for text in broken {
+      #expect(text != full)
+      device.text = text
+      #expect(answer(device.startApp()) == "no_trusted_time", "\(text)")
+      #expect(device.text == text)
+    }
+  }
+
+  @Test func aLockedKeychainIsUnknownAndIsNotWritten() {
+    saveTrustedTime()
+    let text = device.text
+    let writes = device.writes
+    device.isLocked = true
+
+    let app = device.startApp()
+    #expect(answer(app) == "state_not_readable")
+    device.isLocked = false
+    #expect(device.text == text && device.writes == writes)
+    #expect(answer(app) == "same_boot_not_proved")
+  }
+
+  @Test func theTrustedTimeOfThisProcessCountsWhenTheKeychainIsLockedAndIsSavedLater() {
+    device.isLocked = true
+    let app = device.startApp()
+    app.setTrustedTime(trustedTime)
+    app.save()
+    device.pass(hour)
+    #expect(answer(app) == "clean")
+    device.wall += hour
+    #expect(answer(app) == "clock_skew")
+    #expect(device.text == nil)
+
+    device.isLocked = false
+    #expect(answer(app) == "clock_skew")
+    #expect(device.record?.trustedTick == 10 * hour)
+  }
+
+  @Test func aProcessThatStopsBetweenTheClockReadsTriesAgain3Times() {
+    let app = device.startApp()
+    app.setTrustedTime(trustedTime)
+    var stops = 1
+    device.onWallRead = {
+      if stops > 0 { self.device.pass(hour) }
+      stops -= 1
+    }
+    #expect(answer(app) == "clean")
+
+    stops = 3
+    #expect(answer(app) == "clock_not_readable")
+  }
+
+  /// With one lock for both, this test does not end.
+  @Test func theTrustedTimeDoesNotWaitForTheKeychain() {
+    let app = device.startApp()
+    device.onRead = { app.setTrustedTime(trustedTime) }
+
+    #expect(answer(app) == "no_trusted_time")
+    #expect(answer(app) == "clean")
+  }
+
+  @Test func threadsThatSetSaveAndCheckAtTheSameTimeGetNoFalseAnswer() {
+    let app = device.startApp()
+    app.setTrustedTime(trustedTime)
+    let lock = NSLock()
+    var answers: Set<String> = []
+
+    DispatchQueue.concurrentPerform(iterations: 400) { number in
+      if number % 4 == 0 { app.setTrustedTime(trustedTime) }
+      if number % 4 == 1 { app.save() }
+      let text = answer(app)
+      lock.lock()
+      answers.insert(text)
+      lock.unlock()
+    }
+
+    #expect(answers == ["clean"])
+    #expect(device.record?.trusted == trustedTime)
+  }
+
+  /// The system can stop the process at each read of the clock, and the Keychain is locked at times.
+  @Test func randomHistoriesGiveNoFalseAlarmAndNoFalseClean() {
+    for seed in 0..<1_000 {
+      var numbers = SeededNumbers(state: UInt64(seed))
+      func random(_ range: Range<Int64>) -> Int64 { Int64.random(in: range, using: &numbers) }
+      let device = FakeDevice()
+      let isHonest = seed % 2 == 0
+      var change: Int64 = 0
+      device.onWallRead = { if random(0..<20) == 0 { device.pass(random(0..<10 * hour)) } }
+      var app = device.startApp()
+
+      for _ in 0..<30 {
+        device.isLocked = random(0..<20) == 0
+        switch random(0..<10) {
+        case 0: device.pass(random(0..<72 * hour))
+        case 1:
+          let sleep = random(0..<72 * hour)
+          device.tick += sleep
+          device.wall += sleep
+        case 2: app = device.startApp()
+        case 3:
+          let start = random(3 * second..<2 * minute)
+          device.wall += random(0..<1_000 * hour) + start
+          device.tick = start
+          device.awake = start
+          app = device.startApp()
+        case 4 where !isHonest:
+          let next = random(-200 * hour..<200 * hour)
+          device.wall += next - change
+          change = next
+        case 5, 6:
+          app.setTrustedTime(device.wall - change - random(0..<minute))
+          if random(0..<2) == 0 { app.save() }
+        default:
+          let state = app.check(tolerance: tolerance).state
+          if isHonest { #expect(state != .detected, "seed \(seed)") }
+          if abs(change) > hour { #expect(state != .clean, "seed \(seed)") }
+        }
+      }
+    }
+  }
+}
+
+/// The real Keychain of the simulator. An app with no signature has none.
+@Suite(.serialized) struct KeychainTests {
+  private static let item = DeviceOnlyKeychainItem(service: "runtime_guard.test", account: "replace")
+  private static var hasKeychain: Bool { item.write("probe") && item.delete() }
+
+  private func attributes(_ item: DeviceOnlyKeychainItem) -> [String: Any]? {
+    var found: CFTypeRef?
+    let query: [String: Any] = [
+      kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: item.service,
+      kSecAttrAccount as String: item.account, kSecReturnAttributes as String: true,
+      kSecReturnPersistentRef as String: true,
+    ]
+    return SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess ? found as? [String: Any] : nil
+  }
+
+  private func text(_ item: DeviceOnlyKeychainItem) -> String? {
+    guard case .value(let text, _) = item.read() else { return nil }
+    return text
+  }
+
+  @Test(.enabled(if: hasKeychain)) func aReplacedItemIsTheSameItemWithANewValue() throws {
+    let item = Self.item
+    defer { _ = item.delete() }
+
+    #expect(item.replace(with: "first"))
+    #expect(text(item) == "first")
+    let first = try #require(attributes(item))
+    #expect(!item.write("second"), "an add cannot replace an item")
+    #expect(item.replace(with: "second"))
+    #expect(text(item) == "second")
+
+    let second = try #require(attributes(item))
+    let reference = kSecValuePersistentRef as String
+    #expect(first[reference] as? Data == second[reference] as? Data)
+    #expect(second[kSecAttrAccessible as String] as? String
+      == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
+  }
+
+  @Test(.enabled(if: hasKeychain)) func theTimeCheckUsesTheRealClocksAndSavesOneRecord() throws {
+    defer { _ = TimeCheck.item.delete() }
+    let now = Int64(Date().timeIntervalSince1970 * 1000)
+
+    TimeCheck.setTrustedTime(serverEpochMilliseconds: now - day)
+    #expect(TimeCheck.check(config: nativeConfig()).reasons == ["clock_skew"])
+    TimeCheck.setTrustedTime(serverEpochMilliseconds: now)
+    TimeCheck.saveTrustedTime()
+    #expect(TimeCheck.check(config: nativeConfig()).state == .clean)
+
+    let record = try #require(text(TimeCheck.item).flatMap(ClockRecordStore.decode))
+    #expect(record.trusted == now && record.isExact)
+    // Sleep is in the tick and not in the awake time.
+    #expect(record.lastAwake > 0 && record.lastAwake <= record.lastTick)
   }
 }
 

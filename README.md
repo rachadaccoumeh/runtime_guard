@@ -190,7 +190,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | Call | Use |
 |---|---|
 | `scan()` | Runs the selected checks now, for example before a payment. |
-| `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. Call it at once after the answer. Android saves it, also for the next start of the app. When `timeSpoofing` is selected and the guard is started, the check then runs at once. |
+| `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. Call it at once after the answer. The package saves it on the device, also for the next start of the app. When `timeSpoofing` is selected and the guard is started, the check then runs at once. |
 | `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `appReinstalled` reported a threat and your app verified the user again. |
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](doc/install-source.md). |
 | `deviceId()` | Gives one identifier for this app on this device, which stays when the app is removed and installed again. See [Device id](doc/device-id.md). |
@@ -302,7 +302,7 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 | `screenshot` | Android 14+ | yes | Live event. |
 | `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
 | `ongoingCall` | yes | yes | Live event. No permission is necessary. Android: only while the app is on the screen; when the app comes back, it reads the call state again. iOS: phone calls, and calls of other apps that use the system call screen (reason `call_active`). The iOS part always links CallKit, a risk for an app in the China store, see [Limits](doc/limits.md). |
-| `timeSpoofing` | yes | yes | Needs `setTrustedTime`; without it the result is `unknown`. Android also finds a change from the time when the app was closed. After a restart of the device it needs a new trusted time, see [Limits](doc/limits.md). "Automatic time off" is a reason only, never a threat alone. |
+| `timeSpoofing` | yes | yes | Needs `setTrustedTime`; without it the result is `unknown`. Android also finds a change from the time when the app was closed, iOS only a part of these changes. After a restart of the device, and on iOS of the app, a `clean` result needs a new trusted time, see [Limits](doc/limits.md). "Automatic time off" is a reason only, never a threat alone. |
 | `locationSpoofing` | yes | yes | A mock or simulated location, or a selected mock location app. Scan and live event on Android (the live listener works only while the app is on the screen), scan on iOS. See [Location spoofing](doc/location-spoofing.md). |
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. An honest password manager also gives the strong reason `service:<service>`, and so does a screen reader on Android 7 to 11: permit the apps that your users need with `acceptedApps`, see [Platform setup](doc/platform-setup.md). |

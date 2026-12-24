@@ -41,6 +41,14 @@ struct DeviceOnlyKeychainItem {
     return SecItemAdd(attributes as CFDictionary, nil) == errSecSuccess
   }
 
+  /// Stores the value in place of the present one. The old value stays until
+  /// the new one is there, also when the app stops in between.
+  func replace(with value: String) -> Bool {
+    let change = [kSecValueData as String: Data(value.utf8)]
+    let status = SecItemUpdate(identity as CFDictionary, change as CFDictionary)
+    return status == errSecItemNotFound ? write(value) : status == errSecSuccess
+  }
+
   /// Returns true when the item is absent after the call.
   func delete() -> Bool {
     let status = SecItemDelete(identity as CFDictionary)

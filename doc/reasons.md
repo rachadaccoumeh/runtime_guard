@@ -253,13 +253,14 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 |---|---|---|---|---|
 | `clock_skew` | Android, iOS | detected | strong | The clock of the device differs from the trusted time by more than `timeTolerance`. |
 | `automatic_time_off` | Android | each | weak | The automatic time is off. It only explains a result and does not make a clean result a threat. |
-| `clock_behind` | Android | detected | weak | The device or the app started again after the last trusted time, and the clock is before the earliest time that is possible. An empty battery can also cause it. |
+| `clock_behind` | Android, iOS | detected | weak | The device or the app started again after the last trusted time, and the clock is before the earliest time that is possible. An empty battery can also cause it. |
+| `clock_ahead` | iOS | detected | weak | The app started again after the last trusted time, and the clock is too late for the same run of the device and too early for a new one. |
 | `clock_before_build` | Android | detected | weak | The clock is before the build date of the system. An empty battery can also cause it. |
-| `no_trusted_time` | Android, iOS | unknown |  | There is no trusted time. Android: the app never called `setTrustedTime`, or its data was cleared. iOS: the app did not call it in this run. |
-| `same_boot_not_proved` | Android | unknown |  | The clock fits the trusted time, but the check cannot prove that the device did not start again. |
-| `not_verified_since_reboot` | Android | unknown |  | The device started again after the last trusted time, or the check cannot prove that it did not. A right clock and a changed one can then look the same. |
-| `state_not_readable` | Android | unknown |  | The saved trusted time could not be read, for example before the first unlock of the device. |
-| `clock_not_readable` | Android | unknown |  | The clock could not be read in one step, 3 times. |
+| `no_trusted_time` | Android, iOS | unknown |  | There is no trusted time: the app never called `setTrustedTime`, or its data was cleared. |
+| `same_boot_not_proved` | Android, iOS | unknown |  | The clock fits the trusted time, but the check cannot prove that the device did not start again. On iOS this is the normal answer after a restart of the app. |
+| `not_verified_since_reboot` | Android, iOS | unknown |  | The device started again after the last trusted time, or the check cannot prove that it did not. A right clock and a changed one can then look the same. |
+| `state_not_readable` | Android, iOS | unknown |  | The saved trusted time could not be read, for example before the first unlock of the device. |
+| `clock_not_readable` | Android, iOS | unknown |  | The clock could not be read in one step, 3 times. |
 
 ## `locationSpoofing`
 

@@ -5,6 +5,9 @@ import UIKit
 public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
   private let flutterApi: RuntimeGuardFlutterApi
   private var lastConfig: NativeConfigMessage?
+  /// The time check uses the Keychain, so it runs off the main thread. One
+  /// at a time: an older result must not come after a newer one.
+  private let timeQueue = DispatchQueue(label: "dev.runtimeguard.time", qos: .userInitiated)
   private lazy var liveMonitor = LiveMonitor(
     emit: { [weak self] in self?.send($0) },
     onClockChanged: { [weak self] in self?.recheckTime() })
@@ -41,8 +44,10 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
     liveMonitor.stop()
   }
 
+  /// Takes the time at once, and writes it off the main thread.
   func setTrustedTime(serverEpochMilliseconds: Int64) throws {
     TimeCheck.setTrustedTime(serverEpochMilliseconds: serverEpochMilliseconds)
+    timeQueue.async { TimeCheck.saveTrustedTime() }
   }
 
   // iOS has no public API for these three protections.
@@ -96,7 +101,7 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
 
   private func recheckTime() {
     guard let config = lastConfig else { return }
-    send(TimeCheck.check(config: config))
+    timeQueue.async { [weak self] in self?.send(TimeCheck.check(config: config)) }
   }
 
   private func send(_ result: CheckResultMessage) {

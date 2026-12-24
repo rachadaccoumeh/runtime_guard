@@ -56,6 +56,9 @@ network. It does not protect your server from the user.
   time since the start of the device, and salted hashes of the boot identifier and of the `ANDROID_ID`. No
   plain identifier is in it, and the package sends it nowhere. It goes away when the user clears the data of
   the app.
+- **What `setTrustedTime` saves (iOS):** one Keychain item that stays on the device and does not sync, with the
+  trusted time and the time since the start of the device, with and without sleep. It holds no identifier, and
+  the package sends it nowhere. The system normally keeps it when the app is removed.
 - **`deviceBinding` is not a backup rule.** On Android it does not report a normal backup or phone
   transfer: its record is in `noBackupFilesDir`, so the new phone makes a new one and the result is
   `clean`. It reports a raw copy of the app folder, or lost keys. On iOS its record is in the backup, so a
