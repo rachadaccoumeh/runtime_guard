@@ -77,7 +77,9 @@ libraries of other teams. This is stronger than a check inside the app.
 `flutter build windows` signs nothing.
 
 1. Sign the `.exe` and each `.dll` with [SignTool](https://learn.microsoft.com/en-us/windows/win32/seccrypto/signtool)
-   and a time stamp, before you make the installer. Then sign the installer.
+   and a time stamp, before you make the installer. Then sign the installer. For an MSIX package, sign the package:
+   its signature covers all its files. The Microsoft Store
+   [signs the package for you](https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview).
 2. Install the app in a folder that a normal user cannot write, for example `Program Files`. Else another program
    of the user can replace a file of your app.
 3. Never ask real users to trust a certificate that you made yourself.

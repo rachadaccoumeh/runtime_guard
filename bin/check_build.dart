@@ -217,7 +217,8 @@ class _BuildCheck {
     } else if (lower.endsWith('.pdb')) {
       _add(Level.warn, name, 'symbols help a person who studies the program. Keep them, but do not ship them.');
     } else if ((lower.endsWith('.exe') || lower.endsWith('.dll')) && !hasCertificateTable(file)) {
-      _add(Level.warn, name, 'no signature. Sign it before you make the installer.');
+      _add(Level.warn, name, 'no signature. Sign it before you make the installer. An MSIX package can be without '
+          'it: the signature of the package covers its files.');
     }
   }
 
@@ -302,7 +303,14 @@ bool hasCertificateTable(File file) {
     final table = read(start + 24 + tables + 4 * 8, 8);
     final size = table.getUint32(4, Endian.little);
     if (size == 0) return false;
-    read(table.getUint32(0, Endian.little) + size - 1, 1);
+    final address = table.getUint32(0, Endian.little);
+    final certificate = read(address, 8);
+    final length = certificate.getUint32(0, Endian.little);
+    // 2 is the type of each Authenticode signature.
+    if (length <= 8 || length > size || certificate.getUint16(6, Endian.little) != 2) {
+      throw const FormatException('the certificate table is broken.');
+    }
+    read(address + size - 1, 1);
     return true;
   } finally {
     input.closeSync();

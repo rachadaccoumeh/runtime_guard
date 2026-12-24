@@ -14,8 +14,8 @@ const _bootstrap = 'let i=_flutter.buildConfig;\n'
     '_flutter.buildConfig = {"builds":[{"compileTarget":"dart2js"}],"useLocalCanvasKit":true};\n';
 
 /// The header of a program for x64 ([plus]) or x86, with a certificate table of
-/// [certificate] bytes at its end.
-Uint8List _program({int certificate = 0, bool plus = true, int directories = 16}) {
+/// [certificate] bytes at its end. A table starts with its [length] and [type].
+Uint8List _program({int certificate = 0, int? address, int? length, int type = 2, bool plus = true, int directories = 16}) {
   const start = 0x80;
   final tables = start + 24 + (plus ? 112 : 96);
   final end = tables + 16 * 8;
@@ -27,8 +27,11 @@ Uint8List _program({int certificate = 0, bool plus = true, int directories = 16}
     ..setUint32(tables - 4, directories, Endian.little);
   if (certificate > 0) {
     file
-      ..setUint32(tables + 32, end, Endian.little)
-      ..setUint32(tables + 36, certificate, Endian.little);
+      ..setUint32(tables + 32, address ?? end, Endian.little)
+      ..setUint32(tables + 36, certificate, Endian.little)
+      ..setUint32(end, length ?? certificate, Endian.little)
+      ..setUint16(end + 4, 0x200, Endian.little)
+      ..setUint16(end + 6, type, Endian.little);
   }
   return file.buffer.asUint8List();
 }
@@ -52,8 +55,8 @@ void main() {
   }
 
   void addWindows() {
-    add('flutter_windows.dll', _program(certificate: 8));
-    add('app.exe', _program(certificate: 8, plus: false));
+    add('flutter_windows.dll', _program(certificate: 16));
+    add('app.exe', _program(certificate: 16, plus: false));
     add('data/app.so');
   }
 
@@ -199,7 +202,7 @@ void main() {
     });
 
     test('a program that is cut at each length is not checked', () {
-      final program = _program(certificate: 8);
+      final program = _program(certificate: 16);
       final readable = <int>[];
       for (var length = 0; length < program.length; length++) {
         add('cut.dll', program.sublist(0, length));
@@ -214,6 +217,16 @@ void main() {
 
       addWindows();
       expectLines(2, ['NOT CHECKED  cut.dll: ']);
+    });
+
+    test('a broken certificate table is not checked', () {
+      addWindows();
+      add('a.dll', _program(certificate: 16, address: 0));
+      add('b.dll', _program(certificate: 16, address: 2));
+      add('c.dll', _program(certificate: 16, length: 0));
+      add('d.dll', _program(certificate: 16, length: 17));
+      add('e.dll', _program(certificate: 16, type: 0));
+      expectLines(2, [for (final name in ['a', 'b', 'c', 'd', 'e']) 'NOT CHECKED  $name.dll: the certificate table']);
     });
 
     test('hidden values are not a plain secret', () {
