@@ -227,9 +227,9 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   Android, the signs from the mount table (`module_mount`, `system_services_replaced`, `system_certificates_replaced`, and
   `runtime_compiler_replaced` of `hooks`) find a default setup. A root tool that hides its mounts
   from apps removes them. Own test with Magisk 31.1 and Zygisk Next 1.5.3: in their hide modes
-  only the manager app stays, and with the manager app removed no root sign stays. A hook module
-  that stays on for the app is still found by `hooks`. For this case, use a server check of the
-  device (Play Integrity).
+  only the manager app stays, and with the manager app removed no root sign stays. In this
+  test, `hooks` still found a hook module that stayed on for the app (Vector 2.2). It does not find each one:
+  see LSPosed 2.2.3 below. For this case, use a server check of the device (Play Integrity).
 - **`hooks`:** the sign `xposed_bridge_class` depends on a class name. A current fork of LSPosed
   can give its classes a new random name at each start of the device. The sign
   `unnamed_executable_memory` does not depend on a name, but it has 3 holes: on a Samsung device and

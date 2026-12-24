@@ -7,8 +7,8 @@ import 'package:runtime_guard/runtime_guard.dart';
 
 /// Proof of the sign `unnamed_executable_memory` on an Android device.
 ///
-/// The test makes the same kind of memory that the hook engine of LSPosed
-/// makes: a memory file with an empty name, mapped as executable. It
+/// The test makes the same kind of memory that some hook engines
+/// make: a memory file with an empty name, mapped as executable. It
 /// installs no hook and runs no code from that memory.
 ///
 /// Run: `flutter test integration_test/hook_memory_test.dart -d <device>`
