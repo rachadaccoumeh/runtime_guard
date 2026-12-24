@@ -5,11 +5,16 @@ import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.NativeConfigMessage
 import dev.runtimeguard.runtime_guard.Threat
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotSame
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
@@ -81,5 +86,25 @@ class CheckRunnerTest {
         hang.countDown()
 
         withTimeout(5000) { assertEquals(listOf(listOf("a"), listOf("b")), answers.map { it.await().reasons }) }
+    }
+
+    @Test
+    fun `checks that hang do not take the threads of the app`() = runBlocking {
+        val hang = CountDownLatch(1)
+        // More checks than the app has threads.
+        val scans = List(Runtime.getRuntime().availableProcessors() + 1) { index ->
+            CheckRunner.start(Threat.entries[index % Threat.entries.size], config("app$index")) {
+                hang.await()
+                clean(Threat.DEBUG)
+            }
+        }
+
+        val appWork = CountDownLatch(1)
+        Dispatchers.Default.asExecutor().execute(appWork::countDown)
+        val hasRun = appWork.await(5, TimeUnit.SECONDS)
+        hang.countDown()
+
+        withTimeout(5000) { scans.awaitAll() }
+        assertTrue(hasRun)
     }
 }

@@ -533,7 +533,12 @@ class CheckLogicTest {
             listOf("verified_boot_orange", "flash_unlocked", "attested_bootloader_unlocked", "attested_boot_unverified"),
             judgeBoot(property = "orange", flashLocked = "0", isLocked = false, bootState = 2).reasons,
         )
-        assertEquals(CheckState.DETECTED, judgeBoot(isLocked = false).state)
+        assertEquals(
+            listOf("verified_boot_yellow", "attested_bootloader_unlocked", "attested_boot_self_signed"),
+            judgeBoot(isLocked = false).reasons,
+        )
+        // The key counts only when the attestation says "locked, with another key".
+        assertEquals(listOf("verified_boot_yellow"), judgeBoot(bootState = 0).reasons)
         // Each source counts alone.
         assertEquals(listOf("flash_unlocked"), judgeBoot(flashLocked = "0").reasons)
         assertEquals(listOf("verified_boot_orange"), judgeBoot(property = "orange").reasons)
