@@ -552,6 +552,78 @@ void main() {
     await guard.stop();
   });
 
+  group('time check in the background', () {
+    // The steps that Flutter makes from one change of the system.
+    const toBackground = [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused];
+    const toForeground = [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed];
+
+    void go(WidgetTester tester, List<AppLifecycleState> states) =>
+        states.forEach(tester.binding.handleAppLifecycleStateChanged);
+
+    RuntimeGuardConfig both() => const RuntimeGuardConfig(
+          checks: {Threat.debug: ThreatAction.report, Threat.timeSpoofing: ThreatAction.blockScreen},
+          enforce: true,
+          unknownIsThreat: {Threat.timeSpoofing},
+          rescanOnResume: false,
+          scanTimeout: Duration(seconds: 1),
+        );
+
+    testWidgets('runs one time, alone, and an equal result is not published again', (tester) async {
+      final guard = RuntimeGuard.withHost(host);
+      await guard.start(both());
+      host.scans.clear();
+      final published = <ThreatResult>[];
+      final subscription = guard.results.listen(published.add);
+
+      go(tester, toBackground);
+      await tester.pump();
+      go(tester, toForeground);
+      await tester.pump();
+      expect(host.scannedThreats, [Threat.timeSpoofing]);
+      expect(published, isEmpty);
+
+      host.states[Threat.timeSpoofing] = CheckState.detected;
+      go(tester, toBackground);
+      await tester.pump();
+      expect(published.single.state, CheckState.detected);
+      go(tester, toForeground);
+      unawaited(subscription.cancel());
+      await guard.stop();
+    });
+
+    testWidgets('does not run when the check is not selected or the guard is stopped', (tester) async {
+      final guard = RuntimeGuard.withHost(host);
+      await guard.start(config({Threat.debug: ThreatAction.report}));
+      host.scans.clear();
+      go(tester, toBackground);
+      await guard.stop();
+      await guard.start(both());
+      await guard.stop();
+      host.scans.clear();
+      go(tester, toForeground);
+      go(tester, toBackground);
+      await tester.pump();
+
+      expect(host.scans, isEmpty);
+      go(tester, toForeground);
+    });
+
+    testWidgets('a stop of the app by the system during the check is not a timeout', (tester) async {
+      final guard = RuntimeGuard.withHost(host);
+      await guard.start(both());
+      host.scanDelay = const Duration(minutes: 1);
+
+      go(tester, toBackground);
+      await tester.pump(const Duration(seconds: 30));
+      expect(guard.latestResults[Threat.timeSpoofing]?.state, CheckState.clean);
+      expect(guard.blockingThreats.value, isEmpty);
+
+      await tester.pump(const Duration(seconds: 30));
+      go(tester, toForeground);
+      await guard.stop();
+    });
+  });
+
   test('a test build is not obfuscated, so the obfuscation check detects it', () async {
     final results = await guard.start(config({Threat.obfuscationIssues: ThreatAction.report}));
 

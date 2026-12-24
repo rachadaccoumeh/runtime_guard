@@ -149,8 +149,9 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// makes a right clock look ahead.
   ///
   /// The package saves it on the device, so it also counts after a restart
-  /// of the app, until the next trusted time. So a wrong time also stays. On
-  /// iOS a right clock then gives [CheckState.unknown] until the next one.
+  /// of the app, until the next trusted time. So a wrong time also stays.
+  /// After a restart of the device, and on iOS also of the app, a right clock
+  /// gives [CheckState.unknown] until the next one. See `doc/limits.md`.
   ///
   /// When the guard is started and [Threat.timeSpoofing] is selected, that
   /// check then runs at once. This call does not wait for it: the result
@@ -158,13 +159,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<void> setTrustedTime(DateTime serverTime) async {
     await _host.setTrustedTime(serverTime.millisecondsSinceEpoch);
     final config = _config;
-    if (config == null || !config.checks.containsKey(Threat.timeSpoofing)) return;
-    unawaited(_checkAndHandle(
-      Threat.timeSpoofing,
-      _nativeConfig(config),
-      config.scanTimeout,
-      onlyChange: true,
-    ));
+    if (config != null) _recheckTime(config, config.scanTimeout);
   }
 
   /// Accepts this device as the new home of the app data. Call it after
@@ -322,9 +317,22 @@ class RuntimeGuard with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final config = _config;
-    if (state == AppLifecycleState.resumed && config != null && config.rescanOnResume) {
+    if (config == null) return;
+    if (state == AppLifecycleState.resumed && config.rescanOnResume) {
       unawaited(scan());
     }
+    // The time check saves how long the device was on. Flutter gives "paused"
+    // one time on the way to the background, and "hidden" also on the way back.
+    // No time limit: the system can stop the app during this check, and a limit
+    // would then end first and give "unknown" for an honest user.
+    if (state == AppLifecycleState.paused) _recheckTime(config, null);
+  }
+
+  /// Runs the time check alone, when it is selected. An equal result is not
+  /// published again.
+  void _recheckTime(RuntimeGuardConfig config, Duration? timeout) {
+    if (!config.checks.containsKey(Threat.timeSpoofing)) return;
+    unawaited(_checkAndHandle(Threat.timeSpoofing, _nativeConfig(config), timeout, onlyChange: true));
   }
 
   /// Runs [action] after each earlier start() and stop() completed, so
@@ -483,7 +491,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<ThreatResult?> _checkAndHandle(
     Threat threat,
     NativeConfigMessage nativeConfig,
-    Duration timeout, {
+    Duration? timeout, {
     bool onlyChange = false,
   }) async {
     final run = _run;
@@ -498,10 +506,11 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<CheckResultMessage> _runCheck(
     Threat threat,
     NativeConfigMessage nativeConfig,
-    Duration timeout,
+    Duration? timeout,
   ) async {
     try {
-      final messages = await _host.runChecks([threat], nativeConfig).timeout(timeout);
+      final answer = _host.runChecks([threat], nativeConfig);
+      final messages = await (timeout == null ? answer : answer.timeout(timeout));
       return messages.firstWhere((m) => m.threat == threat, orElse: () => _platformError(threat));
     } on TimeoutException {
       return _platformError(threat, 'scan_timeout');
