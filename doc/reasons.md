@@ -32,6 +32,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `root_mount` | Android | detected | strong | The mount table shows a mount of a root tool. |
 | `module_mount` | Android | detected | strong | A module of a root tool replaces a file of the system. |
 | `system_services_replaced` | Android | detected | strong | A mount covers the file with the system services. |
+| `system_certificates_replaced` | Android | detected | weak | A mount covers a folder with the certificate authorities of the system, or a file in it. |
 | `ro_debuggable` | Android | detected | strong | The system build permits to debug each app. |
 | `ro_secure_off` | Android | detected | strong | The system build gives root access to `adb`. |
 | `package` | Android | detected | strong | The app of a root tool is installed. The part after `:` is its package name. |

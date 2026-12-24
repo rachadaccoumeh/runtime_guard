@@ -99,6 +99,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.privilegedAccess, 'root_mount', _android, _detected, 'The mount table shows a mount of a root tool.'),
   ReasonInfo(Threat.privilegedAccess, 'module_mount', _android, _detected, 'A module of a root tool replaces a file of the system.'),
   ReasonInfo(Threat.privilegedAccess, 'system_services_replaced', _android, _detected, 'A mount covers the file with the system services.'),
+  ReasonInfo(Threat.privilegedAccess, 'system_certificates_replaced', _android, _detected, 'A mount covers a folder with the certificate authorities of the system, or a file in it.'),
   ReasonInfo(Threat.privilegedAccess, 'ro_debuggable', _android, _detected, 'The system build permits to debug each app.'),
   ReasonInfo(Threat.privilegedAccess, 'ro_secure_off', _android, _detected, 'The system build gives root access to `adb`.'),
   ReasonInfo(Threat.privilegedAccess, 'package', _android, _detected, 'The app of a root tool is installed. The part after `:` is its package name.'),

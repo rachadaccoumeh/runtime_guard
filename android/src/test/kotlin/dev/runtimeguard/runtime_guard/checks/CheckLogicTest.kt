@@ -854,6 +854,42 @@ class CheckLogicTest {
         assertFalse(MountTraces.isSystemServicesMount(folder))
     }
 
+    @Test
+    fun `a mount on or below a certificate folder is found`() {
+        val folders = listOf("/system/etc/security/cacerts", "/apex/com.android.conscrypt/cacerts")
+
+        for (folder in folders) {
+            // Memory over the folder, the folder of another place, and one file in the folder.
+            assertTrue(MountTraces.isCertificateMount(mount("5100 97 0:88 / $folder rw,relatime - tmpfs tmpfs rw,seclabel")))
+            assertTrue(MountTraces.isCertificateMount(mount("5101 97 253:5 /local/tmp/ca $folder ro - f2fs /dev/block/dm-5 rw")))
+            assertTrue(MountTraces.isCertificateMount(mount("5102 97 0:88 /1a2b3c4d.0 $folder/1a2b3c4d.0 ro - tmpfs tmpfs rw")))
+        }
+    }
+
+    @Test
+    fun `the normal mounts near the certificate folders are not found`() {
+        val normal = listOf(
+            // The module with the certificates, by its name and by its version.
+            "97 30 7:120 / /apex/com.android.conscrypt ro,nodev,noatime shared:40 - ext4 /dev/block/loop15 ro",
+            "98 30 7:120 / /apex/com.android.conscrypt@351010000 ro,nodev,noatime shared:41 - erofs /dev/block/dm-20 ro",
+            "99 30 7:121 / /apex/com.android.conscryptx/cacerts ro - ext4 /dev/block/loop16 ro",
+            // The system, the folders of a phone maker, and an overlay that `adb remount` makes.
+            "100 30 253:0 / / ro,relatime shared:1 - erofs /dev/block/dm-0 ro,seclabel",
+            "101 30 253:0 / /system ro,relatime shared:2 - ext4 /dev/block/dm-0 ro,seclabel",
+            "102 30 0:45 / /system/etc ro,relatime - overlay overlay ro,lowerdir=/my_product/etc:/system/etc",
+            "103 30 0:46 / /system/etc/security ro,relatime - overlay overlay ro,lowerdir=/system/etc/security",
+            "104 30 0:47 / /system/etc/security/cacerts_google ro - overlay overlay ro",
+            "105 30 253:4 /etc/security/cacerts /product/etc/security/cacerts ro - ext4 /dev/block/dm-4 ro",
+            // The certificates of a user, of a second user and of a work profile.
+            "106 30 253:5 /misc/user/0/cacerts-added /data/misc/user/0/cacerts-added rw - f2fs /dev/block/dm-5 rw",
+            "107 30 253:5 /misc/user/10/cacerts-added /data/misc/user/10/cacerts-added rw - f2fs /dev/block/dm-5 rw",
+            // The private storage of a second user.
+            "108 30 0:60 /10/emulated /storage/emulated rw - fuse /dev/fuse rw,user_id=0",
+        )
+
+        assertEquals(emptyList(), normal.filter { MountTraces.isCertificateMount(mount(it)) })
+    }
+
     @Suppress("unused")
     private class MethodSamples {
         external fun isMock(): Boolean

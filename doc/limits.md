@@ -210,7 +210,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   install it on a phone with no root. It is strong by default, because it is the only sign of KernelSU and
   APatch with no module (tested in an emulator).
 - **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal. On
-  Android, the signs from the mount table (`module_mount`, `system_services_replaced`, and
+  Android, the signs from the mount table (`module_mount`, `system_services_replaced`, `system_certificates_replaced`, and
   `runtime_compiler_replaced` of `hooks`) find a default setup. A root tool that hides its mounts
   from apps removes them. Own test with Magisk 31.1 and Zygisk Next 1.5.3: in their hide modes
   only the manager app stays, and with the manager app removed no root sign stays. A hook module

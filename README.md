@@ -117,6 +117,7 @@ Weak by default:
 | Check | Reason | Why it is weak |
 |---|---|---|
 | `privilegedAccess` | `test_keys` | Android: a custom system build has test keys. |
+| `privilegedAccess` | `system_certificates_replaced` | Android: a mount covers the certificate authorities of the system, as a tool that reads the network traffic of apps makes it. Not read on many phone models yet. |
 | `privilegedAccess` | `url_scheme:<name>` | iOS: an app can register the scheme of a jailbreak tool. |
 | `privilegedAccess` | `rootless_link` | iOS: the `/var/jb` link can stay after a jailbreak is removed. |
 | `hooks` | `library_count_mismatch`, `library_from_memory_file`, `library_outside_loader` | Android: the library list of the system loader does not agree with the memory of the app. An app that loads its own code from memory (some app packers do) has these signs too. The last 2 are proven with a hook framework, see [Status](doc/status.md). They stay weak, because Android permits an app to load a library from memory and no public data shows how many normal apps do it. |

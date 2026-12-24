@@ -16,9 +16,15 @@ String reasonKey(String reason) => reason.split(':').first;
 
 /// The reason keys that are weak by default. Each other reason is strong.
 const Map<Threat, Set<String>> weakReasonKeys = {
-  // Android: a custom system build has test keys. iOS: an app can register
-  // a URL scheme, and the link stays after a jailbreak is removed.
-  Threat.privilegedAccess: {'test_keys', 'url_scheme', 'rootless_link'},
+  // Android: a custom system build has test keys, and no public data shows
+  // that no phone maker mounts the certificate folder. iOS: an app can
+  // register a URL scheme, and the link stays after a jailbreak is removed.
+  Threat.privilegedAccess: {
+    'test_keys',
+    'system_certificates_replaced',
+    'url_scheme',
+    'rootless_link',
+  },
   // An app that only requests permissions does not have all of them. A
   // watched app is one that the app wants to know about, not to block.
   Threat.malware: {'risky_permissions', 'watched_app'},

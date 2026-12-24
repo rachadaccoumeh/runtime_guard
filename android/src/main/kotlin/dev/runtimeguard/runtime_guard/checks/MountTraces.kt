@@ -28,6 +28,13 @@ internal object MountTraces {
     /** The code of the system services. A system patch for false locations replaces this file. */
     private const val SYSTEM_SERVICES_FILE = "/system/framework/services.jar"
 
+    /**
+     * The folders with the certificate authorities of the system. The
+     * second one is for Android 14 and later. The module above it,
+     * `/apex/com.android.conscrypt`, is a normal mount of the system.
+     */
+    private val CERTIFICATE_FOLDERS = listOf("/system/etc/security/cacerts", "/apex/com.android.conscrypt/cacerts")
+
     /** The module folder as a full path, as the options of an overlay mount show it. */
     private const val MODULE_FOLDER_PATH = "/data/adb/modules"
 
@@ -79,4 +86,8 @@ internal object MountTraces {
 
     /** A mount over the file with the system services. */
     internal fun isSystemServicesMount(mount: Mount): Boolean = mount.mountPoint == SYSTEM_SERVICES_FILE
+
+    /** A mount over a folder with the certificates of the system, or over a file in it. */
+    internal fun isCertificateMount(mount: Mount): Boolean =
+        CERTIFICATE_FOLDERS.any { "${mount.mountPoint}/".startsWith("$it/") }
 }

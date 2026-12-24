@@ -8,7 +8,7 @@ import java.io.File
 
 /**
  * Root signals. Each signal gives "detected". The Dart side decides if a
- * weak signal alone (test keys) counts as a threat.
+ * weak signal alone (for example test keys) counts as a threat.
  *
  * Limit: root tools that hide from the app (for example a deny list) can
  * leave no signal. A server-side attestation is the reliable check.
@@ -43,6 +43,7 @@ internal object RootCheck {
             if (hasRootMount() || mounts.any(MountTraces::isRootToolMount)) add("root_mount")
             if (mounts.any(MountTraces::isModuleMount)) add("module_mount")
             if (mounts.any(MountTraces::isSystemServicesMount)) add("system_services_replaced")
+            if (mounts.any(MountTraces::isCertificateMount)) add("system_certificates_replaced")
             if (systemProperty("ro.debuggable") == "1") add("ro_debuggable")
             if (systemProperty("ro.secure") == "0") add("ro_secure_off")
             ROOT_MANAGER_PACKAGES

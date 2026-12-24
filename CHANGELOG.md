@@ -56,6 +56,7 @@
 - **Fix:** under the block screen, the Android back action went to the covered app and could close its pages. Now it leaves the app, as on the first page of an app, and the covered app gets no back action and no back gesture. After the block, back works as before. This is also so for your own block screen. See `doc/limits.md` for the limits.
 - `simulator` on Android: the virtual device Cuttlefish of Google is found by its hardware name (`hardware:cutf_cvm`, strong). Not tested on such a device.
 - `appIntegrity` on Android: new weak reasons `attested_package_name` and `attested_certificate`. The system writes the app that asked for a key into the key attestation, and it is not this app. The check uses the attestation of the `bootloader` check, so that check must also be on, and the sign can come one scan later. No attestation gives no reason.
+- `privilegedAccess` on Android: new weak reason `system_certificates_replaced`, a mount on or below a folder with the certificate authorities of the system. The normal mount of the module `/apex/com.android.conscrypt` gives no reason.
 
 ## 0.3.0
 
