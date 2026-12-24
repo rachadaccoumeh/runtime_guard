@@ -173,6 +173,9 @@ class ClockRecordStore {
       stored = await _device.slow((this, hasOwn), _loader(_device, hasOwn: hasOwn), limit: hasOwn ? limit ~/ 2 : limit);
     } on TimeoutException {
       if (_own == null) rethrow;
+    } on Object {
+      // The helper isolate did not start.
+      if (_own == null) return _unknown('state_not_readable');
     }
     // From here to the end nothing waits, so no other call changes the record.
     if (_own case final own? when stored != null) {

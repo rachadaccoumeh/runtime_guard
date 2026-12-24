@@ -32,6 +32,7 @@ class _Device extends ClockDevice {
   String boot = 'boot-1';
   String device = 'device-1';
   bool isClockReadable = true;
+  bool hasHelper = true;
   int idReads = 0;
 
   /// What the clock moves at each read.
@@ -63,6 +64,10 @@ class _Device extends ClockDevice {
 
   @override
   void write(String text) => disk.isWritable ? disk.text = text : throw StateError('full');
+
+  @override
+  Future<T> slow<T>(Object key, T Function() action, {required Duration limit}) async =>
+      hasHelper ? action() : throw StateError('no helper isolate');
 }
 
 extension on ClockRecordStore {
@@ -152,6 +157,16 @@ void main() {
       ..isWritable = true;
     expect(await own.result, _clean);
     expect(await process().result, _clean);
+  });
+
+  test('a helper that cannot start is a failed storage and gives no error', () async {
+    device.hasHelper = false;
+    final own = process();
+    expect(await own.result, (ClockState.unknown, 'state_not_readable'));
+    expect((await own.trustedNow(_tolerance)).earliest, isNull);
+    await own.setTrustedTime(_t);
+    expect(await own.result, _clean);
+    expect((await own.trustedNow(_tolerance)).isProved, isTrue);
   });
 
   test('a clock that cannot be read is unknown only after a trusted time', () async {
