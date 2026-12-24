@@ -1,0 +1,21 @@
+import 'dart:io';
+
+final RegExp _native = RegExp(r"(?:symbol: |lookupFunction<[^;]*?>\(\s*)'(\w+)'");
+final RegExp _browser = RegExp(r"@JS\('([\w.]+)'\)");
+final RegExp _file = RegExp(r"'(/(?:proc|etc)/[^']+)'");
+
+/// Each function and each file of a desktop system or of the browser that the
+/// Dart code names, with its system.
+Map<String, String> systemFunctions() => {
+      for (final file in Directory('lib').listSync(recursive: true).whereType<File>())
+        for (final pattern in [_native, _browser, _file])
+          for (final match in pattern.allMatches(file.readAsStringSync())) match[1]!: _systemOf(file),
+    };
+
+String _systemOf(File file) {
+  final name = file.uri.pathSegments.last;
+  return const {'windows': 'Windows', 'macos': 'macOS', 'linux': 'Linux', 'web': 'Web'}
+      .entries
+      .firstWhere((system) => name.contains(system.key), orElse: () => throw StateError('no system in $name'))
+      .value;
+}

@@ -1,0 +1,108 @@
+# False alarms of antivirus products on desktop
+
+An antivirus product can give an alarm for an honest app. Flutter had this too: in March 2023 Microsoft Defender
+flagged unchanged Flutter files for one day
+([Flutter](https://github.com/flutter/flutter/blob/master/docs/postmortems/Postmortem-Windows-Defender-alert-on-2023-03-26.md)).
+This package makes few and open system calls to keep the risk low. **Nobody can promise that an alarm never comes, and
+no antivirus product scanned an app with this package yet.**
+
+## What the package does not do
+
+On desktop it reads only its own app and the values in the table below. It does not:
+
+- list or read other processes, or look for an antivirus product or a tool by its name;
+- start another program, add a library file to your app or change another app;
+- encode or hide the name of a system function;
+- open a network connection. But Windows can open one for `CryptProtectData` and `CryptUnprotectData`: on a company
+  computer it can ask a [domain controller](https://learn.microsoft.com/en-us/troubleshoot/windows-server/certificates-and-public-key-infrastructure-pki/dpapi-masterkey-backup-failures)
+  for the key of the user.
+
+## Each system call and its setting
+
+"The time check" means: `Threat.timeSpoofing` is in `checks`, or your app calls `updateTrustedTime()`,
+`setTrustedTime()` or `trustedNow()`. Before the first trusted time it reads only the name of the app and looks if there
+is a record. With none of them, the package makes no system call of this table. The names of the functions for the time
+check are in each app of that system, also when your app does not use it.
+
+"No check in this version" is code for later checks.
+
+### Windows
+
+| Function or file | System | What the package uses it for | Setting |
+|---|---|---|---|
+| `GetTickCount64` | Windows | The time since the start of the computer | The time check |
+| `GetCurrentPackageFamilyName` | Windows | The name of a store or MSIX app, for the name of its record | The time check |
+| `GetSystemDirectoryW` | Windows | The system folder, so that no library comes from the folder of the app | The time check |
+| `RegCreateKeyExW` | Windows | Opens the registry key of this app below `HKEY_CURRENT_USER\Software`. Windows keeps it only in memory | The time check |
+| `RegQueryValueExW` | Windows | Reads the random value of this sign-in | The time check |
+| `RegSetValueExW` | Windows | Writes this value one time after each sign-in | The time check |
+| `RegCloseKey` | Windows | Closes the key | The time check |
+| `CryptProtectData` | Windows | Encrypts the record for this user, with no window | The time check |
+| `CryptUnprotectData` | Windows | Opens the record, with no window | The time check |
+| `LocalAlloc` | Windows | Memory for these calls | The time check |
+| `LocalFree` | Windows | Frees this memory | The time check |
+
+### macOS
+
+| Function or file | System | What the package uses it for | Setting |
+|---|---|---|---|
+| `clock_gettime_nsec_np` | macOS | The time since the start of the computer | The time check |
+| `sysctlbyname` | macOS | The identifier of this run of macOS (`kern.bootsessionuuid`) and a counter that goes on over a restart (`kern.monotonicclock_usecs`) | The time check |
+| `gethostuuid` | macOS | The identifier of the computer, only as a salted hash in the record | The time check |
+| `CFBundleGetMainBundle` | macOS | The bundle of this app | The time check |
+| `CFBundleGetIdentifier` | macOS | The bundle identifier, for the name of the record | The time check |
+| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check |
+| `CFStringGetTypeID` | macOS | The same, for a text | The time check |
+| `CFStringGetLength` | macOS | The length of a text | The time check |
+| `CFStringGetCString` | macOS | Reads a text | The time check |
+| `calloc` | macOS | Memory for these calls | The time check |
+| `free` | macOS | Frees this memory | The time check |
+| `CFRelease` | macOS | Releases an object of the package | No check in this version |
+| `CFStringCreateWithCString` | macOS | Makes a text | No check in this version |
+| `CFNumberGetTypeID` | macOS | The type of a number | No check in this version |
+| `CFNumberGetValue` | macOS | Reads a number | No check in this version |
+| `CFBooleanGetTypeID` | macOS | The type of a yes or no value | No check in this version |
+| `CFBooleanGetValue` | macOS | Reads a yes or no value | No check in this version |
+| `CFArrayGetTypeID` | macOS | The type of a list | No check in this version |
+| `CFArrayGetCount` | macOS | The size of a list | No check in this version |
+| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | No check in this version |
+| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | No check in this version |
+| `objc_getClass` | macOS | Finds a class of macOS | No check in this version |
+| `sel_registerName` | macOS | Finds a function of a class | No check in this version |
+| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | No check in this version |
+| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | No check in this version |
+| `pthread_main_np` | macOS | Tells if this is the main thread | No check in this version |
+
+### Linux
+
+| Function or file | System | What the package uses it for | Setting |
+|---|---|---|---|
+| `clock_gettime` | Linux | The time since the start of the computer | The time check |
+| `/proc/sys/kernel/random/boot_id` | Linux | The identifier of this run of Linux, only as a salted hash in the record | The time check |
+| `/etc/machine-id` | Linux | The identifier of the computer, only as a salted hash in the record | The time check |
+| `g_application_get_default` | Linux | The GTK app | The time check |
+| `g_application_get_application_id` | Linux | The identifier of the GTK app, for the name of the record | The time check |
+| `chmod` | Linux | Closes the record for other users | The time check |
+
+### Web
+
+| Function or file | System | What the package uses it for | Setting |
+|---|---|---|---|
+| `performance.now` | Web | The time since the page opened | The time check |
+| `document.baseURI` | Web | The address of the app, for the name of the record | The time check |
+| `localStorage` | Web | The storage of the record | The time check |
+
+On desktop the time check also reads and writes one file in the data folder of the user, see
+[Privacy](privacy.md#what-stays-on-the-device). A test compares this table with the code.
+
+## When an alarm comes
+
+1. **Find the cause.** Build the same app one time with this package and one time without it. Sign both in the same way
+   and scan both files. When both give the alarm, the package is not the cause.
+2. **Sign the app.** A program with no signature and few users gets more alarms.
+3. **Report it to the vendor** of the antivirus product, with the file, its version and the name of the alarm. For Microsoft
+   Defender see [Microsoft](https://learn.microsoft.com/en-us/defender-xdr/developer-faq). Microsoft has no list of
+   "known good" programs, so report a new version again when the alarm comes back.
+4. **Tell us** in an issue of the package: the name of the alarm, the product and the version. Do not send your app.
+
+Never tell your users to turn off the antivirus product.

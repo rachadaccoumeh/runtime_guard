@@ -63,11 +63,17 @@ rules, and the native base for the later checks. State on 2026-12-24:
 | Part | Tested | Not tested |
 |---|---|---|
 | Rules: no block with the strictest configuration for phones, with and without a system configuration, and a block after one raised key | Unit tests with false checks for each system, in the Dart VM and in a Chromium browser as JavaScript and as WebAssembly | With a real system check, because none exists |
-| Start of a real app, 4 cases (`tool/start_app`) | macOS 27.3 on one Mac with Apple silicon: release build with the App Sandbox and without it. Nothing blocked, and 1,000 scans gave the same answers | **Windows and Linux: nothing ran there yet.** The CI job has these runs, also the x64 app on Windows Arm64, but the job did not run yet |
+| Start of a real app, 4 cases (`tool/start_app`) | macOS 27.3 on one Mac with Apple silicon: release build with the App Sandbox and without it. Nothing blocked, and 1,000 scans gave the same answers. `start()` with all checks took 12 to 152 ms and one scan 1 to 11 ms, the long times on a busy Mac | **Windows and Linux: nothing ran there yet.** The CI job has these runs, also the x64 app on Windows Arm64, but the job did not run yet |
 | Code of a check that the app does not configure | Release builds for macOS and for web (JavaScript and WebAssembly) with a planted name in each check class: the name of the own system was in the file with the four configurations, and not without them. The names of the other systems were never in it | The same search in a Windows and a Linux build |
-| Native base for macOS (memory, texts, values, frameworks) | Unit tests on the same Mac | An Intel Mac, macOS 26 and earlier, a tool for memory errors |
+| Native base for macOS (memory, texts, values, frameworks) | Unit tests on the same Mac | An Intel Mac, macOS 26 and earlier. The memory tools below saw only the parts that the time check uses |
 | Native base for Windows (memory, texts, libraries by full path). The clock check uses it | Compared with the official documents | Each run on Windows |
 | Slow reads in a helper isolate | Unit tests with a read that sleeps, on the same Mac | With a real slow read of a system |
+| Time check with a storage that needs 2 seconds | Unit tests with the real clocks of the same Mac: a timer of 50 ms goes on, the trusted time counts at once and is correct, and `scanTimeout` ends the check | A Windows company computer with no network, where the encryption of Windows can wait. The Windows and the Linux code of the time check |
+| Each system call of the time check fails one by one, also each call of its file | Unit tests on the same Mac: `unknown` or the right answer, no error, no open file, no temporary file | The same tests on Windows and Linux: the CI job has them, but it did not run yet |
+| Changed records of the time check | 400,000 records in the Dart VM and in a Chromium browser as JavaScript and as WebAssembly: no error | A tool that looks for new paths in the code |
+| Loop of 10,000 scans with counts (`tool/soak`, a program with no Flutter) | The same Mac: no new open file. With no helper isolate the private memory grew by less than 0.1 MiB. With helper isolates it grew by 9 MiB, because Dart frees their objects late: with a heap limit of 12 MiB 60,000 scans also ended with a growth of 12 MiB. The loop finds a planted leak | Windows and Linux: the CI job did not run yet |
+| Memory tools with 200 scans, each also with a planted error | The same Mac: `leaks` found nothing, Guard Malloc found nothing, and both found their planted error | AddressSanitizer (Linux) and page heap (Windows): the CI job has them, but it did not run yet |
+| Scan by an antivirus product | Nothing | Everything. The CI job prints the result of Microsoft Defender when the computer has it. See [False alarms](false-alarms.md) |
 | Block texts for desktop and web | Unit tests | A look at a real screen |
 
 ## Cloud test lab

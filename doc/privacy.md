@@ -3,7 +3,8 @@
 **This page is information, not legal advice.** You are responsible for the store forms and the privacy text of
 your app. Compared with the code on 2026-12-24 (after version 0.3.0).
 
-- The code of this package makes no network call. It has no analytics, no ads and no tracking.
+- The code of this package makes no network call. It has no analytics, no ads and no tracking. On a company computer,
+  Windows itself can ask a domain controller for the key that encrypts the file of the time check.
 - The author gets no data of your users.
 - A result leaves the device only when **your app** sends it.
 - No check is on by default, and a check that you do not select does not run. One exception:

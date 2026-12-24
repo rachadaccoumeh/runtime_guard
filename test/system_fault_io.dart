@@ -15,6 +15,7 @@ import 'package:runtime_guard/src/macos_native.dart';
 import 'package:runtime_guard/src/system_call.dart';
 
 import 'process_usage.dart';
+import 'system_functions.dart';
 
 const _tolerance = 300000;
 
@@ -62,13 +63,14 @@ void main() {
   tearDown(() => folder.deleteSync(recursive: true));
 
   test('each system function in the code can fail in a test', () {
-    final functions = <String>{};
-    final wrapped = <String>{};
-    for (final file in Directory('lib').listSync(recursive: true).whereType<File>()) {
-      final code = file.readAsStringSync();
-      functions.addAll(RegExp(r"(?:symbol: |lookupFunction<[^;]*?>\(\s*)'(\w+)'").allMatches(code).map((m) => m[1]!));
-      wrapped.addAll(RegExp(r"systemCall\(\s*'(\w+)'").allMatches(code).map((m) => m[1]!));
-    }
+    final functions = {
+      for (final MapEntry(:key, :value) in systemFunctions().entries)
+        if (value != 'Web' && !key.startsWith('/')) key,
+    };
+    final wrapped = {
+      for (final file in Directory('lib').listSync(recursive: true).whereType<File>())
+        for (final match in RegExp(r"systemCall\(\s*'(\w+)'").allMatches(file.readAsStringSync())) match[1]!,
+    };
     expect(functions, containsAll(['RegCreateKeyExW', 'sysctlbyname', 'clock_gettime']));
     expect(wrapped, functions.difference(_withNoError));
   });

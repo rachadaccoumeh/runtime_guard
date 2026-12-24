@@ -351,6 +351,10 @@ reason is weak, because the user can change or delete the saved time. So nothing
 
 - **When it checks:** at a scan, at each new trusted time, and when the app comes back to the front. There is no live
   listener, and no check on the way to the background as on a phone.
+- **A slow computer.** On a desktop the file, the registry and the identifiers are read in a helper isolate, so the
+  window does not wait. A disk or a system service that does not answer before `scanTimeout` gives `unknown`
+  (`scan_timeout`). The run of the app that got the trusted time needs no file: it gives its normal answer after half
+  of `scanTimeout`. The package never starts a second read while the first one still runs.
 - **A computer or virtual machine that pauses.** When its timer stops, a right clock looks ahead (`clock_ahead`).
   Windows can also set an old time after a start with no network (`clock_behind`). A new trusted time corrects
   the first one, the network time the second one.
