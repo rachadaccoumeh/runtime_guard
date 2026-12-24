@@ -1,7 +1,7 @@
 # False alarms of antivirus products on desktop
 
 An antivirus product can give an alarm for an honest app. Flutter had this too: in March 2023 Microsoft Defender
-flagged unchanged Flutter files for one day
+flagged unchanged Flutter files for two days
 ([Flutter](https://github.com/flutter/flutter/blob/master/docs/postmortems/Postmortem-Windows-Defender-alert-on-2023-03-26.md)).
 This package makes few and open system calls to keep the risk low. **Nobody can promise that an alarm never comes, and
 no antivirus product scanned an app with this package yet.**
@@ -101,8 +101,8 @@ On desktop the time check also reads and writes one file in the data folder of t
    and scan both files. When both give the alarm, the package is not the cause.
 2. **Sign the app.** A program with no signature and few users gets more alarms.
 3. **Report it to the vendor** of the antivirus product, with the file, its version and the name of the alarm. For Microsoft
-   Defender see [Microsoft](https://learn.microsoft.com/en-us/defender-xdr/developer-faq). Microsoft has no list of
-   "known good" programs, so report a new version again when the alarm comes back.
+   Defender see [Microsoft](https://learn.microsoft.com/en-us/defender-xdr/developer-faq). Microsoft takes no
+   requests for its list of known programs, so report a new version again when the alarm comes back.
 4. **Tell us** in an issue of the package: the name of the alarm, the product and the version. Do not send your app.
 
 Never tell your users to turn off the antivirus product.
