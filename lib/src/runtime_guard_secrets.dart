@@ -75,9 +75,10 @@ class SecretsStatus {
 /// Values from a `KEY=value` file that the package encrypts at each
 /// build, so that they are not readable text in the app file.
 ///
-/// This hides values; it does not make them secret. A person who can run
-/// code on the phone can read a value after it opens. Keep a real secret
-/// on your server. See the README for the setup and the limits.
+/// This hides values; it does not make them secret. The key is in the same
+/// file, so a person who takes the file out of the app can open it. Keep a
+/// real secret on your server. See `doc/hidden-values.md` for the setup and
+/// the limits.
 ///
 /// ```dart
 /// final secrets = await RuntimeGuardSecrets.load();
@@ -98,8 +99,9 @@ class RuntimeGuardSecrets {
   /// Reads and opens the encrypted [asset]. It never throws: when the
   /// values do not open, [status] tells why and [read] gives null.
   ///
-  /// With [binding], the values open only in an app that your
-  /// certificate (Android) or your Team ID (iOS) signed. Give the same
+  /// With [binding], this call opens the values only in an app that your
+  /// certificate (Android) or your Team ID (iOS) signed. It does not protect
+  /// the file itself. Give the same
   /// lists that you give to [RuntimeGuardConfig]:
   /// [AndroidGuardConfig.signingCertificateHashes] and
   /// [IosGuardConfig.teamIds]. The values stay closed only for a strong

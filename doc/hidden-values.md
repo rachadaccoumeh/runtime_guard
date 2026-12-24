@@ -4,9 +4,16 @@
 optional: nothing changes until you add the file.
 
 > **Limit: this hides values, it does not make them secret.** The app must open a value to use it,
-> so a person who can run code on the phone (root and a hook tool) can read it. It stops automatic
-> scanners that search app files for keys, and a person who opens the app file. A real secret, for
-> example a payment key or a key that can change data, stays on your server.
+> so a person who can run code on the phone (root and a hook tool) can read it. **The key that opens the
+> values is in the same file, and the format is public.** So a person who takes the file out of the app can
+> open it with no run of the app. It stops automatic scanners and a person who searches the app file for
+> readable text, not more. A real secret, for example a payment key or a key that can change data, stays on
+> your server.
+
+**First, restrict each key at its provider.** This helps more than hiding it. For example, Google Maps can
+limit a key to [your app and to selected services](https://developers.google.com/maps/api-security-best-practices).
+
+**Do not use it on web.** Each visitor can download the file, and the checks below do not run there.
 
 **Set up (one time)**
 
@@ -17,6 +24,9 @@ optional: nothing changes until you add the file.
    MAPS_KEY=AIza...
    TOKEN="text with spaces"
    ```
+
+   A comment must have its own line: in `A=1 # note`, the text ` # note` becomes a part of the value.
+   `export A=1` stops the build.
 
 2. Add it to `pubspec.yaml` with the transformer of this package:
 
@@ -37,7 +47,8 @@ optional: nothing changes until you add the file.
 
 At each `flutter run` and `flutter build`, Flutter runs the transformer. It encrypts the file with
 ChaCha20 and a new random key, and only the encrypted file goes into the app. **You never run a
-command, so the app can never have old values.** After you change `secrets.env`, use hot restart.
+command, so the app can never have old values.** The random key also means that two builds of the same
+source are not equal. After you change `secrets.env`, use hot restart.
 
 | Problem | Result |
 |---|---|
@@ -48,9 +59,10 @@ command, so the app can never have old values.** After you change `secrets.env`,
 
 **Binding to your signature (optional)**
 
-With `binding`, the values open only in an app that your certificate (Android) or your Team ID
-(iOS) signed. A copy of your app that an other person changed and signed again gets no value. It
-uses the same check and the same lists as `appIntegrity`:
+With `binding`, `load()` gives the values only in an app that your certificate (Android) or your Team ID
+(iOS) signed. A copy of your app that an other person changed and signed again then gets no value from
+`load()`. **The binding does not protect the file:** the key is in it, so a person with time can still open
+it. It uses the same check and the same lists as `appIntegrity`:
 
 ```dart
 const android = AndroidGuardConfig(signingCertificateHashes: ['<Google Play app signing SHA-256>']);
@@ -134,6 +146,6 @@ if (secrets.status.tools == CheckState.detected) {
 Tested on a release build (Android 12 emulator): the values open in the clean app, and stay closed in a
 changed copy with Frida Gadget (`frida_memory_marker`, `frida_thread`).
 
-Limit of the tool check: it checks once, when `load` runs. A tool that attaches after the values open
+Limit of the tool check: like the binding, it does not protect the file. It checks once, when `load` runs. A tool that attaches after the values open
 is not stopped, so a skilled attacker can still read them. For the rest of the app session, use
 `RuntimeGuard.start` with `hooks` and `debug`.

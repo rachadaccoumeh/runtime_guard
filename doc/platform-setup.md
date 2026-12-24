@@ -1,0 +1,138 @@
+# Platform setup
+
+## Android
+
+Most checks need no setup. The plugin adds 4 install-time permissions (`ACCESS_NETWORK_STATE`,
+`DETECT_SCREEN_CAPTURE`, `DETECT_SCREEN_RECORDING`, `HIDE_OVERLAY_WINDOWS`) and a `<queries>` block
+with 26 package names. The user sees no permission prompt.
+
+### The certificate of your app
+
+`appIntegrity` compares the certificate only when you give the expected values:
+
+```dart
+android: AndroidGuardConfig(signingCertificateHashes: ['<SHA-256 of your signing certificate>']),
+ios: IosGuardConfig(bundleIds: ['com.example.app'], teamIds: ['ABCDE12345']),
+```
+
+To find the values, install a build from the test track of the store and read
+`RuntimeGuard.instance.appSigners()`. With Play App Signing, the key of Google Play signs the app, not
+your upload key. See [Limits](limits.md) for a key change and for other stores.
+
+### App-cloning hosts
+
+To tell the app-cloning hosts of Google Play that they must not load your app, add this property
+inside `<application>` in the manifest of your app. Google Play requires such hosts to obey it; a
+host from another source can ignore it. The package does not add it for you:
+
+```xml
+<property android:name="REQUIRE_SECURE_ENV" android:value="1" />
+```
+
+### Other apps on the device
+
+For the `malware` check, Android must show the other apps to your app. Add this to the manifest of
+your app:
+
+```xml
+<queries>
+    <!-- One line for each app of blockedPackageNames and watchedPackageNames. -->
+    <package android:name="com.example.blocked" />
+    <!-- For riskyPermissionSets and blockedSigningCertificateHashes: all apps that have a launcher icon. -->
+    <intent>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+    </intent>
+    <!-- All apps that have an accessibility service, also when they hide their launcher icon. -->
+    <intent>
+        <action android:name="android.accessibilityservice.AccessibilityService" />
+    </intent>
+</queries>
+```
+
+**Add one `<package>` line for each name that you configure.** On Android 11 and later, an app that the
+manifest does not make visible looks the same as an app that is not installed. The check cannot tell the
+two apart: it gives no message, and the result can be `clean`. When all names are declared, none is
+installed and no other user app is visible, the result is `unknown` (`no_visible_apps`).
+
+For the common remote control apps, the package has a start list:
+`blockedPackageNames: AndroidGuardConfig.remoteAccessApps`. Add one `<package>` line for each name
+of the list. The names are not checked against the stores by this package, and the list is not
+complete. `riskyAccessibilityService` reports the same apps when their control service is on.
+
+For apps that show or change the network traffic of the phone, the start list is
+`AndroidGuardConfig.networkCaptureApps`. You choose what an installed app of a list means:
+
+```dart
+android: AndroidGuardConfig(
+  // Reported with the weak reason watched_app: no action runs.
+  watchedPackageNames: AndroidGuardConfig.networkCaptureApps,
+  // Reported with the strong reason blocked_app: the action of the check runs.
+  blockedPackageNames: AndroidGuardConfig.remoteAccessApps,
+),
+```
+
+```xml
+<!-- networkCaptureApps -->
+<package android:name="com.emanuelef.remote_capture" />
+<package android:name="com.pcapdroid.mitm" />
+<package android:name="tech.httptoolkit.android.v1" />
+<package android:name="com.guoshi.httpcanary" />
+<package android:name="com.reqable.android" />
+<package android:name="com.network.proxy" />
+<package android:name="com.minhui.networkcapture" />
+<package android:name="com.minhui.networkcapture.pro" />
+<package android:name="org.proxydroid" />
+```
+
+### Apps that you permit
+
+To permit an app that your users need, for example a screen reader or a password manager, add it to
+`acceptedApps`. Its reasons are then removed from `riskyAccessibilityService` and `malware`:
+
+```dart
+android: AndroidGuardConfig(
+  acceptedApps: [
+    AcceptedApp('com.example.reader', certificateHash: '<SHA-256 of its signing certificate>'),
+  ],
+),
+```
+
+Give the hash: an app from outside a store can copy a package name, but not a certificate. To
+compare it, Android must show that app to your app, so keep the `<queries>` entries above. When the
+certificate cannot be read, the app gives `unknown` (`accepted_app_certificate_unreadable`).
+
+The second `<intent>` entry of the manifest is important: an app that hides its icon and takes control through an
+accessibility service is the usual form of banking malware. Not tested on a device with such an app.
+
+### The name of an app to remove
+
+To show the end user which app to remove, read its name and icon. The package gives the data; your
+app decides if and where to show it:
+
+```dart
+final package = reason.split(':').last; // from "blocked_app:com.example.blocked"
+final app = await RuntimeGuard.instance.installedApp(package);
+// app?.label, and app?.icon for Image.memory
+```
+
+The package does not use the `QUERY_ALL_PACKAGES` permission: Google Play permits it only for some
+app types.
+
+## iOS
+
+For the jailbreak check, add these schemes to `Info.plist`. Without them the URL scheme
+signal is off and the other signals still work.
+
+```xml
+<key>LSApplicationQueriesSchemes</key>
+<array>
+  <string>cydia</string>
+  <string>undecimus</string>
+  <string>sileo</string>
+  <string>zbra</string>
+  <string>filza</string>
+  <string>dopamine</string>
+  <string>palera1n</string>
+</array>
+```

@@ -311,7 +311,8 @@ enum class InstallSourceKind(val raw: Int) {
   OTHER_INSTALLER(7),
   /**
    * A developer tool installed the app: `adb`, Xcode, or the app runs
-   * on a simulator.
+   * on a simulator. Android: also when the app that installed it was
+   * removed later.
    */
   DEVELOPMENT(8),
   /** iOS: a build for a list of registered devices. */

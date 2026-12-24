@@ -1,0 +1,122 @@
+# Rollout
+
+A check that blocks an honest user costs you that user. So measure first, and block later.
+
+## 1. Report only
+
+Release the app with `enforce: false` and `ThreatAction.report` for each check, as in the first example
+of the [README](../README.md#use). Send the results to your server with the reason keys only, see
+[Send results to your server](../README.md#send-results-to-your-server).
+
+For each result, store the check, the state, `isThreat`, the reason keys, the system version, the device
+model and the app version.
+
+## 2. Count devices, not events
+
+One device can send the same result many times. Count how many different devices reported a strong
+reason, and how many devices ran the check.
+
+No false alarm in a test does not mean that the rate is zero. The true rate can still be about 3 divided
+by the number of devices (with 95 percent confidence):
+
+| Devices with no false alarm | The true rate can still be |
+|---|---|
+| 300 | about 1 percent |
+| 3,000 | about 0.1 percent |
+
+This is true only for devices that are like your users. Look at each system version and each phone maker
+separately. A small app never gets enough devices for each group: it can stay on `report`, or protect only
+one action (step 4).
+
+This package has no public number for its rate of false alarms.
+
+## 3. Read the reasons that honest users have
+
+These reasons are strong by default, and an honest user can have them:
+
+| Reason | Who has it | What to do |
+|---|---|---|
+| `service:<service>` | A user of a password manager. On Android 7 to 11 also a user of a screen reader | `acceptedApps` |
+| `clone_or_private_profile` | A user of a dual app or of the private space (Android 13+) | `report`, or make it weak |
+| `system_proxy`, `http_proxy`, `automatic_proxy` | A user in a company, in a school or with some mobile carriers | `report`, or make them weak |
+| `vpn_transport`, `tunnel_interface` | A user with a VPN. On iOS some system services too | `report`, or make them weak |
+| `installer_unknown`, `installer:<name>`, `installer_of_record_only` | A user of another store, of a phone transfer tool, or with an old install | `allowedInstallers`, or make `installer_of_record_only` weak |
+| `verified_boot_yellow`, `attested_boot_self_signed` | A user of a locked phone with another system | `trustedBootKeys` |
+| `developer_options`, `usb_debugging` | A developer, or a user who changed a setting one time | `report` |
+| `computer_player_feature` | A user of Google Play Games on a computer | `ignoredReasons`, when you publish there |
+
+To make a reason weak:
+
+```dart
+reasonStrengths: {'clone_or_private_profile': ReasonStrength.weak},
+```
+
+[Limits](limits.md) has more cases for each check.
+
+## 4. Turn on one action at a time
+
+1. Select one check with a clean record on your users.
+2. Use `blockScreen` first. The user reads what is wrong and can try again. `close` ends the app, and the
+   user can think that it crashed.
+3. Set `enforce: kReleaseMode`, so that development builds stay open. Keep all other checks on `report`.
+4. Wait, read the reports, then take the next check.
+
+You can also protect one action and not the full app. `isThreat` has the same meaning with `report`:
+
+```dart
+final results = await RuntimeGuard.instance.scan();
+final isHooked = results.any((r) => r.threat == Threat.hooks && r.isThreat);
+if (isHooked) {
+  // Refuse the payment and tell the user why. The rest of the app stays open.
+}
+```
+
+## 5. Keep a way back
+
+Let your server tell the app if it enforces. When a check goes wrong, you change one value and do not wait
+for a store update. A second `start()` replaces the configuration:
+
+```dart
+RuntimeGuardConfig guardConfig({required bool enforce}) => RuntimeGuardConfig(
+      enforce: enforce && kReleaseMode,
+      checks: {
+        Threat.privilegedAccess: ThreatAction.blockScreen,
+        Threat.hooks: ThreatAction.report,
+      },
+    );
+
+await RuntimeGuard.instance.start(guardConfig(enforce: enforceFromYourServer));
+```
+
+The switch is not a protection: a person who controls the phone can change it, as each other part of the
+app.
+
+## 6. Be careful with `unknown`
+
+`unknown` means that the check got no answer. It never blocks, unless you put the check in
+`unknownIsThreat`. Some checks give `unknown` on honest phones, for example `locationSpoofing` with no
+location permission and `timeSpoofing` before the first `setTrustedTime`.
+
+`unknownIsThreat` is one set for both systems. The configuration holds normal Dart values, so select them
+for each system:
+
+```dart
+unknownIsThreat: {
+  if (defaultTargetPlatform == TargetPlatform.android) Threat.bootloader,
+},
+```
+
+An emulator and some phones give no boot state, so this example can block them.
+
+## 7. Before you update the package
+
+Read [CHANGELOG.md](../CHANGELOG.md). A new strong reason, or a `clean` that becomes `unknown`, can block
+users with no change in your app. Go back to `report` for the checks that changed.
+
+## The texts for the user
+
+The default texts are in English, and some of them tell the user to change a setting, for example "Please
+turn off your VPN to continue." App Review guideline 2.4.4 says that an app must not suggest changes of
+system settings that are [unrelated to its core functionality](https://developer.apple.com/app-store/review/guidelines/).
+We know of no app that was refused for this text. To be safe on iOS, extend `RuntimeGuardMessages` and only
+name the problem: "This app does not work while a VPN is active."

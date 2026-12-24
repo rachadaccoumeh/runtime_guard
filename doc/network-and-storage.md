@@ -1,0 +1,59 @@
+# Network and storage
+
+The package has no network client and no storage for your data. This page says what its signs mean for your
+traffic, and what your app must do itself. Most points come from documents and source code. They were not
+tested on a device by this package.
+
+## What the signs mean for your traffic
+
+| Sign | What it shows | What it does not show |
+|---|---|---|
+| `user_certificate` (Android) | The user added a certificate authority | That a tool can read this app. By default, `dart:io` on Android [reads only system folders](https://github.com/dart-lang/sdk/blob/3.13.7/runtime/bin/security_context_linux.cc), and native code of an app that targets Android 7 or later [trusts only system certificates](https://developer.android.com/privacy-and-security/security-config) |
+| `system_proxy` (Android), `http_proxy`, `automatic_proxy` (iOS) | A proxy setting on the device | That the Dart traffic uses it. By default, `HttpClient` of `dart:io` reads a proxy only from environment variables. A web view and many native plugins use the setting |
+| `vpn_transport`, `tunnel_interface` | A VPN. On iOS it is a guess | That someone reads the traffic |
+| `private_dns_server` (Android) | A private DNS server with a fixed name | That it gives false addresses |
+
+`user_certificate` matters when your app trusts user certificates in its network security configuration,
+or when your code or a package adds them to `SecurityContext`.
+
+**iOS is the weaker side.** `dart:io` asks the trust system of Apple there. So it accepts a certificate
+authority that the user installed and trusts fully. The package cannot see such a certificate: we found no
+public call that lists them.
+
+A VPN, a proxy or a private DNS server alone is no reason to stop a user. Use `report`.
+
+## What to do in your app
+
+1. **Build with Flutter 3.47.8 or later.** Older versions on Android accept certificates from
+   [compromised authorities](https://github.com/dart-lang/sdk/security/advisories/GHSA-frr6-h895-5pxp), and
+   only a new build corrects it.
+2. **Never return `true` in `badCertificateCallback`** in a release build. It turns the certificate check off.
+3. **Pin certificates only when a contract or a rule asks for it.** Google says that pinning is
+   [not recommended for Android apps](https://developer.android.com/privacy-and-security/security-ssl),
+   because a change of the certificate authority stops the app until an update. OWASP calls it
+   [a recommended practice](https://raw.githubusercontent.com/OWASP/mastg/master/Document/0x04f-Testing-Network-Communication.md),
+   especially for apps with its higher level MAS-L2.
+4. **When you must pin:** pin the roots of two different authorities, not the server certificate. Keep a way
+   to tell old installs to update that does not use the pin. Test the change of the authority before the
+   release. This package has no tested example for it.
+
+A person who controls the phone can remove a pin. A pin protects the user from another person on the
+network. It does not protect your server from the user.
+
+## Storage and backups
+
+- **Tokens:** use a package that keeps them in the Android Keystore and the iOS Keychain, for example
+  [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage). A key can be lost. Catch the
+  error and ask for a new sign-in.
+- **Logs:** never print a token or a password.
+- **Android backups:** by default, Android copies the preferences, files and databases of an app to the
+  cloud and to a new phone. Write a rule for both kinds in `dataExtractionRules`: when the section
+  `<device-transfer>` is missing, that transfer
+  [stays fully on](https://developer.android.com/identity/data/autobackup). For an app that targets
+  Android 12 or later, `allowBackup="false"` does not stop the transfer to a new phone on all devices.
+  Files in `noBackupFilesDir` are never copied.
+- **`deviceBinding` is not a backup rule.** On Android it does not report a normal backup or phone
+  transfer: its record is in `noBackupFilesDir`, so the new phone makes a new one and the result is
+  `clean`. It reports a raw copy of the app folder, or lost keys. On iOS its record is in the backup, so a
+  restore on another iPhone reports `device_key_missing`. There you can delete the local tokens and ask for
+  a new sign-in. Do not delete documents of the user.

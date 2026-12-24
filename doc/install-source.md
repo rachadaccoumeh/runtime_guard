@@ -22,7 +22,7 @@ final isTestBuild = source.kind == InstallSourceKind.testFlight ||
 | `otherStore` | Android | A store app that is not Google Play. `installer` is its package name. |
 | `packageFile` | Android | The user opened a package file. |
 | `otherInstaller` | Android | An app that is not a known store did the install, for example a tester app. `installer` is its package name. |
-| `development` | both | `adb` (Android 11 and later), an Xcode development build, or a simulator. |
+| `development` | both | `adb` (Android 11 and later), an Xcode development build, or a simulator. On Android it can be wrong when the store app was removed later, see the limits. |
 | `unknown` | both | The platform gives no answer. |
 
 `signals` explains the kind. Send the signals to your server or your log.
@@ -31,7 +31,7 @@ final isTestBuild = source.kind == InstallSourceKind.testFlight ||
 |---|---|---|
 | `installer_of_record:<package>` | Android | The installer of record has this name, and a different package did the install. A tool wrote the name. |
 | `installer_of_record_only` | Android | The system does not confirm the installer name. Before Android 11 that is each result. Since Android 11 it means that no package did the install: a tool wrote the name (`adb install -i`), or the install is from before an update of the system to Android 11. |
-| `no_installer` | Android | The system has no installer name: an install with `adb`, or an app that came with the system. |
+| `no_installer` | Android | The system has no installer name: an install with `adb`, an app that came with the system, or an installer app that was removed later. |
 | `package_source:<value>` | Android 13+ | What the installer declared: `store`, `local_file`, `downloaded_file`, `other` or `unspecified`. |
 | `update_owner:<package>` | Android 14+ | The only app that can update this app with no question to the user. |
 | `provisioning_profile` | iOS | The app has a provisioning profile. Its content gives `development`, `adHoc` or `enterprise`. |
@@ -67,6 +67,10 @@ Limits:
   `testFlight` for the reviewer. The answer of the system on iOS 17.4 and later during App Review is
   not known. Do not put a function behind `testFlight` that a reviewer must not see.
 - **Android keeps the last install.** An update from a different source changes the answer.
+- **`development` with `no_installer` is no proof of a developer tool.** Android also gives no installer
+  name when the installer app was removed later. So a user who installs your app from another store and then
+  removes that store gets `development`. Do not show a test function for this kind alone when users can
+  install your app from other stores.
 - **Before Android 11** a tool can write each installer name with no sign of it, and an install
   with `adb` gives `unknown` with `no_installer`.
 - **The package source** is a statement of the installer. The system does not verify it.
@@ -80,6 +84,8 @@ Limits:
   server check for proof.
 
 Tested on 2026-12-07: an install with `adb`, with and without a written store name, on an Android 12
-emulator and on a real phone with Android 17; the iOS 27 simulator. The rules for each kind have
-unit tests. Not tested on a device: an install from a store, from a package file or from a tester
-app, each iOS kind on a real iPhone, and an iPhone app on a Mac.
+emulator and on a real phone with Android 17; the iOS 27 simulator. In a cloud test lab on 2026-12-13 and 14
+(see [Status](status.md)): `development` on real iPhones with iOS 18 and 26 (`provisioning_profile`) and on
+real phones with Android 11 and 16, and `unknown` with `no_installer` on real phones with Android 9 and 10.
+The rules for each kind have unit tests. Not tested on a device: an install from a store, from a package
+file or from a tester app, each other iOS kind on a real iPhone, and an iPhone app on a Mac.

@@ -72,8 +72,9 @@ class AndroidGuardConfig {
   final List<String> allowedInstallers;
 
   /// Package names of other apps that must not be on the device, for
-  /// example known screen-sharing or cloning tools. Used by
-  /// [Threat.malware].
+  /// example known screen-sharing or cloning tools. A name that is not in the
+  /// `<queries>` block of your manifest looks like an app that is not
+  /// installed. Used by [Threat.malware].
   final List<String> blockedPackageNames;
 
   /// Package names of other apps that the check reports but that are not a
@@ -89,7 +90,8 @@ class AndroidGuardConfig {
   ///
   /// The list is a start, not a full list. Use it in [watchedPackageNames]
   /// to report them, or in [blockedPackageNames] to block, and add each
-  /// name to the `<queries>` block of your manifest, see the README.
+  /// name to the `<queries>` block of your manifest, see
+  /// `doc/platform-setup.md`.
   static const List<String> networkCaptureApps = [
     'com.emanuelef.remote_capture',
     'com.pcapdroid.mitm',
@@ -108,8 +110,8 @@ class AndroidGuardConfig {
   /// call" scam asks the victim to install one of them.
   ///
   /// The list is a start, not a full list. Use it in [blockedPackageNames]
-  /// and add each name to the `<queries>` block of your manifest, see the
-  /// README.
+  /// and add each name to the `<queries>` block of your manifest, see
+  /// `doc/platform-setup.md`.
   static const List<String> remoteAccessApps = [
     'com.anydesk.anydeskandroid',
     'com.anydesk.adcontrol.ad1',
@@ -154,7 +156,8 @@ class AndroidGuardConfig {
   /// gives [CheckState.unknown], not a threat: the reason is
   /// `bad_hash_configuration` for a value that is not a SHA-256 hash, and
   /// `accepted_app_certificate_unreadable` when the system does not show
-  /// the app to your app (see the `<queries>` block in the README).
+  /// the app to your app (see the `<queries>` block in
+  /// `doc/platform-setup.md`).
   final List<AcceptedApp> acceptedApps;
 
   /// Boot keys of other systems that you permit, for example GrapheneOS:
@@ -258,7 +261,8 @@ class RuntimeGuardConfig {
 
   /// When false, each action behaves as [ThreatAction.report]: the checks
   /// run and report, but nothing blocks or closes the app. Set it to
-  /// false for development builds, for example `enforce: kReleaseMode`.
+  /// false for the first release and for development builds, for example
+  /// `enforce: kReleaseMode` after your reports are clean.
   final bool enforce;
 
   /// Threats for which a [CheckState.unknown] result counts as a threat.

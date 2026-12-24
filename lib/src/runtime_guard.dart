@@ -15,12 +15,15 @@ import 'unsupported_host.dart';
 
 /// Runs the selected checks and applies the selected actions.
 ///
+/// Start with a configuration that only reports. Turn on an action when the
+/// reports of real users are clean, see `doc/rollout.md`.
+///
 /// ```dart
 /// await RuntimeGuard.instance.start(
-///   RuntimeGuardConfig(
-///     enforce: kReleaseMode,
+///   const RuntimeGuardConfig(
+///     enforce: false,
 ///     checks: {
-///       Threat.privilegedAccess: ThreatAction.blockScreen,
+///       Threat.privilegedAccess: ThreatAction.report,
 ///       Threat.systemVPN: ThreatAction.report,
 ///     },
 ///   ),
@@ -252,11 +255,18 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   /// Protects the app against windows that other apps draw over it.
   /// Returns false when the protection is not applied.
+  ///
+  /// On Android 14 and later the system then also hides the content from
+  /// accessibility services that are not assistive tools.
   Future<bool> setOverlayWindowsBlocked(bool blocked) =>
       _protection(() => _host.setOverlayWindowsBlocked(blocked));
 
-  /// Lets only assistive tools read or control the screen. Returns false
-  /// when the protection is not applied.
+  /// Lets only assistive tools read the content and use its accessibility
+  /// actions. Returns false when the protection is not applied.
+  ///
+  /// It does not stop touches that a service injects at a place on the
+  /// screen: Android 16 is the first version with a filter for them, and not
+  /// each device has it on.
   Future<bool> setScreenControlBlocked(bool blocked) =>
       _protection(() => _host.setScreenControlBlocked(blocked));
 

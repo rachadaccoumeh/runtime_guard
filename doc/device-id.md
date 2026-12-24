@@ -89,6 +89,9 @@ State on 2026-12-09, example app:
 | Android 17 emulator | The same value after the app was removed and installed again. A different value from the Android 12 emulator. |
 | iOS 27 simulator | The first call gives `new_identifier`. The same value after the app was removed and installed again. A different `existingId` gives `existing_id_differs`. |
 
-Not tested: a real phone of each platform, a factory reset, a restore of a backup to a different
+In a cloud test lab on 2026-12-13 (see [Status](status.md)), a real phone with Android 11 gave the kind
+`androidId`, and a real iPhone gave the kind `keychain` with `new_identifier`.
+
+Not tested: a second install on a real phone, a factory reset, a restore of a backup to a different
 device, the Keychain before the first unlock, an iPhone app on a Mac, a second user or a work
 profile. The step that stores `existingId` on iOS has unit tests only.

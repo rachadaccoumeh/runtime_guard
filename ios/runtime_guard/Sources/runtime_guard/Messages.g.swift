@@ -277,7 +277,8 @@ enum InstallSourceKind: Int, CaseIterable {
   /// Android: an app that is not a known store installed the app.
   case otherInstaller = 7
   /// A developer tool installed the app: `adb`, Xcode, or the app runs
-  /// on a simulator.
+  /// on a simulator. Android: also when the app that installed it was
+  /// removed later.
   case development = 8
   /// iOS: a build for a list of registered devices.
   case adHoc = 9

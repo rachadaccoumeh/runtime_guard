@@ -1,6 +1,27 @@
 # Limits
 
-Read these before you set a check to `blockScreen` or `close`.
+Read these before you set a check to `blockScreen` or `close`. [Rollout](rollout.md) has the steps from
+`report` to a block.
+
+## Devices
+
+The checks are made for phones and tablets. **No TV, watch, car, headset or Chromebook was tested.** Use
+`ThreatAction.report` there. The table comes from the code and from public documents:
+
+| Device | What it gives |
+|---|---|
+| Android TV | The Android checks run. `passcode` is `notSupported` (`no_secure_lock_screen_feature`) on Android 10 or later when the TV has no screen lock function. On older versions such a TV reports `no_screen_lock`, and the user cannot correct it |
+| Watch with Wear OS, car with an Android system | The Android checks run |
+| Device with a store that is not Google Play (some TVs, cars and headsets) | `unofficialStore` reports `installer:<name>`, or `installer_unknown` for an app that came with the device. Add the store to `allowedInstallers` |
+| Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
+| Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
+| iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except `obfuscationIssues` on desktop. A build tool that names such a system `ios` or `android` gives `unknown` |
+
+## All checks
+
+- **The guard works in the main isolate only.** A background isolate cannot receive messages of the
+  platform side. The block screen covers the Flutter view, not native pages of the app.
 
 - **A source that cannot be read gives `unknown`.** List a threat in `unknownIsThreat` only when you
   accept that some devices can be blocked for it.
@@ -37,8 +58,12 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`deviceBinding`** on iOS: the system does not promise what happens to Keychain items when the
   app is deleted, and a restore to the same device can lose them. Both cases report
   `device_key_missing`.
+- **`deviceBinding`** on Android does not report a normal backup or a phone transfer: its record is not a
+  part of them, so the new phone starts with `clean`. It finds a raw copy of the app folder. On iOS the
+  record is in the backup, so a restore on another iPhone is reported.
 - **`systemVPN`** on iOS is a heuristic. Some VPNs leave no signal, and some system services that are
-  not a VPN can give one. Do not block on it.
+  not a VPN can give one. Its reason `tunnel_interface` is strong all the same, so an action would block
+  the user. Use `report`, or make the reason weak with `reasonStrengths`.
 - **`appIntegrity`** on Android reads the certificate from the record of the installed app and from
   the app file. `app_file_certificate` alone means that the two reads do not agree: a tool that
   signs the app again and gives the old certificate for the first read is the known cause. A system
@@ -98,16 +123,29 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`devMode`** on iOS: a computer mounts the developer disk image before it can debug an app or
   simulate a location, and a restart of the device removes it. A developer or a tester has the image
   for an honest reason, so use `report`. A system that does not show the folders gives `unknown`
-  (`developer_image_unreadable`) or `clean`: this is not tested on a real iPhone.
-- **`proxy`:** some mobile carriers set a proxy for their network. That also reports `detected`.
+  (`developer_image_unreadable`) or `clean`. Real iPhones with iOS 18 and 26 show the mounted image (see
+  [Status](status.md)); other versions are not tested.
+- **`proxy`:** some mobile carriers, companies and schools set a proxy for their network. That also
+  reports `detected`, and the reason is strong. `dart:io` does not use this setting by default.
+- **`proxy`:** `user_certificate` shows that the user added a certificate authority. It does not show that
+  a tool can read this app: by default, `dart:io` on Android does not trust such a certificate. On iOS the
+  package cannot see a certificate that the user trusts, and `dart:io` accepts it there. See
+  [Network and storage](network-and-storage.md).
 - **`proxy`:** `private_dns_server` is weak, because ad blockers and company devices also set a
   private DNS server. The name of the server is not in the reason: some services put a user
   identifier in it. A DNS change in the router or inside a VPN is not visible.
 - **`ongoingCall`:** a voice or video call inside your own app also reports `detected`. On Android, a
   call that the phone answers for the user to filter it (call screening) is not reported.
+- **`ongoingCall`** on iOS uses CallKit, and the iOS part of the package always links it, also when you do
+  not select the check. This is a risk for an app in the China store: a developer of another app
+  [reports a rejection](https://github.com/getdictus/dictus-ios/issues/916) for the same read-only use, with
+  a text of App Review that CallKit must not be active in China. It is not known if the link alone, with the
+  check not selected, causes a rejection. The package has no switch that leaves CallKit out.
 - **`debug`:** another protection library that traces the app can report `tracer_pid`.
 - **`screenRecording`** on Android reports recordings that use the system screen-capture service.
   A recording with `adb screenrecord` is not reported.
+- **`screenRecording`** on iOS: developers report that iPhone Mirroring to a Mac gives no capture signal.
+  Not tested. The signal also does not tell if it is a recording, AirPlay or a remote view.
 - **`hooks`** on iOS reports `detected` for a Release build that Xcode starts with its diagnostic
   libraries. A build from the App Store or TestFlight does not load them.
 - **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
@@ -125,9 +163,11 @@ Read these before you set a check to `blockScreen` or `close`.
   with no certificate hash also permits an app that only copies the package name.
 - **`malware`:** `watched_app` for a network capture app shows only that the app is installed, not that
   it reads your traffic. Certificate pinning in your app protects the traffic.
-- **`malware`:** the check sees only the apps that Android shows to your app. An app with no launcher
+- **`malware`:** the check sees only the apps that Android shows to your app. A name of
+  `blockedPackageNames` or `watchedPackageNames` that is not in your `<queries>` block looks like an app
+  that is not installed. The check gives no message about it, and the result can be `clean`. An app with no launcher
   icon is found only when it has an accessibility service and your manifest has the entry for it
-  (see [Platform setup](../README.md#platform-setup)). An app with a changed package name is found only by the signer rule or the
+  (see [Platform setup](platform-setup.md)). An app with a changed package name is found only by the signer rule or the
   permission rule. For a permission that the user gives in a special settings page (for example
   "draw over other apps"), Android can report "not granted" also when the app has it: the reason is
   then the weak `risky_permissions`. When the check sees no other app, the
@@ -137,16 +177,21 @@ Read these before you set a check to `blockScreen` or `close`.
   player can give a false location with no mock mark. A hook inside the app is found only when it changes the location
   classes themselves. On iOS, a tool that adds false altitude and speed values, a tweak that changes
   only the location callbacks of the app and a hardware simulator are not found. A location from Xcode reports `detected`. An external satellite
-  receiver that works as a mock provider on Android reports `detected`. After a mock location stops,
-  the result stays `detected` for up to 5 minutes. On Android, when the system does not let the app
+  receiver that works as a mock provider on Android reports `detected`. After a mock location stops, a
+  scan can report it for up to 5 minutes more, because the last location is still recent. The live listener on
+  Android reports only a change to a real location. When no new location comes, the result, and a block
+  screen, stay until the next scan, also after the 5 minutes. Set `rescanInterval`, or call `scan()`. On Android, when the system does not let the app
   read the mock location setting of an app and no other signal is found, the result is `unknown` with
-  the reason `mock_app_setting_unreadable`: this read is proven on Android 12 to 17 and is not tested
-  on Android 7 to 11. On iOS the age of a location is measured with the device clock, so a changed
+  the reason `mock_app_setting_unreadable`: this read is proven on Android 12 to 17. On a real phone with
+  Android 8.1 the setting was not readable. The other versions below Android 12 are not proven. On iOS the age of a location is measured with the device clock, so a changed
   clock can make a location look old (`unknown`); use `timeSpoofing` with it. On iOS the package links CoreLocation: App Store
   Connect can send a warning email about a missing location purpose text to an app that has none.
 - **`privilegedAccess`:** the manager app of a root tool is one of the signs. Magisk 31.1 and later
   has no hidden copy of its app with another name, but it lets the user remove the app and keep
   root. A manager that is built with another package name is not found by its name.
+- **`privilegedAccess`:** the manager app (`package:<name>`) is no proof that the phone is rooted: a user can
+  install it on a phone with no root. It is strong by default, because it is the only sign of KernelSU and
+  APatch with no module (tested in an emulator).
 - **`privilegedAccess`:** root and jailbreak tools that hide from the app leave no signal. On
   Android, the signs from the mount table (`module_mount`, `system_services_replaced`, and
   `runtime_compiler_replaced` of `hooks`) find a default setup. A root tool that hides its mounts
@@ -169,8 +214,10 @@ Read these before you set a check to `blockScreen` or `close`.
   page. So on these versions "off" gives `unknown` (`developer_options_unreadable`,
   `usb_debugging_unreadable`, `wireless_debugging_unreadable`) and only `detected` is an answer.
 - **`multiInstance`:** the dual app features of phone makers and the clone profile of Android run
-  the second copy of an app under another user of the same device. They report `detected`, and they
-  are a normal function of the phone.
+  the second copy of an app under another user of the same device. The private space (Android 15) does the
+  same. They are normal functions of the phone, and an honest user selects them. But the reason
+  `clone_or_private_profile` is strong, so an action blocks this user. Use `report`, or set
+  `reasonStrengths: {'clone_or_private_profile': ReasonStrength.weak}`.
 - **`multiInstance`:** `host_screen_starter` reports a class that is not from the system and not
   from the app in the place of the object that starts the screens. The cloning hosts of the common
   open-source families put their class there. A test tool that runs the app from its own package
@@ -186,7 +233,8 @@ Read these before you set a check to `blockScreen` or `close`.
   check that an app makes in managed code. The
   system has no public way to separate a clone profile from the private space: both report
   `clone_or_private_profile`.
-- **`close`** ends the process with no message for the user. Prefer `blockScreen`. To send the
+- **`close`** shows the block screen before the end of the process only when the app uses
+  `RuntimeGuardScope`. The user sees it for a short time (3 seconds or less). Prefer `blockScreen`. To send the
   result to your server first, give `beforeClose`: store the result, then send it.
   When the process does not end, the app stays covered and each scan tries to close it again.
   `beforeClose` does not run again until the threat went away and came back.
@@ -195,3 +243,15 @@ Read these before you set a check to `blockScreen` or `close`.
   normal exit on both systems and never with `abort()`: the stores count an abort as a crash,
   and a high crash rate makes Google Play show the app less. No document of Apple or Google says
   how the stores count a normal exit that the app makes itself.
+
+## Protections
+
+- **`setOverlayWindowsBlocked(true)`** also turns on a filter of Android 14 and later that hides the content
+  of the app from each accessibility service that is not an assistive tool. A password manager or another
+  honest service can then stop to work in the app. The system connects the two functions, not this package.
+- **`setScreenControlBlocked(true)`** hides the content from such services and refuses their accessibility
+  actions. It does not stop touches that a service injects at a place on the screen: before Android 16 the
+  system has no such filter, and in Android 16 the filter depends on a switch of the system.
+- **`setScreenCaptureBlocked`** has no effect on iOS: the system has no public interface for it.
+- **`RuntimeGuardSecrets`:** the key of the hidden values is in the same file. `binding` and `toolCheck`
+  protect the use of the values in the app, not the file. See [Hidden values](hidden-values.md).

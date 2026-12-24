@@ -196,7 +196,8 @@ enum InstallSourceKind {
   /// Android: an app that is not a known store installed the app.
   otherInstaller,
   /// A developer tool installed the app: `adb`, Xcode, or the app runs
-  /// on a simulator.
+  /// on a simulator. Android: also when the app that installed it was
+  /// removed later.
   development,
   /// iOS: a build for a list of registered devices.
   adHoc,

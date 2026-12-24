@@ -32,4 +32,4 @@ How to use it:
   a position that does not agree with the network address. An attestation from your server (Play
   Integrity, App Attest) shows a changed app or device.
 - To let the check see a mock location app that is not in the built-in list, add the launcher
-  `<queries>` entry of [Platform setup](../README.md#platform-setup) to your app.
+  `<queries>` entry of [Platform setup](platform-setup.md) to your app.

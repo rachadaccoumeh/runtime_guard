@@ -22,8 +22,9 @@ class ThreatResult {
   final CheckState state;
 
   /// Short machine-readable codes that explain [state], for example
-  /// `su_binary`. Send them to your server or your log. Do not show them
-  /// to the end user.
+  /// `su_binary`. Do not show them to the end user. The part after the first
+  /// `:` can name another app of the user, so send only the part before it
+  /// to your server or your log.
   final List<String> reasons;
 
   /// True when the app must treat this result as a threat:
@@ -38,7 +39,8 @@ class ThreatResult {
   /// The action that the configuration gives to this threat.
   final ThreatAction action;
 
-  /// The result as JSON values, for a server or a log.
+  /// The result as JSON values, for a server or a log. It has the full
+  /// [reasons], which can name other apps of the user.
   Map<String, Object?> toJson() => {
         'threat': threat.name,
         'state': state.name,
