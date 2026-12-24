@@ -12,24 +12,69 @@ The check has these signals. Each one is a reason of the result.
 | `location_service_replaced` | Android | The object through which the app talks to the location service is not the object of the system. An app-cloning host with a location function puts its own object there, so that it can answer in the place of the system. The common open-source families (VirtualApp, BlackBox and its forks) do it. It needs no location and no permission. Proven with Dual Space 6.0.8 from Google Play and with NewBlackbox 2.0. |
 | `passive_provider_missing` | Android | The provider list of the location service has no passive provider. The system has it on each device. The BlackBox family answers with a fixed list that does not have it. It needs no location and no permission. Proven with NewBlackbox 2.0. |
 | `location_creation_time_invalid` | Android | A location has a creation time (counted from the device start) inside the first second. The system gives each location a real creation time. The BlackBox family leaves the value at 0, and VirtualApp uses one fixed small value; their locations have no mock mark. It needs a location permission. Not tested with a host. |
-| `simulated_location` | iOS 15+ | The system marks the location as software simulation. Computer tools that change the iPhone location use this service. |
-| `accessory_location` | iOS 15+, only with `IosGuardConfig(accessoryLocationIsThreat: true)` | The system marks the location as given by an external accessory. CarPlay and a satellite receiver that connects to the iPhone set this mark, so most such locations are honest. A tool that sends false positions as an accessory gets this mark and not the simulation mark. Off by default: decide in the app what it means for your users, for example record it and do not block. |
-| `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. |
+| `simulated_location` | iOS 15+ | The system marks the location as software simulation. Many computer tools that change the iPhone location use this service and get the mark. Developers report tools that do not get it, so no mark is not proof of a real location. |
+| `accessory_location` | iOS 15+, only with `IosGuardConfig(accessoryLocationIsThreat: true)` | The system marks the location as given by an external accessory. CarPlay and a satellite receiver that connects to the iPhone set this mark, so most such locations are honest. A tool that sends false positions as an accessory gets this mark and not the simulation mark. Off by default: decide in the app what it means for your users, for example [record it and do not block](#record-an-accessory-location-and-do-not-block). |
+| `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. A simulated route that moves has a speed, so there only the system mark shows it. |
 
 How to use it:
 
 - Give the app its location permission first, then call `start()`. The package never asks for a
   permission. Without one, the mock mark cannot be read and the result is `unknown`.
+- Judge the position that the app uses, too. The app and the package can read different locations, and
+  `scan()` reads only the recent locations that the system holds. Read the mark on your own position:
+  `Location.isMock` on Android 12 and later (`isFromMockProvider` before), `sourceInformation` of the
+  location that the delegate gives on iOS 15 and later. A mark means "send it to review". No mark
+  means "not known", not "real": a Flutter location plugin can also give `false` when it has no value.
 - Call `scan()` at the moment that the location counts, for example before a check-in. On Android
   the package also listens to each new location and reports a change at once.
-- A false location with no mock mark needs a changed environment: a rooted device with a changed
+- On Android, a false location with no mock mark needs a changed environment: a rooted device with a changed
   system, or an app-cloning host that gives its own locations to the app. The location check
   cannot see these two. Select these checks together with `locationSpoofing`: `privilegedAccess`,
-  `bootloader`, `hooks`, `multiInstance`, `simulator`, `appIntegrity` and `devMode`.
+  `bootloader`, `hooks`, `multiInstance`, `simulator`, `appIntegrity` and `devMode`. Use
+  `ThreatAction.report` for `devMode` and `bootloader`: honest developers and owners of an unlocked
+  phone have these states.
+- An external satellite receiver on Android can work as a mock provider. Its honest user, for example
+  a field worker, gets `detected`. Give this user another way, for example a review by a person.
+- The location button of Android 17 gives the precise location only for a session. An app that uses
+  only this button should call `scan()` after the tap, in that session. A scan at the start of the
+  app can give `unknown` (`no_location_permission`). Not tested.
 - Satellite data (number of satellites, raw measurements) is not used: current root tools send
   false satellite data too, so it gives no proof.
-- Send the location to your server and check it there too: a jump that no real travel can make, and
-  a position that does not agree with the network address. An attestation from your server (Play
-  Integrity, App Attest) shows a changed app or device.
+- Send the location to your server and check it there too, see [Steps on your server](#steps-on-your-server).
 - To let the check see a mock location app that is not in the built-in list, add the launcher
   `<queries>` entry of [Platform setup](platform-setup.md) to your app.
+
+## Record an accessory location and do not block
+
+CarPlay sets the accessory mark, so do not block for it. This configuration records it:
+
+```dart
+const RuntimeGuardConfig(
+  enforce: kReleaseMode,
+  checks: {Threat.locationSpoofing: ThreatAction.blockScreen},
+  ios: IosGuardConfig(accessoryLocationIsThreat: true),
+  reasonStrengths: {'accessory_location': ReasonStrength.weak},
+)
+```
+
+The state is `detected` with the reason `accessory_location`, but `isThreat` is false and no action
+runs. A strong reason, for example `simulated_location`, still blocks. Do not add
+`Threat.locationSpoofing` to `strictThreats`: then the weak reason blocks too.
+
+## Steps on your server
+
+Only a server has a trusted time and the history of the user. No step proves that a position is real.
+
+1. **Record.** Save the position, its accuracy and age, its own mark, the state and the reasons of the
+   scan, and an event ID. Keep the time of the event and the time of the upload apart: a record that
+   waited offline comes late. Mark such a record as "not checked yet", also when the result is `clean`.
+2. **Check.** Refuse an event ID that came before. An attestation (Play Integrity, App Attest) shows a
+   changed app or device, not a false position.
+3. **Review.** Compare the distance and the time between two records that were sent live. Subtract both
+   accuracy values from the distance first, and do not judge two positions that are only seconds
+   apart. Do not use the upload time of an offline record. A jump is a reason for a review, not for a
+   block: a plane, a bad accuracy or a radio signal that disturbs the satellites of a whole area can
+   give an honest user a jump. A position that does not agree with the network address is also only
+   a hint. We know no measured limit for the speed, so select your own and test it.
+4. **Second proof.** When the action has a high value, or the review has a doubt, ask for one more proof
+   at the place, for example a code that changes or a check by a person.

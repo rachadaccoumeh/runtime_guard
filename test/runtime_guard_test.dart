@@ -1002,6 +1002,27 @@ void main() {
       expect(guard.debugHandleNativeResult(root(['path:/bin/bash']))!.isThreat, isFalse);
     });
 
+    test('the accessory configuration of doc/location-spoofing.md records and does not block', () async {
+      await guard.start(const RuntimeGuardConfig(
+        checks: {Threat.locationSpoofing: ThreatAction.blockScreen},
+        enforce: true,
+        ios: IosGuardConfig(accessoryLocationIsThreat: true),
+        reasonStrengths: {'accessory_location': ReasonStrength.weak},
+      ));
+      ThreatResult judge(List<String> reasons) => guard.debugHandleNativeResult(
+          CheckResultMessage(threat: Threat.locationSpoofing, state: CheckState.detected, reasons: reasons))!;
+
+      expect(host.lastConfig?.iosAccessoryLocationIsThreat, isTrue);
+      final accessory = judge(['accessory_location']);
+      expect(accessory.state, CheckState.detected);
+      expect(accessory.reasons, ['accessory_location']);
+      expect(accessory.isThreat, isFalse);
+      expect(guard.blockingThreats.value, isEmpty);
+
+      expect(judge(['simulated_location', 'accessory_location']).isThreat, isTrue);
+      expect(guard.blockingThreats.value, hasLength(1));
+    });
+
     test('an ignored reason is removed, and a result with no other reason is clean', () async {
       await start(ignoredReasons: {'path'});
 

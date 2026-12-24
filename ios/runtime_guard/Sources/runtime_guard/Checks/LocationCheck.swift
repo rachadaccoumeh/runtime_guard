@@ -3,8 +3,10 @@ import Foundation
 
 /// Finds a simulated location in the last location that the system holds.
 ///
-/// Computer tools that change the location of an iPhone use the location
-/// simulation service of the developer tools. Two signals show it:
+/// Many computer tools that change the location of an iPhone use the location
+/// simulation service of the developer tools and get its mark. Developers
+/// report tools that do not get it, so no mark is not proof. Two signals show
+/// the service:
 /// - the system mark for a location from software simulation (iOS 15+);
 /// - the fixed values that such a location has, because the service
 ///   sends only the position: no altitude, no speed, no course, and an
@@ -22,10 +24,10 @@ import Foundation
 /// service: the first two signals work only when the app already has a
 /// location permission and the system holds a recent location.
 ///
-/// Limits: a tool that adds false altitude and speed values, a hook on
-/// the location callbacks of the app and a hardware simulator are not
-/// found. A location
-/// from Xcode also reports "detected". A location from CarPlay or an
+/// Limits: a tool that gets no mark and adds false altitude and speed
+/// values, a hook on the location callbacks of the app, a tweak in the
+/// location process of the system and a hardware simulator are not found.
+/// A location from Xcode also reports "detected". A location from CarPlay or an
 /// external receiver gives a signal only when the app asks for it.
 enum LocationCheck {
   private static let maximumAgeSeconds: TimeInterval = 5 * 60
