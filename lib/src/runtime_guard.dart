@@ -253,11 +253,16 @@ class RuntimeGuard with WidgetsBindingObserver {
   ///
   /// The answer is empty with no trusted time, after an error, and **always on
   /// Android and iOS**: this version has no native part for it.
-  Future<TrustedTimeRange> trustedNow() async => switch (_host) {
-        final UnsupportedHost host =>
-          host.trustedNow((_config ?? const RuntimeGuardConfig(checks: {}, enforce: false)).timeTolerance),
-        _ => const TrustedTimeRange(),
-      };
+  ///
+  /// On a desktop it reads a file, so it can take up to
+  /// [RuntimeGuardConfig.scanTimeout].
+  Future<TrustedTimeRange> trustedNow() async {
+    final config = _config ?? const RuntimeGuardConfig(checks: {}, enforce: false);
+    return switch (_host) {
+      final UnsupportedHost host => host.trustedNow(config.timeTolerance, limit: config.scanTimeout),
+      _ => const TrustedTimeRange(),
+    };
+  }
 
   /// Gives the time check a trusted time from your server. Prefer
   /// [updateTrustedTime], which refuses an old answer. Call this one after
@@ -270,7 +275,9 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// gives [CheckState.unknown] until the next one. See `doc/limits.md`.
   ///
   /// It also works on Linux, macOS, Windows and web, where each reason is weak.
-  /// Without a trusted time, the check is [CheckState.notSupported] there.
+  /// Without a trusted time, the check is [CheckState.notSupported] there. On a
+  /// desktop this call waits up to 5 seconds for the save in a file. A slower
+  /// save goes on, and the time counts for this run of the app from the start.
   ///
   /// When the guard is started and [Threat.timeSpoofing] is selected, that
   /// check then runs at once. This call does not wait for it: the result

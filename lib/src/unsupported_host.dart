@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'clock_device_io.dart' if (dart.library.js_interop) 'clock_device_web.dart';
 import 'clock_record_store.dart';
+import 'clock_rule.dart';
 import 'guard_config.dart';
 import 'messages.g.dart';
 import 'system_checks.dart';
@@ -81,7 +82,7 @@ class UnsupportedHost implements RuntimeGuardHostApi {
   }
 
   FutureOr<SystemAnswer?> _answer(Threat threat, NativeConfigMessage nativeConfig, RuntimeGuardConfig config) {
-    if (threat == Threat.timeSpoofing) return _checkTime(nativeConfig);
+    if (threat == Threat.timeSpoofing) return _checkTime(nativeConfig, config.scanTimeout);
     // Each configuration gives null on another system than its own. Do not
     // select the class here: then each app has the code of all checks.
     final checks = config.windows?.systemChecks() ??
@@ -99,9 +100,15 @@ class UnsupportedHost implements RuntimeGuardHostApi {
     }
   }
 
-  SystemAnswer? _checkTime(NativeConfigMessage config) {
-    final answer = clock?.check(config.timeToleranceSeconds * 1000);
-    return answer == null ? null : (state: answer.state, reasons: [?answer.reason]);
+  Future<SystemAnswer?> _checkTime(NativeConfigMessage config, Duration limit) async {
+    final answer = await clock?.check(config.timeToleranceSeconds * 1000, limit: limit);
+    if (answer == null) return null;
+    final state = switch (answer.state) {
+      ClockState.clean => CheckState.clean,
+      ClockState.detected => CheckState.detected,
+      ClockState.unknown => CheckState.unknown,
+    };
+    return (state: state, reasons: [?answer.reason]);
   }
 
   @override
@@ -111,15 +118,16 @@ class UnsupportedHost implements RuntimeGuardHostApi {
   Future<void> stopMonitoring() async {}
 
   @override
-  Future<void> setTrustedTime(int serverEpochMilliseconds) async => clock?.setTrustedTime(serverEpochMilliseconds);
+  Future<void> setTrustedTime(int serverEpochMilliseconds) async =>
+      await clock?.setTrustedTime(serverEpochMilliseconds);
 
   /// See [ClockRecordStore.updateTrustedTime].
   Future<bool> updateTrustedTime(Future<DateTime> Function() fetch) async =>
       await clock?.updateTrustedTime(fetch) ?? false;
 
   /// See [ClockRecordStore.trustedNow].
-  TrustedTimeRange trustedNow(Duration tolerance) =>
-      clock?.trustedNow(tolerance.inMilliseconds) ?? const TrustedTimeRange();
+  Future<TrustedTimeRange> trustedNow(Duration tolerance, {required Duration limit}) async =>
+      await clock?.trustedNow(tolerance.inMilliseconds, limit: limit) ?? const TrustedTimeRange();
 
   @override
   Future<bool> setScreenCaptureBlocked(bool blocked) =>

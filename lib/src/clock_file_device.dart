@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'clock_record_store.dart';
 import 'sha256.dart';
+import 'slow_reads.dart';
 
 /// A desktop system: the record is a file in a folder of this app.
 abstract class ClockFileDevice extends ClockDevice {
@@ -34,6 +35,13 @@ abstract class ClockFileDevice extends ClockDevice {
 
   /// Closes the new, empty [file] for other users.
   void protect(File file) {}
+
+  @override
+  Future<T> slow<T>(Object key, T Function() action, {required Duration limit}) {
+    // Reads the name of the app here, one time. The helper gets it with its copy.
+    file;
+    return SlowReads.shared.run(key, action, limit: limit);
+  }
 
   @override
   String? read() {

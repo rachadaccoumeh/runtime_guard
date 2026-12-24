@@ -161,7 +161,7 @@ Future<bool> _checksTheTime() async {
     await guard.setTrustedTime(DateTime.now().add(change));
     final result = (await guard.scan()).single;
     // A new store reads the file and the boot identifier, as the next start of the app does.
-    final next = ClockRecordStore(_clockDevice()).check(const Duration(minutes: 5).inMilliseconds);
+    final next = await ClockRecordStore(_clockDevice()).check(const Duration(minutes: 5).inMilliseconds);
     _print('trusted time $change', {
       ...result.toJson(),
       'next_start': [next?.state.name, next?.reason],
@@ -170,7 +170,7 @@ Future<bool> _checksTheTime() async {
     passed = passed &&
         result.state == state &&
         result.reasons.firstOrNull == expected &&
-        next?.state == state &&
+        next?.state.name == state.name &&
         next?.reason == expected;
   }
 
@@ -178,7 +178,7 @@ Future<bool> _checksTheTime() async {
   final ranges = [
     await guard.trustedNow(),
     // The next start of the app.
-    ClockRecordStore(_clockDevice()).trustedNow(const Duration(minutes: 5).inMilliseconds),
+    await ClockRecordStore(_clockDevice()).trustedNow(const Duration(minutes: 5).inMilliseconds),
   ];
   final now = DateTime.now();
   _print('updateTrustedTime $isSaved, now ${now.toUtc()}', ['$ranges']);

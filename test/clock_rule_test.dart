@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/clock_rule.dart';
 
 const _minute = 60 * 1000;
@@ -10,11 +9,11 @@ const _tolerance = 5 * _minute;
 /// The trusted time of the cases.
 const _t = 1800000000000;
 
-const _clean = (CheckState.clean, null);
-const _behind = (CheckState.detected, 'clock_behind');
-const _ahead = (CheckState.detected, 'clock_ahead');
-const _notVerified = (CheckState.unknown, 'not_verified_since_reboot');
-const _notProved = (CheckState.unknown, 'same_boot_not_proved');
+const _clean = (ClockState.clean, null);
+const _behind = (ClockState.detected, 'clock_behind');
+const _ahead = (ClockState.detected, 'clock_ahead');
+const _notVerified = (ClockState.unknown, 'not_verified_since_reboot');
+const _notProved = (ClockState.unknown, 'same_boot_not_proved');
 
 /// The trusted time came 10 hours after the start of the device, the last check 2 hours later.
 ClockRecord _record({String boot = 'boot', int trustedTick = 10 * _hour, int lastTick = 12 * _hour}) => ClockRecord(
@@ -55,7 +54,7 @@ ClockAnswer _assess(
     );
 
 extension on ClockAnswer {
-  (CheckState, String?) get result => (state, reason);
+  (ClockState, String?) get result => (state, reason);
 }
 
 void main() {
@@ -81,7 +80,7 @@ void main() {
   test('a clock that is ahead proves nothing when the tick can stop in sleep', () {
     expect(
       _assess(13 * _hour, _t + 27 * _hour, countsSleep: false).result,
-      (CheckState.unknown, 'clock_ahead_not_proved'),
+      (ClockState.unknown, 'clock_ahead_not_proved'),
     );
     expect(_assess(13 * _hour, _t + 2 * _hour, countsSleep: false).result, _behind);
     expect(_assess(13 * _hour, _t + 3 * _hour, countsSleep: false).result, _clean);
@@ -176,6 +175,6 @@ void main() {
 
   test('with no record there is no trusted time', () {
     const now = ClockReading(tick: _hour, wall: _t, boot: 'boot', device: 'device', isSameProcess: false);
-    expect(assessClock(null, now, _tolerance), (state: CheckState.unknown, reason: 'no_trusted_time', record: null));
+    expect(assessClock(null, now, _tolerance), (state: ClockState.unknown, reason: 'no_trusted_time', record: null));
   });
 }
