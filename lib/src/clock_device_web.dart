@@ -14,9 +14,9 @@ class WebClockDevice extends ClockDevice {
 
   static final String _page = randomHex();
 
-  /// Two apps can be in two folders of one web site. The base of a Flutter
-  /// app does not change when the user opens another page of the app.
-  static String get _key => 'runtime_guard_clock:${Uri.base.resolve('.').path}';
+  /// Two apps can be in two folders of one web site. `Uri.base` is the
+  /// address of the open page, which can change with each page of the app.
+  static String get _key => 'runtime_guard_clock:${Uri.parse(_baseAddress).resolve('.').path}';
 
   /// Only browsers on Windows seem to count the time in sleep.
   @override
@@ -48,6 +48,10 @@ class WebClockDevice extends ClockDevice {
 
 @JS('performance.now')
 external double _now();
+
+/// The `<base href>` of the app as a full address.
+@JS('document.baseURI')
+external String get _baseAddress;
 
 @JS('localStorage')
 external _Storage get _storage;

@@ -310,7 +310,7 @@ reason is weak, because the user can change or delete the saved time. So nothing
   the first one, the network time the second one.
 - **Which app owns the record.** Two apps with the same identifier share one: the bundle identifier (macOS), the
   application identifier of the GTK runner (Linux), the package family name of an MSIX app (Windows), or the
-  folder of the page on one web site. So do not keep an identifier from an example. An app with no such
+  `<base href>` folder on one web site. So do not keep an identifier from an example. An app with no such
   identifier, as most Windows apps, uses a hash of the path of its program. When it moves, also in an update
   that puts the version in the path, the record is lost and the check is `notSupported` until the next trusted
   time.

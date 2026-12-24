@@ -39,6 +39,15 @@ void main() {
     expect(reason(page()), 'clock_ahead_not_proved');
   });
 
+  test('the record stays when the user opens another page of the app', () {
+    final address = Uri.base;
+    _run("document.head.insertAdjacentHTML('afterbegin', '<base id=\"app\" href=\"/app/\">')");
+    addTearDown(() => _run("document.getElementById('app').remove(); history.replaceState(null, '', '$address')"));
+    page().setTrustedTime(_now);
+    _run("history.replaceState(null, '', '/app/orders/5')");
+    expect(page().check(300000)?.state, CheckState.clean);
+  });
+
   test('a browser with no storage never throws', () {
     _run("window.storageBefore = Object.getOwnPropertyDescriptor(window, 'localStorage');"
         "Object.defineProperty(window, 'localStorage', "
