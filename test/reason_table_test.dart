@@ -32,6 +32,7 @@ const _notReasons = {
     'mobilesubstrate', 'libsubstrate', 'libsubstitute', 'libhooker', 'sslkillswitch', 'tweakinject', //
     'roothideinit', 'libblackjack', 'flyjb', 'vnodebypass', 'ellekit', 'libellekit', 'substrateloader', //
     'substrateinserter', 'substratebootstrap', 'abypass', 'hidejb', 'procursus', //
+    'libswift', 'libxctest', 'lib_testing', //
     'cydia', 'undecimus', 'sileo', 'zbra', 'filza', 'dopamine', 'palera1n', //
     'utun', 'ipsec', 'ppp', 'tap', 'tun', 'usr', 'embedded', 'mobileprovision', //
     // Names for the system or for the package itself.

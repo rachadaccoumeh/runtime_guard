@@ -303,6 +303,41 @@ struct JailbreakLibraryTests {
   }
 }
 
+struct LooseLibraryTests {
+  private static let bundle = "/private/var/containers/Bundle/Application/1/Runner.app"
+
+  private func isLoose(_ path: String) -> Bool {
+    HookCheck.isLooseLibrary(path, bundlePath: Self.bundle)
+  }
+
+  @Test(arguments: ["Added.dylib", "Frameworks/Added.dylib", "Frameworks/libAdded.DYLIB", "Extra.framework.dylib"])
+  func aLibraryOutsideAFrameworkIsFound(name: String) {
+    #expect(isLoose("\(Self.bundle)/\(name)"))
+    // The system can show the same folder without "/private".
+    #expect(isLoose("/var/containers/Bundle/Application/1/Runner.app/\(name)"))
+  }
+
+  @Test(arguments: [
+    // The program, the frameworks of Flutter and of plugins, and a library inside a framework.
+    "Runner", "Frameworks/App.framework/App", "Frameworks/Flutter.framework/Flutter",
+    "Frameworks/sqlite3.framework/sqlite3", "Frameworks/Some.framework/libSome.dylib",
+    "PlugIns/Share.appex/Share",
+    // Swift libraries that Xcode adds for old iOS versions.
+    "Frameworks/libswiftCore.dylib", "Frameworks/libswift_Concurrency.dylib",
+    // Libraries of Xcode: a debug build, a preview, the sanitizers and the tests.
+    "Runner.debug.dylib", "__preview.dylib", "Frameworks/libclang_rt.asan_ios_dynamic.dylib",
+    "Frameworks/libXCTestSwiftSupport.dylib", "Frameworks/lib_TestingInterop.dylib",
+  ])
+  func aNormalFileOfAnAppIsNotFound(name: String) {
+    #expect(!isLoose("\(Self.bundle)/\(name)"))
+  }
+
+  @Test func aLibraryOutsideTheAppIsNoLooseLibrary() {
+    #expect(!isLoose("/usr/lib/libobjc.A.dylib"))
+    #expect(!isLoose("/private/var/containers/Bundle/Application/1/Runner.app.dylib"))
+  }
+}
+
 struct IntegrityTests {
   private func check(teamIds: [String], bundleIds: [String] = [], prefix: String? = "ABCDE12345") -> CheckResultMessage {
     let config = NativeConfigMessage(

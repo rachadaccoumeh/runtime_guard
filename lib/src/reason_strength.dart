@@ -47,6 +47,8 @@ const Map<Threat, Set<String>> weakReasonKeys = {
     'library_count_mismatch',
     'library_from_memory_file',
     'library_outside_loader',
+    // iOS: an app that is not from the store can have such a library.
+    'loose_library',
   },
 };
 

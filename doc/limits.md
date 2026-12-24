@@ -165,6 +165,8 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   Not tested. The signal also does not tell if it is a recording, AirPlay or a remote view.
 - **`hooks`** on iOS reports `detected` for a Release build that Xcode starts with its diagnostic
   libraries. A build from the App Store or TestFlight does not load them.
+- **`hooks`** on iOS: `loose_library:<name>` finds a library file that a tool put into the app. A tool that
+  packs its library as a framework, or gives it the name of a library of Xcode or Swift, is not found.
 - **`bootloader`:** a rooted device can change the values that this check reads. Only a server check
   (key attestation or Play Integrity) proves a locked bootloader. A device that gives no boot state,
   for example an emulator, reports `unknown`.

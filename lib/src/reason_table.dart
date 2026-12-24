@@ -135,6 +135,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.hooks, 'library', _ios, _detected, 'A loaded library has the name of a hook tool. The part after `:` is its file name.'),
   ReasonInfo(Threat.hooks, 'hider_class', _ios, _detected, 'A tool that hides a jailbreak is loaded in the app. The part after `:` is its class.'),
   ReasonInfo(Threat.hooks, 'untrusted_location', _ios, _detected, 'A loaded library is not from the system and not from the app. The part after `:` is its file name.'),
+  ReasonInfo(Threat.hooks, 'loose_library', _ios, _detected, 'A loaded library of the app is not in a framework, as a tool that changes an app adds it. The part after `:` is its file name.'),
 
   ReasonInfo(Threat.debug, 'jdwp', _android, _detected, 'A Java debugger is connected, or the app waits for one.'),
   ReasonInfo(Threat.debug, 'debuggable_flag', _android, _detected, 'The build of the app permits a debugger.'),

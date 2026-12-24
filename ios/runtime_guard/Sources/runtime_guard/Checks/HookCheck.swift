@@ -4,7 +4,8 @@ import MachO
 /// Signals of an instrumentation framework inside this process.
 ///
 /// Limits: a library with a changed name passes the name check, and a
-/// library inside a re-signed app bundle passes the location check.
+/// library that a tool puts into a framework folder of a re-signed app
+/// passes the location checks.
 enum HookCheck {
   /// Names that belong to one tool. They count in each place of a file name.
   private static let libraryNameParts = [
@@ -34,6 +35,11 @@ enum HookCheck {
   private static let systemPrefixes = ["/System/", "/usr/lib/", "/private/preboot/Cryptexes/"]
   private static let developerToolsPrefix = "/Developer/"
 
+  /// Libraries that Xcode puts next to the frameworks: Swift for old iOS
+  /// versions, the sanitizers, the tests and the preview.
+  private static let xcodeLibraryStarts = ["libswift", "libclang_rt.", "libxctest", "lib_testing", "__preview."]
+  private static let debugLibraryEnd = ".debug.dylib"
+
   static func check() -> CheckResultMessage {
     let images = loadedImages()
     var signals = images.filter(hasInstrumentationName).map { "library:\(fileName($0))" }
@@ -44,6 +50,9 @@ enum HookCheck {
       signals += images
         .filter { !isTrustedLocation($0, bundlePath: bundlePath) }
         .map { "untrusted_location:\(fileName($0))" }
+      signals += images
+        .filter { isLooseLibrary($0, bundlePath: bundlePath) }
+        .map { "loose_library:\(fileName($0))" }
     }
     return verdict(.hooks, signals: signals)
   }
@@ -73,8 +82,22 @@ enum HookCheck {
     #if DEBUG
       if imagePath.hasPrefix(developerToolsPrefix) { return true }
     #endif
-    // The same folder can show with or without the "/private" prefix.
-    return withoutPrivatePrefix(imagePath).hasPrefix(withoutPrivatePrefix(bundlePath) + "/")
+    return isInBundle(imagePath, bundlePath: bundlePath)
+  }
+
+  /// True for a library of the app that is not in a framework. The App
+  /// Store refuses an app with such a file, and Flutter packs the libraries
+  /// of plugins as frameworks. A tool that changes an app adds one.
+  static func isLooseLibrary(_ imagePath: String, bundlePath: String) -> Bool {
+    let name = fileName(imagePath).lowercased()
+    return isInBundle(imagePath, bundlePath: bundlePath) && name.hasSuffix(".dylib")
+      && !imagePath.contains(".framework/") && !name.hasSuffix(debugLibraryEnd)
+      && !xcodeLibraryStarts.contains(where: name.hasPrefix)
+  }
+
+  /// The same folder can show with or without the "/private" prefix.
+  private static func isInBundle(_ imagePath: String, bundlePath: String) -> Bool {
+    withoutPrivatePrefix(imagePath).hasPrefix(withoutPrivatePrefix(bundlePath) + "/")
   }
 
   private static func withoutPrivatePrefix(_ path: String) -> String {
