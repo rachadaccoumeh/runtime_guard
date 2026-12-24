@@ -19,16 +19,23 @@ import kotlin.math.abs
  * result when the user turned off automatic time.
  */
 internal object TimeCheck {
-    @Volatile private var anchorServerMilliseconds = 0L
-    @Volatile private var anchorElapsedMilliseconds = 0L
+    /**
+     * The trusted time and the elapsed time of the same moment. One object,
+     * so a check that runs during a change never mixes an old and a new value.
+     */
+    internal class Anchor(private val serverMilliseconds: Long, private val elapsedMilliseconds: Long) {
+        fun skewMilliseconds(deviceNow: Long, elapsedNow: Long): Long =
+            deviceNow - (serverMilliseconds + (elapsedNow - elapsedMilliseconds))
+    }
+
+    @Volatile private var anchor: Anchor? = null
 
     fun setTrustedTime(serverEpochMilliseconds: Long) {
-        anchorServerMilliseconds = serverEpochMilliseconds
-        anchorElapsedMilliseconds = SystemClock.elapsedRealtime()
+        anchor = Anchor(serverEpochMilliseconds, SystemClock.elapsedRealtime())
     }
 
     fun check(context: Context, config: NativeConfigMessage): CheckResultMessage {
-        val skew = skewMilliseconds()
+        val skew = anchor?.skewMilliseconds(System.currentTimeMillis(), SystemClock.elapsedRealtime())
         // "Automatic time off" alone is not a wrong clock: it explains a
         // result, but it never decides it.
         val setting = if (isAutomaticTimeOn(context)) emptyArray<String>() else arrayOf("automatic_time_off")
@@ -38,12 +45,6 @@ internal object TimeCheck {
                 result(Threat.TIME_SPOOFING, CheckState.DETECTED, "clock_skew", *setting)
             else -> result(Threat.TIME_SPOOFING, CheckState.CLEAN, *setting)
         }
-    }
-
-    private fun skewMilliseconds(): Long? {
-        if (anchorElapsedMilliseconds == 0L) return null
-        val trustedNow = anchorServerMilliseconds + (SystemClock.elapsedRealtime() - anchorElapsedMilliseconds)
-        return System.currentTimeMillis() - trustedNow
     }
 
     private fun isAutomaticTimeOn(context: Context): Boolean =
