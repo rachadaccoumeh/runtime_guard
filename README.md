@@ -60,7 +60,8 @@ await RuntimeGuard.instance.start(
 );
 ```
 
-`start()` also returns the results of the first scan. It does not throw when the platform side
+`start()` also returns the results of the first scan. The action of each check runs when that check
+is ready, not after the slowest check. It does not throw when the platform side
 fails: the checks then report `unknown`. On web, desktop and each other system that is not Android
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
 `notSupported`. One check works on desktop: `obfuscationIssues` reports a build

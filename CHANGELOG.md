@@ -13,6 +13,10 @@
 - **Fix:** only the real systems Android and iOS use the native checks. A system that presents itself as one of them to Flutter, for example tvOS or watchOS, now reports `notSupported`. Before, each check gave `unknown` there, so `enforce` with `unknownIsThreat` could block each user. Nothing changes in `flutter test`: the platform that the test selects still counts.
 - **Fix:** `setTrustedTime()` and `resetDeviceBinding()` do nothing on web and desktop. Before, they threw.
 - **Fix:** `SecretsStatus.tools` is `notSupported`, not `clean`, when the platform has no tool check.
+- **Change:** each result of a scan goes to `results`, and its action runs, when its check is ready. Before, a strong sign waited for the slowest check, up to `scanTimeout`. So `ThreatAction.close` can end the app before the other checks are ready, and the order in `results` can change. `scan()` and `start()` still return all results in the order of the checks, and `blockingThreats` now also has that order.
+- **Change:** the `rescanInterval` timer does not scan while the app is in the background (hidden or paused). `rescanOnResume` still scans when the app comes back.
+- **Fix:** an older scan result replaced a live result that came during the scan, and so removed the block screen. Now the live result stays.
+- **Fix:** a scan from before `stop()` could give its results to the next `start()` when the app used the same configuration object again. Now these results are dropped.
 
 ## 0.3.0
 

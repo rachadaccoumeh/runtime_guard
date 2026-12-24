@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, DeviceIdMessage, InstallSourceMessage, InstalledAppMessage;
@@ -285,6 +286,104 @@ void main() {
 
       expect(await guard.setScreenCaptureBlocked(true), isFalse);
     });
+  });
+
+  group('results of a scan', () {
+    CheckResultMessage location(CheckState state) =>
+        CheckResultMessage(threat: Threat.locationSpoofing, state: state, reasons: []);
+
+    test('each result acts when it arrives, and scan() keeps the order of the checks', () async {
+      host.scanDelay = const Duration(milliseconds: 50);
+      host.slowThreats.add(Threat.debug);
+      host.states[Threat.debug] = CheckState.detected;
+      host.states[Threat.hooks] = CheckState.detected;
+
+      final started = guard.start(config({
+        Threat.debug: ThreatAction.blockScreen,
+        Threat.hooks: ThreatAction.blockScreen,
+      }));
+      await pumpEventQueue();
+
+      expect(guard.blockingThreats.value.single.threat, Threat.hooks);
+      expect(guard.latestResults.keys, [Threat.hooks]);
+      expect((await started).map((r) => r.threat), [Threat.debug, Threat.hooks]);
+      expect(guard.blockingThreats.value.map((r) => r.threat), [Threat.debug, Threat.hooks]);
+    });
+
+    test('a scan result does not replace a live result that came after the start of the scan', () async {
+      await guard.start(config({Threat.locationSpoofing: ThreatAction.blockScreen}));
+      host.scanDelay = const Duration(milliseconds: 20);
+
+      final scan = guard.scan();
+      guard.debugHandleNativeResult(location(CheckState.detected));
+
+      expect((await scan).single.state, CheckState.detected);
+      expect(guard.latestResults[Threat.locationSpoofing]?.state, CheckState.detected);
+      expect(guard.blockingThreats.value, hasLength(1));
+
+      // The next scan starts after the live result, so its result counts.
+      expect((await guard.scan()).single.state, CheckState.clean);
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('stop during a scan drops the results that come later', () async {
+      host.scanDelay = const Duration(milliseconds: 20);
+      host.slowThreats.add(Threat.hooks);
+      host.states[Threat.hooks] = CheckState.detected;
+
+      final started = guard.start(config({
+        Threat.debug: ThreatAction.report,
+        Threat.hooks: ThreatAction.close,
+      }));
+      await pumpEventQueue();
+      expect(guard.latestResults.keys, [Threat.debug]);
+      await guard.stop();
+
+      expect(await started, isEmpty);
+      expect(guard.latestResults, isEmpty);
+      expect(host.closeCalls, 0);
+    });
+
+    test('a new start with the same configuration drops the results of the old scan', () async {
+      final same = config({Threat.debug: ThreatAction.blockScreen});
+      await guard.start(same);
+      host.scanDelay = const Duration(milliseconds: 20);
+      host.states[Threat.debug] = CheckState.detected;
+      final published = <ThreatResult>[];
+      final subscription = guard.results.listen(published.add);
+
+      final oldScan = guard.scan();
+      final restarted = guard.start(same);
+
+      expect(await oldScan, isEmpty);
+      expect(await restarted, hasLength(1));
+      await pumpEventQueue();
+      expect(published, hasLength(1));
+      await subscription.cancel();
+    });
+  });
+
+  testWidgets('the rescan timer does not scan while the app is hidden or paused', (tester) async {
+    // A guard of its own: tearDown cannot stop a guard that the fake clock of this test holds.
+    final guard = RuntimeGuard.withHost(host);
+    await guard.start(const RuntimeGuardConfig(
+      checks: {Threat.debug: ThreatAction.report},
+      enforce: true,
+      rescanInterval: Duration(seconds: 10),
+    ));
+    host.scans.clear();
+
+    for (final state in [AppLifecycleState.hidden, AppLifecycleState.paused]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+      await tester.pump(const Duration(seconds: 25));
+      expect(host.scans, isEmpty, reason: state.name);
+    }
+
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    expect(host.scans, hasLength(1), reason: 'rescanOnResume');
+    await tester.pump(const Duration(seconds: 10));
+    expect(host.scans, hasLength(2));
+    await guard.stop();
   });
 
   test('a test build is not obfuscated, so the obfuscation check detects it', () async {

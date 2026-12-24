@@ -57,6 +57,14 @@ class RuntimeGuard with WidgetsBindingObserver {
       ValueNotifier<List<ThreatResult>>(const []);
   final Map<Threat, ThreatResult> _latest = {};
 
+  /// The order number of each result in [_latest]. A check gets its number
+  /// when it starts, a live result when it arrives.
+  final Map<Threat, int> _latestOrder = {};
+  int _order = 0;
+
+  /// Changes on each stop, so a check that started before it is known.
+  int _run = 0;
+
   RuntimeGuardConfig? _config;
   Timer? _rescanTimer;
   Future<List<ThreatResult>>? _runningScan;
@@ -100,6 +108,11 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   /// Runs all selected checks now, for example before a sensitive
   /// action. When a scan is in progress, its results are returned.
+  ///
+  /// Each result goes to [results], and its action runs, when its check
+  /// is ready. The returned list comes after the slowest check. When a newer
+  /// result of the same threat came during a check, for example from a live
+  /// listener, the list has the newer result.
   Future<List<ThreatResult>> scan() {
     final config = _config;
     if (config == null) {
@@ -284,20 +297,28 @@ class RuntimeGuard with WidgetsBindingObserver {
     final interval = config.rescanInterval;
     if (interval != null) {
       _rescanTimer = Timer.periodic(interval, (_) {
-        if (isStarted) unawaited(scan());
+        if (isStarted && !_isInBackground) unawaited(scan());
       });
     }
   }
 
+  static bool get _isInBackground => switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => true,
+        // Null: the system did not report a state yet.
+        AppLifecycleState.resumed || AppLifecycleState.inactive || null => false,
+      };
+
   Future<void> _stop() async {
     if (_config == null) return;
     _config = null;
+    _run++;
     _runningScan = null;
     _rescanTimer?.cancel();
     _rescanTimer = null;
     WidgetsBinding.instance.removeObserver(this);
     RuntimeGuardFlutterApi.setUp(null);
     _latest.clear();
+    _latestOrder.clear();
     _blockingThreats.value = const [];
     try {
       await _host.stopMonitoring();
@@ -345,17 +366,33 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Each check is a call of its own with its own time limit: a slow
   /// check loses only its own result, not the results of the others.
   Future<List<ThreatResult>> _scan(RuntimeGuardConfig config) async {
+    final run = _run;
     final threats = config.checks.keys.where((t) => !_liveOnlyThreats.contains(t));
     final nativeConfig = _nativeConfig(config);
-    final messages = await Future.wait([
-      for (final threat in threats) _runCheck(threat, nativeConfig, config.scanTimeout),
+    final results = await Future.wait([
+      for (final threat in threats) _checkAndHandle(threat, nativeConfig, config.scanTimeout),
     ]);
-    // The configuration can change while the native scan runs.
-    if (!identical(config, _config)) return const [];
+    // The guard can stop or start again while the native scan runs.
+    if (run != _run) return const [];
     return [
-      for (final message in messages)
-        if (_handle(message) case final result?) result,
+      for (final result in results)
+        if (result != null) result,
     ];
+  }
+
+  /// Runs one check and handles its result at once. A newer result of the
+  /// same threat stays, and is returned.
+  Future<ThreatResult?> _checkAndHandle(
+    Threat threat,
+    NativeConfigMessage nativeConfig,
+    Duration timeout,
+  ) async {
+    final run = _run;
+    final order = ++_order;
+    final message = await _runCheck(threat, nativeConfig, timeout);
+    if (run != _run) return null;
+    if ((_latestOrder[threat] ?? 0) > order) return _latest[threat];
+    return _handle(message, order);
   }
 
   /// A check that did not run is "unknown". It is never "clean".
@@ -393,14 +430,16 @@ class RuntimeGuard with WidgetsBindingObserver {
       );
 
   /// Publishes one native result and applies its action. Returns null for
-  /// a threat that the configuration does not select.
-  ThreatResult? _handle(CheckResultMessage message) {
+  /// a threat that the configuration does not select. A live result has no
+  /// [order]: it is the newest.
+  ThreatResult? _handle(CheckResultMessage message, [int? order]) {
     final config = _config;
     final action = config?.checks[message.threat];
     if (config == null || action == null) return null;
 
     final result = judgeResult(message, config, action);
     _latest[result.threat] = result;
+    _latestOrder[result.threat] = order ?? ++_order;
     _results.add(result);
     _apply(result, config);
     return result;
@@ -415,12 +454,15 @@ class RuntimeGuard with WidgetsBindingObserver {
   }
 
   void _setBlocking(Threat threat, ThreatResult? result) {
-    final current = _blockingThreats.value;
-    final others = current.where((r) => r.threat != threat).toList();
-    if (result == null && others.length == current.length) return;
-    _blockingThreats.value = List.unmodifiable([...others, if (result != null) result]);
+    final blocking = {for (final r in _blockingThreats.value) r.threat: r};
+    if (result == null && blocking.remove(threat) == null) return;
+    if (result != null) blocking[threat] = result;
+    // The order of the checks, so the block screen does not depend on which check is ready first.
+    _blockingThreats.value = List.unmodifiable([
+      for (final selected in _config!.checks.keys)
+        if (blocking[selected] case final r?) r,
+    ]);
   }
-
 }
 
 class _ResultReceiver implements RuntimeGuardFlutterApi {

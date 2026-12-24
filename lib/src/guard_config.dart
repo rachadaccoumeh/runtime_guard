@@ -233,7 +233,8 @@ class RuntimeGuardConfig {
   /// Runs the checks again each time the app returns to the foreground.
   final bool rescanOnResume;
 
-  /// Runs the checks again on this interval. Null means no timer.
+  /// Runs the checks again on this interval while the app is in the
+  /// foreground. Null means no timer.
   final Duration? rescanInterval;
 
   /// The longest time that one check of a scan can take. The checks run
