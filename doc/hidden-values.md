@@ -55,7 +55,7 @@ source are not equal. After you change `secrets.env`, use hot restart.
 | `secrets.env` is missing (new computer, CI) | The build fails. In CI, write the file from a CI secret. |
 | A line is not `KEY=value`, or a key is in the file 2 times | The build fails and shows the line number, never the value. |
 | `read` of a key that is not in the file | Debug build: an error at once. Release build: `null`. |
-| The file cannot be read when the app runs | `read` gives `null` and `status.reasons` tells why. `load` never throws. |
+| The file cannot be read when the app runs | `read` gives `null` and `status.reasons` tells why. `load` does not throw. |
 
 **Binding to your signature (optional)**
 

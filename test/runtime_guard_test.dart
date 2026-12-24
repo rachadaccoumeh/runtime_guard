@@ -842,6 +842,16 @@ void main() {
       });
     }
 
+    test('a start of the live listeners with an answer that cannot be read is a platform error', () async {
+      guard = RuntimeGuard.withHost(rawHost('text'));
+
+      await guard.start(config({Threat.screenshot: ThreatAction.blockScreen}));
+
+      expect(guard.latestResults[Threat.screenshot]?.state, CheckState.unknown);
+      expect(guard.latestResults[Threat.screenshot]?.reasons, ['platform_error']);
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
     test('a close call with an answer that cannot be read does not throw', () async {
       guard = RuntimeGuard.withHost(rawHost('text'));
       await guard.start(config({Threat.debug: ThreatAction.close}));

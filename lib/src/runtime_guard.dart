@@ -176,7 +176,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// package file or a developer tool. The guard does not need to be
   /// started. The answer does not change while the app runs.
   ///
-  /// It does not throw: when the platform side fails, the kind is
+  /// It does not throw when the platform side fails: the kind is then
   /// [InstallSourceKind.unknown].
   Future<InstallSource> installSource() async {
     try {
@@ -201,7 +201,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// stores it when the package has no identifier yet, so the users keep
   /// their identifier. Android always gives the identifier of the system.
   ///
-  /// It does not throw: when the platform side fails, the kind is
+  /// It does not throw when the platform side fails: the kind is then
   /// [DeviceIdKind.unknown].
   Future<DeviceId> deviceId({String? existingId}) async {
     try {
