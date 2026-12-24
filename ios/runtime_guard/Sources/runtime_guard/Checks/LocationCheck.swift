@@ -8,9 +8,9 @@ import Foundation
 /// report tools that do not get it, so no mark is not proof. Two signals show
 /// the service:
 /// - the system mark for a location from software simulation (iOS 15+);
-/// - the fixed values that such a location has, because the service
-///   sends only the position: no altitude, no speed, no course, and an
-///   accuracy of exactly 5 meters.
+/// - the fixed values that such a location has when it does not move: no
+///   altitude, no speed, no course, and an accuracy of exactly 5 meters. A
+///   moving route on the simulator has a speed, so only the mark shows it.
 ///
 /// A third signal, see `LocationSelfTest`, shows a tweak or an injected
 /// library that replaces methods of the location classes.
@@ -24,8 +24,8 @@ import Foundation
 /// service: the first two signals work only when the app already has a
 /// location permission and the system holds a recent location.
 ///
-/// Limits: a tool that gets no mark and adds false altitude and speed
-/// values, a hook on the location callbacks of the app, a tweak in the
+/// Limits: a tool that gets no mark and gives one other value than the
+/// fixed ones, a hook on the location callbacks of the app, a tweak in the
 /// location process of the system and a hardware simulator are not found.
 /// A location from Xcode also reports "detected". A location from CarPlay or an
 /// external receiver gives a signal only when the app asks for it.

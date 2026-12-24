@@ -14,7 +14,7 @@ The check has these signals. Each one is a reason of the result.
 | `location_creation_time_invalid` | Android | A location has a creation time (counted from the device start) inside the first second. The system gives each location a real creation time. The BlackBox family leaves the value at 0, and VirtualApp uses one fixed small value; their locations have no mock mark. It needs a location permission. Not tested with a host. |
 | `simulated_location` | iOS 15+ | The system marks the location as software simulation. Many computer tools that change the iPhone location use this service and get the mark. Developers report tools that do not get it, so no mark is not proof of a real location. |
 | `accessory_location` | iOS 15+, only with `IosGuardConfig(accessoryLocationIsThreat: true)` | The system marks the location as given by an external accessory. CarPlay and a satellite receiver that connects to the iPhone set this mark, so most such locations are honest. A tool that sends false positions as an accessory gets this mark and not the simulation mark. Off by default: decide in the app what it means for your users, for example [record it and do not block](#record-an-accessory-location-and-do-not-block). |
-| `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. A simulated route that moves has a speed, so there only the system mark shows it. |
+| `simulated_values` | iOS | The location has the fixed values of a simulated location: accuracy of exactly 5 meters, no altitude, no speed, no course. On the simulator, a simulated route that moves has a speed: there only the system mark shows it, so iOS 13 and 14 give no sign for such a route. |
 
 How to use it:
 
@@ -22,14 +22,15 @@ How to use it:
   permission. Without one, the mock mark cannot be read and the result is `unknown`.
 - Judge the position that the app uses, too. The app and the package can read different locations, and
   `scan()` reads only the recent locations that the system holds. Read the mark on your own position:
-  `Location.isMock` on Android 12 and later (`isFromMockProvider` before), `sourceInformation` of the
-  location that the delegate gives on iOS 15 and later. A mark means "send it to review". No mark
-  means "not known", not "real": a Flutter location plugin can also give `false` when it has no value.
+  `Location.isMock` on Android 12 and later (`isFromMockProvider` before),
+  `sourceInformation?.isSimulatedBySoftware` of the location that the delegate gives on iOS 15 and
+  later. This mark means "send it to review". No mark means "not known", not "real": a Flutter location
+  plugin can also give `false` when it has no value.
 - Call `scan()` at the moment that the location counts, for example before a check-in. On Android
   the package also listens to each new location and reports a change at once.
-- On Android, a false location with no mock mark needs a changed environment: a rooted device with a changed
-  system, or an app-cloning host that gives its own locations to the app. The location check
-  cannot see these two. Select these checks together with `locationSpoofing`: `privilegedAccess`,
+- A false location can have no mark, for example from a rooted or jailbroken device with a changed
+  system, or from an app-cloning host that gives its own locations to the app. The location check
+  does not always see these. Select these checks together with `locationSpoofing`: `privilegedAccess`,
   `bootloader`, `hooks`, `multiInstance`, `simulator`, `appIntegrity` and `devMode`. Use
   `ThreatAction.report` for `devMode` and `bootloader`: honest developers and owners of an unlocked
   phone have these states.
@@ -68,7 +69,8 @@ Only a server has a trusted time and the history of the user. No step proves tha
 1. **Record.** Save the position, its accuracy and age, its own mark, the state and the reasons of the
    scan, and an event ID. Keep the time of the event and the time of the upload apart: a record that
    waited offline comes late. Mark such a record as "not checked yet", also when the result is `clean`.
-2. **Check.** Refuse an event ID that came before. An attestation (Play Integrity, App Attest) shows a
+2. **Check.** Count each event ID only one time, and do not judge a repeated upload as an attack: an
+   honest app sends a record again when the answer was lost. An attestation (Play Integrity, App Attest) shows a
    changed app or device, not a false position.
 3. **Review.** Compare the distance and the time between two records that were sent live. Subtract both
    accuracy values from the distance first, and do not judge two positions that are only seconds

@@ -203,7 +203,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   `unknown`.
 - **`locationSpoofing`:** a rooted device with a changed system, an app-cloning host or a desktop app
   player can give a false location with no mock mark. A hook inside the app is found only when it changes the location
-  classes themselves. On iOS, a tool that gets no system mark and adds false altitude and speed values, a tweak that changes
+  classes themselves. On iOS, a tool that gets no system mark and gives an altitude, a speed, a course or another accuracy, a tweak that changes
   only the location callbacks of the app and a hardware simulator are not found. A location from Xcode reports `detected`. An external satellite
   receiver that works as a mock provider on Android reports `detected`. After a mock location stops, a
   scan can report it for up to 5 minutes more, because the last location is still recent. The live listener on
