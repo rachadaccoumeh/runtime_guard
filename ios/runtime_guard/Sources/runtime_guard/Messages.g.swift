@@ -702,7 +702,7 @@ protocol RuntimeGuardHostApi {
   func setAppSwitcherCovered(covered: Bool) throws -> Bool
   /// Removes the device binding and device identifier records. The next
   /// check records this device.
-  func resetDeviceBinding() throws
+  func resetDeviceBinding() async throws
   /// Ends the app process.
   func closeApp() throws
   /// Reads how the app came to the device.
@@ -860,11 +860,13 @@ class RuntimeGuardHostApiSetup {
     let resetDeviceBindingChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.resetDeviceBinding\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
     if let api = api {
       resetDeviceBindingChannel.setMessageHandler { _, reply in
-        do {
-          try api.resetDeviceBinding()
-          reply(wrapResult(nil))
-        } catch {
-          reply(wrapError(error))
+        Task { @MainActor in
+          do {
+            try await api.resetDeviceBinding()
+            reply(wrapResult(nil))
+          } catch {
+            reply(wrapError(error))
+          }
         }
       }
     } else {

@@ -31,6 +31,9 @@
 - **Fix:** `RuntimeGuardIdleTimeout`: after a sleep of the device with no lifecycle event, the first touch started a new period. Now the first action calls `onTimeout` when the time is over. This also applies to `reset()`.
 - **Fix:** a live listener on Android that the system refuses, for example for an app that removes the permission `DETECT_SCREEN_CAPTURE` from its manifest, stopped the other live listeners, and the app could stop when the user came back to it. Now only that threat reports `unknown` (`error:SecurityException`).
 - **Fix:** `ongoingCall` on Android 13 and later did not see a call whose sound goes to another device, and reported `clean` when a call changed to this form. Now it is `detected` (`audio_mode:5` or `audio_mode:6`).
+- **Fix:** `setScreenCaptureBlocked`, `setOverlayWindowsBlocked` and `setScreenControlBlocked` no longer protected an app that keeps its Flutter engine and Android makes a new activity. Now the package sets them again on the new activity.
+- **Fix:** `resetDeviceBinding()` no longer runs on the main thread. On Android it could wait there until a check had made its key.
+- **Fix:** the checks on Android run on their own limited number of threads. Before, a check that hangs kept a thread of the app, and each new scan added one more. Now one check of a threat runs at a time: a new scan waits for it, and gives `unknown` (`scan_timeout`) when it does not end.
 
 ## 0.3.0
 

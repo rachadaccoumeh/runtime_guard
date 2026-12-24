@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.location.Location
 import dev.runtimeguard.runtime_guard.checks.CheckRegistry
+import dev.runtimeguard.runtime_guard.checks.CheckRunner
 import dev.runtimeguard.runtime_guard.checks.DeviceIdReader
 import dev.runtimeguard.runtime_guard.checks.InstallSourceReader
 import dev.runtimeguard.runtime_guard.checks.InstalledAppReader
@@ -17,6 +18,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,6 +34,7 @@ class RuntimeGuardPlugin :
     private var activity: Activity? = null
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var lastConfig: NativeConfigMessage? = null
+    private val wantedProtections = WantedProtections()
     private val liveMonitor = LiveMonitor(
         emit = { threat, state, reason -> send(CheckResultMessage(threat, state, listOfNotNull(reason.ifEmpty { null }))) },
         onClockChanged = ::recheckTime,
@@ -49,11 +52,13 @@ class RuntimeGuardPlugin :
         RuntimeGuardHostApi.setUp(binding.binaryMessenger, null)
         liveMonitor.stop()
         flutterApi = null
+        wantedProtections.clear()
         scope.cancel()
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
+        wantedProtections.restore { it.apply(binding.activity, true) }
         liveMonitor.attach(binding.activity)
     }
 
@@ -73,9 +78,9 @@ class RuntimeGuardPlugin :
     ): List<CheckResultMessage> {
         // Only the clock listener reads it. A check of its own (RuntimeGuardSecrets) must not replace it.
         if (Threat.TIME_SPOOFING in threats) lastConfig = config
-        return withContext(Dispatchers.Default) {
-            threats.map { CheckRegistry.run(it, applicationContext, config) }
-        }
+        return threats
+            .map { threat -> CheckRunner.start(threat, config) { CheckRegistry.run(threat, applicationContext, config) } }
+            .awaitAll()
     }
 
     override fun startMonitoring(threats: List<Threat>) {
@@ -96,29 +101,31 @@ class RuntimeGuardPlugin :
         TimeCheck.setTrustedTime(serverEpochMilliseconds)
 
     override fun setScreenCaptureBlocked(blocked: Boolean): Boolean =
-        activity?.let { WindowProtections.setScreenCaptureBlocked(it, blocked) } ?: false
+        protect(WindowProtection.SCREEN_CAPTURE, blocked)
 
     override fun setOverlayWindowsBlocked(blocked: Boolean): Boolean =
-        activity?.let { WindowProtections.setOverlayWindowsBlocked(it, blocked) } ?: false
+        protect(WindowProtection.OVERLAY_WINDOWS, blocked)
 
     override fun setScreenControlBlocked(blocked: Boolean): Boolean =
-        activity?.let { WindowProtections.setScreenControlBlocked(it, blocked) } ?: false
+        protect(WindowProtection.SCREEN_CONTROL, blocked)
 
     /** Android: setScreenCaptureBlocked also hides the app in the recent-apps view. */
     override fun setAppSwitcherCovered(covered: Boolean): Boolean = false
 
-    override fun resetDeviceBinding() = KeystoreCheck.resetDeviceBinding(applicationContext)
+    /** Off the main thread: it waits for a check that makes a key. */
+    override suspend fun resetDeviceBinding() =
+        withContext(CheckRunner.dispatcher) { KeystoreCheck.resetDeviceBinding(applicationContext) }
 
     override suspend fun installSource(): InstallSourceMessage =
-        withContext(Dispatchers.Default) { InstallSourceReader.read(applicationContext) }
+        withContext(CheckRunner.dispatcher) { InstallSourceReader.read(applicationContext) }
 
     override suspend fun deviceId(existingId: String?): DeviceIdMessage =
-        withContext(Dispatchers.Default) { DeviceIdReader.read(applicationContext, existingId) }
+        withContext(CheckRunner.dispatcher) { DeviceIdReader.read(applicationContext, existingId) }
 
     override suspend fun installedApp(packageName: String): InstalledAppMessage? =
-        withContext(Dispatchers.Default) { InstalledAppReader.read(applicationContext, packageName) }
+        withContext(CheckRunner.dispatcher) { InstalledAppReader.read(applicationContext, packageName) }
 
-    override suspend fun appSigners(): List<String> = withContext(Dispatchers.Default) {
+    override suspend fun appSigners(): List<String> = withContext(CheckRunner.dispatcher) {
         runCatching {
             val info = applicationContext.packageManager
                 .getPackageInfo(applicationContext.packageName, IntegrityCheck.SIGNER_FLAG)
@@ -129,6 +136,11 @@ class RuntimeGuardPlugin :
     override fun closeApp() {
         activity?.finishAndRemoveTask()
         exitProcess(0)
+    }
+
+    private fun protect(protection: WindowProtection, blocked: Boolean): Boolean {
+        wantedProtections.set(protection, blocked)
+        return activity?.let { protection.apply(it, blocked) } ?: false
     }
 
     private fun recheckTime() {
@@ -143,7 +155,7 @@ class RuntimeGuardPlugin :
      */
     private fun recheckLocation(location: Location) {
         scope.launch {
-            val result = withContext(Dispatchers.Default) {
+            val result = withContext(CheckRunner.dispatcher) {
                 try {
                     LocationCheck.check(applicationContext, location)
                 } catch (error: Throwable) {

@@ -753,7 +753,7 @@ interface RuntimeGuardHostApi {
    * Removes the device binding and device identifier records. The next
    * check records this device.
    */
-  fun resetDeviceBinding()
+  suspend fun resetDeviceBinding()
   /** Ends the app process. */
   fun closeApp()
   /** Reads how the app came to the device. */
@@ -928,13 +928,15 @@ interface RuntimeGuardHostApi {
         val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.resetDeviceBinding$separatedMessageChannelSuffix", codec)
         if (api != null) {
           channel.setMessageHandler { _, reply ->
-            val wrapped: List<Any?> = try {
-              api.resetDeviceBinding()
-              listOf(null)
-            } catch (exception: Throwable) {
-              MessagesPigeonUtils.wrapError(exception)
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                api.resetDeviceBinding()
+                listOf(null)
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
             }
-            reply.reply(wrapped)
           }
         } else {
           channel.setMessageHandler(null)

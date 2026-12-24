@@ -292,6 +292,7 @@ abstract class RuntimeGuardHostApi {
 
   /// Removes the device binding and device identifier records. The next
   /// check records this device.
+  @async
   void resetDeviceBinding();
 
   /// Ends the app process.

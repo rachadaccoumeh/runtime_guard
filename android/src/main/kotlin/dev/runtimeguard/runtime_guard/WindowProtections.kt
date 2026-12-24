@@ -5,6 +5,31 @@ import android.os.Build
 import android.view.View
 import android.view.WindowManager
 
+/** The window protections that the app can ask for. */
+internal enum class WindowProtection(val apply: (activity: Activity, blocked: Boolean) -> Boolean) {
+    SCREEN_CAPTURE(WindowProtections::setScreenCaptureBlocked),
+    OVERLAY_WINDOWS(WindowProtections::setOverlayWindowsBlocked),
+    SCREEN_CONTROL(WindowProtections::setScreenControlBlocked),
+}
+
+/**
+ * Keeps what the app asked for. An app can keep its Flutter engine while
+ * Android makes a new activity: the window of that activity has no
+ * protection, and the Dart code does not run again to set it.
+ */
+internal class WantedProtections {
+    private val wanted = mutableSetOf<WindowProtection>()
+
+    fun set(protection: WindowProtection, blocked: Boolean) {
+        if (blocked) wanted += protection else wanted -= protection
+    }
+
+    /** Sets each wanted protection. One that fails does not stop the others. */
+    fun restore(apply: (WindowProtection) -> Unit) = wanted.forEach { runCatching { apply(it) } }
+
+    fun clear() = wanted.clear()
+}
+
 /** Protections that change how the app window behaves. */
 internal object WindowProtections {
     /** Hides the window content in screenshots, recordings and the recent-apps view. */
