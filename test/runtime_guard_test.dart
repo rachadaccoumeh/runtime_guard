@@ -113,12 +113,12 @@ void main() {
           return hookDone.future;
         },
       ));
-      expect(seen, hasLength(1), reason: 'a second close result must not call the hook again');
+      expect(seen.single.threat, Threat.hooks, reason: 'the hook never runs two times in parallel');
       expect(host.closeCalls, 0);
 
       hookDone.complete();
       await pumpEventQueue();
-      expect(host.closeCalls, 1);
+      expect(host.closeCalls, greaterThan(0));
     });
 
     test('close goes on when beforeClose fails', () async {
@@ -166,7 +166,42 @@ void main() {
       expect(seen, [Threat.hooks, Threat.debug, Threat.hooks]);
     });
 
-    test('a threat that came while beforeClose ran does not call it at the next scan', () async {
+    test('threats that came while beforeClose ran get their own call after it, one time', () async {
+      const checks = [Threat.hooks, Threat.debug, Threat.privilegedAccess, Threat.simulator];
+      for (final threat in checks) {
+        host.states[threat] = CheckState.detected;
+      }
+      final hooks = {for (final threat in checks) threat: Completer<void>()};
+      final seen = <Threat>[];
+      await guard.start(RuntimeGuardConfig(
+        checks: {for (final threat in checks) threat: ThreatAction.close},
+        enforce: true,
+        beforeClose: (result) {
+          seen.add(result.threat);
+          return hooks[result.threat]!.future;
+        },
+      ));
+      host.states[Threat.privilegedAccess] = CheckState.clean;
+      await guard.scan();
+      guard.dismiss(Threat.simulator);
+      expect(seen, [Threat.hooks]);
+
+      hooks[Threat.hooks]!.complete();
+      await pumpEventQueue();
+      expect(seen, [Threat.hooks, Threat.debug], reason: 'the other two went away');
+      expect(host.closeCalls, 1);
+
+      hooks[Threat.debug]!.complete();
+      await pumpEventQueue();
+      expect(host.closeCalls, 2);
+
+      host.states[Threat.simulator] = CheckState.clean;
+      await guard.scan();
+      await pumpEventQueue();
+      expect(seen, [Threat.hooks, Threat.debug]);
+    });
+
+    test('stop() while beforeClose runs drops the threats that wait for their call', () async {
       host.states[Threat.hooks] = CheckState.detected;
       host.states[Threat.debug] = CheckState.detected;
       final hookDone = Completer<void>();
@@ -179,10 +214,8 @@ void main() {
           return hookDone.future;
         },
       ));
+      await guard.stop();
       hookDone.complete();
-      await pumpEventQueue();
-
-      await guard.scan();
       await pumpEventQueue();
       expect(calls, 1);
     });

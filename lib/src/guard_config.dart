@@ -322,5 +322,8 @@ class RuntimeGuardConfig {
   /// call this again for the same threat. It runs again when that threat
   /// went away and came back, after [RuntimeGuard.dismiss], and after a new
   /// start.
+  ///
+  /// When another threat with the close action comes while this runs and the
+  /// app cannot end, this runs for that threat too, after the first call.
   final Future<void> Function(ThreatResult result)? beforeClose;
 }

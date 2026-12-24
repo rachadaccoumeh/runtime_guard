@@ -247,7 +247,8 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   `RuntimeGuardScope`. The user sees it for a short time (3 seconds or less). Prefer `blockScreen`. To send the
   result to your server first, give `beforeClose`: store the result, then send it.
   When the process does not end, the app stays covered and each scan tries to close it again.
-  `beforeClose` does not run again until the threat went away and came back.
+  `beforeClose` does not run again until the threat went away and came back. Each other threat gets
+  its own call, one after the other.
   On iOS, Apple says that an app which ends itself looks like a crash to the user, and it
   recommends a message that tells the user the problem. The package ends the process with a
   normal exit on both systems and never with `abort()`: the stores count an abort as a crash,

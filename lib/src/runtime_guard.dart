@@ -79,6 +79,10 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [RuntimeGuardConfig.beforeClose].
   final Set<Threat> _closeReported = {};
 
+  /// The threats that came while [RuntimeGuardConfig.beforeClose] ran for
+  /// another one. Each gets its own call after it.
+  final Map<Threat, ThreatResult> _closeWaiting = {};
+
   /// The longest time that [RuntimeGuardConfig.beforeClose] can delay the
   /// close action.
   static const Duration _beforeCloseLimit = Duration(seconds: 3);
@@ -244,7 +248,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Removes [threat] from the block screen. Use it for an event that has
   /// no end, for example [Threat.screenshot].
   void dismiss(Threat threat) {
-    _closeReported.remove(threat);
+    _forgetClose(threat);
     _setBlocking(threat, null);
   }
 
@@ -358,6 +362,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     _latest.clear();
     _latestOrder.clear();
     _closeReported.clear();
+    _closeWaiting.clear();
     _blockingThreats.value = const [];
     try {
       await _host.stopMonitoring();
@@ -374,14 +379,21 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
-  /// Calls the hook of the app, then ends the process. A second close
-  /// result while the hook runs does not call it again. When the process
-  /// does not end, each scan tries to close, with no new call of the hook
+  void _forgetClose(Threat threat) {
+    _closeReported.remove(threat);
+    _closeWaiting.remove(threat);
+  }
+
+  /// Calls the hook of the app, then ends the process. Another threat that
+  /// comes while the hook runs waits: it gets its call when the process did
+  /// not end. Then each scan tries to close, with no new call of the hook
   /// for a threat that is still there.
   Future<void> _close(ThreatResult result, RuntimeGuardConfig config) async {
-    final run = _run;
+    if (_closing) {
+      if (!_closeReported.contains(result.threat)) _closeWaiting[result.threat] = result;
+      return;
+    }
     final isNew = _closeReported.add(result.threat);
-    if (_closing) return;
     _closing = isNew;
     final beforeClose = config.beforeClose;
     if (beforeClose != null && isNew) {
@@ -398,8 +410,9 @@ class RuntimeGuard with WidgetsBindingObserver {
     } finally {
       if (isNew) {
         _closing = false;
-        // A new start() during the hook got no call for its threats yet.
-        if (run != _run) _closeReported.clear();
+        // stop() empties the list, so a waiting threat is always from the run of now.
+        final next = _closeWaiting.remove(_closeWaiting.keys.firstOrNull);
+        if (next != null) unawaited(_close(next, _config!));
       }
     }
   }
@@ -516,7 +529,7 @@ class RuntimeGuard with WidgetsBindingObserver {
       unawaited(_close(result, config));
     } else if (result.state != CheckState.unknown) {
       // "Unknown" does not say that the threat went away.
-      _closeReported.remove(result.threat);
+      _forgetClose(result.threat);
     }
   }
 
