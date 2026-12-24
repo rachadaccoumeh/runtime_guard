@@ -91,7 +91,8 @@ Future<void> readServerTime() async {
   the package sends it nowhere. The system normally keeps it when the app is removed.
 - **What `setTrustedTime` saves (desktop and web):** the trusted time, the time since the start of the
   device, and salted hashes of the boot identifier and of the identifier (Linux, macOS) or the name
-  (Windows) of the computer. The file `runtime_guard_clock.record` is in a folder of the app in
+  (Windows) of the computer. macOS also saves a system counter that goes on over a restart.
+  The file `runtime_guard_clock.record` is in a folder of the app in
   `~/Library/Application Support` (macOS, in the App Sandbox in the container), in `XDG_STATE_HOME` or
   `~/.local/state` (Linux, only the user can read it), or in `%LOCALAPPDATA%` (Windows, encrypted for this
   user with DPAPI). Windows also keeps a random value in the registry until the user signs out. On web it is

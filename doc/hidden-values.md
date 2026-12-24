@@ -16,7 +16,8 @@ limit a key to [your app and to selected services](https://developers.google.com
 **Export form of Apple.** The values open with ChaCha20 in Dart, which is not from the system of Apple. For such
 encryption, App Store Connect can ask for a
 [French declaration](https://developer.apple.com/help/app-store-connect/reference/app-information/export-compliance-documentation-for-encryption)
-when you publish in France. HTTPS with `dart:io` is also such encryption, so for most apps nothing changes.
+when you publish in France. HTTPS with `dart:io` is also such encryption, so an app that uses it has this
+question already.
 
 **Do not use it on web.** Each visitor can download the file, and the checks below do not run there.
 

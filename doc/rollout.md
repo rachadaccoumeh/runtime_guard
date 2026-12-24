@@ -143,4 +143,4 @@ This is information, not legal advice. See also [Privacy](privacy.md#european-un
   (in French).
 - Shops and consumer banks must [work with assistive technology](https://eur-lex.europa.eu/eli/dir/2019/882/oj/eng)
   since 28 June 2025. Very small service companies are exempt. So do not block all users of
-  `riskyAccessibilityService`: on Android 7 to 11 a screen reader gives this result too.
+  `riskyAccessibilityService`: on Android 7 to 11 a screen reader from a store gives this result too.

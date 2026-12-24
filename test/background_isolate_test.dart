@@ -12,7 +12,7 @@ void main() {
   test('a call from a background isolate with no messenger throws', () async {
     await expectLater(
       Isolate.run(() => RuntimeGuard.withHost(RuntimeGuardHostApi()).deviceId()),
-      throwsStateError,
+      throwsA(isA<StateError>().having((e) => e.message, 'message', contains('BackgroundIsolateBinaryMessenger'))),
     );
   });
 }
