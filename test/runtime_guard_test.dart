@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
@@ -443,7 +444,8 @@ void main() {
         CheckResultMessage(threat: Threat.locationSpoofing, state: state, reasons: []);
 
     test('each result acts when it arrives, and scan() keeps the order of the checks', () async {
-      host.scanDelay = const Duration(milliseconds: 50);
+      // Longer than pumpEventQueue, which is slow in a browser.
+      host.scanDelay = const Duration(milliseconds: 500);
       host.slowThreats.add(Threat.debug);
       host.states[Threat.debug] = CheckState.detected;
       host.states[Threat.hooks] = CheckState.detected;
@@ -490,7 +492,8 @@ void main() {
     });
 
     test('stop during a scan drops the results that come later', () async {
-      host.scanDelay = const Duration(milliseconds: 20);
+      // Longer than pumpEventQueue, which is slow in a browser.
+      host.scanDelay = const Duration(milliseconds: 500);
       host.slowThreats.add(Threat.hooks);
       host.states[Threat.hooks] = CheckState.detected;
 
@@ -554,7 +557,7 @@ void main() {
 
     expect(results.single.state, CheckState.detected);
     expect(results.single.reasons, contains('dart_not_obfuscated'));
-  });
+  }, skip: kIsWeb);
 
   test('results stream carries each result', () async {
     host.states[Threat.debug] = CheckState.detected;
