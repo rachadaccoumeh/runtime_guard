@@ -10,7 +10,7 @@ const _tolerance = 300000;
 
 /// Values at the ends of the permitted range, and texts that a parser can read wrongly.
 const _parts = [
-  '', ' ', '-', '-1', '0', '1', 'END', 'true', 'null', 'NaN', '1e9', '0x10', '+5', '１', '\u0000', '\ufffd', '😀', //
+  '', ' ', '-', '-1', '-0', '0', '1', 'END', 'true', 'null', 'NaN', '1e9', '0x10', '+5', '１', '\u0000', '\ufffd', '😀', //
   '8640000000000000', '-8640000000000000', '8640000000000001', '9223372036854775807', '9223372036854775808',
 ];
 

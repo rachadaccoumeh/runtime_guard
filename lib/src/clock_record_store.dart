@@ -338,6 +338,7 @@ class ClockRecordStore {
   /// text, and JavaScript reads a very long number as Infinity.
   static int? _number(String text) {
     final number = int.tryParse(text);
-    return number == null || number.abs() > 8640000000000000 ? null : number;
+    // JavaScript also reads `-0`, and its text is no whole number. The sum is 0.
+    return number == null || number.abs() > 8640000000000000 ? null : number + 0;
   }
 }
