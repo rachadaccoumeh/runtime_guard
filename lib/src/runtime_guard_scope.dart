@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -28,6 +30,13 @@ typedef RuntimeGuardBlockBuilder = Widget Function(
 /// [child] keeps its state while the block screen shows. It loses the
 /// keyboard focus and gets no key input, and its animations stop. The focus
 /// comes back when the block screen goes away.
+///
+/// The Android back action does not reach [child] while the block screen shows,
+/// also with your own [blockBuilder]. It leaves the app, as on the first page
+/// of an app. Two things can still get it first: a `WidgetsBindingObserver`
+/// that your app added before this widget, and, with this widget around the
+/// `MaterialApp` and not in its builder, the back gesture of Android after
+/// [child] opened a page under the block screen.
 class RuntimeGuardScope extends StatelessWidget {
   /// Creates the scope.
   const RuntimeGuardScope({
@@ -91,28 +100,84 @@ class _CoverableApp extends StatefulWidget {
   State<_CoverableApp> createState() => _CoverableAppState();
 }
 
-class _CoverableAppState extends State<_CoverableApp> {
+class _CoverableAppState extends State<_CoverableApp> with WidgetsBindingObserver {
   final FocusNode _focusNode = FocusNode();
+
+  /// True when this widget is inside the app widget, for example in
+  /// `MaterialApp.builder`.
+  late final bool _isInApp;
+
+  /// The last word of the app: does it handle the next back action, or does
+  /// Android? True until the app says it, because then Flutter always gets
+  /// the back action and can still leave the app.
+  bool _appHandlesBack = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // The first observer that handles a back action ends it, and the app widget
+    // is before this one. So it goes behind it. The pages come later in any case.
+    final app = context.findAncestorStateOfType<State<WidgetsApp>>();
+    _isInApp = app != null;
+    if (app case final WidgetsBindingObserver observer) {
+      WidgetsBinding.instance
+        ..removeObserver(observer)
+        ..addObserver(observer);
+    }
+    if (widget.covered) _giveBackToSystem();
+  }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _focusNode.dispose();
     super.dispose();
   }
 
   @override
+  Future<bool> didPopRoute() async {
+    if (!widget.covered) return false;
+    // The same call as Flutter makes on the first page of an app.
+    await SystemNavigator.pop();
+    return true;
+  }
+
+  /// Android 13 and later: without this, a back gesture goes to the covered
+  /// page and not to [didPopRoute].
+  void _giveBackToSystem() => unawaited(SystemNavigator.setFrameworkHandlesBack(false));
+
+  void _giveBackToApp() {
+    if (_isInApp) {
+      // The app widget tells Android, or the app does it with its own handler.
+      NavigationNotification(canHandlePop: _appHandlesBack).dispatch(context);
+    } else {
+      unawaited(SystemNavigator.setFrameworkHandlesBack(_appHandlesBack));
+    }
+  }
+
+  bool _onNavigation(NavigationNotification notification) {
+    _appHandlesBack = notification.canHandlePop;
+    return widget.covered;
+  }
+
+  @override
   void didUpdateWidget(_CoverableApp oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!oldWidget.covered && widget.covered) _giveBackToSystem();
     // After the frame, the block screen is gone and its focus is free.
     if (oldWidget.covered && !widget.covered) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _restoreFocus());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || widget.covered) return;
+        _restoreFocus();
+        _giveBackToApp();
+      });
     }
   }
 
   /// Gives the focus back to the last place in the app. Without it, no
   /// widget has the focus and also the Tab key does nothing.
   void _restoreFocus() {
-    if (!mounted || widget.covered) return;
     final scope = FocusScope.of(context);
     final manager = FocusManager.instance;
     // A widget outside the scope can have the focus. It keeps it.
@@ -138,7 +203,10 @@ class _CoverableAppState extends State<_CoverableApp> {
           skipTraversal: true,
           includeSemantics: false,
           descendantsAreFocusable: !widget.covered,
-          child: widget.child,
+          child: NotificationListener<NavigationNotification>(
+            onNotification: _onNavigation,
+            child: widget.child,
+          ),
         ),
       ),
     );

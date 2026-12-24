@@ -265,6 +265,11 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   actions. It does not stop touches that a service injects at a place on the screen: before Android 16 the
   system has no such filter, and in Android 16 the filter depends on a switch of the system.
 - **`setScreenCaptureBlocked`** has no effect on iOS: the system has no public interface for it.
+- **The back action under the block screen** leaves the app, also when the covered page has a `PopScope` that
+  stops it. Android can then end the screen of the app, so the user can lose data that is not saved. Two things
+  can still get the back action first: a `WidgetsBindingObserver` that your app added before the
+  `RuntimeGuardScope`, and the back gesture when the scope is around the `MaterialApp` and the covered app opens a
+  page by itself. So put the scope in `MaterialApp.builder`.
 - **`copySensitive`** gives the system a mark or a time limit. It does not stop an app that can read the
   clipboard, for example a keyboard. On Android the mark only hides the text in the copy preview of Android 13
   and later: the text has no time limit, and the package does not delete it later, because that could delete
