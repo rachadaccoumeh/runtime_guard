@@ -849,8 +849,9 @@ class CheckLogicTest {
     @Test
     fun `before android 12 an error that looks like a missing device key gives no threat`() {
         val keystoreFails = binding(hasKey = { false }, useOtherKey = { throw ProviderException() })
-        val answers = listOf(false, true).iterator()
-        val shortError = binding(hasKey = { answers.next() }, keyHash = { "aa" })
+        // The keystore works again only after the use of the other key: the read before it proves nothing.
+        var works = false
+        val shortError = binding(hasKey = { works }, keyHash = { "aa" }, useOtherKey = { works = true })
 
         assertEquals(CheckState.UNKNOWN, keystoreFails.state)
         assertEquals(CheckState.CLEAN, shortError.state)
