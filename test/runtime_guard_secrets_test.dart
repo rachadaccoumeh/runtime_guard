@@ -94,6 +94,43 @@ void main() {
     expect(secrets.read('MAPS_KEY'), 'abc');
   });
 
+  test('enforce: a weak sign is shown, but the values open', () async {
+    host.states[Threat.appIntegrity] = CheckState.detected;
+    host.reasons[Threat.appIntegrity] = ['app_file_in_data_folder'];
+
+    final secrets = await load(SecretsCheck.enforce);
+
+    expect(secrets.status.binding, CheckState.detected);
+    expect(secrets.status.reasons, ['app_file_in_data_folder']);
+    expect(secrets.read('MAPS_KEY'), 'abc');
+  });
+
+  test('enforce: a strong sign next to a weak one closes the values', () async {
+    host.states[Threat.appIntegrity] = CheckState.detected;
+    host.reasons[Threat.appIntegrity] = ['app_file_in_data_folder', 'signing_certificate'];
+
+    final secrets = await load(SecretsCheck.enforce);
+
+    expect(secrets.status.isOpen, isFalse);
+  });
+
+  test('enforce: reasonStrengths changes the strength of a binding reason', () async {
+    host.states[Threat.appIntegrity] = CheckState.detected;
+
+    final weak = await load(
+      SecretsCheck.enforce,
+      reasonStrengths: const {'test_signal': ReasonStrength.weak},
+    );
+    host.reasons[Threat.appIntegrity] = ['app_file_in_data_folder'];
+    final strong = await load(
+      SecretsCheck.enforce,
+      reasonStrengths: const {'app_file_in_data_folder': ReasonStrength.strong},
+    );
+
+    expect(weak.status.isOpen, isTrue);
+    expect(strong.status.isOpen, isFalse);
+  });
+
   test('a debug build skips the binding', () async {
     RuntimeGuardSecrets.debugReleaseMode = false;
     host.states[Threat.appIntegrity] = CheckState.detected;

@@ -62,7 +62,7 @@ final secrets = await RuntimeGuardSecrets.load(
   ios: ios,
 );
 if (secrets.status.binding == CheckState.detected) {
-  // Send secrets.status.appSigners to your server: the app has an other signer.
+  // Send secrets.status.reasons and secrets.status.appSigners to your server.
 }
 ```
 
@@ -76,6 +76,9 @@ Rules that keep honest users safe:
 
 - The binding runs only in a release build. Debug and profile builds have an other key, so they skip it.
 - An `unknown` result (for example, the system gives no certificate) never closes the values.
+- A weak reason alone, for example `app_file_in_data_folder`, does not close the values.
+  `status.binding` is `detected` and `status.reasons` shows it. To change the strength of a reason,
+  use `reasonStrengths`, for example `{'app_file_in_data_folder': ReasonStrength.strong}`.
 - With the binding on and an empty list for the platform, a debug build stops with an error.
 - With Play App Signing, Google signs the app again with its own key. Put the **app signing key** of
   Play Console (Setup → App integrity) in the list. If you also install builds that you sign

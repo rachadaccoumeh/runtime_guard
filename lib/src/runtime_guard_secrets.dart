@@ -41,7 +41,8 @@ class SecretsStatus {
   final bool isOpen;
 
   /// [CheckState.clean]: a permitted certificate or Team ID signed the
-  /// app. [CheckState.detected]: an other one signed it.
+  /// app. [CheckState.detected]: an other one signed it, or the check
+  /// found an other sign, see [reasons]. Only a strong sign closes the values.
   /// [CheckState.unknown]: the binding is off, the build is not a release
   /// build, or the signer could not be read. An unknown result never
   /// closes the values.
@@ -101,12 +102,16 @@ class RuntimeGuardSecrets {
   /// certificate (Android) or your Team ID (iOS) signed. Give the same
   /// lists that you give to [RuntimeGuardConfig]:
   /// [AndroidGuardConfig.signingCertificateHashes] and
-  /// [IosGuardConfig.teamIds].
+  /// [IosGuardConfig.teamIds]. The values stay closed only for a strong
+  /// reason of [Threat.appIntegrity]. A weak reason alone, for example
+  /// `app_file_in_data_folder`, is shown in [status] and the values open.
   ///
   /// With [toolCheck], the values open only when [Threat.hooks] and
   /// [Threat.debug] find no strong sign at this moment. A tool that
-  /// attaches later is not stopped. [reasonStrengths] makes a reason weak,
-  /// as in [RuntimeGuardConfig.reasonStrengths].
+  /// attaches later is not stopped.
+  ///
+  /// [reasonStrengths] makes a reason of the two checks weak or strong, as
+  /// in [RuntimeGuardConfig.reasonStrengths].
   static Future<RuntimeGuardSecrets> load({
     String asset = 'secrets.env',
     SecretsCheck binding = SecretsCheck.off,
@@ -131,6 +136,7 @@ class RuntimeGuardSecrets {
     var state = CheckState.unknown;
     var reasons = const ['binding_off'];
     var signers = const <String>[];
+    var hasBindingThreat = false;
     if (binding != SecretsCheck.off) {
       signers = await checker.appSigners();
       reasons = const ['not_release'];
@@ -141,12 +147,14 @@ class RuntimeGuardSecrets {
           RuntimeGuardConfig(
             checks: const {Threat.appIntegrity: ThreatAction.report},
             enforce: false,
+            reasonStrengths: reasonStrengths,
             android: android,
             ios: ios,
           ),
         );
         state = result.state;
         reasons = result.reasons;
+        hasBindingThreat = result.isThreat;
       }
     }
     var tools = CheckState.unknown;
@@ -185,7 +193,7 @@ class RuntimeGuardSecrets {
           toolReasons: toolReasons,
         );
 
-    if ((binding == SecretsCheck.enforce && state == CheckState.detected) ||
+    if ((binding == SecretsCheck.enforce && hasBindingThreat) ||
         (toolCheck == SecretsCheck.enforce && hasToolThreat)) {
       return RuntimeGuardSecrets._(const {}, statusWith(false));
     }
