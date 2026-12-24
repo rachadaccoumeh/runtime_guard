@@ -312,8 +312,11 @@ void main() {
     final text = disk.text!;
     disk.text = 'x';
     expectEmpty('broken record');
-    disk.text = text.replaceFirst('$_t', '9000000000000000');
+    disk.text = text.replaceFirst('$_t', '8640000000000000');
     expectEmpty('a number that is no date');
+    // JavaScript reads a very long number as Infinity.
+    disk.text = text.replaceAll('${10 * _hour}', '9' * 400);
+    expectEmpty('a very long number');
     disk
       ..text = text
       ..isReadable = false;

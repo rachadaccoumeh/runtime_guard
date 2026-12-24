@@ -242,7 +242,7 @@ class ClockRecordStore {
   static ClockRecord? decode(String text) {
     final parts = text.split(' ');
     if (parts.length != 12 || parts.first != _version || parts.last != _end) return null;
-    if (parts.sublist(1, 5).map(int.tryParse).toList()
+    if (parts.sublist(1, 5).map(_number).toList()
         case [final trusted?, final error?, final trustedTick?, final lastTick?]) {
       final isExact = bool.tryParse(parts[5]);
       if (isExact == null) return null;
@@ -255,10 +255,17 @@ class ClockRecordStore {
         boot: parts[6] == _empty ? '' : parts[6],
         device: parts[7] == _empty ? '' : parts[7],
         salt: parts[8],
-        counter: int.tryParse(parts[9]),
-        counterFloor: int.tryParse(parts[10]),
+        counter: _number(parts[9]),
+        counterFloor: _number(parts[10]),
       );
     }
     return null;
+  }
+
+  /// Null for a number above the largest [DateTime]. The user can write any
+  /// text, and JavaScript reads a very long number as Infinity.
+  static int? _number(String text) {
+    final number = int.tryParse(text);
+    return number == null || number.abs() > 8640000000000000 ? null : number;
   }
 }
