@@ -22,7 +22,13 @@ class MacosClockDevice extends ClockFileDevice {
   /// document it, so it is only used for a lower limit.
   @override
   int? counter() {
-    final bytes = _system('kern.monotonicclock_usecs');
+    final Uint8List bytes;
+    try {
+      bytes = _system('kern.monotonicclock_usecs');
+    } on StateError {
+      // A virtual machine can have none.
+      return null;
+    }
     if (bytes.length != 16) return null;
     final microseconds = ByteData.sublistView(bytes).getInt64(0, Endian.host);
     return microseconds > 0 ? microseconds ~/ 1000 : null;
