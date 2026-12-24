@@ -177,6 +177,21 @@ void main() {
       expectLines(1, ['FAIL  data/app.so: ']);
     });
 
+    test('a profile build', () {
+      addWindows();
+      add('data/app.so', '\x00${'0a' * 16}product no-asan ');
+      expectLines(0, []);
+      add('data/app.so', '\x00${'0a' * 16}release no-asan ');
+      expectLines(1, ['FAIL  data/app.so: this is a profile build']);
+    });
+
+    test('a data folder that is not readable is not a debug build', () {
+      addWindows();
+      Process.runSync('chmod', ['000', '${folder.path}/data']);
+      addTearDown(() => Process.runSync('chmod', ['700', '${folder.path}/data']));
+      expectLines(2, ['NOT CHECKED  data: ']);
+    }, skip: Platform.isWindows ? 'needs chmod' : false);
+
     test('symbols', () {
       addWindows();
       add('app.pdb');
@@ -278,6 +293,21 @@ void main() {
       add('data/a\n::error::.env');
       expectLines(1, ['FAIL  data/a?::error::.env: ']);
     }, skip: Platform.isWindows ? 'no such name' : false);
+  });
+
+  group('macOS build mode:', () {
+    const framework = 'Contents/Frameworks/App.framework/Versions/A';
+
+    test('a debug build', () {
+      add('App.app/$framework/Resources/flutter_assets/kernel_blob.bin');
+      expectLines(1, ['FAIL  $framework/Resources/flutter_assets/kernel_blob.bin: ', 'NOT CHECKED  App.app: '],
+          path: '${folder.path}/App.app');
+    });
+
+    test('a profile build', () {
+      add('App.app/$framework/App', '${'0a' * 16}release no-asan ');
+      expectLines(1, ['FAIL  $framework/App: ', 'NOT CHECKED  App.app: '], path: '${folder.path}/App.app');
+    });
   });
 
   group('macOS signature:', () {

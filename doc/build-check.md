@@ -41,10 +41,11 @@ Each line has a level, the file and what to do:
 | Web | `WARN` | [Hidden values](hidden-values.md) of this package: each visitor gets the file and its key |
 | Web | `WARN` | `flutter_service_worker.js` is missing: a visitor of an old version can keep the old app |
 | Web | `INFO` | The engine files can come from `www.gstatic.com`. The build has WebAssembly. |
+| macOS | `FAIL` | A debug or profile build |
 | macOS | `FAIL` | No signature, an ad hoc signature, a signature that is not valid, or the entitlement `com.apple.security.get-task-allow` |
 | macOS | `WARN` | The Hardened Runtime is off, `com.apple.security.cs.disable-library-validation` is on, or the certificate has no Apple team |
 | macOS | `INFO` | The `teamIds` and `bundleIds` for `MacosGuardConfig`, and the command for the notarization test |
-| Windows | `FAIL` | `data/app.so` is missing, so this is a debug build |
+| Windows | `FAIL` | A debug build (`data/app.so` is missing) or a profile build |
 | Windows | `WARN` | An `.exe` or `.dll` with no signature, or a `*.pdb` file |
 
 ## Limits

@@ -71,11 +71,11 @@ class _BuildCheck {
   /// Returns false when the folder is no build that this command knows.
   bool run() {
     if (root.toLowerCase().endsWith('.app') && Directory('$root/Contents').existsSync()) {
-      _checkFiles(Directory(root), (_, _) {});
+      _checkFiles(Directory(root), _checkMacosFile);
       _checkSignature();
     } else if (_file('flutter_windows.dll').existsSync()) {
       _checkFiles(Directory(root), _checkWindowsFile);
-      if (!_file('data/app.so').existsSync()) {
+      if (_isMissing('data/app.so')) {
         _add(Level.fail, 'data/app.so', 'missing, so this is a debug build. Build with --release.');
       }
     } else if (_file('flutter_bootstrap.js').existsSync() || _file('index.html').existsSync()) {
@@ -88,6 +88,16 @@ class _BuildCheck {
   }
 
   File _file(String name) => File('$root/$name');
+
+  /// False for a file with no right to read it: that has its own line.
+  bool _isMissing(String name) {
+    try {
+      _file(name).lengthSync();
+    } on FileSystemException catch (error) {
+      return error is PathNotFoundException;
+    }
+    return false;
+  }
 
   void _add(Level level, String name, String text) => findings.add((level, name, text));
 
@@ -185,9 +195,26 @@ class _BuildCheck {
     }
   }
 
+  void _checkMacosFile(File file, String name) {
+    if (name.endsWith('/flutter_assets/kernel_blob.bin')) {
+      _add(Level.fail, name, 'this is a debug build. Build with --release.');
+    } else if (name.endsWith('/App.framework/Versions/A/App')) {
+      _checkProfileBuild(file, name);
+    }
+  }
+
+  /// The compiled Dart code has the text `<hash>product ...` in a release build.
+  void _checkProfileBuild(File file, String name) {
+    if (_contains(file, RegExp('[0-9a-f]{32}release '))) {
+      _add(Level.fail, name, 'this is a profile build. Build with --release.');
+    }
+  }
+
   void _checkWindowsFile(File file, String name) {
     final lower = name.toLowerCase();
-    if (lower.endsWith('.pdb')) {
+    if (lower == 'data/app.so') {
+      _checkProfileBuild(file, name);
+    } else if (lower.endsWith('.pdb')) {
       _add(Level.warn, name, 'symbols help a person who studies the program. Keep them, but do not ship them.');
     } else if ((lower.endsWith('.exe') || lower.endsWith('.dll')) && !hasCertificateTable(file)) {
       _add(Level.warn, name, 'no signature. Sign it before you make the installer.');
