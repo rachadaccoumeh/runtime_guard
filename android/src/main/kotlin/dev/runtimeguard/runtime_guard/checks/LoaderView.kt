@@ -37,11 +37,12 @@ internal object LoaderView {
     private const val NAMED_MEMORY_PREFIX = "[anon:"
 
     /**
-     * Android 11 to 13 can compile the system classes into memory files at
-     * the start, when the files on disk do not fit after an update of the
-     * runtime. The runtime then loads them with its own loader.
+     * Android 11 and later can compile the system classes into memory files
+     * at the start, when the files on disk do not fit after an update of the
+     * runtime. The runtime then loads them with its own loader. The names are
+     * `boot.oat` and `boot-<part>.oat`. A tool can use such a name too.
      */
-    private const val COMPILED_SYSTEM_CLASSES_END = ".oat (deleted)"
+    private val COMPILED_SYSTEM_CLASSES = Regex("""/memfd:(?:.*/)?boot(?:-[^/]*)?\.oat \(deleted\)""")
 
     /** The first bytes of each library file. */
     private val LIBRARY_START = byteArrayOf(0x7F, 'E'.code.toByte(), 'L'.code.toByte(), 'F'.code.toByte())
@@ -117,7 +118,7 @@ internal object LoaderView {
 
     private fun hasNoFile(mapping: MemoryScan.Mapping): Boolean =
         mapping.path.isEmpty() || mapping.path.startsWith(NAMED_MEMORY_PREFIX) ||
-            (mapping.path.startsWith(MEMORY_FILE_PREFIX) && !mapping.path.endsWith(COMPILED_SYSTEM_CLASSES_END))
+            (mapping.path.startsWith(MEMORY_FILE_PREFIX) && !COMPILED_SYSTEM_CLASSES.matches(mapping.path))
 
     private fun isExecutable(mapping: MemoryScan.Mapping): Boolean = 'x' in mapping.permissions
 

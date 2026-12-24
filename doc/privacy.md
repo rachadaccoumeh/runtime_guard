@@ -50,6 +50,7 @@ them.
 | Android | A file with the trusted time, the time since the start of the device, and salted hashes of `ANDROID_ID` and of the boot identifier | `setTrustedTime()` | The user clears the data or removes the app |
 | iOS | Keychain: the random value of `deviceBinding`. The same value is in a file of the app that is in the backup | The check runs | `resetDeviceBinding()` |
 | iOS | Keychain: a plain copy of the vendor identifier | `appReinstalled` runs | `resetDeviceBinding()` |
+| iOS | Keychain: the `deviceBinding` value that version 0.3.0 or earlier wrote. An other app of your team can still use it, so it stays after an update | An update from that version | Erase of the device. The package has no call for it |
 | iOS | Keychain: the value of `deviceId()` | You call it | Erase of the device. The package has no call for it |
 | iOS | Keychain: the trusted time and the time since the start of the device. No identifier | `setTrustedTime()` | Erase of the device. The package has no call for it |
 | iOS | Keychain: a fixed test word, no data of the user | `appIntegrity` with `teamIds`, `appSigners()` or `binding` | Erase of the device. The package has no call for it |

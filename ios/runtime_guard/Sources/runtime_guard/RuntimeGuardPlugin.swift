@@ -76,9 +76,9 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
   }
 
   func resetDeviceBinding() async throws {
-    await Task.detached(priority: .userInitiated) {
-      DeviceBindingCheck.reset()
+    try await Task.detached(priority: .userInitiated) {
       DeviceIdCheck.reset()
+      try DeviceBindingCheck.reset()
     }.value
   }
 

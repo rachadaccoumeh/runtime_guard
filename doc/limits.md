@@ -56,7 +56,7 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   These cases do not:
   - `hooks` on Android: memory that the system does not let the package read counts as memory with no sign.
     The search for the texts of Frida also reads 96 MB at most, and no single part above 64 MB. In a very
-    large app it can leave out a file.
+    large app it can leave out a file or a part of the memory.
   - `privilegedAccess` on Android: when only one of the 2 mount tables can be read, some signs did not run.
     From Android 14, a normal phone also closes the values of `ro_debuggable` and `ro_secure_off`
     [to normal apps](https://android.googlesource.com/platform/system/sepolicy/+/refs/heads/android17-release/private/property_contexts),
@@ -175,7 +175,8 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   own code from memory, as some app packers do, reports them with no tool on the device. A tool
   that loads its code with a loader of its own and removes the start of the library from memory
   leaves none of them, and a tool that unloads its library in the normal way leaves no count
-  mismatch. The signs need the native library of the package, and `library_count_mismatch` needs
+  mismatch. `library_outside_loader` also does not count a memory file with the name of the compiled system
+  classes (`boot-<part>.oat`), because Android makes such files. A tool can use this name. The signs need the native library of the package, and `library_count_mismatch` needs
   Android 11 or later. Tested with Vector 2.2 in the root lab: `library_from_memory_file` with the
   Zygisk of Magisk, `library_outside_loader` with the own loader of Zygisk Next.
   With LSPosed 2.2.3 and the Zygisk of Magisk, `library_from_memory_file` was the only one of them. With 2 other

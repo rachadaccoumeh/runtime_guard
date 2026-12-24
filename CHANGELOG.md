@@ -7,6 +7,8 @@ Can block more users, with your present configuration:
 - `timeSpoofing` on Android: a changed clock gives the strong `clock_skew` also after a restart of the app. A wrong server time also stays until the next `setTrustedTime`.
 - `hooks` on Android: a thread name that starts with `frida-` is a strong sign. With `toolCheck: SecretsCheck.enforce` it also closes the hidden values.
 - `hooks` on Android: when you have `frida_memory_marker` in `ignoredReasons` or `reasonStrengths` because your own app has this text, add `frida_marker_in_app_file` there too. It is a new strong reason for a text in a file of the app.
+- `hooks` on Android: the search for the texts of Frida now goes on after a file that is too large. An app that has such a text in its own library can get `frida_marker_in_app_file` for the first time.
+- `screenRecording` on iOS: a recording is also found when the system gives no capture state for the window.
 - `ongoingCall` on Android 13 and later: a call whose sound goes to another device counts too.
 - `simulator` on Android: the virtual device Cuttlefish is found.
 - `ThreatAction.close` can end the app earlier, because it does not wait for the slowest check.
@@ -60,7 +62,7 @@ All changes:
 - `hooks` on iOS: new weak reason `system_code_changed:<function>`, in release builds only. The code page of a watched system function is a changed private copy, as a hook that writes into the function makes it. `security_function_replaced` finds only a call that goes to another address. Proven on the simulator, not yet run on a real iPhone.
 - `bootloader` on Android: new weak reasons `boot_hash_mismatch` and `boot_hash_of_nothing`. The hash of the started system must be the same in the system values and in the key attestation. The compare is proven equal on a real phone with Android 17.
 - `privilegedAccess` on Android finds 4 more root manager apps: ReSukiSU (BakaSU), MKSU, FolkPatch and Magisk Alpha.
-- **Fix:** `deviceBinding` on Android: two processes of one app that start together for the first time could record a wrong key, and each later check gave `device_key_changed`. A reset that stops in the middle no longer leaves `device_key_missing`.
+- **Fix:** `deviceBinding` on Android: two processes of one app that start together for the first time could record a wrong key, and each later check gave `device_key_changed`. A reset that stops in the middle no longer leaves `device_key_missing`, also on iOS. A device that already has such a result needs one `resetDeviceBinding()`. The call now throws when the record cannot be deleted.
 - **Fix:** `hooks` on Android: one large file no longer stops the search for the texts of Frida in the files after it.
 - **Fix:** `deviceBinding`, `appReinstalled` and `deviceId` on iOS: apps of one team with a shared Keychain group used the same records, so a reset in one app gave `device_key_missing` in the other one. Now each app has its own records. An app that updates keeps its values.
 - **Fix:** `screenRecording` on iOS: when the system gives no capture state for a window, the state of the screen is used. Before, the result was `clean`.

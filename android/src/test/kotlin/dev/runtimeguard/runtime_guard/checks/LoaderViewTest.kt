@@ -145,7 +145,8 @@ class LoaderViewTest {
             "/apex/com.android.art/javalib/arm64/boot.oat",
             "/data/app/~~a/b/oat/arm64/base.odex",
             "[vdso]",
-            // Android 11 to 13 can compile the system classes into memory at the start.
+            // Android 11 and later can compile the system classes into memory at the start.
+            "/memfd:boot.oat (deleted)",
             "/memfd:boot-framework.oat (deleted)",
         )
 
@@ -153,6 +154,15 @@ class LoaderViewTest {
             val mappings = listOf(mapping(0x9000, 0xA000, "r-xp", path))
 
             assertFalse(LoaderView.hasLibraryOutsideLoader(snapshot(), mappings, memory(elfStart, 0x9000)), path)
+        }
+    }
+
+    @Test
+    fun `a memory file with only the end of such a name is reported`() {
+        for (path in listOf("/memfd:x.oat (deleted)", "/memfd:bootx.oat (deleted)", "/memfd:boot.oat.so (deleted)")) {
+            val mappings = listOf(mapping(0x9000, 0xA000, "r-xp", path))
+
+            assertTrue(LoaderView.hasLibraryOutsideLoader(snapshot(), mappings, memory(elfStart, 0x9000)), path)
         }
     }
 

@@ -1151,6 +1151,11 @@ struct ClockRecordStoreTests {
     #expect(text(first) == "new")
     #expect(text(second) == "old")
     #expect(text(old) == "old")
+
+    #expect(second.deleteShared())
+    #expect(text(old) == nil)
+    #expect(text(first) == "new")
+    #expect(text(second) == "old")
   }
 
   @Test(.enabled(if: hasKeychain)) func theTimeCheckUsesTheRealClocksAndSavesOneRecord() throws {

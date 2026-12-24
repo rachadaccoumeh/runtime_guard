@@ -47,11 +47,16 @@ enum DeviceBindingCheck {
   }
 
   /// Removes both records. The next check records this device.
-  static func reset() {
+  ///
+  /// The marker first: a marker with no Keychain item looks like moved data,
+  /// also when the app stops in between. Throws when the marker stays.
+  static func reset() throws {
     lock.lock()
     defer { lock.unlock() }
+    if let markerFile = markerFileURL(), FileManager.default.fileExists(atPath: markerFile.path) {
+      try FileManager.default.removeItem(at: markerFile)
+    }
     _ = keychainItem.clear()
-    if let markerFile = markerFileURL() { try? FileManager.default.removeItem(at: markerFile) }
   }
 
   private static func unknown(_ reason: String) -> CheckResultMessage {

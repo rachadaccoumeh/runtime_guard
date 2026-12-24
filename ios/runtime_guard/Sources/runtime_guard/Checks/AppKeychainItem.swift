@@ -37,6 +37,12 @@ struct AppKeychainItem {
     own.replace(with: "")
   }
 
+  /// Removes the old value for all apps of the team. Only for a value that an
+  /// app can lose with no result against the user. Returns true when it is gone.
+  func deleteShared() -> Bool {
+    shared.delete()
+  }
+
   private func copyShared() -> DeviceOnlyKeychainItem.ReadResult {
     let answer = shared.read()
     if case .value(let value, _) = answer, !own.replace(with: value) { return .unavailable }

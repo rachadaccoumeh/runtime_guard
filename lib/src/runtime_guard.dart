@@ -221,7 +221,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Accepts this device as the new home of the app data. Call it after
   /// [Threat.deviceBinding] or [Threat.appReinstalled] reported a threat and
   /// your app verified the user again, for example with a new sign-in.
-  /// The next scan records this device.
+  /// The next scan records this device. Throws a [PlatformException] when
+  /// the record of the old device cannot be deleted.
   Future<void> resetDeviceBinding() => _host.resetDeviceBinding();
 
   /// Reads how the app came to the device: a store, a test channel, a

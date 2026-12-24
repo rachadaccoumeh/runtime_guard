@@ -27,6 +27,8 @@ enum DeviceIdCheck {
     lock.lock()
     defer { lock.unlock() }
     _ = storedIdentifier.clear()
+    // An other app of the team must not start with this old value.
+    _ = storedIdentifier.deleteShared()
   }
 
   private static func compare(_ current: String) -> CheckResultMessage {
