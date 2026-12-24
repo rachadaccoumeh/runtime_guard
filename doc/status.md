@@ -133,4 +133,4 @@ another store. A server that reads a key
 attestation itself must check the certificate chain up to a Google root, the list of revoked keys,
 its own challenge value, and the app name and signing certificate inside the attestation. A check
 of the attestation inside the app can be changed on a rooted device. A leaked key passes until it
-is revoked.
+is revoked. [Server report](server.md) has the steps and a sample.

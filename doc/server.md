@@ -1,0 +1,91 @@
+# Server report
+
+`serverReport(challenge)` runs a new scan and gives one text for your server. Use it for one sensitive
+action, for example a sign-in or a payment.
+
+> **It is a report and not a proof.** A hook inside the real app can send `clean`, also with a valid device
+> proof. Your server can act on a threat in the report. It must never use `clean` as a proof.
+> `clean` can also hide a source that was not read, see [Limits](limits.md#all-checks).
+
+```json
+{"format":1,"challenge":"AAEC...","time":"2027-01-01T00:00:00.000Z",
+ "results":[{"threat":"hooks","state":"unknown","isThreat":false,"reasons":["scan_timeout"]}]}
+```
+
+- `time` is the clock of the device. The user can change it, so your server uses its own clock.
+- `results` has each check that your app selected, also with the state `unknown` or `notSupported`. `screenshot`,
+  `screenRecording` and `ongoingCall` are never in it: they are events, and a scan does not read them.
+- `isThreat` follows the configuration of your app, for example `ignoredReasons`.
+- `reasons` has the keys only. [Reasons](reasons.md) tells what each one means.
+
+## In the app
+
+```dart
+final guard = RuntimeGuard.instance;
+// api: your client. deviceProof: the package that you use for Play Integrity or App Attest.
+final challenge = await api.post('/challenge', {'action': 'pay-7'});
+final bytes = utf8.encode(await guard.serverReport(challenge));
+final hash = sha256.convert(bytes); // package:crypto
+await api.sendBytes('/pay', bytes, proof: await deviceProof(hash));
+```
+
+1. **Send exactly these bytes.** Do not read the text and write it again: another space gives another hash.
+2. **Bind the bytes to a device proof.** Without it, a script with no app can send any report.
+   - Play Integrity, standard request: give the hash as hex text in `requestHash`.
+   - App Attest: the hash is the `clientDataHash` of the assertion. Some packages make this hash themselves. Give
+     them the bytes then, not the hash.
+3. **A `StateError` means that there is no report:** the guard is not started, or it stopped or started again
+   before the report was ready. Try one more time. Do not send an empty report.
+4. The results also go to `results`, and their actions run. So do not call `serverReport` from a listener of
+   `results`: it makes an endless loop. With `ThreatAction.close` the app can end before it sends the report.
+   Use `report` for these checks, or send the threat in `beforeClose`.
+
+## On the server
+
+[server_report.py](server_report.py) is a sample in Python with no packages. Run it to see its tests:
+`python3 server_report.py`. Its fixed test values also work for a server in another language. It does not check
+the device proof: use the service of Google or a library for that, and do it first.
+
+1. **Challenge:** a new random value for one user and one action, for 2 minutes and one use. Save the action
+   with it, for example the payment and its amount, and do only that action. A scan can take 15 seconds
+   (`scanTimeout`), and 30 when another scan runs.
+2. **Hash the received bytes before you read them,** and compare the hash with the verified proof.
+3. **Delete the challenge in one step** when you read it. Then a replay finds nothing.
+4. **List the checks that must answer,** one list for each system. A missing check is no good report. Leave out
+   the checks that often give `unknown` on honest phones, for example `locationSpoofing` with no permission.
+5. **`unknown` is not good, and it is not an attack.** Ask for one more step, for example the password or a code.
+   Do the same when the proof service has an error, and when an honest phone cannot give a proof.
+6. **Set a lowest app version.** An old changed copy has none of the new checks. Play Integrity gives the version
+   in its answer. A version that only the app sends can be false. This helps only for actions that need your server.
+
+The answer for the user must not say which check found something. A person must be able to ask for help from a human.
+
+## When you check an Android key attestation yourself
+
+This package does not give you the certificate chain. When another package does, follow the
+[page of Google](https://developer.android.com/privacy-and-security/security-key-attestation) and use its
+[Kotlin library](https://github.com/android/keyattestation). A check of your own must do at least this:
+
+- **Check the full chain up to a Google root.** Load the [list of roots](https://android.googleapis.com/attestation/root),
+  because Google adds new ones. A phone with no Google Play can have another root.
+- **Compare each certificate with the [status list](https://android.googleapis.com/attestation/status) at each use,**
+  not only when the user registers. Its `Cache-Control` header tells how long you can keep a copy. A leaked key passes
+  until it is in the list.
+- **Read the first attestation extension from the root side.** An attacker can add more certificates at the other end.
+- **Save the type of the key:** from the factory, or from remote key provisioning (RKP). An expired factory
+  certificate below the old Google root is still good. An expired RKP certificate is not.
+- **Compare the challenge, the app name and the signing certificate** inside the attestation with your own values.
+
+## Privacy
+
+This is information, not legal advice.
+
+- **Do not send a report at each start of the app.** A result that leaves the phone starts the privacy duties of your
+  app, also when it is only a key. In the EU the read must then have consent, or be strictly necessary for the
+  service that the user asked for. One report for one sign-in or payment fits best.
+- **The report has each selected check.** `riskyAccessibilityService` can show that a person uses a screen reader, also
+  with no name of the service, and that can point to a disability. `malware` tells about the other apps of
+  the user. Do not select a check when your server does not need its answer.
+- Do not add `deviceId()` to the report. Do not put data of the user into the challenge.
+- Keep the reports for a short time, name the purpose in your privacy policy, and add them to the privacy forms of the
+  stores (App Store privacy details, Google Play data safety).

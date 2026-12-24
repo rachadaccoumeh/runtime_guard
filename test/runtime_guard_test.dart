@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
@@ -763,6 +764,113 @@ void main() {
 
       expect(source.kind, InstallSourceKind.unknown);
       expect(source.signals, ['platform_error']);
+    });
+  });
+
+  group('server report', () {
+    const challenge = 'q83vEjRWeJCrze8SNFZ4kA==';
+
+    Future<Map<String, Object?>> report() async =>
+        jsonDecode(await guard.serverReport(challenge)) as Map<String, Object?>;
+
+    test('has the challenge, the time and each check, with no name of another app', () async {
+      host.states[Threat.malware] = CheckState.detected;
+      host.reasons[Threat.malware] = ['blocked_app:com.example.one', 'blocked_app:com.example.two'];
+      host.states[Threat.hooks] = CheckState.unknown;
+      host.reasons[Threat.hooks] = ['native_side_missing'];
+      host.states[Threat.simulator] = CheckState.notSupported;
+      host.reasons[Threat.simulator] = ['platform_not_supported'];
+      await guard.start(config({
+        Threat.malware: ThreatAction.report,
+        Threat.hooks: ThreatAction.report,
+        Threat.simulator: ThreatAction.report,
+        Threat.debug: ThreatAction.report,
+      }));
+
+      final before = DateTime.now();
+      final json = await report();
+
+      final time = DateTime.parse(json.remove('time')! as String);
+      expect(time.isUtc, isTrue);
+      expect(time.difference(before).abs(), lessThan(const Duration(seconds: 10)));
+      expect(json, {
+        'format': 1,
+        'challenge': challenge,
+        'results': [
+          {'threat': 'malware', 'state': 'detected', 'isThreat': true, 'reasons': ['blocked_app']},
+          {'threat': 'hooks', 'state': 'unknown', 'isThreat': false, 'reasons': ['native_side_missing']},
+          {'threat': 'simulator', 'state': 'notSupported', 'isThreat': false, 'reasons': ['platform_not_supported']},
+          {'threat': 'debug', 'state': 'clean', 'isThreat': false, 'reasons': <Object?>[]},
+        ],
+      });
+    });
+
+    test('a check that is too slow stays in the text as unknown', () async {
+      host.scanDelay = const Duration(milliseconds: 200);
+      host.slowThreats.add(Threat.debug);
+      await guard.start(const RuntimeGuardConfig(
+        checks: {Threat.debug: ThreatAction.report, Threat.hooks: ThreatAction.report},
+        enforce: false,
+        scanTimeout: Duration(milliseconds: 20),
+      ));
+
+      expect((await report())['results'], [
+        {'threat': 'debug', 'state': 'unknown', 'isThreat': false, 'reasons': ['scan_timeout']},
+        {'threat': 'hooks', 'state': 'clean', 'isThreat': false, 'reasons': <Object?>[]},
+      ]);
+    });
+
+    test('a scan that already runs does not answer for it', () async {
+      await guard.start(config({Threat.hooks: ThreatAction.report}));
+      host.scans.clear();
+      host.scanDelay = const Duration(milliseconds: 50);
+
+      final running = guard.scan();
+      final reports = [report(), report()];
+      expect((await running).single.state, CheckState.clean);
+      host.states[Threat.hooks] = CheckState.detected;
+
+      for (final json in await Future.wait(reports)) {
+        expect(json['results'], [containsPair('state', 'detected')]);
+      }
+      expect(host.scans, hasLength(3), reason: 'each report has a scan of its own');
+    });
+
+    test('is an error before start and after stop', () async {
+      await expectLater(guard.serverReport(challenge), throwsStateError);
+      await guard.start(config({Threat.hooks: ThreatAction.report}));
+      await guard.stop();
+      await expectLater(guard.serverReport(challenge), throwsStateError);
+    });
+
+    test('is an error when the guard stops or starts again before the report is ready', () async {
+      final same = config({Threat.hooks: ThreatAction.report});
+      await guard.start(same);
+      host.scanDelay = const Duration(milliseconds: 20);
+
+      final restarted = expectLater(guard.serverReport(challenge), throwsStateError);
+      await guard.start(same);
+      await restarted;
+
+      final running = guard.scan();
+      final stopped = expectLater(guard.serverReport(challenge), throwsStateError);
+      await guard.stop();
+      await running;
+      await stopped;
+    });
+
+    test('a challenge with a wrong size or a wrong character is an error, and no check runs', () async {
+      await guard.start(config({Threat.hooks: ThreatAction.report}));
+      host.scans.clear();
+
+      for (final wrong in ['', 'a' * 15, 'a' * 257, '${'a' * 16}\n', '${'a' * 16}"', '${'a' * 16} ', '${'a' * 16}\u00e9']) {
+        await expectLater(guard.serverReport(wrong), throwsArgumentError, reason: wrong);
+      }
+      expect(host.scans, isEmpty);
+
+      for (final right in ['a' * 16, 'a' * 256, 'AZaz09-_.+/=AZaz']) {
+        expect(await guard.serverReport(right), contains('"challenge":"$right"'));
+      }
     });
   });
 

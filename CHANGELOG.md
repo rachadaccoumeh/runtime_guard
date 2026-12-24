@@ -73,6 +73,7 @@
 - `hooks` on iOS: new weak reason `loose_library:<name>`, a loaded library inside the app that is not in a framework. The libraries that Xcode adds (Swift for old iOS versions, debug, preview, sanitizers, tests) give no reason.
 - **Change:** `multiInstance` on iOS finds a host app that runs other apps, for example LiveContainer: new weak reasons `data_folder_inside_other_app` and `main_program_is_library`. Before, the check was `notSupported` on iOS. It still is on the simulator and on a Mac. A path or a header that cannot be read gives `unknown`.
 - `hooks` on iOS: new weak reason `security_function_replaced:<name>`, a call of a security function (Keychain, certificate check, Face ID and others) that goes to code outside the system. Release builds only.
+- New call `RuntimeGuard.serverReport(challenge)`: runs a new scan and gives one JSON text for your server, with the challenge, the time of the device, and the state, `isThreat` and reason keys of each check. It has no name of another app and no device id. It throws when the guard is not started, or stops before the report is ready. It is a report, not a proof. New page `doc/server.md`, with a tested server sample in Python (`doc/server_report.py`).
 
 ## 0.3.0
 

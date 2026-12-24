@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -134,7 +135,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<List<ThreatResult>> scan() {
     final config = _config;
     if (config == null) {
-      throw StateError('RuntimeGuard.start() must complete before scan().');
+      throw StateError('RuntimeGuard.start() must complete before scan() or serverReport().');
     }
     final running = _runningScan;
     if (running != null) return running;
@@ -142,6 +143,57 @@ class RuntimeGuard with WidgetsBindingObserver {
     _runningScan = scan;
     return scan.whenComplete(() {
       if (identical(_runningScan, scan)) _runningScan = null;
+    });
+  }
+
+  /// Runs a new scan and gives its results as one JSON text for your server.
+  /// Use it for one sensitive action, for example a payment.
+  ///
+  /// [challenge] is a new random value of your server for this action: 16 to
+  /// 256 characters, only letters, digits and `-_.+/=`, or the call throws an
+  /// [ArgumentError]. A scan that already runs does not answer: the report
+  /// waits for it and then runs its own.
+  ///
+  /// The text has the challenge, the time of the device, and for each check
+  /// the state, `isThreat` and the reason keys. It has no name of another app
+  /// and no device id. A check that gave no answer stays in it as `unknown`.
+  /// [Threat.screenshot], [Threat.screenRecording] and [Threat.ongoingCall]
+  /// are not in it, because a scan does not read them.
+  ///
+  /// It throws a [StateError] when the guard is not started, and when it stops
+  /// or starts again before the report is ready. The results also go to
+  /// [results] and their actions run, as for [scan].
+  ///
+  /// **It is a report and not a proof.** A hook inside the app can send
+  /// `clean`, and `clean` can hide a source that was not read. Bind the exact
+  /// bytes of the text to a device proof (Play Integrity, App Attest), see
+  /// `doc/server.md`.
+  Future<String> serverReport(String challenge) async {
+    if (!RegExp(r'^[A-Za-z0-9_.+/=-]{16,256}$').hasMatch(challenge)) {
+      throw ArgumentError('must have 16 to 256 characters, only letters, digits and -_.+/=', 'challenge');
+    }
+    final run = _run;
+    while (_runningScan != null) {
+      await _runningScan;
+    }
+    final results = await scan();
+    // An empty list from a scan that stopped must not look like a good report.
+    if (run != _run) {
+      throw StateError('RuntimeGuard stopped or started again before the server report was ready.');
+    }
+    return jsonEncode({
+      'format': 1,
+      'challenge': challenge,
+      'time': DateTime.now().toUtc().toIso8601String(),
+      'results': [
+        for (final result in results)
+          {
+            'threat': result.threat.name,
+            'state': result.state.name,
+            'isThreat': result.isThreat,
+            'reasons': result.reasonKeys,
+          },
+      ],
     });
   }
 

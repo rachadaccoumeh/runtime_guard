@@ -70,6 +70,17 @@ void main() {
     expect((await next).reasons, ['screenshot_taken']);
   });
 
+  test('a server report has the results that the test sets', () async {
+    await expectLater(guard.serverReport('0123456789abcdef'), throwsStateError);
+    guard.setResult(Threat.hooks, CheckState.unknown, reasons: ['scan_timeout']);
+    await firstResult(Threat.hooks);
+
+    expect(
+      await guard.serverReport('0123456789abcdef'),
+      contains('{"threat":"hooks","state":"unknown","isThreat":false,"reasons":["scan_timeout"]}'),
+    );
+  });
+
   testWidgets('works in a widget test, also with setUp and tearDown', (tester) async {
     guard.setResult(Threat.systemVPN, CheckState.detected);
     await guard.start(const RuntimeGuardConfig(

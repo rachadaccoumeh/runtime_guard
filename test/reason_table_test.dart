@@ -44,6 +44,7 @@ const _notReasons = {
   ReasonSource.dart: {
     // JSON names and system names.
     'threat', 'state', 'reasons', 'action', 'kind', 'value', 'signals', 'installer', 'android', 'ios', 'web', //
+    'format', 'challenge', 'time', 'results', //
     // The name of a parameter.
     'expiry', //
     // SecretsStatus.

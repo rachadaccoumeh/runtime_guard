@@ -193,6 +193,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | Call | Use |
 |---|---|
 | `scan()` | Runs the selected checks now, for example before a payment. |
+| `serverReport(challenge)` | Runs a new scan and gives one text for your server, with the challenge of the server, the state of each check and the reason keys. It is a report, not a proof: see [Server report](doc/server.md). |
 | `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. Call it at once after the answer. The package saves it on the device, so a wrong time also stays until the next call: see [the server recipe](doc/network-and-storage.md#a-server-time-for-timespoofing). When `timeSpoofing` is selected and the guard is started, the check then runs at once. |
 | `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `appReinstalled` reported a threat and your app verified the user again. |
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](doc/install-source.md). |
@@ -240,6 +241,8 @@ await api.post('/security/report', {
   server can refuse requests without a valid token and limit the count of requests for each user.
 - A report is not a proof: a changed app can send a false report or no report. On the server, use
   it together with a device and app proof (Play Integrity, App Attest). Never use `clean` as a proof.
+  For one sensitive action, `serverReport(challenge)` gives a text that such a proof can cover, see
+  [Server report](doc/server.md).
 - For `ThreatAction.close`, send in `beforeClose`: the app ends after it.
 - The package asks for no permission. On Android the app needs the INTERNET permission for its
   own requests, as for each server call.
@@ -339,6 +342,7 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 
 - [Reasons](doc/reasons.md): each reason, with its platform, its strength and what it means.
 - [Rollout](doc/rollout.md): from `report` to a block, step by step.
+- [Server report](doc/server.md): a fresh report for one sensitive action, and a tested sample for the server.
 - [Network and storage](doc/network-and-storage.md): user certificates, proxies, pinning, backups.
 - [Standards](doc/standards.md): what the package, your app and your server do for OWASP MASVS.
 
