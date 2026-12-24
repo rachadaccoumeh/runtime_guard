@@ -238,10 +238,11 @@ class _BuildCheck {
         _add(Level.notChecked, name, 'codesign gave no answer.');
         return;
       }
+      final closed = (verify.stderr as String).contains('Permission denied');
       final details = await _askCodesign(['-dvv']);
       final entitlements = await _askCodesign(['-d', '--entitlements', '-', '--xml']);
-      for (final (level, text) in signatureFindings(verify.exitCode == 0, details.stderr as String,
-          entitlements.exitCode == 0 ? entitlements.stdout as String : null)) {
+      for (final (level, text) in signatureFindings(closed ? null : verify.exitCode == 0,
+          details.stderr as String, entitlements.exitCode == 0 ? entitlements.stdout as String : null)) {
         _add(level, name, text);
       }
     } on ProcessException {
@@ -263,25 +264,47 @@ class _BuildCheck {
   }
 }
 
-/// The points in the answers of codesign: the result of `--verify`, the text of
-/// `-dvv`, and the entitlements, or null when codesign gave none because of an
-/// error.
-List<(Level, String text)> signatureFindings(bool verified, String details, String? entitlements) {
+/// The points in the answers of codesign: the result of `--verify`, or null when
+/// it could not read each file, the text of `-dvv`, and the entitlements, or
+/// null when codesign gave none because of an error.
+List<(Level, String text)> signatureFindings(bool? verified, String details, String? entitlements) {
   if (details.contains('code object is not signed at all')) {
     return const [(Level.fail, 'it has no signature. Sign it with a certificate of your Apple team.')];
   }
-  String? value(String pattern) => RegExp('^$pattern', multiLine: true).firstMatch(details)?[1];
+  // The text before this line is a path, and a path can have line breaks.
+  final facts = details.substring(max(0, details.lastIndexOf('\nIdentifier=')));
+  String? value(String pattern) => RegExp('^$pattern', multiLine: true).firstMatch(facts)?[1];
   final identifier = value(r'Identifier=(.+)$');
   final flags = int.tryParse(value(r'CodeDirectory .*\bflags=(0x[0-9a-f]+)') ?? '');
   final team = value(r'TeamIdentifier=(.+)$');
+  // The first one is the certificate of the app, the next ones are its issuers.
+  final authority = value(r'Authority=(.+)$') ?? '';
+  final developerId = authority.startsWith('Developer ID Application:');
   final adHoc = value('Signature=(adhoc)') != null;
   bool allows(String name) => RegExp('<key>${RegExp.escape(name)}</key>\\s*<true\\s*/>').hasMatch(entitlements ?? '');
   return [
-    if (!verified) (Level.fail, 'the signature is not valid. A file changed after the signature, or a part has none.'),
+    if (authority == '(unavailable)')
+      (Level.notChecked, 'macOS did not answer about the certificate. Run this command outside a sandbox.')
+    else if (verified == null)
+      (Level.notChecked, 'codesign cannot read each file.')
+    else if (!verified)
+      (
+        Level.fail,
+        'codesign does not accept the signature. For the reason, run: '
+            'codesign --verify --deep --strict --verbose=4 <path of the app>'
+      ),
     if (identifier == null || flags == null || team == null)
       (Level.notChecked, 'the answer of codesign has an unknown form.')
     else ...[
       if (adHoc) (Level.fail, 'the signature is ad hoc. Sign it with a certificate of your Apple team.'),
+      if (RegExp('^(Apple Development|Mac Developer):').hasMatch(authority))
+        (
+          Level.fail,
+          'the certificate is for development. Sign with Developer ID Application, or for the Mac App Store with '
+              'Apple Distribution.'
+        ),
+      if (developerId && value('(Timestamp)=') == null)
+        (Level.warn, 'no secure time stamp, so Apple refuses the notarization. Sign with --timestamp.'),
       if (flags & 0x10000 == 0)
         (Level.warn, 'the Hardened Runtime is off. Sign with --options runtime. A Mac App Store build can be without it.'),
       if (entitlements == null) (Level.notChecked, 'codesign did not give the entitlements.'),
@@ -293,11 +316,15 @@ List<(Level, String text)> signatureFindings(bool verified, String details, Stri
           'the entitlement com.apple.security.cs.disable-library-validation permits libraries of other teams. '
               'Remove it if your app loads none.'
         ),
-      if (team != 'not set') ...[
-        (Level.info, "use MacosGuardConfig(teamIds: ['$team'], bundleIds: ['$identifier'])."),
-        (Level.info, 'after the notarization, test it on your Mac: spctl -a -vv <path of the app>'),
-      ] else if (!adHoc)
+      if (team != 'not set')
+        (
+          Level.info,
+          "for MacosGuardConfig: teamIds: ['$team'], bundleIds: ['$identifier']. This version has no macOS check that "
+              'reads them.'
+        )
+      else if (!adHoc)
         (Level.warn, 'the signature has no Apple team. Other Macs can refuse the app.'),
+      if (developerId) (Level.info, 'after the notarization, test it on your Mac: spctl -a -vv <path of the app>'),
     ],
   ];
 }

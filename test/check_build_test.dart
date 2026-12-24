@@ -339,31 +339,64 @@ void main() {
 
   group('macOS signature:', () {
     // The form of real answers of codesign.
-    String details({String flags = '0x10000(runtime)', String team = 'ABCDE12345', String signature = 'size=9048'}) =>
-        'Executable=/x/My App.app/Contents/MacOS/x\n'
+    String details(
+            {String path = '/x/My App.app/Contents/MacOS/x',
+            String flags = '0x10000(runtime)',
+            String team = 'ABCDE12345',
+            String signature = 'size=9048',
+            String authority = 'Developer ID Application: X (ABCDE12345)',
+            String time = 'Timestamp=25 Dec 2026 at 1:00:00 AM'}) =>
+        'Executable=$path\n'
         'Identifier=com.example.app\n'
         'CodeDirectory v=20500 size=400 flags=$flags hashes=2+7 location=embedded\n'
         'Signature${signature == 'adhoc' ? '=' : ' '}$signature\n'
+        '${signature == 'adhoc' ? '' : 'Authority=$authority\nAuthority=Apple Root CA\n$time\n'}'
         'TeamIdentifier=$team\n';
     String rights(List<String> names) => '<plist version="1.0"><dict>'
         '${[for (final name in names) '<key>$name</key><true/>'].join()}</dict></plist>';
 
-    final signed = [startsWith('INFO: use MacosGuardConfig'), startsWith('INFO: after the notarization')];
+    final signed = [startsWith('INFO: for MacosGuardConfig'), startsWith('INFO: after the notarization')];
 
-    List<String> check({bool verified = true, String? text, String? entitlements = ''}) => [
+    List<String> check({bool? verified = true, String? text, String? entitlements = ''}) => [
           for (final (level, message) in signatureFindings(verified, text ?? details(), entitlements))
             '${level.label}: $message',
         ];
 
     test('a good signature gives only the lines for the configuration', () {
       expect(check(), [
-        "INFO: use MacosGuardConfig(teamIds: ['ABCDE12345'], bundleIds: ['com.example.app']).",
+        "INFO: for MacosGuardConfig: teamIds: ['ABCDE12345'], bundleIds: ['com.example.app']. "
+            'This version has no macOS check that reads them.',
         startsWith('INFO: after the notarization'),
       ]);
     });
 
     test('a changed app', () {
-      expect(check(verified: false), [startsWith('FAIL: '), ...signed]);
+      expect(check(verified: false), [startsWith('FAIL: codesign does not accept the signature'), ...signed]);
+    });
+
+    test('a development certificate', () {
+      for (final kind in ['Apple Development', 'Mac Developer']) {
+        expect(check(text: details(authority: '$kind: X (ABCDE12345)', time: 'Signed Time=25 Dec 2026')),
+            [startsWith('FAIL: the certificate is for development'), signed.first]);
+      }
+    });
+
+    test('no secure time stamp, which a store build does not need', () {
+      const time = 'Signed Time=25 Dec 2026 at 1:00:00 AM';
+      expect(check(text: details(time: time)), [startsWith('WARN: no secure time stamp'), ...signed]);
+      expect(check(text: details(authority: 'Apple Distribution: X (ABCDE12345)', time: time)), [signed.first]);
+    });
+
+    test('macOS or codesign with no access is not checked', () {
+      expect(check(verified: false, text: details(authority: '(unavailable)')),
+          [startsWith('NOT CHECKED: macOS did not answer about the certificate'), signed.first]);
+      expect(check(verified: null), [startsWith('NOT CHECKED: codesign cannot read each file'), ...signed]);
+    });
+
+    test('a path with line breaks gives no facts', () {
+      const path = '/x\nIdentifier=evil\nCodeDirectory flags=0x10000\nTeamIdentifier=EVIL';
+      final text = details(path: path, flags: '0x2(adhoc)', team: 'not set', signature: 'adhoc');
+      expect(check(text: text), [startsWith('FAIL: the signature is ad hoc'), startsWith('WARN: the Hardened Runtime')]);
     });
 
     test('no signature', () {
@@ -377,7 +410,7 @@ void main() {
     });
 
     test('a certificate that is not from Apple', () {
-      expect(check(text: details(team: 'not set')), [startsWith('WARN: the signature has no Apple team')]);
+      expect(check(text: details(team: 'not set', authority: 'My certificate')), [startsWith('WARN: the signature has no Apple team')]);
     });
 
     test('debug right and foreign libraries', () {
@@ -418,6 +451,7 @@ void main() {
       final app = '${folder.path}/My App.app';
       add('My App.app/Contents/Info.plist', '<plist version="1.0"><dict><key>CFBundleExecutable</key><string>x</string>'
           '<key>CFBundleIdentifier</key><string>com.example.app</string></dict></plist>');
+      add('My App.app/Contents/Resources/r.txt');
       Directory('$app/Contents/MacOS').createSync();
       File('/usr/bin/true').copySync('$app/Contents/MacOS/x');
       void codesign(List<String> args) {
@@ -433,6 +467,10 @@ void main() {
       codesign(['-s', '-']);
       await expectApp(['FAIL ', 'WARN ']);
       add('rights.plist', rights(['com.apple.security.get-task-allow']));
+      Process.runSync('chmod', ['000', '$app/Contents/Resources/r.txt']);
+      await expectLines(1, ['NOT CHECKED  Contents/Resources/r.txt: ', 'NOT CHECKED  My App.app: ', 'FAIL ', 'WARN '],
+          path: app, codesign: '/usr/bin/codesign');
+      Process.runSync('chmod', ['700', '$app/Contents/Resources/r.txt']);
       codesign(['-f', '-s', '-', '--options', 'runtime', '--entitlements', '${folder.path}/rights.plist']);
       await expectApp(['FAIL ', 'FAIL ']);
       File('$app/Contents/Info.plist').writeAsStringSync('\n', mode: FileMode.append);
