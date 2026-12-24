@@ -46,8 +46,7 @@ Read these before you set a check to `blockScreen` or `close`.
   `signing_certificate_unreadable`): the read of the app file is proven on Android 12 and 17 only.
   The first read of the app file verifies the full file one time for each start of the app. A tool
   that changes both reads is not found. Give all certificates of the app in the configuration: the
-  one of each store, and with a key change the old one or the new one (one match in the history of
-  the app is enough).
+  one of each store, and with a key change the old one and the new one (see the next point).
 - **`appIntegrity`** on Android: which certificate the app sees is not always the one that you sign
   with. Put all of these in `signingCertificateHashes`, or the check reports your own users:
   - With Play App Signing, Google signs the app for the user with the app signing key. The upload
