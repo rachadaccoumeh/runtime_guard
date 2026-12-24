@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'guard_config.dart';
 import 'messages.g.dart';
 import 'reason_strength.dart';
+import 'reason_table.dart';
 import 'runtime_guard.dart';
 import 'secrets_file.dart';
 import 'unsupported_host.dart';
@@ -129,6 +130,7 @@ class RuntimeGuardSecrets {
       binding == SecretsCheck.off || !isSignerListMissing(android, ios),
       'runtime_guard: the secrets binding is on, but the list of signers for this platform is empty.',
     );
+    assert(debugCheckReasonKeys(reasonStrengths.keys));
     final checker = guard ?? RuntimeGuard.instance;
     var state = CheckState.unknown;
     var reasons = const ['binding_off'];

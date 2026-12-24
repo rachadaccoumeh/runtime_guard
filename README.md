@@ -127,7 +127,8 @@ Weak by default:
 | `malware` | `watched_app:<package>` | Android: an app of `watchedPackageNames` is installed. |
 | `malware` | `risky_permissions:<package>` | Android: the app requests all permissions of a set, but does not have all of them. With all of them, the reason is `risky_permissions_granted:<package>`, which is strong. |
 
-All other reasons are strong. The app can change this:
+All other reasons are strong. [doc/reasons.md](doc/reasons.md) lists each reason with its meaning. The app
+can change the strength:
 
 ```dart
 RuntimeGuardConfig(
@@ -210,7 +211,7 @@ final guard = RuntimeGuard.instance;
 /// The result with the reason keys only: no name of another app.
 Map<String, Object?> report(ThreatResult result) => {
       ...result.toJson(),
-      'reasons': [for (final reason in result.reasons) reason.split(':').first],
+      'reasons': result.reasonKeys,
     };
 
 // Each threat, at the time it is found.
@@ -305,6 +306,7 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 
 ## Guides
 
+- [Reasons](doc/reasons.md): each reason, with its platform, its strength and what it means.
 - [Rollout](doc/rollout.md): from `report` to a block, step by step.
 - [Network and storage](doc/network-and-storage.md): user certificates, proxies, pinning, backups.
 - [Standards](doc/standards.md): what the package, your app and your server do for OWASP MASVS.

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import 'guard_config.dart';
 import 'messages.g.dart';
+import 'reason_strength.dart';
 
 /// The result of one check.
 @immutable
@@ -23,9 +24,13 @@ class ThreatResult {
 
   /// Short machine-readable codes that explain [state], for example
   /// `su_binary`. Do not show them to the end user. The part after the first
-  /// `:` can name another app of the user, so send only the part before it
-  /// to your server or your log.
+  /// `:` can name another app of the user, so send [reasonKeys] to your
+  /// server or your log.
   final List<String> reasons;
+
+  /// The [reasons] without the part after the first `:`, each one time. They
+  /// name no other app. `doc/reasons.md` tells what each one means.
+  List<String> get reasonKeys => {...reasons.map(reasonKey)}.toList();
 
   /// True when the app must treat this result as a threat:
   /// - the state is [CheckState.detected] and one reason is strong, or the

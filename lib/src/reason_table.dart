@@ -1,0 +1,322 @@
+import 'package:flutter/foundation.dart';
+
+import 'messages.g.dart';
+import 'reason_strength.dart';
+
+/// The code that gives a reason.
+enum ReasonSource {
+  /// The Kotlin code.
+  android('Android'),
+
+  /// The Swift code.
+  ios('iOS'),
+
+  /// The Dart code, so the reason can come on each platform.
+  dart('all');
+
+  const ReasonSource(this.label);
+
+  /// The name in `doc/reasons.md`.
+  final String label;
+}
+
+/// One reason that a check can give.
+@immutable
+class ReasonInfo {
+  /// Creates the description of a reason.
+  const ReasonInfo(this.threat, this.key, this.sources, this.state, this.meaning);
+
+  /// The threat, or null for a reason that each check can give.
+  final Threat? threat;
+
+  /// The part of the reason before the first `:`. A `*` at the end stands
+  /// for a value of the device.
+  final String key;
+
+  /// Where the reason comes from.
+  final Set<ReasonSource> sources;
+
+  /// The state of a result with this reason. Null for a reason that only
+  /// adds information to a result.
+  final CheckState? state;
+
+  /// What the reason says, in plain words.
+  final String meaning;
+
+  /// The default strength. Null when the strength has no effect, because the
+  /// result is not [CheckState.detected].
+  ReasonStrength? get strength => switch ((threat, state)) {
+        (final threat?, CheckState.detected || null) => reasonStrength(threat, key, const {}),
+        _ => null,
+      };
+
+  /// True when [otherKey] is the key of this reason.
+  bool matches(String otherKey) =>
+      key.endsWith('*') ? otherKey.startsWith(key.substring(0, key.length - 1)) : otherKey == key;
+}
+
+/// Prints one message when [keys] has a key that no check gives. Such a key
+/// has no effect, and nothing else tells the developer about a typing error.
+///
+/// Call it only in an `assert`, so that the table is not in a release app.
+bool debugCheckReasonKeys(Iterable<String> keys) {
+  final unknown = keys.where((key) => !reasonTable.any((reason) => reason.matches(key))).toSet();
+  if (unknown.isNotEmpty) {
+    debugPrint(
+      'runtime_guard: no check gives the reason ${unknown.join(', ')}. Look for a typing error in '
+      'reasonStrengths and ignoredReasons, and give only the part of a reason before the first ":". '
+      'All reasons are in doc/reasons.md.',
+    );
+  }
+  return true;
+}
+
+const _android = {ReasonSource.android};
+const _ios = {ReasonSource.ios};
+const _both = {ReasonSource.android, ReasonSource.ios};
+const _dart = {ReasonSource.dart};
+
+const _detected = CheckState.detected;
+const _unknown = CheckState.unknown;
+const _notSupported = CheckState.notSupported;
+
+/// Each reason of each check. A test compares it with the Kotlin, Swift and
+/// Dart code, and `doc/reasons.md` is made from it.
+const List<ReasonInfo> reasonTable = [
+  ReasonInfo(null, 'error', _android, _unknown, 'The check stopped with an error. The part after `:` is the type of the error.'),
+  ReasonInfo(null, 'platform_error', _dart, _unknown, 'The call to the platform side failed.'),
+  ReasonInfo(null, 'scan_timeout', _dart, _unknown, 'The check was not ready after `scanTimeout`.'),
+  ReasonInfo(null, 'platform_not_supported', _dart, _notSupported, 'The app runs on a system other than Android and iOS, where the package has no checks.'),
+  ReasonInfo(null, 'not_available', _both, _notSupported, 'The package has no such check on this platform.'),
+  ReasonInfo(null, 'live_event_only', _both, _notSupported, 'A scan cannot read this threat. Only a live listener reports it.'),
+  ReasonInfo(null, 'no_live_listener', _android, _notSupported, 'The package has no live listener for this threat.'),
+  ReasonInfo(null, 'no_activity', _android, _unknown, 'The app has no screen now, so the live listener watches nothing.'),
+
+  ReasonInfo(Threat.privilegedAccess, 'su_binary', _android, _detected, 'The program `su`, which gives root access, is in a usual folder.'),
+  ReasonInfo(Threat.privilegedAccess, 'magisk_binary', _android, _detected, 'The program `magisk` is in a usual folder.'),
+  ReasonInfo(Threat.privilegedAccess, 'root_mount', _android, _detected, 'The mount table shows a mount of a root tool.'),
+  ReasonInfo(Threat.privilegedAccess, 'module_mount', _android, _detected, 'A module of a root tool replaces a file of the system.'),
+  ReasonInfo(Threat.privilegedAccess, 'system_services_replaced', _android, _detected, 'A mount covers the file with the system services.'),
+  ReasonInfo(Threat.privilegedAccess, 'ro_debuggable', _android, _detected, 'The system build permits to debug each app.'),
+  ReasonInfo(Threat.privilegedAccess, 'ro_secure_off', _android, _detected, 'The system build gives root access to `adb`.'),
+  ReasonInfo(Threat.privilegedAccess, 'package', _android, _detected, 'The app of a root tool is installed. The part after `:` is its package name.'),
+  ReasonInfo(Threat.privilegedAccess, 'test_keys', _android, _detected, 'The system is signed with test keys, as a custom system build is.'),
+  ReasonInfo(Threat.privilegedAccess, 'mount_tables_unreadable', _android, _unknown, 'The mount tables could not be read.'),
+  ReasonInfo(Threat.privilegedAccess, 'path', _ios, _detected, 'A file or a folder of a jailbreak exists. The part after `:` is its path.'),
+  ReasonInfo(Threat.privilegedAccess, 'preboot_bootstrap', _ios, _detected, 'The folder of a rootless jailbreak is on the preboot volume.'),
+  ReasonInfo(Threat.privilegedAccess, 'roothide_link', _ios, _detected, 'A link of a jailbreak that hides itself exists.'),
+  ReasonInfo(Threat.privilegedAccess, 'hider_class', _ios, _detected, 'A tool that hides a jailbreak is loaded in the app. The part after `:` is its class.'),
+  ReasonInfo(Threat.privilegedAccess, 'sandbox_write', _ios, _detected, 'The app can write outside its own folder.'),
+  ReasonInfo(Threat.privilegedAccess, 'url_scheme', _ios, _detected, 'An installed app opens the links of a jailbreak tool. The part after `:` is the scheme.'),
+  ReasonInfo(Threat.privilegedAccess, 'rootless_link', _ios, _detected, 'The link `/var/jb` exists. It can stay after a jailbreak is removed.'),
+  ReasonInfo(Threat.privilegedAccess, 'simulator', _ios, _notSupported, 'A simulator shows the files of the Mac, so the check does not run.'),
+  ReasonInfo(Threat.privilegedAccess, 'ios_app_on_mac', _ios, _notSupported, 'The app runs on a Mac, so the check does not run.'),
+
+  ReasonInfo(Threat.hooks, 'frida_memory_marker', _android, _detected, 'The memory of the app has a text of Frida.'),
+  ReasonInfo(Threat.hooks, 'frida_marker_in_app_file', _android, _detected, 'A text of Frida is only in a file of the app itself.'),
+  ReasonInfo(Threat.hooks, 'frida_thread', _android, _detected, 'A thread of the app has a name that Frida uses.'),
+  ReasonInfo(Threat.hooks, 'frida_library', _android, _detected, 'A library of Frida is loaded in the app.'),
+  ReasonInfo(Threat.hooks, 'frida_pipe', _android, _detected, 'The app has an open pipe that Frida uses to enter an app.'),
+  ReasonInfo(Threat.hooks, 'hook_framework_library', _android, _detected, 'A library of a hook framework, for example Zygisk or LSPosed, is loaded in the app.'),
+  ReasonInfo(Threat.hooks, 'unnamed_executable_memory', _android, _detected, 'The app has executable memory from a memory file with no name, as LSPosed makes it.'),
+  ReasonInfo(Threat.hooks, 'runtime_compiler_replaced', _android, _detected, 'A mount covers the compiler of the Android runtime.'),
+  ReasonInfo(Threat.hooks, 'xposed_bridge_class', _android, _detected, 'The app can load a class of the Xposed framework.'),
+  ReasonInfo(Threat.hooks, 'library_count_mismatch', _android, _detected, 'The library list of the system loader is shorter than its own counters say.'),
+  ReasonInfo(Threat.hooks, 'library_from_memory_file', _android, _detected, 'A loaded library has its code in a memory file and not in a file on disk.'),
+  ReasonInfo(Threat.hooks, 'library_outside_loader', _android, _detected, 'Executable memory looks like a library that the system loader does not know.'),
+  ReasonInfo(Threat.hooks, 'threads_unreadable', _android, _unknown, 'The threads of the app could not be read.'),
+  ReasonInfo(Threat.hooks, 'memory_map_unreadable', _android, _unknown, 'The memory map of the app could not be read.'),
+  ReasonInfo(Threat.hooks, 'descriptors_unreadable', _android, _unknown, 'The open files of the app could not be read.'),
+  ReasonInfo(Threat.hooks, 'mount_table_unreadable', _android, _unknown, 'The mount table could not be read.'),
+  ReasonInfo(Threat.hooks, 'native_library_not_loaded', _android, _unknown, 'The native library of the package did not load, so a part of the check did not run.'),
+  ReasonInfo(Threat.hooks, 'library', _ios, _detected, 'A loaded library has the name of a hook tool. The part after `:` is its file name.'),
+  ReasonInfo(Threat.hooks, 'hider_class', _ios, _detected, 'A tool that hides a jailbreak is loaded in the app. The part after `:` is its class.'),
+  ReasonInfo(Threat.hooks, 'untrusted_location', _ios, _detected, 'A loaded library is not from the system and not from the app. The part after `:` is its file name.'),
+
+  ReasonInfo(Threat.debug, 'jdwp', _android, _detected, 'A Java debugger is connected, or the app waits for one.'),
+  ReasonInfo(Threat.debug, 'debuggable_flag', _android, _detected, 'The build of the app permits a debugger.'),
+  ReasonInfo(Threat.debug, 'tracer_pid', _android, _detected, 'Another process traces the app.'),
+  ReasonInfo(Threat.debug, 'process_status_unreadable', _android, _unknown, 'The process status of the app could not be read.'),
+  ReasonInfo(Threat.debug, 'traced', _ios, _detected, 'A debugger traces the app.'),
+  ReasonInfo(Threat.debug, 'process_info_unavailable', _ios, _unknown, 'The system gave no process information.'),
+
+  ReasonInfo(Threat.simulator, 'emulator_device_file', _android, _detected, 'A file of the Android emulator or of Genymotion exists.'),
+  ReasonInfo(Threat.simulator, 'app_player_file', _android, _detected, 'A file of an app player exists. The part after `:` is its path.'),
+  ReasonInfo(Threat.simulator, 'app_player_property', _android, _detected, 'A system property of an app player is set. The part after `:` is its name.'),
+  ReasonInfo(Threat.simulator, 'cloud_phone_property', _android, _detected, 'A system property of a cloud phone is set. The part after `:` is its name.'),
+  ReasonInfo(Threat.simulator, 'computer_player_feature', _android, _detected, 'The app runs in Google Play Games on a computer.'),
+  ReasonInfo(Threat.simulator, 'qemu_property', _android, _detected, 'The system says that it runs in the QEMU emulator.'),
+  ReasonInfo(Threat.simulator, 'emulated_graphics', _android, _detected, 'The graphics driver is the one of the emulator.'),
+  ReasonInfo(Threat.simulator, 'hardware', _android, _detected, 'The hardware name is the one of an emulator. The part after `:` is the name.'),
+  ReasonInfo(Threat.simulator, 'manufacturer', _android, _detected, 'The manufacturer is Genymotion.'),
+  ReasonInfo(Threat.simulator, 'package', _android, _detected, 'An app that only an emulator has is installed. The part after `:` is its package name.'),
+  ReasonInfo(Threat.simulator, 'build', _android, _detected, 'The build values have a word of an emulator. The part after `:` is the word. It does not decide alone.'),
+  ReasonInfo(Threat.simulator, 'generic_brand', _android, _detected, 'The brand and the device name are "generic". It does not decide alone.'),
+  ReasonInfo(Threat.simulator, 'generic_fingerprint', _android, _detected, 'The build fingerprint starts with "generic". It does not decide alone.'),
+  ReasonInfo(Threat.simulator, 'test_keys', _android, _detected, 'The system is signed with test keys. It does not decide alone.'),
+  ReasonInfo(Threat.simulator, 'simulator', _ios, _detected, 'The app runs in the iOS simulator.'),
+
+  ReasonInfo(Threat.appIntegrity, 'package_name', _android, _detected, 'The package name of the app is not in `packageNames`.'),
+  ReasonInfo(Threat.appIntegrity, 'signing_certificate', _android, _detected, 'The system says that a certificate outside your list signed the app.'),
+  ReasonInfo(Threat.appIntegrity, 'app_file_certificate', _android, _detected, 'The file of the app has a certificate outside your list.'),
+  ReasonInfo(Threat.appIntegrity, 'app_file_in_data_folder', _android, _detected, 'The app runs from a file in its own folder, not from the file that the system installed.'),
+  ReasonInfo(Threat.appIntegrity, 'bad_hash_configuration', _android, _unknown, 'A value of `signingCertificateHashes` is not a SHA-256 hash.'),
+  ReasonInfo(Threat.appIntegrity, 'signing_certificate_unreadable', _android, _unknown, 'The system gave no certificate of the app.'),
+  ReasonInfo(Threat.appIntegrity, 'app_file_certificate_unreadable', _android, _unknown, 'The certificate in the file of the app could not be read.'),
+  ReasonInfo(Threat.appIntegrity, 'bundle_identifier', _ios, _detected, 'The bundle identifier of the app is not in `bundleIds`.'),
+  ReasonInfo(Threat.appIntegrity, 'team_identifier', _ios, _detected, 'A team outside `teamIds` signed the app.'),
+  ReasonInfo(Threat.appIntegrity, 'bad_team_id_configuration', _ios, _unknown, 'A value of `teamIds` does not have the form of a Team ID.'),
+  ReasonInfo(Threat.appIntegrity, 'team_identifier_unavailable', _ios, _unknown, 'The Team ID of the app could not be read.'),
+  ReasonInfo(Threat.appIntegrity, 'not_configured', _both, _unknown, 'The configuration has no expected value to compare with.'),
+
+  ReasonInfo(Threat.unofficialStore, 'installer', _android, _detected, 'An installer outside your list installed the app. The part after `:` is its package name.'),
+  ReasonInfo(Threat.unofficialStore, 'installer_unknown', _android, _detected, 'The system knows no installer of the app.'),
+  ReasonInfo(Threat.unofficialStore, 'installer_of_record_only', _android, _detected, 'The installer is only a written name. The app that really did the installation is not known.'),
+  ReasonInfo(Threat.unofficialStore, 'provisioning_profile', _ios, _detected, 'The app has a provisioning profile, which an app from the App Store does not have.'),
+  ReasonInfo(Threat.unofficialStore, 'marketplace', _ios, _detected, 'The app is from a marketplace outside your list. The part after `:` is its identifier.'),
+  ReasonInfo(Threat.unofficialStore, 'other_distribution', _ios, _detected, 'The system says that the app is from no store.'),
+  ReasonInfo(Threat.unofficialStore, 'web_or_new_distribution', _ios, _detected, 'The app is from a web site, or from a source that the package does not know yet.'),
+  ReasonInfo(Threat.unofficialStore, 'app_store', _ios, CheckState.clean, 'The app is from the App Store.'),
+  ReasonInfo(Threat.unofficialStore, 'testflight', _ios, CheckState.clean, 'The app is from TestFlight.'),
+  ReasonInfo(Threat.unofficialStore, 'ios_app_on_mac', _ios, null, 'The app runs on a Mac. The other reason tells the source.'),
+  ReasonInfo(Threat.unofficialStore, 'simulator', _ios, _unknown, 'An app in a simulator has no store.'),
+  ReasonInfo(Threat.unofficialStore, 'no_store_receipt', _ios, _unknown, 'The app on a Mac has no profile and no store receipt.'),
+  ReasonInfo(Threat.unofficialStore, 'distributor_error', _ios, _unknown, 'The system gave an error for the question about the source.'),
+  ReasonInfo(Threat.unofficialStore, 'no_answer', _ios, _unknown, 'The system did not answer the question about the source in time.'),
+  ReasonInfo(Threat.unofficialStore, 'needs_ios_17_4', _ios, _unknown, 'The system tells the source only from iOS 17.4.'),
+
+  ReasonInfo(Threat.obfuscationIssues, 'android_not_obfuscated', _android, _detected, 'The Kotlin and Java code of the build is not obfuscated.'),
+  ReasonInfo(Threat.obfuscationIssues, 'dart_not_obfuscated', _dart, _detected, 'The Dart code of the build is not obfuscated.'),
+
+  ReasonInfo(Threat.deviceBinding, 'device_key_missing', _both, _detected, 'The app data is here, but the key of the device is not. The data can be from another device.'),
+  ReasonInfo(Threat.deviceBinding, 'device_key_changed', _both, _detected, 'The key of the device is not the one that the app data names.'),
+  ReasonInfo(Threat.deviceBinding, 'device_key_unavailable', _both, _unknown, 'The key storage of the device gave an error.'),
+  ReasonInfo(Threat.deviceBinding, 'marker_folder_unavailable', _ios, _unknown, 'The folder for the marker of the package is not available.'),
+  ReasonInfo(Threat.deviceBinding, 'marker_unreadable', _ios, _unknown, 'The marker of the package could not be read.'),
+  ReasonInfo(Threat.deviceBinding, 'marker_not_written', _ios, _unknown, 'The marker of the package could not be written.'),
+
+  ReasonInfo(Threat.secureHardwareNotAvailable, 'software_key_storage', _android, _detected, 'The device keeps keys in software, not in secure hardware.'),
+  ReasonInfo(Threat.secureHardwareNotAvailable, 'no_secure_enclave', _ios, _detected, 'The device has no Secure Enclave.'),
+  ReasonInfo(Threat.secureHardwareNotAvailable, 'simulator', _ios, _notSupported, 'A simulator has no secure hardware by design.'),
+
+  ReasonInfo(Threat.systemVPN, 'vpn_transport', _android, _detected, 'The network of the app goes through a VPN.'),
+  ReasonInfo(Threat.systemVPN, 'network_details_unavailable', _android, _unknown, 'The system gave no details of the network.'),
+  ReasonInfo(Threat.systemVPN, 'tunnel_interface', _ios, _detected, 'The network settings have a tunnel. Some system services that are not a VPN also add one.'),
+  ReasonInfo(Threat.systemVPN, 'proxy_settings_unavailable', _ios, _unknown, 'The system gave no network settings.'),
+
+  ReasonInfo(Threat.proxy, 'system_proxy', _android, _detected, 'The network has a proxy.'),
+  ReasonInfo(Threat.proxy, 'user_certificate', _android, _detected, 'The user added a certificate authority to the device.'),
+  ReasonInfo(Threat.proxy, 'private_dns_server', _android, _detected, 'The device uses a private DNS server with a fixed name.'),
+  ReasonInfo(Threat.proxy, 'user_certificates_unreadable', _android, _unknown, 'The certificates that the user added could not be read.'),
+  ReasonInfo(Threat.proxy, 'http_proxy', _ios, _detected, 'The network has an HTTP proxy.'),
+  ReasonInfo(Threat.proxy, 'automatic_proxy', _ios, _detected, 'The network has a proxy configuration file.'),
+  ReasonInfo(Threat.proxy, 'proxy_settings_unavailable', _ios, _unknown, 'The system gave no proxy settings.'),
+
+  ReasonInfo(Threat.unsecureWifi, 'open_network', _both, _detected, 'The Wi-Fi network has no encryption.'),
+  ReasonInfo(Threat.unsecureWifi, 'wep_network', _both, _detected, 'The Wi-Fi network uses WEP, which is broken.'),
+  ReasonInfo(Threat.unsecureWifi, 'security_type_unavailable', _both, _unknown, 'The system does not tell the security of the Wi-Fi network.'),
+  ReasonInfo(Threat.unsecureWifi, 'network_details_unavailable', _android, _unknown, 'The system gave no details of the network.'),
+  ReasonInfo(Threat.unsecureWifi, 'needs_android_12', _android, _notSupported, 'The system tells the security of a network only from Android 12.'),
+  ReasonInfo(Threat.unsecureWifi, 'wifi_details_unavailable', _ios, _unknown, 'The app has no right to read the Wi-Fi details, or the system gave none.'),
+  ReasonInfo(Threat.unsecureWifi, 'needs_ios_15', _ios, _notSupported, 'The system tells the security of a network only from iOS 15.'),
+
+  ReasonInfo(Threat.devMode, 'developer_options', _android, _detected, 'The developer options are on.'),
+  ReasonInfo(Threat.devMode, 'developer_options_unreadable', _android, _unknown, 'The setting of the developer options could not be read.'),
+  ReasonInfo(Threat.devMode, 'developer_image_mounted', _ios, _detected, 'The developer tools of a computer are mounted on the device.'),
+  ReasonInfo(Threat.devMode, 'developer_image_unreadable', _ios, _unknown, 'The folders of the developer tools could not be read.'),
+  ReasonInfo(Threat.devMode, 'simulator', _ios, _notSupported, 'The check does not run in a simulator.'),
+
+  ReasonInfo(Threat.adbEnabled, 'usb_debugging', _android, _detected, 'USB debugging is on.'),
+  ReasonInfo(Threat.adbEnabled, 'wireless_debugging', _android, _detected, 'Wireless debugging is on.'),
+  ReasonInfo(Threat.adbEnabled, 'usb_debugging_unreadable', _android, _unknown, 'The setting of USB debugging could not be read.'),
+  ReasonInfo(Threat.adbEnabled, 'wireless_debugging_unreadable', _android, _unknown, 'The setting of wireless debugging could not be read.'),
+
+  ReasonInfo(Threat.screenshot, 'screenshot_taken', _both, _detected, 'The user took a screenshot of the app.'),
+  ReasonInfo(Threat.screenshot, 'needs_android_14', _android, _notSupported, 'The system reports a screenshot only from Android 14.'),
+
+  ReasonInfo(Threat.screenRecording, 'screen_recorded', _android, _detected, 'The app is visible in a recording of the screen.'),
+  ReasonInfo(Threat.screenRecording, 'needs_android_15', _android, _notSupported, 'The system reports a recording only from Android 15.'),
+  ReasonInfo(Threat.screenRecording, 'screen_captured', _ios, _detected, 'The screen is recorded or mirrored.'),
+  ReasonInfo(Threat.screenRecording, 'no_window_scene', _ios, _unknown, 'The app has no window yet, so the state is not known.'),
+
+  ReasonInfo(Threat.ongoingCall, 'audio_mode', _android, _detected, 'The audio system is in a call mode. The part after `:` is the number of the mode.'),
+  ReasonInfo(Threat.ongoingCall, 'call_active', _ios, _detected, 'A call is active.'),
+
+  ReasonInfo(Threat.timeSpoofing, 'clock_skew', _both, _detected, 'The clock of the device differs from the trusted time by more than `timeTolerance`.'),
+  ReasonInfo(Threat.timeSpoofing, 'automatic_time_off', _android, null, 'The automatic time is off. It only explains a result and does not make a clean result a threat.'),
+  ReasonInfo(Threat.timeSpoofing, 'no_trusted_time', _both, _unknown, 'The app did not call `setTrustedTime` in this run.'),
+
+  ReasonInfo(Threat.locationSpoofing, 'mock_location', _android, _detected, 'The system marks a recent location as a mock location.'),
+  ReasonInfo(Threat.locationSpoofing, 'mock_app_selected', _android, _detected, 'An app is selected as the mock location app. The part after `:` is its package name.'),
+  ReasonInfo(Threat.locationSpoofing, 'location_creation_time_invalid', _android, _detected, 'A location has a creation time that the system does not give.'),
+  ReasonInfo(Threat.locationSpoofing, 'location_class_hooked', _both, _detected, 'The location classes in the app are changed.'),
+  ReasonInfo(Threat.locationSpoofing, 'location_method_native', _android, _detected, 'A method of the location class is native, as a hook makes it.'),
+  ReasonInfo(Threat.locationSpoofing, 'satellite_provider_replaced', _android, _detected, 'The satellite location provider is not the one of the device.'),
+  ReasonInfo(Threat.locationSpoofing, 'location_service_replaced', _android, _detected, 'The connection to the location service of the system is replaced in the app.'),
+  ReasonInfo(Threat.locationSpoofing, 'passive_provider_missing', _android, _detected, 'The list of location providers misses one that each device has.'),
+  ReasonInfo(Threat.locationSpoofing, 'mock_app_setting_unreadable', _android, _unknown, 'The setting of the mock location app could not be read.'),
+  ReasonInfo(Threat.locationSpoofing, 'location_service_unreadable', _android, _unknown, 'The connection to the location service could not be read.'),
+  ReasonInfo(Threat.locationSpoofing, 'simulated_location', _ios, _detected, 'The system marks the location as made by software.'),
+  ReasonInfo(Threat.locationSpoofing, 'simulated_values', _ios, _detected, 'The location has the fixed values of a simulated location.'),
+  ReasonInfo(Threat.locationSpoofing, 'accessory_location', _ios, _detected, 'An accessory gave the location. Only with `accessoryLocationIsThreat`.'),
+  ReasonInfo(Threat.locationSpoofing, 'no_location_permission', _both, _unknown, 'The app has no location permission, so no location could be read.'),
+  ReasonInfo(Threat.locationSpoofing, 'no_recent_location', _both, _unknown, 'The system holds no recent location.'),
+
+  ReasonInfo(Threat.automation, 'monkey', _android, _detected, 'The test tool Monkey controls the device.'),
+  ReasonInfo(Threat.automation, 'test_harness', _android, _detected, 'The device is in the test harness mode.'),
+  ReasonInfo(Threat.automation, 'package', _android, _detected, 'An app of the test tool Appium is installed. The part after `:` is its package name.'),
+  ReasonInfo(Threat.automation, 'test_configuration', _ios, _detected, 'The app was started with a test configuration of Xcode.'),
+  ReasonInfo(Threat.automation, 'test_library', _ios, _detected, 'A test library of Xcode is loaded in the app.'),
+
+  ReasonInfo(Threat.riskyAccessibilityService, 'service', _android, _detected, 'A service that is not an assistive tool can read or control the screen. The part after `:` is its name.'),
+  ReasonInfo(Threat.riskyAccessibilityService, 'service_not_listed', _android, _detected, 'A service is on in the settings, but the system leaves it out of its list. The part after `:` is its name.'),
+  ReasonInfo(Threat.riskyAccessibilityService, 'no_accessibility_manager', _android, _unknown, 'The device has no accessibility manager.'),
+  ReasonInfo(Threat.riskyAccessibilityService, 'service_setting_unreadable', _android, _unknown, 'The setting with the active services could not be read.'),
+  ReasonInfo(Threat.riskyAccessibilityService, 'bad_hash_configuration', _android, _unknown, 'A hash of `acceptedApps` is not a SHA-256 hash.'),
+  ReasonInfo(Threat.riskyAccessibilityService, 'accepted_app_certificate_unreadable', _android, _unknown, 'The certificate of an app of `acceptedApps` could not be read.'),
+
+  ReasonInfo(Threat.bootloader, 'verified_boot_*', _android, _detected, 'The start check of the system is not "green". The end of the key is the value of the device: `yellow`, `orange` or `red`.'),
+  ReasonInfo(Threat.bootloader, 'flash_unlocked', _android, _detected, 'The system says that the bootloader is not locked.'),
+  ReasonInfo(Threat.bootloader, 'device_state_unlocked', _android, _detected, 'The system says that the device is unlocked.'),
+  ReasonInfo(Threat.bootloader, 'attested_bootloader_unlocked', _android, _detected, 'The key attestation says that the bootloader is not locked.'),
+  ReasonInfo(Threat.bootloader, 'attested_boot_self_signed', _android, _detected, 'The key attestation says that the device started a system with another key.'),
+  ReasonInfo(Threat.bootloader, 'attested_boot_unverified', _android, _detected, 'The key attestation says that the device did not verify the system at the start.'),
+  ReasonInfo(Threat.bootloader, 'attested_boot_failed', _android, _detected, 'The key attestation says that the start check of the system failed.'),
+  ReasonInfo(Threat.bootloader, 'attested_boot_unknown_state', _android, _detected, 'The key attestation gives a start state that the package does not know.'),
+  ReasonInfo(Threat.bootloader, 'boot_state_unreadable', _android, _unknown, 'The device gave no start state and no key attestation.'),
+  ReasonInfo(Threat.bootloader, 'boot_key_unreadable', _android, _unknown, 'The device gave no key attestation to compare with `trustedBootKeys`.'),
+  ReasonInfo(Threat.bootloader, 'bad_hash_configuration', _android, _unknown, 'A value of `trustedBootKeys` is not a SHA-256 hash.'),
+  ReasonInfo(Threat.bootloader, 'server_side_only', _ios, _notSupported, 'Only a server can verify this on iOS.'),
+
+  ReasonInfo(Threat.passcode, 'no_screen_lock', _android, _detected, 'The device has no secure screen lock.'),
+  ReasonInfo(Threat.passcode, 'keyguard_unavailable', _android, _unknown, 'The system gave no information about the screen lock.'),
+  ReasonInfo(Threat.passcode, 'no_secure_lock_screen_feature', _android, _notSupported, 'The device has no screen lock function, for example a TV.'),
+  ReasonInfo(Threat.passcode, 'no_passcode', _ios, _detected, 'The device has no passcode.'),
+  ReasonInfo(Threat.passcode, 'passcode_state_unavailable', _ios, _unknown, 'The system did not tell if the device has a passcode.'),
+
+  ReasonInfo(Threat.appReinstalled, 'vendor_identifier_changed', _ios, _detected, 'The vendor identifier of the device is not the stored one.'),
+  ReasonInfo(Threat.appReinstalled, 'vendor_identifier_unavailable', _ios, _unknown, 'The system gave no vendor identifier, for example before the first unlock.'),
+  ReasonInfo(Threat.appReinstalled, 'stored_identifier_unavailable', _ios, _unknown, 'The stored identifier could not be read.'),
+  ReasonInfo(Threat.appReinstalled, 'identifier_not_stored', _ios, _unknown, 'The identifier could not be stored.'),
+
+  ReasonInfo(Threat.multiInstance, 'data_folder_outside_app', _android, _detected, 'The data folder is not the one that the system gives to the app.'),
+  ReasonInfo(Threat.multiInstance, 'app_file_inside_other_app', _android, _detected, 'The file of the app is in the private data of an app.'),
+  ReasonInfo(Threat.multiInstance, 'app_code_inside_other_app', _android, _detected, 'The app loaded its code from the private data of an app.'),
+  ReasonInfo(Threat.multiInstance, 'user_id_of_other_app', _android, _detected, 'The process has the user id of another app.'),
+  ReasonInfo(Threat.multiInstance, 'clone_or_private_profile', _android, _detected, 'The app runs in a clone profile or in the private space.'),
+  ReasonInfo(Threat.multiInstance, 'host_screen_starter', _android, _detected, 'A class of another app starts the screens. The part after `:` is its name.'),
+  ReasonInfo(Threat.multiInstance, 'host_environment_variable', _android, _detected, 'The process has an environment variable of a common cloning app.'),
+  ReasonInfo(Threat.multiInstance, 'loaded_files_unreadable', _android, _unknown, 'The list of loaded files could not be read.'),
+  ReasonInfo(Threat.multiInstance, 'user_id_owners_unreadable', _android, _unknown, 'The system did not tell which app has the user id.'),
+  ReasonInfo(Threat.multiInstance, 'screen_starter_unreadable', _android, _unknown, 'The class that starts the screens could not be read.'),
+
+  ReasonInfo(Threat.malware, 'blocked_app', _android, _detected, 'An app of `blockedPackageNames` is installed. The part after `:` is its package name.'),
+  ReasonInfo(Threat.malware, 'watched_app', _android, _detected, 'An app of `watchedPackageNames` is installed. The part after `:` is its package name.'),
+  ReasonInfo(Threat.malware, 'blocked_signer', _android, _detected, 'A certificate of `blockedSigningCertificateHashes` signed an installed app. The part after `:` is its package name.'),
+  ReasonInfo(Threat.malware, 'risky_permissions_granted', _android, _detected, 'An app has all permissions of a set of `riskyPermissionSets`. The part after `:` is its package name.'),
+  ReasonInfo(Threat.malware, 'risky_permissions', _android, _detected, 'An app requests all permissions of a set, but does not have all of them. The part after `:` is its package name.'),
+  ReasonInfo(Threat.malware, 'not_configured', _android, _unknown, 'The configuration names no unsafe app.'),
+  ReasonInfo(Threat.malware, 'bad_hash_configuration', _android, _unknown, 'A hash of `blockedSigningCertificateHashes` or `acceptedApps` is not a SHA-256 hash.'),
+  ReasonInfo(Threat.malware, 'accepted_app_certificate_unreadable', _android, _unknown, 'The certificate of an app of `acceptedApps` could not be read.'),
+  ReasonInfo(Threat.malware, 'no_visible_apps', _android, _unknown, 'The system shows no other app to your app.'),
+];

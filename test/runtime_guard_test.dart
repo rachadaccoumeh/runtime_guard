@@ -802,6 +802,33 @@ void main() {
       expect(only.isThreat, isFalse);
     });
 
+    test('reasonKeys has each key one time, and no name of another app', () async {
+      await start();
+
+      final result = guard.debugHandleNativeResult(root(['url_scheme:sileo', 'url_scheme:filza', 'test_keys']))!;
+
+      expect(result.reasonKeys, ['url_scheme', 'test_keys']);
+    });
+
+    test('a debug build prints one message for the keys that no check gives', () async {
+      final messages = <String?>[];
+      final original = debugPrint;
+      debugPrint = (message, {wrapWidth}) => messages.add(message);
+      addTearDown(() => debugPrint = original);
+
+      await start(
+        reasonStrengths: {'path': ReasonStrength.weak, 'verified_boot_orange': ReasonStrength.weak},
+        ignoredReasons: {'hider_class', 'platform_error'},
+      );
+      expect(messages, isEmpty);
+
+      await start(
+        reasonStrengths: {'path:/bin/bash': ReasonStrength.weak},
+        ignoredReasons: {'su_binnary', 'hider_class'},
+      );
+      expect(messages, [allOf(contains('path:/bin/bash, su_binnary.'), isNot(contains('hider_class')))]);
+    });
+
     test('a reason that is weak for one check is strong for the others', () async {
       await guard.start(config({Threat.simulator: ThreatAction.report}));
 

@@ -49,6 +49,8 @@
 - **Fix:** `RuntimeGuardSecrets.load` with a binding stopped a debug build on tvOS and watchOS when the list of signers for iOS was empty. These systems have no checks, so they need no list.
 - Documents: the first example of the README now only reports and blocks no user. New pages `doc/platform-setup.md`, `doc/rollout.md`, `doc/network-and-storage.md` and `doc/standards.md`. `doc/status.md` has the results of real phones and iPhones in a cloud test lab. **Correction:** the example that sends results to a server now sends reason keys only, because a full reason can name another app of the user. If you copied the old example, change it.
 - Documents, corrected limits: `clean` does not prove that each source was read, `allowedInstallers` does not permit `installer_unknown`, `obfuscationIssues` also works on Apple TV, Tizen and other systems that are not web, hidden values have their key in the same file, `clone_or_private_profile` is strong and an honest user can have it, the iOS part always links CallKit, `setOverlayWindowsBlocked` and `setScreenControlBlocked` on Android 14 and later, and the Flutter versions that the package needs.
+- New: `ThreatResult.reasonKeys`, the reasons without the part after the `:`. They name no other app, so send them to your server or your log.
+- New page `doc/reasons.md`: each reason with its platform, its default strength and its meaning. In a debug build, a key in `reasonStrengths` or `ignoredReasons` that no check gives now prints one message. It never throws.
 
 ## 0.3.0
 

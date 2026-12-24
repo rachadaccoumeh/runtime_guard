@@ -9,6 +9,7 @@ import 'guard_config.dart';
 import 'install_source.dart';
 import 'installed_app.dart';
 import 'messages.g.dart';
+import 'reason_table.dart';
 import 'result_judge.dart';
 import 'threat_result.dart';
 import 'unsupported_host.dart';
@@ -318,6 +319,7 @@ class RuntimeGuard with WidgetsBindingObserver {
       config.timeTolerance >= const Duration(seconds: 1),
       'timeTolerance must be one second or more.',
     );
+    assert(debugCheckReasonKeys([...config.reasonStrengths.keys, ...config.ignoredReasons]));
     _config = config;
     WidgetsFlutterBinding.ensureInitialized().addObserver(this);
     RuntimeGuardFlutterApi.setUp(_ResultReceiver(_handle));

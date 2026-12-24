@@ -15,7 +15,7 @@ enum ReasonStrength {
 String reasonKey(String reason) => reason.split(':').first;
 
 /// The reason keys that are weak by default. Each other reason is strong.
-const Map<Threat, Set<String>> _weakReasonKeys = {
+const Map<Threat, Set<String>> weakReasonKeys = {
   // Android: a custom system build has test keys. iOS: an app can register
   // a URL scheme, and the link stays after a jailbreak is removed.
   Threat.privilegedAccess: {'test_keys', 'url_scheme', 'rootless_link'},
@@ -48,7 +48,7 @@ ReasonStrength reasonStrength(
 ) {
   final key = reasonKey(reason);
   return overrides[key] ??
-      ((_weakReasonKeys[threat]?.contains(key) ?? false)
+      ((weakReasonKeys[threat]?.contains(key) ?? false)
           ? ReasonStrength.weak
           : ReasonStrength.strong);
 }

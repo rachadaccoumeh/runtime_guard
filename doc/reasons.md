@@ -1,0 +1,356 @@
+# Reasons
+
+Each reason that a check can give. The key is the part of a reason before the first `:`. Use it in
+`reasonStrengths` and `ignoredReasons`, and for your log: `ThreatResult.reasonKeys` has only the keys, with
+no name of another app.
+
+The strength is the default one. It counts only for a `detected` result, so the other reasons have none.
+A reason with the state "each" only adds information to a result.
+
+This page is made from `lib/src/reason_table.dart`. To make it again:
+`flutter test --update-goldens test/reason_table_test.dart`.
+
+## Each check
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `error` | Android | unknown |  | The check stopped with an error. The part after `:` is the type of the error. |
+| `platform_error` | all | unknown |  | The call to the platform side failed. |
+| `scan_timeout` | all | unknown |  | The check was not ready after `scanTimeout`. |
+| `platform_not_supported` | all | notSupported |  | The app runs on a system other than Android and iOS, where the package has no checks. |
+| `not_available` | Android, iOS | notSupported |  | The package has no such check on this platform. |
+| `live_event_only` | Android, iOS | notSupported |  | A scan cannot read this threat. Only a live listener reports it. |
+| `no_live_listener` | Android | notSupported |  | The package has no live listener for this threat. |
+| `no_activity` | Android | unknown |  | The app has no screen now, so the live listener watches nothing. |
+
+## `privilegedAccess`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `su_binary` | Android | detected | strong | The program `su`, which gives root access, is in a usual folder. |
+| `magisk_binary` | Android | detected | strong | The program `magisk` is in a usual folder. |
+| `root_mount` | Android | detected | strong | The mount table shows a mount of a root tool. |
+| `module_mount` | Android | detected | strong | A module of a root tool replaces a file of the system. |
+| `system_services_replaced` | Android | detected | strong | A mount covers the file with the system services. |
+| `ro_debuggable` | Android | detected | strong | The system build permits to debug each app. |
+| `ro_secure_off` | Android | detected | strong | The system build gives root access to `adb`. |
+| `package` | Android | detected | strong | The app of a root tool is installed. The part after `:` is its package name. |
+| `test_keys` | Android | detected | weak | The system is signed with test keys, as a custom system build is. |
+| `mount_tables_unreadable` | Android | unknown |  | The mount tables could not be read. |
+| `path` | iOS | detected | strong | A file or a folder of a jailbreak exists. The part after `:` is its path. |
+| `preboot_bootstrap` | iOS | detected | strong | The folder of a rootless jailbreak is on the preboot volume. |
+| `roothide_link` | iOS | detected | strong | A link of a jailbreak that hides itself exists. |
+| `hider_class` | iOS | detected | strong | A tool that hides a jailbreak is loaded in the app. The part after `:` is its class. |
+| `sandbox_write` | iOS | detected | strong | The app can write outside its own folder. |
+| `url_scheme` | iOS | detected | weak | An installed app opens the links of a jailbreak tool. The part after `:` is the scheme. |
+| `rootless_link` | iOS | detected | weak | The link `/var/jb` exists. It can stay after a jailbreak is removed. |
+| `simulator` | iOS | notSupported |  | A simulator shows the files of the Mac, so the check does not run. |
+| `ios_app_on_mac` | iOS | notSupported |  | The app runs on a Mac, so the check does not run. |
+
+## `hooks`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `frida_memory_marker` | Android | detected | strong | The memory of the app has a text of Frida. |
+| `frida_marker_in_app_file` | Android | detected | strong | A text of Frida is only in a file of the app itself. |
+| `frida_thread` | Android | detected | strong | A thread of the app has a name that Frida uses. |
+| `frida_library` | Android | detected | strong | A library of Frida is loaded in the app. |
+| `frida_pipe` | Android | detected | strong | The app has an open pipe that Frida uses to enter an app. |
+| `hook_framework_library` | Android | detected | strong | A library of a hook framework, for example Zygisk or LSPosed, is loaded in the app. |
+| `unnamed_executable_memory` | Android | detected | strong | The app has executable memory from a memory file with no name, as LSPosed makes it. |
+| `runtime_compiler_replaced` | Android | detected | strong | A mount covers the compiler of the Android runtime. |
+| `xposed_bridge_class` | Android | detected | strong | The app can load a class of the Xposed framework. |
+| `library_count_mismatch` | Android | detected | weak | The library list of the system loader is shorter than its own counters say. |
+| `library_from_memory_file` | Android | detected | weak | A loaded library has its code in a memory file and not in a file on disk. |
+| `library_outside_loader` | Android | detected | weak | Executable memory looks like a library that the system loader does not know. |
+| `threads_unreadable` | Android | unknown |  | The threads of the app could not be read. |
+| `memory_map_unreadable` | Android | unknown |  | The memory map of the app could not be read. |
+| `descriptors_unreadable` | Android | unknown |  | The open files of the app could not be read. |
+| `mount_table_unreadable` | Android | unknown |  | The mount table could not be read. |
+| `native_library_not_loaded` | Android | unknown |  | The native library of the package did not load, so a part of the check did not run. |
+| `library` | iOS | detected | strong | A loaded library has the name of a hook tool. The part after `:` is its file name. |
+| `hider_class` | iOS | detected | strong | A tool that hides a jailbreak is loaded in the app. The part after `:` is its class. |
+| `untrusted_location` | iOS | detected | strong | A loaded library is not from the system and not from the app. The part after `:` is its file name. |
+
+## `debug`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `jdwp` | Android | detected | strong | A Java debugger is connected, or the app waits for one. |
+| `debuggable_flag` | Android | detected | strong | The build of the app permits a debugger. |
+| `tracer_pid` | Android | detected | strong | Another process traces the app. |
+| `process_status_unreadable` | Android | unknown |  | The process status of the app could not be read. |
+| `traced` | iOS | detected | strong | A debugger traces the app. |
+| `process_info_unavailable` | iOS | unknown |  | The system gave no process information. |
+
+## `simulator`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `emulator_device_file` | Android | detected | strong | A file of the Android emulator or of Genymotion exists. |
+| `app_player_file` | Android | detected | strong | A file of an app player exists. The part after `:` is its path. |
+| `app_player_property` | Android | detected | strong | A system property of an app player is set. The part after `:` is its name. |
+| `cloud_phone_property` | Android | detected | strong | A system property of a cloud phone is set. The part after `:` is its name. |
+| `computer_player_feature` | Android | detected | strong | The app runs in Google Play Games on a computer. |
+| `qemu_property` | Android | detected | strong | The system says that it runs in the QEMU emulator. |
+| `emulated_graphics` | Android | detected | strong | The graphics driver is the one of the emulator. |
+| `hardware` | Android | detected | strong | The hardware name is the one of an emulator. The part after `:` is the name. |
+| `manufacturer` | Android | detected | strong | The manufacturer is Genymotion. |
+| `package` | Android | detected | strong | An app that only an emulator has is installed. The part after `:` is its package name. |
+| `build` | Android | detected | strong | The build values have a word of an emulator. The part after `:` is the word. It does not decide alone. |
+| `generic_brand` | Android | detected | strong | The brand and the device name are "generic". It does not decide alone. |
+| `generic_fingerprint` | Android | detected | strong | The build fingerprint starts with "generic". It does not decide alone. |
+| `test_keys` | Android | detected | strong | The system is signed with test keys. It does not decide alone. |
+| `simulator` | iOS | detected | strong | The app runs in the iOS simulator. |
+
+## `appIntegrity`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `package_name` | Android | detected | strong | The package name of the app is not in `packageNames`. |
+| `signing_certificate` | Android | detected | strong | The system says that a certificate outside your list signed the app. |
+| `app_file_certificate` | Android | detected | strong | The file of the app has a certificate outside your list. |
+| `app_file_in_data_folder` | Android | detected | weak | The app runs from a file in its own folder, not from the file that the system installed. |
+| `bad_hash_configuration` | Android | unknown |  | A value of `signingCertificateHashes` is not a SHA-256 hash. |
+| `signing_certificate_unreadable` | Android | unknown |  | The system gave no certificate of the app. |
+| `app_file_certificate_unreadable` | Android | unknown |  | The certificate in the file of the app could not be read. |
+| `bundle_identifier` | iOS | detected | strong | The bundle identifier of the app is not in `bundleIds`. |
+| `team_identifier` | iOS | detected | strong | A team outside `teamIds` signed the app. |
+| `bad_team_id_configuration` | iOS | unknown |  | A value of `teamIds` does not have the form of a Team ID. |
+| `team_identifier_unavailable` | iOS | unknown |  | The Team ID of the app could not be read. |
+| `not_configured` | Android, iOS | unknown |  | The configuration has no expected value to compare with. |
+
+## `unofficialStore`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `installer` | Android | detected | strong | An installer outside your list installed the app. The part after `:` is its package name. |
+| `installer_unknown` | Android | detected | strong | The system knows no installer of the app. |
+| `installer_of_record_only` | Android | detected | strong | The installer is only a written name. The app that really did the installation is not known. |
+| `provisioning_profile` | iOS | detected | strong | The app has a provisioning profile, which an app from the App Store does not have. |
+| `marketplace` | iOS | detected | strong | The app is from a marketplace outside your list. The part after `:` is its identifier. |
+| `other_distribution` | iOS | detected | strong | The system says that the app is from no store. |
+| `web_or_new_distribution` | iOS | detected | strong | The app is from a web site, or from a source that the package does not know yet. |
+| `app_store` | iOS | clean |  | The app is from the App Store. |
+| `testflight` | iOS | clean |  | The app is from TestFlight. |
+| `ios_app_on_mac` | iOS | each | strong | The app runs on a Mac. The other reason tells the source. |
+| `simulator` | iOS | unknown |  | An app in a simulator has no store. |
+| `no_store_receipt` | iOS | unknown |  | The app on a Mac has no profile and no store receipt. |
+| `distributor_error` | iOS | unknown |  | The system gave an error for the question about the source. |
+| `no_answer` | iOS | unknown |  | The system did not answer the question about the source in time. |
+| `needs_ios_17_4` | iOS | unknown |  | The system tells the source only from iOS 17.4. |
+
+## `obfuscationIssues`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `android_not_obfuscated` | Android | detected | strong | The Kotlin and Java code of the build is not obfuscated. |
+| `dart_not_obfuscated` | all | detected | strong | The Dart code of the build is not obfuscated. |
+
+## `deviceBinding`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `device_key_missing` | Android, iOS | detected | strong | The app data is here, but the key of the device is not. The data can be from another device. |
+| `device_key_changed` | Android, iOS | detected | strong | The key of the device is not the one that the app data names. |
+| `device_key_unavailable` | Android, iOS | unknown |  | The key storage of the device gave an error. |
+| `marker_folder_unavailable` | iOS | unknown |  | The folder for the marker of the package is not available. |
+| `marker_unreadable` | iOS | unknown |  | The marker of the package could not be read. |
+| `marker_not_written` | iOS | unknown |  | The marker of the package could not be written. |
+
+## `secureHardwareNotAvailable`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `software_key_storage` | Android | detected | strong | The device keeps keys in software, not in secure hardware. |
+| `no_secure_enclave` | iOS | detected | strong | The device has no Secure Enclave. |
+| `simulator` | iOS | notSupported |  | A simulator has no secure hardware by design. |
+
+## `systemVPN`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `vpn_transport` | Android | detected | strong | The network of the app goes through a VPN. |
+| `network_details_unavailable` | Android | unknown |  | The system gave no details of the network. |
+| `tunnel_interface` | iOS | detected | strong | The network settings have a tunnel. Some system services that are not a VPN also add one. |
+| `proxy_settings_unavailable` | iOS | unknown |  | The system gave no network settings. |
+
+## `proxy`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `system_proxy` | Android | detected | strong | The network has a proxy. |
+| `user_certificate` | Android | detected | weak | The user added a certificate authority to the device. |
+| `private_dns_server` | Android | detected | weak | The device uses a private DNS server with a fixed name. |
+| `user_certificates_unreadable` | Android | unknown |  | The certificates that the user added could not be read. |
+| `http_proxy` | iOS | detected | strong | The network has an HTTP proxy. |
+| `automatic_proxy` | iOS | detected | strong | The network has a proxy configuration file. |
+| `proxy_settings_unavailable` | iOS | unknown |  | The system gave no proxy settings. |
+
+## `unsecureWifi`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `open_network` | Android, iOS | detected | strong | The Wi-Fi network has no encryption. |
+| `wep_network` | Android, iOS | detected | strong | The Wi-Fi network uses WEP, which is broken. |
+| `security_type_unavailable` | Android, iOS | unknown |  | The system does not tell the security of the Wi-Fi network. |
+| `network_details_unavailable` | Android | unknown |  | The system gave no details of the network. |
+| `needs_android_12` | Android | notSupported |  | The system tells the security of a network only from Android 12. |
+| `wifi_details_unavailable` | iOS | unknown |  | The app has no right to read the Wi-Fi details, or the system gave none. |
+| `needs_ios_15` | iOS | notSupported |  | The system tells the security of a network only from iOS 15. |
+
+## `devMode`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `developer_options` | Android | detected | strong | The developer options are on. |
+| `developer_options_unreadable` | Android | unknown |  | The setting of the developer options could not be read. |
+| `developer_image_mounted` | iOS | detected | strong | The developer tools of a computer are mounted on the device. |
+| `developer_image_unreadable` | iOS | unknown |  | The folders of the developer tools could not be read. |
+| `simulator` | iOS | notSupported |  | The check does not run in a simulator. |
+
+## `adbEnabled`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `usb_debugging` | Android | detected | strong | USB debugging is on. |
+| `wireless_debugging` | Android | detected | strong | Wireless debugging is on. |
+| `usb_debugging_unreadable` | Android | unknown |  | The setting of USB debugging could not be read. |
+| `wireless_debugging_unreadable` | Android | unknown |  | The setting of wireless debugging could not be read. |
+
+## `screenshot`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `screenshot_taken` | Android, iOS | detected | strong | The user took a screenshot of the app. |
+| `needs_android_14` | Android | notSupported |  | The system reports a screenshot only from Android 14. |
+
+## `screenRecording`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `screen_recorded` | Android | detected | strong | The app is visible in a recording of the screen. |
+| `needs_android_15` | Android | notSupported |  | The system reports a recording only from Android 15. |
+| `screen_captured` | iOS | detected | strong | The screen is recorded or mirrored. |
+| `no_window_scene` | iOS | unknown |  | The app has no window yet, so the state is not known. |
+
+## `ongoingCall`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `audio_mode` | Android | detected | strong | The audio system is in a call mode. The part after `:` is the number of the mode. |
+| `call_active` | iOS | detected | strong | A call is active. |
+
+## `timeSpoofing`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `clock_skew` | Android, iOS | detected | strong | The clock of the device differs from the trusted time by more than `timeTolerance`. |
+| `automatic_time_off` | Android | each | strong | The automatic time is off. It only explains a result and does not make a clean result a threat. |
+| `no_trusted_time` | Android, iOS | unknown |  | The app did not call `setTrustedTime` in this run. |
+
+## `locationSpoofing`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `mock_location` | Android | detected | strong | The system marks a recent location as a mock location. |
+| `mock_app_selected` | Android | detected | strong | An app is selected as the mock location app. The part after `:` is its package name. |
+| `location_creation_time_invalid` | Android | detected | strong | A location has a creation time that the system does not give. |
+| `location_class_hooked` | Android, iOS | detected | strong | The location classes in the app are changed. |
+| `location_method_native` | Android | detected | strong | A method of the location class is native, as a hook makes it. |
+| `satellite_provider_replaced` | Android | detected | strong | The satellite location provider is not the one of the device. |
+| `location_service_replaced` | Android | detected | strong | The connection to the location service of the system is replaced in the app. |
+| `passive_provider_missing` | Android | detected | strong | The list of location providers misses one that each device has. |
+| `mock_app_setting_unreadable` | Android | unknown |  | The setting of the mock location app could not be read. |
+| `location_service_unreadable` | Android | unknown |  | The connection to the location service could not be read. |
+| `simulated_location` | iOS | detected | strong | The system marks the location as made by software. |
+| `simulated_values` | iOS | detected | strong | The location has the fixed values of a simulated location. |
+| `accessory_location` | iOS | detected | strong | An accessory gave the location. Only with `accessoryLocationIsThreat`. |
+| `no_location_permission` | Android, iOS | unknown |  | The app has no location permission, so no location could be read. |
+| `no_recent_location` | Android, iOS | unknown |  | The system holds no recent location. |
+
+## `automation`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `monkey` | Android | detected | strong | The test tool Monkey controls the device. |
+| `test_harness` | Android | detected | strong | The device is in the test harness mode. |
+| `package` | Android | detected | strong | An app of the test tool Appium is installed. The part after `:` is its package name. |
+| `test_configuration` | iOS | detected | strong | The app was started with a test configuration of Xcode. |
+| `test_library` | iOS | detected | strong | A test library of Xcode is loaded in the app. |
+
+## `riskyAccessibilityService`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `service` | Android | detected | strong | A service that is not an assistive tool can read or control the screen. The part after `:` is its name. |
+| `service_not_listed` | Android | detected | weak | A service is on in the settings, but the system leaves it out of its list. The part after `:` is its name. |
+| `no_accessibility_manager` | Android | unknown |  | The device has no accessibility manager. |
+| `service_setting_unreadable` | Android | unknown |  | The setting with the active services could not be read. |
+| `bad_hash_configuration` | Android | unknown |  | A hash of `acceptedApps` is not a SHA-256 hash. |
+| `accepted_app_certificate_unreadable` | Android | unknown |  | The certificate of an app of `acceptedApps` could not be read. |
+
+## `bootloader`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `verified_boot_*` | Android | detected | strong | The start check of the system is not "green". The end of the key is the value of the device: `yellow`, `orange` or `red`. |
+| `flash_unlocked` | Android | detected | strong | The system says that the bootloader is not locked. |
+| `device_state_unlocked` | Android | detected | strong | The system says that the device is unlocked. |
+| `attested_bootloader_unlocked` | Android | detected | strong | The key attestation says that the bootloader is not locked. |
+| `attested_boot_self_signed` | Android | detected | strong | The key attestation says that the device started a system with another key. |
+| `attested_boot_unverified` | Android | detected | strong | The key attestation says that the device did not verify the system at the start. |
+| `attested_boot_failed` | Android | detected | strong | The key attestation says that the start check of the system failed. |
+| `attested_boot_unknown_state` | Android | detected | strong | The key attestation gives a start state that the package does not know. |
+| `boot_state_unreadable` | Android | unknown |  | The device gave no start state and no key attestation. |
+| `boot_key_unreadable` | Android | unknown |  | The device gave no key attestation to compare with `trustedBootKeys`. |
+| `bad_hash_configuration` | Android | unknown |  | A value of `trustedBootKeys` is not a SHA-256 hash. |
+| `server_side_only` | iOS | notSupported |  | Only a server can verify this on iOS. |
+
+## `passcode`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `no_screen_lock` | Android | detected | strong | The device has no secure screen lock. |
+| `keyguard_unavailable` | Android | unknown |  | The system gave no information about the screen lock. |
+| `no_secure_lock_screen_feature` | Android | notSupported |  | The device has no screen lock function, for example a TV. |
+| `no_passcode` | iOS | detected | strong | The device has no passcode. |
+| `passcode_state_unavailable` | iOS | unknown |  | The system did not tell if the device has a passcode. |
+
+## `appReinstalled`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `vendor_identifier_changed` | iOS | detected | strong | The vendor identifier of the device is not the stored one. |
+| `vendor_identifier_unavailable` | iOS | unknown |  | The system gave no vendor identifier, for example before the first unlock. |
+| `stored_identifier_unavailable` | iOS | unknown |  | The stored identifier could not be read. |
+| `identifier_not_stored` | iOS | unknown |  | The identifier could not be stored. |
+
+## `multiInstance`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `data_folder_outside_app` | Android | detected | strong | The data folder is not the one that the system gives to the app. |
+| `app_file_inside_other_app` | Android | detected | strong | The file of the app is in the private data of an app. |
+| `app_code_inside_other_app` | Android | detected | strong | The app loaded its code from the private data of an app. |
+| `user_id_of_other_app` | Android | detected | strong | The process has the user id of another app. |
+| `clone_or_private_profile` | Android | detected | strong | The app runs in a clone profile or in the private space. |
+| `host_screen_starter` | Android | detected | strong | A class of another app starts the screens. The part after `:` is its name. |
+| `host_environment_variable` | Android | detected | strong | The process has an environment variable of a common cloning app. |
+| `loaded_files_unreadable` | Android | unknown |  | The list of loaded files could not be read. |
+| `user_id_owners_unreadable` | Android | unknown |  | The system did not tell which app has the user id. |
+| `screen_starter_unreadable` | Android | unknown |  | The class that starts the screens could not be read. |
+
+## `malware`
+
+| Key | Platform | State | Strength | Meaning |
+|---|---|---|---|---|
+| `blocked_app` | Android | detected | strong | An app of `blockedPackageNames` is installed. The part after `:` is its package name. |
+| `watched_app` | Android | detected | weak | An app of `watchedPackageNames` is installed. The part after `:` is its package name. |
+| `blocked_signer` | Android | detected | strong | A certificate of `blockedSigningCertificateHashes` signed an installed app. The part after `:` is its package name. |
+| `risky_permissions_granted` | Android | detected | strong | An app has all permissions of a set of `riskyPermissionSets`. The part after `:` is its package name. |
+| `risky_permissions` | Android | detected | weak | An app requests all permissions of a set, but does not have all of them. The part after `:` is its package name. |
+| `not_configured` | Android | unknown |  | The configuration names no unsafe app. |
+| `bad_hash_configuration` | Android | unknown |  | A hash of `blockedSigningCertificateHashes` or `acceptedApps` is not a SHA-256 hash. |
+| `accepted_app_certificate_unreadable` | Android | unknown |  | The certificate of an app of `acceptedApps` could not be read. |
+| `no_visible_apps` | Android | unknown |  | The system shows no other app to your app. |

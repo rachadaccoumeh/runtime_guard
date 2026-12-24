@@ -272,11 +272,13 @@ class RuntimeGuardConfig {
 
   /// Changes the strength of reasons, by reason key: the part of a reason
   /// before the first `:`. For example, `{'url_scheme': ReasonStrength.strong}`.
-  /// The README lists the reasons that are weak by default.
+  /// `doc/reasons.md` lists each key with its default strength. In a debug
+  /// build, a key that no check gives prints a message.
   final Map<String, ReasonStrength> reasonStrengths;
 
   /// Reason keys that are removed from each detected result. A detected
-  /// result that has no other reason becomes [CheckState.clean].
+  /// result that has no other reason becomes [CheckState.clean]. In a debug
+  /// build, a key that no check gives prints a message.
   final Set<String> ignoredReasons;
 
   /// Threats for which a weak reason also counts as a threat. For all
