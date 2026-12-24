@@ -1,5 +1,6 @@
 package dev.runtimeguard.runtime_guard
 
+import android.Manifest
 import android.app.Activity
 import android.app.Application
 import android.content.BroadcastReceiver
@@ -88,7 +89,8 @@ internal class LiveMonitor(
 
     private fun registerAll() {
         val current = activity ?: return
-        if (Threat.TIME_SPOOFING in threats) registerClockReceiver(current)
+        // A scan also reads the clock, so a clock listener that fails gives no result of its own.
+        if (Threat.TIME_SPOOFING in threats) runCatching { registerClockReceiver(current) }
         if (isActivityStarted) registerScreenListeners(current)
     }
 
@@ -119,16 +121,24 @@ internal class LiveMonitor(
 
     private fun registerWindowListeners(current: Activity) {
         if (Threat.SCREENSHOT in threats && Build.VERSION.SDK_INT >= SCREENSHOT_API && screenshotCallback == null) {
-            val callback = Activity.ScreenCaptureCallback {
-                emit(Threat.SCREENSHOT, CheckState.DETECTED, "screenshot_taken")
+            guarded(Threat.SCREENSHOT, emit) {
+                // An app can remove the permission. The system keeps a callback that it
+                // refused, so without this line a second try would look like a success.
+                current.enforceCallingOrSelfPermission(Manifest.permission.DETECT_SCREEN_CAPTURE, null)
+                val callback = Activity.ScreenCaptureCallback {
+                    emit(Threat.SCREENSHOT, CheckState.DETECTED, "screenshot_taken")
+                }
+                current.registerScreenCaptureCallback(current.mainExecutor, callback)
+                screenshotCallback = callback
             }
-            current.registerScreenCaptureCallback(current.mainExecutor, callback)
-            screenshotCallback = callback
         }
         if (Threat.SCREEN_RECORDING in threats && Build.VERSION.SDK_INT >= RECORDING_API && recordingCallback == null) {
-            val callback = Consumer<Int> { state -> reportRecording(state) }
-            reportRecording(current.windowManager.addScreenRecordingCallback(current.mainExecutor, callback))
-            recordingCallback = callback
+            guarded(Threat.SCREEN_RECORDING, emit) {
+                current.enforceCallingOrSelfPermission(Manifest.permission.DETECT_SCREEN_RECORDING, null)
+                val callback = Consumer<Int> { state -> reportRecording(state) }
+                reportRecording(current.windowManager.addScreenRecordingCallback(current.mainExecutor, callback))
+                recordingCallback = callback
+            }
         }
     }
 
@@ -161,22 +171,26 @@ internal class LiveMonitor(
     private fun registerCallListener(current: Activity) {
         if (Threat.ONGOING_CALL !in threats || isCallListenerActive) return
         val manager = audioManager() ?: return
-        isCallListenerActive = true
-        reportCall(manager.mode)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            val listener = AudioManager.OnModeChangedListener { mode -> reportCall(mode) }
-            manager.addOnModeChangedListener(current.mainExecutor, listener)
-            audioModeListener = listener
-        } else {
-            handler.postDelayed(callPoll, CALL_POLL_MILLISECONDS)
+        isCallListenerActive = guarded(Threat.ONGOING_CALL, emit) {
+            val mode = manager.mode
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val listener = AudioManager.OnModeChangedListener { mode -> reportCall(mode) }
+                manager.addOnModeChangedListener(current.mainExecutor, listener)
+                audioModeListener = listener
+            } else {
+                handler.postDelayed(callPoll, CALL_POLL_MILLISECONDS)
+            }
+            reportCall(mode)
         }
+        // The state is now "unknown", so the next state is a change.
+        if (!isCallListenerActive) lastCallState = null
     }
 
     private fun unregisterCallListener() {
         handler.removeCallbacks(callPoll)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (audioModeListener as? AudioManager.OnModeChangedListener)?.let {
-                audioManager()?.removeOnModeChangedListener(it)
+                runCatching { audioManager()?.removeOnModeChangedListener(it) }
             }
         }
         audioModeListener = null
@@ -296,9 +310,29 @@ internal class LiveMonitor(
         private fun isStarted(activity: Activity): Boolean =
             (activity as? LifecycleOwner)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true
 
+        /**
+         * Runs one registration and tells if it worked. An error makes only
+         * this threat "unknown": it must not stop the other listeners, and in
+         * a lifecycle callback it would stop the app.
+         */
+        fun guarded(
+            threat: Threat,
+            emit: (Threat, CheckState, String) -> Unit,
+            registration: () -> Unit,
+        ): Boolean = try {
+            registration()
+            true
+        } catch (error: Throwable) {
+            emit(threat, CheckState.UNKNOWN, "error:${error.javaClass.simpleName}")
+            false
+        }
+
+        /** The redirect modes (Android 13 and later) are a call whose sound goes to another device. */
         fun isCallMode(mode: Int): Boolean =
             mode == AudioManager.MODE_IN_CALL ||
                 mode == AudioManager.MODE_IN_COMMUNICATION ||
-                mode == AudioManager.MODE_RINGTONE
+                mode == AudioManager.MODE_RINGTONE ||
+                mode == AudioManager.MODE_CALL_REDIRECT ||
+                mode == AudioManager.MODE_COMMUNICATION_REDIRECT
     }
 }

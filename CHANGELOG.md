@@ -29,6 +29,8 @@
 - **Fix:** `timeSpoofing` on Android could report a false `clock_skew` when `setTrustedTime()` ran at the same moment as a check. The check could use the new server time with the old elapsed time.
 - **Fix:** `RuntimeGuardIdleTimeout` counted only a touch. So it called the timeout while the user typed on a hardware keyboard or used the mouse wheel. Now a key, the mouse wheel, the trackpad and a mouse movement also start the time again.
 - **Fix:** `RuntimeGuardIdleTimeout`: after a sleep of the device with no lifecycle event, the first touch started a new period. Now the first action calls `onTimeout` when the time is over. This also applies to `reset()`.
+- **Fix:** a live listener on Android that the system refuses, for example for an app that removes the permission `DETECT_SCREEN_CAPTURE` from its manifest, stopped the other live listeners, and the app could stop when the user came back to it. Now only that threat reports `unknown` (`error:SecurityException`).
+- **Fix:** `ongoingCall` on Android 13 and later did not see a call whose sound goes to another device, and reported `clean` when a call changed to this form. Now it is `detected` (`audio_mode:5` or `audio_mode:6`).
 
 ## 0.3.0
 

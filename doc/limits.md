@@ -102,7 +102,8 @@ Read these before you set a check to `blockScreen` or `close`.
 - **`proxy`:** `private_dns_server` is weak, because ad blockers and company devices also set a
   private DNS server. The name of the server is not in the reason: some services put a user
   identifier in it. A DNS change in the router or inside a VPN is not visible.
-- **`ongoingCall`:** a voice or video call inside your own app also reports `detected`.
+- **`ongoingCall`:** a voice or video call inside your own app also reports `detected`. On Android, a
+  call that the phone answers for the user to filter it (call screening) is not reported.
 - **`debug`:** another protection library that traces the app can report `tracer_pid`.
 - **`screenRecording`** on Android reports recordings that use the system screen-capture service.
   A recording with `adb screenrecord` is not reported.
