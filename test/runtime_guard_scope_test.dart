@@ -1,3 +1,5 @@
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
@@ -68,5 +70,137 @@ void main() {
     expect(find.text('custom systemVPN'), findsOneWidget);
     expect(find.byType(RuntimeGuardBlockScreen), findsNothing);
     await tester.runAsync(guard.stop);
+  });
+
+  // The scope sits above the Navigator, as in the README.
+  Widget pages(Widget page) => WidgetsApp(
+        color: const Color(0xFF000000),
+        builder: (context, child) => RuntimeGuardScope(guard: guard, child: child!),
+        pageRouteBuilder: <T>(settings, builder) =>
+            PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, __) => builder(context)),
+        home: page,
+      );
+
+  testWidgets('the covered app loses the focus and gets no key', (tester) async {
+    final field = FocusNode();
+    final text = TextEditingController();
+    addTearDown(field.dispose);
+    addTearDown(text.dispose);
+    var keys = 0;
+    await tester.pumpWidget(pages(
+      Focus(
+        canRequestFocus: false,
+        onKeyEvent: (_, __) {
+          keys++;
+          return KeyEventResult.ignored;
+        },
+        child: EditableText(
+          controller: text,
+          focusNode: field,
+          autofocus: true,
+          style: const TextStyle(),
+          cursorColor: const Color(0xFF000000),
+          backgroundCursorColor: const Color(0xFF000000),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(field.hasFocus, isTrue);
+    expect(tester.testTextInput.hasAnyClients, isTrue);
+
+    await startBlocked(tester);
+    await tester.pump();
+    expect(field.hasFocus, isFalse);
+    expect(tester.testTextInput.hasAnyClients, isFalse);
+
+    field.requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    expect(field.hasFocus, isFalse);
+    expect(keys, 0);
+
+    // The button took the focus from the field.
+    host.states[Threat.systemVPN] = CheckState.clean;
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(find.byType(RuntimeGuardBlockScreen), findsNothing);
+    await tester.runAsync(guard.stop);
+  });
+
+  testWidgets('the animations of the covered app stop, then go on', (tester) async {
+    var value = 0.0;
+    await tester.pumpWidget(pages(
+      TweenAnimationBuilder<double>(
+        tween: Tween(begin: 0, end: 1),
+        duration: const Duration(seconds: 10),
+        builder: (context, v, _) {
+          value = v;
+          return const SizedBox();
+        },
+      ),
+    ));
+    await tester.pump(const Duration(seconds: 2));
+    expect(value, greaterThan(0));
+
+    await startBlocked(tester);
+    final covered = value;
+    await tester.pump(const Duration(seconds: 2));
+    expect(value, covered);
+
+    await tester.runAsync(guard.stop);
+    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(value, 1);
+  });
+
+  for (final key in [LogicalKeyboardKey.enter, LogicalKeyboardKey.space, LogicalKeyboardKey.select]) {
+    testWidgets('the key ${key.keyLabel} runs the checks again', (tester) async {
+      // No WidgetsApp above, so no default shortcuts.
+      await tester.pumpWidget(app());
+      await startBlocked(tester);
+      await tester.pump();
+
+      host.states[Threat.systemVPN] = CheckState.clean;
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RuntimeGuardBlockScreen), findsNothing);
+      await tester.runAsync(guard.stop);
+    });
+  }
+
+  testWidgets('a screen reader announces the block screen and finds the button', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(app());
+    await startBlocked(tester);
+    await tester.pump();
+
+    // A new node that scopes a route makes the system read the name of the route.
+    final title = tester.getSemantics(find.text('This app cannot continue'));
+    expect(title.flagsCollection.namesRoute, isTrue);
+    expect(title.flagsCollection.isHeader, isTrue);
+    var scopesRoute = false;
+    for (SemanticsNode? node = title; node != null; node = node.parent) {
+      scopesRoute = scopesRoute || node.flagsCollection.scopesRoute;
+    }
+    expect(scopesRoute, isTrue);
+
+    final button = tester.getSemantics(find.text('Check again'));
+    expect(button.label, 'Check again');
+    expect(button.flagsCollection.isButton, isTrue);
+    expect(button.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+
+    await tester.runAsync(guard.stop);
+    semantics.dispose();
+  });
+
+  test('the texts fit each device and store, and give no order to stop an assistive tool', () {
+    const messages = RuntimeGuardMessages();
+    for (final threat in Threat.values) {
+      expect(messages.describe(threat), isNot(matches(RegExp('phone|tablet|official store'))));
+    }
+    expect(messages.describe(Threat.riskyAccessibilityService), isNot(contains('turn')));
   });
 }

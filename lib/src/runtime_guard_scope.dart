@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'runtime_guard.dart';
@@ -24,7 +25,8 @@ typedef RuntimeGuardBlockBuilder = Widget Function(
 /// )
 /// ```
 ///
-/// [child] keeps its state while the block screen shows.
+/// [child] keeps its state while the block screen shows. It loses the
+/// keyboard focus and gets no key input, and its animations stop.
 class RuntimeGuardScope extends StatelessWidget {
   /// Creates the scope.
   const RuntimeGuardScope({
@@ -63,7 +65,14 @@ class RuntimeGuardScope extends StatelessWidget {
             children: [
               // Offstage keeps the state of the app and removes it from
               // the screen, from hit tests and from accessibility tools.
-              Offstage(offstage: blocked, child: content),
+              // It does not remove the focus and does not stop animations.
+              Offstage(
+                offstage: blocked,
+                child: TickerMode(
+                  enabled: !blocked,
+                  child: ExcludeFocus(excluding: blocked, child: content!),
+                ),
+              ),
               if (blocked)
                 blockBuilder?.call(context, threats) ??
                     RuntimeGuardBlockScreen(
@@ -80,7 +89,8 @@ class RuntimeGuardScope extends StatelessWidget {
 }
 
 /// The default block screen. It tells the end user in plain words why the
-/// app stopped and what to do.
+/// app stopped and what to do. Its button takes the keyboard focus, and a
+/// screen reader announces the title when the screen comes.
 class RuntimeGuardBlockScreen extends StatelessWidget {
   /// Creates the block screen.
   const RuntimeGuardBlockScreen({
@@ -103,49 +113,55 @@ class RuntimeGuardBlockScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark;
     final colors = dark ? _BlockColors.dark : _BlockColors.light;
-    return ColoredBox(
-      color: colors.background,
-      child: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(32),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: DefaultTextStyle(
-                style: TextStyle(color: colors.text, fontSize: 16, height: 1.45),
-                textAlign: TextAlign.center,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _WarningBadge(colors: colors),
-                    const SizedBox(height: 24),
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        messages.title,
-                        style: TextStyle(
-                          color: colors.title,
-                          fontSize: 24,
-                          height: 1.25,
-                          fontWeight: FontWeight.w700,
+    // A screen reader announces the name of a new route, on each platform.
+    return Semantics(
+      scopesRoute: true,
+      explicitChildNodes: true,
+      child: ColoredBox(
+        color: colors.background,
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: DefaultTextStyle(
+                  style: TextStyle(color: colors.text, fontSize: 16, height: 1.45),
+                  textAlign: TextAlign.center,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _WarningBadge(colors: colors),
+                      const SizedBox(height: 24),
+                      Semantics(
+                        namesRoute: true,
+                        header: true,
+                        child: Text(
+                          messages.title,
+                          style: TextStyle(
+                            color: colors.title,
+                            fontSize: 24,
+                            height: 1.25,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    for (final result in threats)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(messages.describe(result.threat)),
-                      ),
-                    if (onCheckAgain != null) ...[
-                      const SizedBox(height: 12),
-                      _CheckAgainButton(
-                        label: messages.checkAgain,
-                        colors: colors,
-                        onPressed: onCheckAgain!,
-                      ),
+                      const SizedBox(height: 16),
+                      for (final result in threats)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 12),
+                          child: Text(messages.describe(result.threat)),
+                        ),
+                      if (onCheckAgain != null) ...[
+                        const SizedBox(height: 12),
+                        _CheckAgainButton(
+                          label: messages.checkAgain,
+                          colors: colors,
+                          onPressed: onCheckAgain!,
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -238,7 +254,30 @@ class _CheckAgainButton extends StatefulWidget {
 }
 
 class _CheckAgainButtonState extends State<_CheckAgainButton> {
+  // The scope can be above WidgetsApp, which has the default shortcuts.
+  static const Map<ShortcutActivator, Intent> _shortcuts = {
+    SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+    SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+  };
+
+  final FocusNode _focusNode = FocusNode();
   bool _busy = false;
+  bool _showsFocus = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Not autofocus: that does nothing when the covered app had the focus.
+    _focusNode.requestFocus();
+  }
+
+  @override
+  void dispose() {
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   Future<void> _press() async {
     if (_busy) return;
@@ -255,26 +294,38 @@ class _CheckAgainButtonState extends State<_CheckAgainButton> {
     return Semantics(
       button: true,
       enabled: !_busy,
-      child: GestureDetector(
-        onTap: _press,
-        behavior: HitTestBehavior.opaque,
-        child: AnimatedOpacity(
-          opacity: _busy ? 0.5 : 1,
-          duration: const Duration(milliseconds: 150),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 52, minWidth: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: widget.colors.accent,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Text(
-              widget.label,
-              style: TextStyle(
-                color: widget.colors.onAccent,
-                fontSize: 17,
-                fontWeight: FontWeight.w600,
+      child: FocusableActionDetector(
+        focusNode: _focusNode,
+        shortcuts: _shortcuts,
+        actions: {ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => _press())},
+        onShowFocusHighlight: (shows) => setState(() => _showsFocus = shows),
+        child: GestureDetector(
+          onTap: _press,
+          behavior: HitTestBehavior.opaque,
+          child: AnimatedOpacity(
+            opacity: _busy ? 0.5 : 1,
+            duration: const Duration(milliseconds: 150),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 52, minWidth: 200),
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: widget.colors.accent,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              foregroundDecoration: _showsFocus
+                  ? BoxDecoration(
+                      border: Border.all(color: widget.colors.title, width: 3),
+                      borderRadius: BorderRadius.circular(14),
+                    )
+                  : null,
+              child: Text(
+                widget.label,
+                style: TextStyle(
+                  color: widget.colors.onAccent,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),

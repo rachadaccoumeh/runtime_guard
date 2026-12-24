@@ -72,6 +72,10 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<void> _lifecycle = Future<void>.value();
   bool _closing = false;
 
+  /// The threats that already had their call of
+  /// [RuntimeGuardConfig.beforeClose].
+  final Set<Threat> _closeReported = {};
+
   /// The longest time that [RuntimeGuardConfig.beforeClose] can delay the
   /// close action.
   static const Duration _beforeCloseLimit = Duration(seconds: 3);
@@ -236,7 +240,10 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   /// Removes [threat] from the block screen. Use it for an event that has
   /// no end, for example [Threat.screenshot].
-  void dismiss(Threat threat) => _setBlocking(threat, null);
+  void dismiss(Threat threat) {
+    _closeReported.remove(threat);
+    _setBlocking(threat, null);
+  }
 
   /// Hides the app content in screenshots, recordings and the recent-apps
   /// view. Returns false when the protection is not applied.
@@ -337,6 +344,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     RuntimeGuardFlutterApi.setUp(null);
     _latest.clear();
     _latestOrder.clear();
+    _closeReported.clear();
     _blockingThreats.value = const [];
     try {
       await _host.stopMonitoring();
@@ -354,12 +362,15 @@ class RuntimeGuard with WidgetsBindingObserver {
   }
 
   /// Calls the hook of the app, then ends the process. A second close
-  /// result while the hook runs does not call it again.
+  /// result while the hook runs does not call it again. When the process
+  /// does not end, each scan tries to close, with no new call of the hook
+  /// for a threat that is still there.
   Future<void> _close(ThreatResult result, RuntimeGuardConfig config) async {
+    final isNew = _closeReported.add(result.threat);
     if (_closing) return;
-    _closing = true;
+    _closing = isNew;
     final beforeClose = config.beforeClose;
-    if (beforeClose != null) {
+    if (beforeClose != null && isNew) {
       try {
         await beforeClose(result).timeout(_beforeCloseLimit);
       } on Object {
@@ -371,7 +382,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     } on Exception {
       // The result of the check is already published to the app.
     } finally {
-      _closing = false;
+      if (isNew) _closing = false;
     }
   }
 
@@ -478,7 +489,12 @@ class RuntimeGuard with WidgetsBindingObserver {
     // The close action also blocks: the app stays covered until the process ends.
     final blocks = acts && result.action != ThreatAction.report;
     _setBlocking(result.threat, blocks ? result : null);
-    if (acts && result.action == ThreatAction.close) unawaited(_close(result, config));
+    if (acts && result.action == ThreatAction.close) {
+      unawaited(_close(result, config));
+    } else if (result.state != CheckState.unknown) {
+      // "Unknown" does not say that the threat went away.
+      _closeReported.remove(result.threat);
+    }
   }
 
   void _setBlocking(Threat threat, ThreatResult? result) {

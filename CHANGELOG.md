@@ -19,6 +19,10 @@
 - **Fix:** a scan from before `stop()` could give its results to the next `start()` when the app used the same configuration object again. Now these results are dropped.
 - **Fix:** `setTrustedTime()` now runs the `timeSpoofing` check at once, when the check is selected and the guard is started. Before, the result stayed `unknown` until the next scan. The call does not wait for the check, and a failed check does not make it fail. A result that is equal to the latest one is not published again.
 - **Fix:** a `timeTolerance` below one second became zero, so each clock was wrong. Now it is an error in a debug build and counts as one second in a release build.
+- **Fix:** under the block screen, the app content kept the keyboard focus and its animations went on. A hardware keyboard could still type into a field that the user did not see. Now the covered app loses the focus, gets no key input, and its animations stop.
+- The default block screen works with the keyboard: "Check again" takes the focus and reacts to Enter, Space and Select. A screen reader announces the title when the screen comes.
+- **Fix:** when `ThreatAction.close` cannot end the app, each scan called `beforeClose` again. Now it runs one time for a threat. It runs again when that threat went away and came back, after `dismiss()`, and after a new `start()`. Each scan still tries to close the app.
+- **Change:** 4 texts of `RuntimeGuardMessages`. `simulator`, `appIntegrity` and `unofficialStore` no longer say "phone" or "official store". `riskyAccessibilityService` tells the problem and no longer tells the user to turn off the service, because it can be an assistive tool.
 
 ## 0.3.0
 

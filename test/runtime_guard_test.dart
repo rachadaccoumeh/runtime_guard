@@ -134,6 +134,59 @@ void main() {
       expect(host.closeCalls, 1);
     });
 
+    test('when the app cannot close, beforeClose runs one time until the threat went away', () async {
+      final seen = <Threat>[];
+      Future<void> scan(CheckState state) async {
+        host.states[Threat.hooks] = state;
+        await guard.scan();
+        await pumpEventQueue();
+      }
+
+      host.states[Threat.hooks] = CheckState.detected;
+      await guard.start(RuntimeGuardConfig(
+        checks: const {Threat.hooks: ThreatAction.close, Threat.debug: ThreatAction.close},
+        enforce: true,
+        beforeClose: (result) async => seen.add(result.threat),
+      ));
+      await pumpEventQueue();
+      await scan(CheckState.detected);
+      expect(seen, [Threat.hooks]);
+      expect(host.closeCalls, 2, reason: 'each scan tries to close again');
+
+      await scan(CheckState.unknown);
+      await scan(CheckState.detected);
+      expect(seen, [Threat.hooks], reason: 'unknown does not say that the threat went away');
+
+      host.states[Threat.debug] = CheckState.detected;
+      await scan(CheckState.detected);
+      expect(seen, [Threat.hooks, Threat.debug], reason: 'an other threat is new');
+
+      await scan(CheckState.clean);
+      await scan(CheckState.detected);
+      expect(seen, [Threat.hooks, Threat.debug, Threat.hooks]);
+    });
+
+    test('a threat that came while beforeClose ran does not call it at the next scan', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      host.states[Threat.debug] = CheckState.detected;
+      final hookDone = Completer<void>();
+      var calls = 0;
+      await guard.start(RuntimeGuardConfig(
+        checks: const {Threat.hooks: ThreatAction.close, Threat.debug: ThreatAction.close},
+        enforce: true,
+        beforeClose: (_) {
+          calls++;
+          return hookDone.future;
+        },
+      ));
+      hookDone.complete();
+      await pumpEventQueue();
+
+      await guard.scan();
+      await pumpEventQueue();
+      expect(calls, 1);
+    });
+
     test('with enforce off, no action blocks or closes', () async {
       host.states[Threat.systemVPN] = CheckState.detected;
       host.states[Threat.hooks] = CheckState.detected;

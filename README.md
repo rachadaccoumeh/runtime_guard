@@ -132,7 +132,8 @@ RuntimeGuardConfig(
 ### Block screen
 
 The default screen tells the end user in plain words what is wrong and what to do, with a
-"Check again" button. To change the texts, extend `RuntimeGuardMessages`. To use your own screen,
+"Check again" button that also works with the keyboard. A screen reader announces the screen. The
+covered app keeps its state, but it gets no keyboard focus and its animations stop. To change the texts, extend `RuntimeGuardMessages`. To use your own screen,
 give `blockBuilder` to `RuntimeGuardScope`.
 
 A screenshot is an event with no end. With `blockScreen`, call `RuntimeGuard.instance.dismiss(Threat.screenshot)`

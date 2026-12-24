@@ -257,5 +257,10 @@ class RuntimeGuardConfig {
   /// seconds, whichever is first. The block screen covers the app while
   /// it waits. Store the result first: a slow network can use all 3
   /// seconds.
+  ///
+  /// When the app cannot end, it stays covered and the next scans do not
+  /// call this again for the same threat. It runs again when that threat
+  /// went away and came back, after [RuntimeGuard.dismiss], and after a new
+  /// start.
   final Future<void> Function(ThreatResult result)? beforeClose;
 }

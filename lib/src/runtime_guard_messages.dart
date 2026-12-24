@@ -22,11 +22,11 @@ class RuntimeGuardMessages {
           'This device is rooted or jailbroken. To keep your data safe, the app cannot run on it.',
         Threat.hooks => 'A tool that changes how apps work is active on this device.',
         Threat.debug => 'A developer tool is connected to this app.',
-        Threat.simulator => 'The app cannot run on an emulator. Please use a real phone or tablet.',
+        Threat.simulator => 'The app cannot run on an emulator or a simulator. Please use a real device.',
         Threat.appIntegrity =>
-          'This copy of the app was changed. Please install the app again from the official store.',
+          'This copy of the app was changed. Please install the original app.',
         Threat.unofficialStore =>
-          'This app did not come from the official store. Please install it from the official store.',
+          'This app did not come from a permitted source. Please install it from the source that its publisher names.',
         Threat.obfuscationIssues => 'This build of the app is not ready for use.',
         Threat.deviceBinding => 'The app data came from a different device. Please install the app again.',
         Threat.secureHardwareNotAvailable => 'This device cannot keep your data safe.',
@@ -44,7 +44,7 @@ class RuntimeGuardMessages {
         Threat.locationSpoofing => 'A fake location is active. Please turn it off to continue.',
         Threat.automation => 'An automation tool controls this device.',
         Threat.riskyAccessibilityService =>
-          'An app on this device can read or control your screen. Please turn it off in the Accessibility settings.',
+          'An app with accessibility access can read or control the screen of this device. This app cannot continue while that access is on.',
         Threat.passcode =>
           'This device has no screen lock. Please set a PIN, password or fingerprint in Settings to continue.',
         Threat.multiInstance => 'This is a copy of the app. Please open the original app to continue.',
