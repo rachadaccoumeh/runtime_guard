@@ -681,6 +681,21 @@ void main() {
       expect(host.trustedTime, isNull);
     });
 
+    test('a stop of the app in the last step gives false, and the check does not run with the old answer', () async {
+      var now = DateTime(2027);
+      final host = _SlowClockHost(() => now = now.add(const Duration(hours: 1)));
+      final guard = RuntimeGuard.withHost(host, now: () => now);
+      addTearDown(guard.stop);
+      await guard.start(config({Threat.timeSpoofing: ThreatAction.blockScreen}));
+      host.scans.clear();
+
+      expect(await guard.updateTrustedTime(() async => answer), isFalse);
+      await pumpEventQueue();
+
+      expect(host.trustedTime, 1234567);
+      expect(host.scans, isEmpty);
+    });
+
     test('an error of the request goes to the app', () async {
       await expectLater(guard.updateTrustedTime(() async => throw StateError('offline')), throwsStateError);
       expect(host.trustedTime, isNull);
@@ -1379,4 +1394,17 @@ void main() {
     expect(guard.debugHandleNativeResult(malware('risky_permissions_granted:com.a'))!.isThreat, isTrue);
     expect(guard.debugHandleNativeResult(malware('blocked_signer:com.a'))!.isThreat, isTrue);
   });
+}
+
+/// The system stops the app while the platform saves the trusted time.
+class _SlowClockHost extends FakeHost {
+  _SlowClockHost(this._stop);
+
+  final void Function() _stop;
+
+  @override
+  Future<void> setTrustedTime(int serverEpochMilliseconds) async {
+    await super.setTrustedTime(serverEpochMilliseconds);
+    _stop();
+  }
 }

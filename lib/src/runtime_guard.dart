@@ -235,8 +235,11 @@ class RuntimeGuard with WidgetsBindingObserver {
         max(watch.elapsedMilliseconds, _now().difference(start).inMilliseconds.abs()) <= ClockRecordStore.maxTrip;
     final time = await fetch();
     if (!isFresh()) return false;
-    await setTrustedTime(time);
-    return isFresh();
+    await _host.setTrustedTime(time.millisecondsSinceEpoch);
+    // A check with the old answer would find a wrong clock on an honest device.
+    if (!isFresh()) return false;
+    _recheckTimeNow();
+    return true;
   }
 
   /// Gives the earliest and the latest possible real time, for an expiry, an
