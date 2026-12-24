@@ -40,11 +40,8 @@ enum LocationSelfTest {
   /// not have gives no signal.
   static func isReplaced(_ type: AnyClass, _ selector: Selector) -> Bool {
     guard let method = class_getInstanceMethod(type, selector) else { return false }
-    var owner = Dl_info()
-    guard dladdr(UnsafeRawPointer(method_getImplementation(method)), &owner) != 0,
-      let path = owner.dli_fname
-    else { return true }
-    return !isSystemLibrary(String(cString: path))
+    guard let path = codeOwner(UnsafeRawPointer(method_getImplementation(method))) else { return true }
+    return !isSystemLibrary(path)
   }
 
   /// A simulator has its system libraries below a longer path.

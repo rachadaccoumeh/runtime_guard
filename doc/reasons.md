@@ -73,6 +73,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `hider_class` | iOS | detected | strong | A tool that hides a jailbreak is loaded in the app. The part after `:` is its class. |
 | `untrusted_location` | iOS | detected | strong | A loaded library is not from the system and not from the app. The part after `:` is its file name. |
 | `loose_library` | iOS | detected | weak | A loaded library of the app is not in a framework, as a tool that changes an app adds it. The part after `:` is its file name. |
+| `security_function_replaced` | iOS | detected | weak | A call of a security function does not go to the system. The part after `:` is the name of the function. Release builds only. |
 
 ## `debug`
 

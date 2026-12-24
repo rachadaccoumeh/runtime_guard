@@ -32,7 +32,8 @@ enum HookCheck {
 
   /// Places that system libraries load from. `/private/preboot/Cryptexes/`
   /// holds system libraries on iOS 16 and later.
-  private static let systemPrefixes = ["/System/", "/usr/lib/", "/private/preboot/Cryptexes/"]
+  static let systemPrefixes = ["/System/", "/usr/lib/", systemUpdatePrefix]
+  static let systemUpdatePrefix = "/private/preboot/Cryptexes/"
   private static let developerToolsPrefix = "/Developer/"
 
   /// Libraries that Xcode puts next to the frameworks: Swift for old iOS
@@ -53,6 +54,10 @@ enum HookCheck {
       signals += images
         .filter { isLooseLibrary($0, bundlePath: bundlePath) }
         .map { "loose_library:\(fileName($0))" }
+      // The debug tools of Xcode also replace functions of the system.
+      #if !DEBUG
+        signals += SecuritySelfTest.replacedFunctions().map { "security_function_replaced:\($0)" }
+      #endif
     }
     return verdict(.hooks, signals: signals)
   }

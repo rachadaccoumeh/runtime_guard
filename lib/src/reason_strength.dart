@@ -49,6 +49,8 @@ const Map<Threat, Set<String>> weakReasonKeys = {
     'library_outside_loader',
     // iOS: an app that is not from the store can have such a library.
     'loose_library',
+    // iOS: a tool that a company uses to manage its apps also replaces them.
+    'security_function_replaced',
   },
   // iOS: not tested yet with a host app and with an install from the store.
   Threat.multiInstance: {

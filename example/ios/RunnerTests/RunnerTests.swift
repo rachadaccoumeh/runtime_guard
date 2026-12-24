@@ -1,6 +1,7 @@
 import UIKit
 import CoreLocation
 import Flutter
+import LocalAuthentication
 import MachO
 import ObjectiveC
 import Testing
@@ -301,6 +302,43 @@ struct JailbreakLibraryTests {
   @Test(arguments: ["Friday", "DataBypass", "SubstrateSdk", "SubstituteTeacher", "GazelleKit", "SystemHooks"])
   func aNormalLibraryWithASimilarNameIsNotFound(name: String) {
     #expect(!HookCheck.hasInstrumentationName("/App.app/Frameworks/\(name).framework/\(name)"))
+  }
+}
+
+/// The tests change a method of the system, so they run one by one.
+@Suite(.serialized) struct SecuritySelfTestTests {
+  /// A simulator has its system libraries below a longer path.
+  private func replaced() -> [String] {
+    SecuritySelfTest.replacedFunctions { $0.contains("/usr/lib/") || $0.contains("/System/Library/") }
+  }
+
+  @Test func theFunctionsOfTheSystemAreInSystemLibraries() {
+    #expect(replaced().isEmpty)
+  }
+
+  @Test func aReplacedMethodIsFound() throws {
+    let selector = #selector(LAContext.canEvaluatePolicy(_:error:))
+    let method = try #require(class_getInstanceMethod(LAContext.self, selector))
+    let original = method_getImplementation(method)
+    let alwaysYes: @convention(block) (AnyObject, Int, UnsafeRawPointer?) -> Bool = { _, _, _ in true }
+    method_setImplementation(method, imp_implementationWithBlock(alwaysYes))
+    defer { method_setImplementation(method, original) }
+
+    #expect(replaced() == ["canEvaluatePolicy"])
+  }
+
+  @Test func onlyALibraryOfTheSystemCacheIsAnOwner() {
+    func isSystemCode(_ path: String, isInCache: Bool = true) -> Bool {
+      SecuritySelfTest.isSystemCode(path) { _ in isInCache }
+    }
+    #expect(isSystemCode("/usr/lib/system/libsystem_kernel.dylib"))
+    #expect(isSystemCode("/System/Library/Frameworks/Security.framework/Security"))
+    #expect(!isSystemCode("/var/jb/usr/lib/TweakInject/Added.dylib"))
+    #expect(!isSystemCode("/private/var/containers/Bundle/Application/1/Runner.app/Frameworks/Added.framework/Added"))
+    // A host app gives its own library a false path of the system.
+    #expect(!isSystemCode("/usr/lib/0x104c8c000.dylib", isInCache: false))
+    // Libraries of a system update can be outside the cache.
+    #expect(isSystemCode("/private/preboot/Cryptexes/OS/usr/lib/libobjc.A.dylib", isInCache: false))
   }
 }
 

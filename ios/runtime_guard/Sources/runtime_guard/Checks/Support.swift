@@ -25,6 +25,14 @@ func pathExists(_ path: String) -> Bool {
   return readlink(path, &buffer, buffer.count) > 0
 }
 
+/// The path of the library that has the code at the address, or nil when
+/// no loaded library has it.
+func codeOwner(_ address: UnsafeRawPointer) -> String? {
+  var owner = Dl_info()
+  guard dladdr(address, &owner) != 0 else { return nil }
+  return owner.dli_fname.map { String(cString: $0) }
+}
+
 enum Runtime {
   static var isSimulator: Bool {
     #if targetEnvironment(simulator)
