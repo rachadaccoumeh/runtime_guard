@@ -4,8 +4,8 @@
 /// dart run runtime_guard:check_build build/web
 /// ```
 ///
-/// It changes nothing, opens no connection and never prints the content of a
-/// file. See doc/build-check.md.
+/// It changes nothing, has no network code and never prints the content of a
+/// file. For a macOS app it starts the tool codesign. See doc/build-check.md.
 library;
 
 import 'dart:async';

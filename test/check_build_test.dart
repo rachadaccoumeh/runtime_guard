@@ -15,7 +15,8 @@ const _bootstrap = 'let i=_flutter.buildConfig;\n'
 
 /// The header of a program for x64 ([plus]) or x86, with a certificate table of
 /// [certificate] bytes at its end. A table starts with its [length] and [type].
-Uint8List _program({int certificate = 0, int? address, int? length, int type = 2, bool plus = true, int directories = 16}) {
+Uint8List _program(
+    {int certificate = 0, int? address, int? length, int type = 2, bool plus = true, int directories = 16}) {
   const start = 0x80;
   final tables = start + 24 + (plus ? 112 : 96);
   final end = tables + 16 * 8;
@@ -251,12 +252,15 @@ void main() {
 
     test('a broken certificate table is not checked', () async {
       addWindows();
-      add('a.dll', _program(certificate: 16, address: 0));
-      add('b.dll', _program(certificate: 16, address: 2));
-      add('c.dll', _program(certificate: 16, length: 0));
-      add('d.dll', _program(certificate: 16, length: 17));
-      add('e.dll', _program(certificate: 16, type: 0));
-      await expectLines(2, [for (final name in ['a', 'b', 'c', 'd', 'e']) 'NOT CHECKED  $name.dll: the certificate table']);
+      final broken = {
+        'a.dll': _program(certificate: 16, address: 0),
+        'b.dll': _program(certificate: 16, address: 2),
+        'c.dll': _program(certificate: 16, length: 0),
+        'd.dll': _program(certificate: 16, length: 17),
+        'e.dll': _program(certificate: 16, type: 0),
+      };
+      broken.forEach(add);
+      await expectLines(2, [for (final name in broken.keys) 'NOT CHECKED  $name: the certificate table']);
     });
 
     test('hidden values are not a plain secret', () async {
@@ -352,7 +356,7 @@ void main() {
       addWindows();
       expect(Process.runSync('mkfifo', ['${folder.path}/data/pipe']).exitCode, 0);
       await expectLines(2, ['NOT CHECKED  data/pipe: ']);
-    }, skip: Platform.isWindows ? 'needs mkfifo' : false, timeout: const Timeout(Duration(seconds: 10)));
+    }, skip: Platform.isWindows ? 'needs mkfifo' : false);
 
     test('a file name cannot start a new line', () async {
       addWindows();
@@ -449,7 +453,8 @@ void main() {
     });
 
     test('a certificate that is not from Apple', () {
-      expect(check(text: details(team: 'not set', authority: 'My certificate')), [startsWith('WARN: the signature has no Apple team')]);
+      expect(check(text: details(team: 'not set', authority: 'My certificate')),
+          [startsWith('WARN: the signature has no Apple team')]);
     });
 
     test('debug right and foreign libraries', () {

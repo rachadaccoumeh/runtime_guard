@@ -9,7 +9,8 @@ dart run runtime_guard:check_build "build/macos/Build/Products/Release/My App.ap
 dart run runtime_guard:check_build build/windows/x64/runner/Release
 ```
 
-It changes nothing and opens no connection. It never prints the content of a file, only its place.
+It changes nothing and has no network code. For a macOS app it starts `codesign`, the tool of Apple, and macOS can use
+the network when it examines the certificate. It never prints the content of a file, only its place.
 
 Each line has a level, the file and what to do:
 
@@ -33,7 +34,7 @@ Each line has a level, the file and what to do:
 | All | `FAIL` | A file with values: `.env`, `.env.*` or `*.env`, but not `.env.example`, `.env.sample` or `.env.template`. A file that `RuntimeGuardSecrets` encrypted does not count. |
 | All | `FAIL` | A file type for keys: `*.p12`, `*.pfx`, `*.jks`, `*.keystore` |
 | All | `FAIL` | A private key as text in a `*.pem`, `*.key`, `*.p8`, `*.crt`, `*.cer`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` or JSON file. A public certificate gives no line. |
-| All | `NOT CHECKED` | A file or folder that is not readable, or a link that leaves the folder |
+| All | `NOT CHECKED` | A file or folder that is not readable, a link that leaves the folder, or a broken program file |
 | Web | `FAIL` | A source map of your app (`main.dart.*.map`), or `main.dart.js.info.json` from `--dump-info` |
 | Web | `FAIL` | `flutter_bootstrap.js` is missing or has no build settings |
 | Web | `WARN` | Another source map, for example of a JavaScript library. The `flutter.js.map` of Flutter itself does not count. |
@@ -55,8 +56,13 @@ Each line has a level, the file and what to do:
 - **Windows:** it tests only if a signature is there. It does not verify the signature. For this, use
   `signtool verify /pa <file>` on Windows.
 - **macOS:** the signature part needs a Mac, because it uses the tool `codesign`. On another system it is
-  `NOT CHECKED`, and the exit code is 2 or 1.
-- **Notarization:** the command prints the test for you and does not run it, because that test can use the network.
+  `NOT CHECKED`, and the exit code is 2 or 1. It is also `NOT CHECKED` in a sandbox that blocks the certificate
+  service of macOS, or when `codesign` gives no answer in two minutes.
+- **Other programs in a macOS app:** the certificate, the entitlements and the Hardened Runtime are read only from
+  the main program, for the processor type of this Mac. A helper or a library with an ad hoc signature gives no
+  line. For each of them, use `codesign -dvv <file>` and `codesign -d --entitlements - <file>`.
+- **Notarization:** the command prints the test for you and does not run it. It is useful only after
+  the notarization.
 - **Linux and phones:** there is no part for these builds.
 - A build with no `FAIL` is not a proof that the app is secure.
 
@@ -86,7 +92,12 @@ libraries of other teams. This is stronger than a check inside the app.
 
 ## Tested
 
-On 2026-12-25 with Flutter 3.50.3, on a Mac: three release builds of the example app for web (JavaScript, with
-source maps, and with WebAssembly), and a small macOS app with no signature, an ad hoc signature, a debug
-entitlement and a changed file. The good macOS signature has a test with a text in the form of `codesign`, not
-with a real certificate. The Windows files are made in the test.
+On 2026-12-25 with Flutter 3.50.3, on a Mac:
+
+- **Web:** real builds of a small app: release, profile, debug, and release with `--source-maps --dump-info`. A
+  release build of the example app with WebAssembly.
+- **macOS:** a small app with no signature, an ad hoc signature, a debug entitlement and a changed file, and a
+  signed app of Apple. The Developer ID and development certificates have a test with a text in the form of
+  `codesign`, not with a real app.
+- **Windows:** one real signed program. The other files are made in the test.
+- **Profile and release:** real compiled Dart code of the two modes, made on a Mac.
