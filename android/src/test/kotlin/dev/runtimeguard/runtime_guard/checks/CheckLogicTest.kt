@@ -724,6 +724,7 @@ class CheckLogicTest {
 
         assertEquals(MemoryScan.Mapping(0x7f8a1000, 0x7f8a3000, "r-xp", "/memfd:jit-cache (deleted)"), withPath)
         assertEquals(MemoryScan.Mapping(0x7f8a3000, 0x7f8a4000, "r--p", ""), anonymous)
+        assertEquals(0x28b000L, MemoryScan.parseMapping("7000-8000 r-xp 0028b000 fe:20 49 /a/libart.so")?.offset)
         assertNull(MemoryScan.parseMapping("not a mapping"))
         assertNull(MemoryScan.parseMapping("ffffffffff600000-ffffffffff601000 --xp 00000000 00:00 0 [vsyscall]"))
     }

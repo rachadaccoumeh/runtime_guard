@@ -1246,13 +1246,18 @@ void main() {
     expect(guard.debugHandleNativeResult(time(['clock_skew', 'automatic_time_off']))!.isThreat, isTrue);
   });
 
-  test('the signs of the library list are weak hook reasons', () async {
+  test('the signs of the library list and of changed system code are weak hook reasons', () async {
     await guard.start(config({Threat.hooks: ThreatAction.blockScreen}));
 
     CheckResultMessage hooks(List<String> reasons) =>
         CheckResultMessage(threat: Threat.hooks, state: CheckState.detected, reasons: reasons);
 
-    for (final reason in ['library_count_mismatch', 'library_from_memory_file', 'library_outside_loader']) {
+    for (final reason in [
+      'library_count_mismatch',
+      'library_from_memory_file',
+      'library_outside_loader',
+      'system_code_changed:libart.so',
+    ]) {
       expect(guard.debugHandleNativeResult(hooks([reason]))!.isThreat, isFalse, reason: reason);
     }
     expect(guard.debugHandleNativeResult(hooks(['library_outside_loader', 'frida_thread']))!.isThreat, isTrue);

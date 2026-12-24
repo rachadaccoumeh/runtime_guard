@@ -47,6 +47,9 @@ const Map<Threat, Set<String>> weakReasonKeys = {
     'library_count_mismatch',
     'library_from_memory_file',
     'library_outside_loader',
+    // Android: an app with its own hook engine, for example to measure its
+    // performance, also changes this code.
+    'system_code_changed',
     // iOS: an app that is not from the store can have such a library.
     'loose_library',
     // iOS: a tool that a company uses to manage its apps also replaces them.

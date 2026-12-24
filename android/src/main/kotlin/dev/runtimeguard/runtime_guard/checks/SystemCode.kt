@@ -1,0 +1,63 @@
+package dev.runtimeguard.runtime_guard.checks
+
+import java.io.RandomAccessFile
+
+/**
+ * Compares the code of system libraries in the memory of this process with
+ * the library file on disk. The system never writes to this code, so both
+ * are equal in a clean process. A hook engine that replaces methods or
+ * functions writes its jumps into it. The sign does not depend on the name
+ * of a tool.
+ *
+ * Limits: a hook that changes only data, for example a table of function
+ * addresses, is not found. Android 10 can map this code with no read
+ * permission: then there is no sign. A tool that gives this process a false
+ * memory map or false file content hides the sign. An app that has its own
+ * hook engine, for example for performance measurements, also reports it.
+ */
+internal object SystemCode {
+    /** The runtime, which hooks of Java and Kotlin methods change, and the base library of native code. */
+    private val LIBRARY_NAMES = setOf("libart.so", "libc.so")
+
+    /** The folders of the system. An app cannot write to them. */
+    private val SYSTEM_FOLDERS = listOf("/apex/", "/system/")
+    private const val CHUNK_SIZE = 256 * 1024
+
+    /**
+     * The names of the libraries whose code is not the code of the file.
+     * A test gives [openFile].
+     */
+    fun changedLibraries(
+        mappings: List<MemoryScan.Mapping>,
+        reader: MemoryScan.Reader,
+        openFile: (String) -> RandomAccessFile = { RandomAccessFile(it, "r") },
+    ): List<String> = mappings.filter(::isSystemCode).groupBy { it.path }
+        .filter { (path, parts) ->
+            // A file that cannot be read gives no answer, and no answer is not a sign.
+            runCatching { openFile(path).use { file -> parts.any { isChanged(it, reader, file) } } }.getOrDefault(false)
+        }
+        .keys.map(::fileName).distinct()
+
+    /** A hook engine can leave the changed code writable, so only "readable" and "executable" count. */
+    internal fun isSystemCode(mapping: MemoryScan.Mapping): Boolean =
+        mapping.permissions.startsWith('r') && mapping.permissions.getOrNull(2) == 'x' &&
+            SYSTEM_FOLDERS.any(mapping.path::startsWith) && fileName(mapping.path) in LIBRARY_NAMES
+
+    private fun fileName(path: String): String = path.substringAfterLast('/')
+
+    private fun isChanged(mapping: MemoryScan.Mapping, reader: MemoryScan.Reader, file: RandomAccessFile): Boolean {
+        val inMemory = ByteArray(minOf(CHUNK_SIZE.toLong(), mapping.size).toInt())
+        val onDisk = ByteArray(inMemory.size)
+        var done = 0L
+        file.seek(mapping.offset)
+        while (done < mapping.size) {
+            val length = minOf(inMemory.size.toLong(), mapping.size - done).toInt()
+            // Memory that cannot be read, or that went away, gives no answer.
+            if (reader.read(mapping.start + done, inMemory, 0, length) != length) return false
+            file.readFully(onDisk, 0, length)
+            if (!inMemory.contentEquals(onDisk)) return true
+            done += length
+        }
+        return false
+    }
+}

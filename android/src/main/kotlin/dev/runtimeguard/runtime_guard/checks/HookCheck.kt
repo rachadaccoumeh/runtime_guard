@@ -10,7 +10,8 @@ import java.io.File
  *
  * Sources: thread names, the memory map (library names and executable
  * memory with no name), open pipes, the content of the process memory,
- * the mount table, and the library list of the system loader.
+ * the mount table, the library list of the system loader, and the code of
+ * system libraries ([SystemCode]).
  *
  * Limit: these checks run in managed code, which a hook can change. They
  * find a default setup, not a prepared attacker.
@@ -36,6 +37,7 @@ internal object HookCheck {
         val memoryMap = readLinesOrNull("/proc/self/maps")
         // After the memory map: a library that loads between the 2 reads is then in the list of the loader.
         val loader = LoaderView.parse(NativeLoader.view())
+        val mappings = memoryMap.orEmpty().mapNotNull(MemoryScan::parseMapping)
         val descriptors = File("/proc/self/fd").listFiles()?.map { descriptor ->
             runCatching { descriptor.canonicalPath }.getOrDefault("")
         }
@@ -51,7 +53,10 @@ internal object HookCheck {
                 if (memoryMap.orEmpty().any(::isInstrumentationMapping)) add("frida_library")
                 if (memoryMap.orEmpty().any(::isFrameworkMapping)) add("hook_framework_library")
                 if (memoryMap.orEmpty().any(::isUnnamedExecutableMemory)) add("unnamed_executable_memory")
-                if (loader != null) addAll(loaderSignals(loader, memoryMap.orEmpty()))
+                if (loader != null) addAll(LoaderView.signals(loader, mappings, NativeMemory::read))
+                if (NativeMemory.isLoaded) {
+                    SystemCode.changedLibraries(mappings, NativeMemory::read).forEach { add("system_code_changed:$it") }
+                }
                 if (descriptors.orEmpty().any { it.contains(INJECTOR_PIPE_NAME) }) add("frida_pipe")
                 if (mounts.orEmpty().any(MountTraces::isRuntimeCompilerMount)) add("runtime_compiler_replaced")
                 if (isClassLoadable(XPOSED_BRIDGE_CLASS)) add("xposed_bridge_class")
@@ -66,9 +71,6 @@ internal object HookCheck {
             },
         )
     }
-
-    private fun loaderSignals(loader: LoaderView.Snapshot, memoryMap: List<String>): List<String> =
-        LoaderView.signals(loader, memoryMap.mapNotNull(MemoryScan::parseMapping), NativeMemory::read)
 
     /**
      * True when the system loader of this process knows the class. A

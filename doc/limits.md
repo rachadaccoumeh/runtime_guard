@@ -163,7 +163,7 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   mismatch. The signs need the native library of the package, and `library_count_mismatch` needs
   Android 11 or later. Tested with Vector 2.2 in the root lab: `library_from_memory_file` with the
   Zygisk of Magisk, `library_outside_loader` with the own loader of Zygisk Next.
-  With LSPosed 2.2.3 and the Zygisk of Magisk, `library_from_memory_file` was the only sign. With 2 other
+  With LSPosed 2.2.3 and the Zygisk of Magisk, `library_from_memory_file` was the only one of them. With 2 other
   Zygisk loaders, none of the 3 fired. `library_count_mismatch` did not fire with any of these tools. An app
   that knows that none of its parts loads a library from memory can make `library_from_memory_file` and
   `library_outside_loader` strong with `reasonStrengths`, after a time in `report`.
@@ -258,18 +258,25 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   from apps removes them. Own test with Magisk 31.1 and Zygisk Next 1.5.3: in their hide modes
   only the manager app stays, and with the manager app removed no root sign stays. In this
   test, `hooks` still found a hook module that stayed on for the app (Vector 2.2). It does not find each one:
-  see LSPosed 2.2.3 below. For this case, use a server check of the device (Play Integrity).
+  see the next points. For this case, use a server check of the device (Play Integrity).
 - **`hooks`:** the sign `xposed_bridge_class` depends on a class name. A current fork of LSPosed
   can give its classes a new random name at each start of the device. The sign
   `unnamed_executable_memory` does not depend on a name, but it has 3 holes: on a Samsung device and
   below Android 10 the hook engine uses memory that normal code also uses, a tool that changes
   what the app reads from its memory map hides the sign, and LSPosed 2.2.3 did not make this
   memory in a test on Android 14. A hook framework is in the app process only when one of its modules is set for this app.
-- **`hooks`: a current hook framework can give no strong sign, or no sign at all.** Own test with LSPosed 2.2.3
-  and a module that hooked the app: with the Zygisk of Magisk, the only sign was the weak
-  `library_from_memory_file`, so no block. With 2 other Zygisk loaders, `hooks` was `clean`.
-  `runtime_compiler_replaced` did not fire, because the app did not see the mount. So a clean result never
-  proves that no hook is there: use a server check for each action that matters.
+- **`hooks`: a current hook framework can give only a weak sign.** Own test with LSPosed 2.2.3 and ReZygisk
+  1.0.0 with a module that hooked the app: the weak `system_code_changed:libart.so` was the only sign, so no
+  block. Before this sign existed, `hooks` was `clean` there. `runtime_compiler_replaced` did not fire,
+  because the app did not see the mount. A clean result never proves that no hook is there: use a server check
+  for each action that matters.
+- **`hooks`:** `system_code_changed` compares the code of `libart.so` and `libc.so` in memory with the files of
+  the system. It is weak, because no data from many phone models exists yet, and an app with its own hook
+  engine has it too. After a time in `report` with no such reason, make it strong:
+  `reasonStrengths: {'system_code_changed': ReasonStrength.strong}`. It does not find a hook that changes only
+  data and no code, or a tool that shows the app a false memory map or false files. Many phones with
+  Android 10 do not let an app read this code: then there is no sign and no error. It needs the native
+  library of the package.
 - **A tool in the kernel** (for example SUSFS) can hide mounts, paths and mapped files from the app. Then the
   mount, path and library name signs of `privilegedAccess` and `hooks` have nothing to see. This is from the source
   code of the tool and was not tested.

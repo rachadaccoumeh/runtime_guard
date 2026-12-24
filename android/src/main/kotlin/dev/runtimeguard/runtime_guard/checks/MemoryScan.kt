@@ -29,8 +29,14 @@ internal object MemoryScan {
         fun read(address: Long, buffer: ByteArray, offset: Int, length: Int): Int
     }
 
-    /** One line of the memory map of the process. */
-    data class Mapping(val start: Long, val end: Long, val permissions: String, val path: String) {
+    /** One line of the memory map of the process. [offset] is the position of [start] in the file. */
+    data class Mapping(
+        val start: Long,
+        val end: Long,
+        val permissions: String,
+        val path: String,
+        val offset: Long = 0,
+    ) {
         val size get() = end - start
     }
 
@@ -92,7 +98,8 @@ internal object MemoryScan {
         val range = parts[0].split('-')
         val start = range.getOrNull(0)?.toLongOrNull(16) ?: return null
         val end = range.getOrNull(1)?.toLongOrNull(16) ?: return null
-        return Mapping(start, end, parts[1], parts.getOrElse(5) { "" })
+        val offset = parts[2].toLongOrNull(16) ?: return null
+        return Mapping(start, end, parts[1], parts.getOrElse(5) { "" }, offset)
     }
 
     /** Private, readable, not writable, and backed by no file or by a file in [appFolder]. */

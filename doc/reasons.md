@@ -65,6 +65,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `library_count_mismatch` | Android | detected | weak | The library list of the system loader is shorter than its own counters say. |
 | `library_from_memory_file` | Android | detected | weak | A loaded library has its code in a memory file and not in a file on disk. |
 | `library_outside_loader` | Android | detected | weak | Executable memory looks like a library that the system loader does not know. |
+| `system_code_changed` | Android | detected | weak | The code of a system library in memory is not the code of its file. The part after `:` is the name of the library. |
 | `threads_unreadable` | Android | unknown |  | The threads of the app could not be read. |
 | `memory_map_unreadable` | Android | unknown |  | The memory map of the app could not be read. |
 | `descriptors_unreadable` | Android | unknown |  | The open files of the app could not be read. |
