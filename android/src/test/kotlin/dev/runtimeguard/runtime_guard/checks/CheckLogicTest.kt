@@ -5,6 +5,8 @@ import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.DeviceIdKind
 import dev.runtimeguard.runtime_guard.InstallSourceKind
 import dev.runtimeguard.runtime_guard.Threat
+import java.security.ProviderException
+import java.security.UnrecoverableKeyException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -824,5 +826,39 @@ class CheckLogicTest {
         assertTrue(same.signals.isEmpty())
         assertEquals("a1b2c3d4e5f60718", other.value)
         assertEquals(listOf("existing_id_differs"), other.signals)
+    }
+
+    private fun binding(
+        hasKey: () -> Boolean,
+        keyHash: () -> String? = { null },
+        useOtherKey: () -> Unit = {},
+    ) = KeystoreCheck.compareWithMarker("aa", hasKey, keyHash, useOtherKey)
+
+    @Test
+    fun `an error of the keystore is not a missing device key`() {
+        val loadFails = binding(hasKey = { throw UnrecoverableKeyException() })
+        val hashFails = binding(hasKey = { true })
+
+        for (result in listOf(loadFails, hashFails)) {
+            assertEquals(CheckState.UNKNOWN, result.state)
+            assertEquals(listOf("device_key_unavailable"), result.reasons)
+        }
+    }
+
+    @Test
+    fun `before android 12 an error that looks like a missing device key gives no threat`() {
+        val keystoreFails = binding(hasKey = { false }, useOtherKey = { throw ProviderException() })
+        val answers = listOf(false, true).iterator()
+        val shortError = binding(hasKey = { answers.next() }, keyHash = { "aa" })
+
+        assertEquals(CheckState.UNKNOWN, keystoreFails.state)
+        assertEquals(CheckState.CLEAN, shortError.state)
+    }
+
+    @Test
+    fun `a device key that is absent or different is a sign, the recorded key is not`() {
+        assertEquals(listOf("device_key_missing"), binding(hasKey = { false }).reasons)
+        assertEquals(listOf("device_key_changed"), binding(hasKey = { true }, keyHash = { "bb" }).reasons)
+        assertEquals(CheckState.CLEAN, binding(hasKey = { true }, keyHash = { "aa" }).state)
     }
 }

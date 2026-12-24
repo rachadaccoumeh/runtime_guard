@@ -31,6 +31,9 @@ Read these before you set a check to `blockScreen` or `close`.
   installers to `allowedInstallers`.
 - **`deviceBinding`:** a device that loses its hardware keys also reports `device_key_missing`.
   The check cannot tell that from moved app data.
+  An error of the keystore reports `unknown` (`device_key_unavailable`). On Android 11 and earlier the
+  system can report an error as "not found", so the check first proves that the keystore works and
+  then reads the key again. An error at exactly that second read can still look like a missing key.
 - **`deviceBinding`** on iOS: the system does not promise what happens to Keychain items when the
   app is deleted, and a restore to the same device can lose them. Both cases report
   `device_key_missing`.
