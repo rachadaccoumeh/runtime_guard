@@ -480,7 +480,7 @@ class RuntimeGuard with WidgetsBindingObserver {
         ...config.android.signingCertificateHashes,
         ...config.android.blockedSigningCertificateHashes,
         for (final app in config.android.acceptedApps)
-          if (app.certificateHash case final hash?) hash,
+          ?app.certificateHash,
         ...config.android.trustedBootKeys,
       ].every(_isSha256Hex),
       'signingCertificateHashes, blockedSigningCertificateHashes, trustedBootKeys and '
@@ -633,7 +633,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     if (run != _run) return const [];
     return [
       for (final result in results)
-        if (result != null) result,
+        ?result,
     ];
   }
 
@@ -743,7 +743,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     // The order of the checks, so the block screen does not depend on which check is ready first.
     _blockingThreats.value = List.unmodifiable([
       for (final selected in _config!.checks.keys)
-        if (blocking[selected] case final r?) r,
+        ?blocking[selected],
     ]);
   }
 }

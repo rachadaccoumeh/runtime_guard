@@ -73,7 +73,7 @@ void main() {
         builder: (context, child) =>
             RuntimeGuardScope(guard: guard, blockBuilder: blockBuilder, child: child!),
         pageRouteBuilder: <T>(settings, builder) =>
-            PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, __) => builder(context)),
+            PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context)),
         home: page,
       );
 
@@ -86,7 +86,7 @@ void main() {
     await tester.pumpWidget(pages(
       Focus(
         canRequestFocus: false,
-        onKeyEvent: (_, __) {
+        onKeyEvent: (_, _) {
           keys++;
           return KeyEventResult.ignored;
         },
@@ -127,7 +127,7 @@ void main() {
 
   for (final (name, blockBuilder) in <(String, RuntimeGuardBlockBuilder?)>[
     ('default', null),
-    ('custom', (_, __) => const Text('custom')),
+    ('custom', (_, _) => const Text('custom')),
   ]) {
     testWidgets('the focus goes back to the app after the $name block screen', (tester) async {
       final field = FocusNode();

@@ -62,7 +62,7 @@ class UnsupportedHost implements RuntimeGuardHostApi {
     return CheckResultMessage(
       threat: Threat.timeSpoofing,
       state: answer.state,
-      reasons: [if (answer.reason case final reason?) reason],
+      reasons: [?answer.reason],
     );
   }
 

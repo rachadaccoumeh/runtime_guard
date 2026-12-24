@@ -34,6 +34,7 @@ Blocks fewer users:
 
 All changes:
 
+- **Change:** the lowest versions are now Flutter 3.44 and Dart 3.12. Before, the package named Flutter 3.24 and Dart 3.5, but its Android build form needs Flutter 3.44. An app with an older Flutter stays on 0.3.0.
 - **Change:** `timeSpoofing` on Android saves the trusted time, so it still counts after a restart of the app. A changed clock then gives the strong `clock_skew`, which can block. Before, the result was `unknown` (`no_trusted_time`). A wrong server time now also stays, until the next `setTrustedTime`. The file also holds a salted hash of the `ANDROID_ID`, so the check now reads this identifier after `setTrustedTime`.
 - **Change:** `timeSpoofing` on Android after a restart of the device: a clock before the earliest possible time gives the new weak reason `clock_behind`. With no trusted time, a clock before the build date of the system gives the new weak reason `clock_before_build`. An app with `Threat.timeSpoofing` in `strictThreats` can now block for them, also for a user with an empty battery. Other new reasons, all `unknown`: `not_verified_since_reboot`, `same_boot_not_proved`, `state_not_readable`, `clock_not_readable`.
 - **Change:** `timeSpoofing` on Android: the limit is `timeTolerance` plus one minute for the answer of the server and plus 100 parts in a million for the device timer. So the default limit is 6 minutes, not 5.

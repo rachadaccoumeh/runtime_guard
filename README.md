@@ -18,14 +18,15 @@ Runtime application self-protection (RASP) checks for Flutter apps on Android an
 
 | | Minimum |
 |---|---|
-| Flutter | 3.24 declared, not tested. Use 3.47.8 or later |
-| Dart | 3.5 declared, not tested. Use 3.13.7 or later |
+| Flutter | 3.44. Use 3.47.8 or later |
+| Dart | 3.12. Use 3.13.7 or later |
 | Android | 7.0 (API 24) |
 | iOS | 13.0 |
 
-The package is built and tested with Flutter 3.50.
+The package is built and tested with Flutter 3.50. With Flutter 3.44.0, only the analysis and the Dart tests
+run, not the Android and iOS builds.
 
-- **Below Flutter 3.44 the Android build will probably fail.** The package uses a Kotlin build form that
+- **Flutter 3.44 is the lowest version** because the package uses a Kotlin build form that
   [needs Flutter 3.44 and Dart 3.12](https://docs.flutter.dev/release/breaking-changes/migrate-to-built-in-kotlin/for-plugin-authors).
 - **Below Flutter 3.47.8, `dart:io` on Android trusts
   [compromised certificate authorities](https://github.com/dart-lang/sdk/security/advisories/GHSA-frr6-h895-5pxp).**

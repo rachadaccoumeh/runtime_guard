@@ -46,6 +46,23 @@ jobs:
       - run: flutter test
         working-directory: example
 
+  # The lowest version that pubspec.yaml permits.
+  lowest:
+    name: Dart on the lowest Flutter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FLUTTER_VERSION: 3.44.0
+      FLUTTER_COMMIT: 559ffa3f75e7402d65a8def9c28389a9b2e6fe42
+    steps:
+      - *checkout
+      - *flutter
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter test
+        working-directory: example
+
   web:
     name: Browser
     runs-on: ubuntu-24.04

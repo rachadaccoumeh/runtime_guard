@@ -90,7 +90,7 @@ void main() {
   final apps = <String, Widget Function()>{
     'Navigator, scope in the builder': inBuilder,
     'Navigator, scope in the builder, custom screen': () =>
-        inBuilder(blockBuilder: (_, __) => const Text('custom')),
+        inBuilder(blockBuilder: (_, _) => const Text('custom')),
     'Navigator, scope around the app': () => scope(aloneApp()),
     'Router, scope in the builder': () => WidgetsApp.router(
           color: _color,
@@ -244,9 +244,9 @@ void main() {
 const _color = Color(0xFF000000);
 
 PageRoute<T> _pageRoute<T>(RouteSettings settings, WidgetBuilder builder) =>
-    PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, __) => builder(context));
+    PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context));
 
-Route<void> _route(Widget page) => PageRouteBuilder<void>(pageBuilder: (_, __, ___) => page);
+Route<void> _route(Widget page) => PageRouteBuilder<void>(pageBuilder: (_, _, _) => page);
 
 /// A router with one page. The tests push the second one.
 class _Pages extends RouterDelegate<Object> with ChangeNotifier, PopNavigatorRouterDelegateMixin<Object> {
