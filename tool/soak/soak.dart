@@ -7,6 +7,7 @@ import 'package:runtime_guard/src/clock_device_windows.dart';
 import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 import 'package:runtime_guard/src/clock_rule.dart';
+import 'package:runtime_guard/src/slow_reads.dart';
 
 import '../../test/process_usage.dart';
 
@@ -49,12 +50,16 @@ Future<void> main(List<String> arguments) async {
   try {
     passed = await _soak(folder.path, scans, inMain: arguments.contains('--in-main'), leaks: leaks);
   } finally {
+    // A check does not wait for its save, and Windows cannot delete an open file.
+    await SlowReads.shared.run('saves', _nothing, limit: const Duration(seconds: 20));
     folder.deleteSync(recursive: true);
   }
   stdout.writeln(passed ? 'SOAK_OK' : 'SOAK_FAILED');
   // Not exit(): `leaks --atExit` needs a normal end.
   exitCode = passed ? 0 : 1;
 }
+
+void _nothing() {}
 
 Future<bool> _soak(String folder, int scans, {required bool inMain, required bool leaks}) async {
   final device = _device(folder, inMain: inMain);

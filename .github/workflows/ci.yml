@@ -203,7 +203,7 @@ jobs:
             exit 0
           fi
           code=0
-          "$defender" -Scan -ScanType 3 -DisableRemediation -File "$(cygpath -w build/windows/*/runner/Release)" || code=$?
+          "$defender" -Scan -ScanType 3 -DisableRemediation -File "$(cygpath -wa build/windows/*/runner/Release)" || code=$?
           echo "::notice::Microsoft Defender ended with $code. 0 is no finding, 2 is a finding or an error of the scan."
         working-directory: tool/start_app
       - name: Keep the x64 app for the Arm runner
