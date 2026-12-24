@@ -16,7 +16,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). The fields `windows`, `macos`, `linux` and `web` of the configuration change nothing in this version, see [Checks for desktop and web](#checks-for-desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
 
 ## What an attacker can change
 
@@ -412,6 +412,25 @@ Android and iOS it is always empty in this version.
   trusted time always replaces the old one.
 - **A device timer that stops,** for example in a paused emulator or virtual machine. A right clock then looks
   ahead (`clock_skew`, strong). A new trusted time clears it.
+
+## Checks for desktop and web
+
+The rules for the checks of `WindowsGuardConfig`, `MacosGuardConfig`, `LinuxGuardConfig` and `WebGuardConfig`. This
+version has no such check yet.
+
+- **Nothing blocks before you raise a key.** Each reason that starts with `win_`, `mac_`, `linux_` or `web_` is
+  weak, `strictThreats` does not count for it, and an `unknown` result does not block.
+- **Two exceptions, as before:**
+  - `dart_not_obfuscated` is strong on desktop. A desktop build without `--obfuscate` is a threat when
+    `obfuscationIssues` is selected.
+  - `timeSpoofing` in `unknownIsThreat` can block. On web it is `unknown` for an honest user after each load of the
+    page, until the next trusted time. `strictThreats` also counts for its reasons.
+- **A failed read is `unknown` and never `clean`.** A missing library of the system, a refused read and a time limit
+  take only the result of their own check. But Dart cannot catch a crash in native code.
+- **The time limit ends the wait and not the read.** Dart cannot stop a call of the system. The package does not
+  start the same read again while it still runs.
+- `FakeRuntimeGuard` for your tests uses the rules of a phone, also in a test for desktop: `unknownIsThreat` counts
+  for each check there.
 
 ## Protections
 

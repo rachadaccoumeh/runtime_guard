@@ -55,6 +55,21 @@ on devices. Also not tested on a device: Android 7 and 7.1, iOS 13 to 17, the pr
 registration of the location listener after a late location permission, and a `start()` that runs
 while the app is in the background.
 
+## Desktop and web
+
+**This version has no system check for Windows, macOS, Linux or web.** It has only the configuration classes, the
+rules, and the native base for the later checks. State on 2026-12-24:
+
+| Part | Tested | Not tested |
+|---|---|---|
+| Rules: no block with the strictest configuration for phones, with and without a system configuration, and a block after one raised key | Unit tests with false checks for each system, in the Dart VM and in a Chromium browser as JavaScript and as WebAssembly | With a real system check, because none exists |
+| Start of a real app, 4 cases (`tool/start_app`) | macOS 27.3 on one Mac with Apple silicon: release build with the App Sandbox and without it. Nothing blocked, and 1,000 scans gave the same answers | **Windows and Linux: nothing ran there yet.** The CI job has these runs, also the x64 app on Windows Arm64, but the job did not run yet |
+| Code of a check that the app does not configure | macOS release build with a planted name in each check class: the name was in the file with a `MacosGuardConfig`, and not without it. The names for Windows and Linux were never in it | The same search in a Windows, Linux and web build |
+| Native base for macOS (memory, texts, values, frameworks) | Unit tests on the same Mac | An Intel Mac, macOS 26 and earlier, a tool for memory errors |
+| Native base for Windows (memory, texts, libraries by full path). The clock check uses it | Compared with the official documents | Each run on Windows |
+| Slow reads in a helper isolate | Unit tests with a read that sleeps, on the same Mac | With a real slow read of a system |
+| Block texts for desktop and web | Unit tests | A look at a real screen |
+
 ## Cloud test lab
 
 On 2026-12-13 and 14 the example app ran on devices of Firebase Test Lab. A robot opened the app and

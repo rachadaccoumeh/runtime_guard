@@ -79,7 +79,8 @@ fails: the checks then report `unknown`. On web, desktop and each other system t
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
 `notSupported`. Two checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
 web), and `timeSpoofing` works on Linux, macOS, Windows and web after the first trusted time, see
-[Changed clock](doc/limits.md#desktop-and-web).
+[Changed clock](doc/limits.md#desktop-and-web). For the other checks, see
+[Desktop and web](#desktop-and-web).
 
 The block screen needs this widget above the pages of the app. Without it, `blockScreen` covers nothing:
 
@@ -105,8 +106,8 @@ MaterialApp(
 |---|---|
 | `clean` | The check ran and found nothing. |
 | `detected` | The check found a sign of the threat. It is a threat when one reason is strong (see below). |
-| `unknown` | The check could not get an answer. It blocks only for the threats in `unknownIsThreat`. |
-| `notSupported` | The platform, the system version or this package version has no such check. |
+| `unknown` | The check could not get an answer. It blocks only for the threats in `unknownIsThreat`, on desktop and web only for `timeSpoofing`. |
+| `notSupported` | The platform, the system version or this package version has no such check. On desktop and web also: the configuration of that system does not select it. |
 
 ### Reason strength
 
@@ -151,6 +152,33 @@ RuntimeGuardConfig(
   strictThreats: {Threat.privilegedAccess},
 )
 ```
+
+A reason of a system check for desktop or web starts with `win_`, `mac_`, `linux_` or `web_`. It is always weak
+by default, and `strictThreats` does not count for it. Only `reasonStrengths` makes it a threat. (The iOS
+reason `web_or_new_distribution` is not such a check. It is strong.)
+
+### Desktop and web
+
+`RuntimeGuardConfig` has the fields `windows`, `macos`, `linux` and `web`. All are null by default.
+**This version has no check that uses them:** each check that needs them still gives `notSupported`. The fields
+exist now because their rules must be fixed before the first check comes:
+
+```dart
+RuntimeGuardConfig(
+  enforce: false,
+  checks: {Threat.appIntegrity: ThreatAction.report},
+  windows: WindowsGuardConfig(checks: {Threat.appIntegrity}, signers: ['CN=Example Ltd; O=Example Ltd']),
+  macos: MacosGuardConfig(checks: {Threat.appIntegrity}, teamIds: ['ABCDE12345']),
+);
+```
+
+- A system check runs only when its threat is in `RuntimeGuardConfig.checks` **and** in `checks` of the
+  configuration for that system. So a check that you select for phones never starts on a desktop by itself.
+- A sign of it blocks only after you raise its key with `reasonStrengths`. `strictThreats` does not count, and
+  `unknownIsThreat` counts only for `timeSpoofing`.
+- An app that does not create such a configuration does not have the code of the system checks in its release
+  file.
+- `timeSpoofing` and `obfuscationIssues` need no entry. They work as before.
 
 ### Block screen
 

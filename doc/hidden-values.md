@@ -105,6 +105,11 @@ Rules that keep honest users safe:
   read `status.appSigners`, or call `RuntimeGuard.instance.appSigners()`.
 - Start with `report`. When your reports show no problem, change to `enforce`.
 
+**On Windows, macOS and Linux**, `load()` also takes `windows`, `macos` and `linux`, the same objects as in
+`RuntimeGuardConfig`. This version has no check of the signature or of tools there, so the binding and the tool
+check are `notSupported` and the values open. The reasons of the later checks are weak. So
+`SecretsCheck.enforce` closes the values on a desktop only for a key that you raise with `reasonStrengths`.
+
 If a key is lost or changes:
 
 | Event | Effect on the binding |

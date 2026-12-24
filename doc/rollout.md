@@ -90,6 +90,24 @@ RuntimeGuardConfig guardConfig({required bool enforce}) => RuntimeGuardConfig(
 await RuntimeGuard.instance.start(guardConfig(enforce: enforceFromYourServer));
 ```
 
+You can also have one switch for each check. Then a bad check goes off and the others stay. This is most
+important for desktop and web, where a new check meets many different computers. Read your switches **before**
+`start()`, from the value that you saved in the last run:
+
+```dart
+/// The names of the checks that your server turned off, for example {'hooks'}.
+RuntimeGuardConfig guardConfig(Set<String> turnedOff) => RuntimeGuardConfig(
+      enforce: false,
+      checks: {
+        for (final threat in const [Threat.hooks, Threat.debug])
+          if (!turnedOff.contains(threat.name)) threat: ThreatAction.report,
+      },
+    );
+```
+
+Call `start()` after `runApp()` on desktop. A native error in a check can end the app, and Dart cannot catch it. Before
+the first frame, the app would then end at each start, and no switch could come from your server.
+
 The switch is not a protection: a person who controls the phone can change it, as each other part of the
 app. A person can also block the request, so plan for no answer:
 
@@ -105,7 +123,10 @@ app. A person can also block the request, so plan for no answer:
 location permission, and `timeSpoofing` before the first `setTrustedTime` and after a restart of the device
 (on iOS also of the app) with no new one.
 
-`unknownIsThreat` is one set for both systems. The configuration holds normal Dart values, so select them
+On desktop and web, `unknownIsThreat` counts only for `timeSpoofing`. An update of the app that runs, a slow computer
+or a read that the system refuses gives `unknown` there and never a block.
+
+`unknownIsThreat` is one set for all systems. The configuration holds normal Dart values, so select them
 for each system:
 
 ```dart

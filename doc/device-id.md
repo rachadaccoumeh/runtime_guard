@@ -23,6 +23,8 @@ identifier. On Android, `setTrustedTime` stores a salted hash of the `ANDROID_ID
 | Android | `androidId` | The identifier that the system gives to the app (`Settings.Secure.ANDROID_ID`). Since Android 8 it is different for each signing key, each user of the device and each device. | The app is removed and installed again with the same signing key. A clear of the app data. | A factory reset. A new signing key. |
 | iOS | `keychain` | A random value that the package makes on the first call. It is in a Keychain item that stays on this device and does not sync. | The app is removed and installed again (see the limits). A restore of a backup to the same device. | The user erases the device. A restore of a backup to a different device. |
 
+The kind `localFile` is for desktop. No call gives it in this version.
+
 `kind` is `unknown` when there is no identifier. `value` is then null, and `signals` gives the reason.
 
 | Signal | Meaning |

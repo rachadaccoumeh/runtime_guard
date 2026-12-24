@@ -106,7 +106,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(null, 'platform_error', _dart, _unknown, 'The call to the platform side failed, or its answer cannot be read.'),
   ReasonInfo(null, 'native_side_missing', _dart, _unknown, 'The native code of the package did not answer. A tool removed it, or the Flutter engine has no registered plugins, or the call came too early or too late.'),
   ReasonInfo(null, 'scan_timeout', _dart, _unknown, 'The check was not ready after `scanTimeout`.'),
-  ReasonInfo(null, 'platform_not_supported', _dart, _notSupported, 'The package has no such check on a system other than Android and iOS. There, `timeSpoofing` gives it until the first trusted time.'),
+  ReasonInfo(null, 'platform_not_supported', _dart, _notSupported, 'The package has no such check on this system, or the configuration of the system does not select it. Not on Android and iOS. `timeSpoofing` gives it until the first trusted time.'),
   ReasonInfo(null, 'not_available', _both, _notSupported, 'The package has no such check on this platform.'),
   ReasonInfo(null, 'live_event_only', _both, _notSupported, 'A scan cannot read this threat. Only a live listener reports it.'),
   ReasonInfo(null, 'no_live_listener', _android, _notSupported, 'The package has no live listener for this threat.'),

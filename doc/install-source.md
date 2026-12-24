@@ -25,6 +25,9 @@ final isTestBuild = source.kind == InstallSourceKind.testFlight ||
 | `development` | both | `adb` (Android 11 and later), an Xcode development build, or a simulator. On Android it can be wrong when the store app was removed later, see the limits. |
 | `unknown` | both | The platform gives no answer. |
 
+The kinds `microsoftStore`, `flatpak`, `snap`, `appImage`, `systemPackage`, `developerId` and `localBuild` are for
+desktop. No call gives them in this version.
+
 `signals` explains the kind. Send the signals to your server or your log.
 
 | Signal | Platform | Meaning |

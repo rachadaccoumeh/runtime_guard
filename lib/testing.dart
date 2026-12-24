@@ -16,6 +16,10 @@ import 'src/trusted_time_range.dart';
 /// real guard: the configuration decides what is a threat, the block screen
 /// shows, and [results] gives each result.
 ///
+/// It uses the rules of a phone, also in a test for desktop or web: there the
+/// real guard counts [RuntimeGuardConfig.unknownIsThreat] only for
+/// [Threat.timeSpoofing].
+///
 /// Give it to the code that uses a [RuntimeGuard], for example with
 /// `RuntimeGuardScope(guard: guard)`. It does not replace
 /// [RuntimeGuard.instance].

@@ -18,7 +18,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `platform_error` | all | unknown |  | The call to the platform side failed, or its answer cannot be read. |
 | `native_side_missing` | all | unknown |  | The native code of the package did not answer. A tool removed it, or the Flutter engine has no registered plugins, or the call came too early or too late. |
 | `scan_timeout` | all | unknown |  | The check was not ready after `scanTimeout`. |
-| `platform_not_supported` | all | notSupported |  | The package has no such check on a system other than Android and iOS. There, `timeSpoofing` gives it until the first trusted time. |
+| `platform_not_supported` | all | notSupported |  | The package has no such check on this system, or the configuration of the system does not select it. Not on Android and iOS. `timeSpoofing` gives it until the first trusted time. |
 | `not_available` | Android, iOS | notSupported |  | The package has no such check on this platform. |
 | `live_event_only` | Android, iOS | notSupported |  | A scan cannot read this threat. Only a live listener reports it. |
 | `no_live_listener` | Android | notSupported |  | The package has no live listener for this threat. |
