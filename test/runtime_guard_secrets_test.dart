@@ -56,6 +56,17 @@ void main() {
     expect(host.scans, isEmpty);
   });
 
+  test('a binding with no list of signers is an error in a debug build', () async {
+    Future<RuntimeGuardSecrets> loadWithNoList(SecretsCheck binding) =>
+        RuntimeGuardSecrets.load(binding: binding, bundle: bundle, guard: guard);
+
+    await loadWithNoList(SecretsCheck.off);
+    await expectLater(
+      loadWithNoList(SecretsCheck.report),
+      kIsWeb ? completes : throwsAssertionError,
+    );
+  });
+
   test('enforce: an other signer gets no value', () async {
     host.states[Threat.appIntegrity] = CheckState.detected;
 
