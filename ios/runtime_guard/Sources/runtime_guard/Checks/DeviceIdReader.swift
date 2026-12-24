@@ -23,7 +23,7 @@ enum DeviceIdReader {
   static let maximumLength = 128
 
   private static let lock = NSLock()
-  private static let storedIdentifier = DeviceOnlyKeychainItem(
+  private static let storedIdentifier = AppKeychainItem(
     service: "runtime_guard.device_id", account: "install_identifier")
 
   static func read(existingId: String?) -> DeviceIdMessage {

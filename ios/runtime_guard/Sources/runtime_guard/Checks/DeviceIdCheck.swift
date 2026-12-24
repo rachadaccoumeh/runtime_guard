@@ -11,7 +11,7 @@ import UIKit
 /// Limit: development installs can also change the identifier.
 enum DeviceIdCheck {
   private static let lock = NSLock()
-  private static let storedIdentifier = DeviceOnlyKeychainItem(
+  private static let storedIdentifier = AppKeychainItem(
     service: "runtime_guard.device_id", account: "vendor_identifier")
 
   static func check() async -> CheckResultMessage {
@@ -26,7 +26,7 @@ enum DeviceIdCheck {
   static func reset() {
     lock.lock()
     defer { lock.unlock() }
-    _ = storedIdentifier.delete()
+    _ = storedIdentifier.clear()
   }
 
   private static func compare(_ current: String) -> CheckResultMessage {

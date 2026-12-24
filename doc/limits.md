@@ -100,6 +100,11 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 - **`deviceBinding`** on iOS: the system does not promise what happens to Keychain items when the
   app is deleted, and a restore to the same device can lose them. Both cases report
   `device_key_missing`.
+- **Keychain items on iOS** have the bundle identifier in their name, so apps of one team that share a Keychain
+  group do not share the record of this package. The value of version 0.3.0 and earlier is copied one time, also by
+  a second app of the team that can read it. The old item stays.
+- **App extensions** on iOS are not supported. The checks are made for the main app. In an extension, for
+  example `hooks` can report a library of the main app as `untrusted_location`.
 - **`deviceBinding`** on Android does not report a normal backup or a phone transfer: its record is not a
   part of them, so the new phone starts with `clean`. It finds a raw copy of the app folder. On iOS the
   record is in the backup, so a restore on another iPhone is reported.
@@ -216,7 +221,7 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 - **`hooks`** on iOS: `system_code_changed:<function>` finds changed code of the watched functions, which
   `security_function_replaced` cannot see. Proven with a test that changes such a page on the simulator, and
   not yet run on a real iPhone, so the reason is weak. When all functions look changed, there is no sign.
-  Other functions are not tested.
+  Other functions are not tested, and a file that is mapped over the code page is not found.
 - **`bootloader`:** a rooted device can change the values that this check reads. A changed app can give a false key
   attestation also with no root, so the `attested_*` reasons of `bootloader` and `appIntegrity` can be absent.
   A server check (key attestation or Play Integrity) is the proof. Also this proof can be false for a time: in 2026 a

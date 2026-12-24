@@ -49,6 +49,10 @@ final class LiveMonitor {
         self.onMainActor { self.observeSceneCaptureState() }
         self.reportCapture()
       }
+      // A closed window must not stay in memory.
+      observe(UIScene.didDisconnectNotification) { [weak self] scene in
+        self?.traitRegistrations.removeAll { $0.scene === scene }
+      }
       reportCapture()
     }
     if threats.contains(.timeSpoofing) {
@@ -111,8 +115,15 @@ final class LiveMonitor {
   }
 
   private func observe(_ name: Notification.Name, _ handler: @escaping () -> Void) {
+    observe(name) { (_: AnyObject?) in handler() }
+  }
+
+  /// [handler] gets the object that sent the notification.
+  private func observe(_ name: Notification.Name, _ handler: @escaping (AnyObject?) -> Void) {
     observers.append(
-      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { _ in handler() })
+      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) {
+        handler($0.object as AnyObject?)
+      })
   }
 
   /// Reports a change of the capture state. Several observers can report
@@ -133,10 +144,14 @@ final class LiveMonitor {
   private func isScreenCaptured() -> Bool? {
     let scenes = windowScenes()
     guard !scenes.isEmpty else { return nil }
-    if #available(iOS 17.0, *) {
-      return scenes.contains { $0.traitCollection.sceneCaptureState == .active }
+    return scenes.contains { scene in
+      if #available(iOS 17.0, *) {
+        let state = scene.traitCollection.sceneCaptureState
+        // An unspecified state says nothing, so the screen gives the answer.
+        if state != .unspecified { return state == .active }
+      }
+      return scene.screen.isCaptured
     }
-    return scenes.contains { $0.screen.isCaptured }
   }
 
   /// Reports the call state when it changes.

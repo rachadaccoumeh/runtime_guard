@@ -12,7 +12,8 @@ import Foundation
 ///
 /// Limits: a debugger with a breakpoint in the function makes such a copy
 /// too. A tool that also changes the answer of the kernel call is not found.
-/// Only the watched functions are tested.
+/// A file that is mapped over the code page is not found. Only the watched
+/// functions are tested.
 enum SystemCode {
   /// The names of the watched functions whose code page is a private copy.
   static func changedFunctions() -> [String] {

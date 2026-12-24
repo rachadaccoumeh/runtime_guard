@@ -16,7 +16,7 @@ import Foundation
 /// them. Both cases report "device key missing".
 enum DeviceBindingCheck {
   private static let lock = NSLock()
-  private static let keychainItem = DeviceOnlyKeychainItem(service: "runtime_guard.device_binding", account: "marker")
+  private static let keychainItem = AppKeychainItem(service: "runtime_guard.device_binding", account: "marker")
   private static let markerFolder = "runtime_guard"
   private static let markerName = "device_marker"
 
@@ -50,7 +50,7 @@ enum DeviceBindingCheck {
   static func reset() {
     lock.lock()
     defer { lock.unlock() }
-    _ = keychainItem.delete()
+    _ = keychainItem.clear()
     if let markerFile = markerFileURL() { try? FileManager.default.removeItem(at: markerFile) }
   }
 

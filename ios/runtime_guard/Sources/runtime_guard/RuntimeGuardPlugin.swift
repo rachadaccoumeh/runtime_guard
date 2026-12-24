@@ -21,6 +21,8 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
     RuntimeGuardHostApiSetup.setUp(binaryMessenger: registrar.messenger(), api: instance)
   }
 
+  /// On the main actor, because the clock listener reads `lastConfig` there.
+  @MainActor
   func runChecks(threats: [Threat], config: NativeConfigMessage) async throws -> [CheckResultMessage] {
     // Only the clock listener reads it. A check of its own (RuntimeGuardSecrets) must not replace it.
     if threats.contains(.timeSpoofing) { lastConfig = config }

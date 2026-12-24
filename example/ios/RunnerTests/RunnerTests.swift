@@ -1118,6 +1118,41 @@ struct ClockRecordStoreTests {
       == kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly as String)
   }
 
+  private func text(_ item: AppKeychainItem) -> String? {
+    guard case .value(let text, _) = item.read() else { return nil }
+    return text
+  }
+
+  private func isMissing(_ item: AppKeychainItem) -> Bool {
+    guard case .missing = item.read() else { return false }
+    return true
+  }
+
+  @Test(.enabled(if: hasKeychain)) func eachAppHasItsOwnValueAndTakesTheOldSharedOneOnce() {
+    let service = "runtime_guard.test"
+    let old = DeviceOnlyKeychainItem(service: service, account: "shared")
+    let first = AppKeychainItem(service: service, account: "shared", bundleIdentifier: "app.first")
+    let second = AppKeychainItem(service: service, account: "shared", bundleIdentifier: "app.second")
+    let all = [old] + ["app.first", "app.second"].map {
+      DeviceOnlyKeychainItem(service: service, account: "shared.\($0)")
+    }
+    all.forEach { _ = $0.delete() }
+    defer { all.forEach { _ = $0.delete() } }
+
+    #expect(isMissing(first))
+    #expect(old.write("old"))
+    #expect(text(first) == "old", "an app that updates keeps its value")
+
+    #expect(first.clear())
+    #expect(isMissing(first), "the old value does not come back after a reset")
+    #expect(text(second) == "old", "a reset in one app does not change the other app")
+
+    #expect(first.write("new"))
+    #expect(text(first) == "new")
+    #expect(text(second) == "old")
+    #expect(text(old) == "old")
+  }
+
   @Test(.enabled(if: hasKeychain)) func theTimeCheckUsesTheRealClocksAndSavesOneRecord() throws {
     defer { _ = TimeCheck.item.delete() }
     let now = Int64(Date().timeIntervalSince1970 * 1000)

@@ -18,7 +18,7 @@ const _notReasons = {
     'ranchu', 'goldfish', 'cutf_cvm', 'vbox86', 'vbox86p', 'emulation', 'emulator', 'sdk_gphone', 'google_sdk', //
     'nox', 'droid4x', 'tiantianvm', 'andy', 'generic', 'genymotion', //
     // Names for the system or for the package itself.
-    'get', 'r', 'secp256r1', 'runtime_guard', 'runtime_guard_probe', 'runtime_guard_boot_probe', //
+    'get', 'r', 'rw', 'secp256r1', 'runtime_guard', 'runtime_guard_probe', 'runtime_guard_boot_probe', //
     'runtime_guard_device_key', 'runtime_guard_hardware_key', //
     // The ends of attested_boot_.
     'self_signed', 'unverified', 'failed', 'unknown_state', //
