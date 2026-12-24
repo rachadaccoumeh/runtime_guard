@@ -309,8 +309,9 @@ class RuntimeGuardConfig {
   /// trusted time: one second or more, in full seconds. A smaller value is
   /// an error in a debug build and counts as one second in a release build.
   /// Used by [Threat.timeSpoofing]. The check adds one minute for the time that
-  /// the answer of the server needs, and 100 parts in a million for the error
-  /// of the device timer.
+  /// the answer of the server needs (after [RuntimeGuard.updateTrustedTime] on
+  /// desktop and web only half of the request time and 2 seconds), and 100
+  /// parts in a million for the error of the device timer.
   final Duration timeTolerance;
 
   /// Called once before [ThreatAction.close] ends the app, with the result

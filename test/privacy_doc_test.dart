@@ -7,10 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 
 /// A name that code needs to open a connection. `dart:io` and the reads of the
-/// network state are permitted.
+/// network state are permitted, and so is `fetch()`, the request that the app
+/// gives to `updateTrustedTime`: a browser call always has an address.
 final _networkClient = RegExp(
   r'HttpClient|Socket|sys/socket|URLSession|URLRequest|NWConnection|java\.net\.|URLConnection|openConnection|'
-  r'XMLHttpRequest|fetch\(|sendBeacon|NetworkImage|Image\.network|permission\.INTERNET',
+  r'XMLHttpRequest|fetch\((?!\))|sendBeacon|NetworkImage|Image\.network|permission\.INTERNET',
 );
 
 void main() {

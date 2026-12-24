@@ -87,5 +87,16 @@ Future<bool> _checksTheTime() async {
         next?.state == state &&
         next?.reason == expected;
   }
-  return passed;
+
+  final isSaved = await guard.updateTrustedTime(() async => DateTime.now());
+  final ranges = [
+    await guard.trustedNow(),
+    // The next start of the app.
+    ClockRecordStore(_clockDevice()).trustedNow(const Duration(minutes: 5).inMilliseconds),
+  ];
+  final now = DateTime.now();
+  stdout.writeln('updateTrustedTime: $isSaved, now: ${now.toUtc()}, $ranges');
+  return passed &&
+      isSaved &&
+      ranges.every((range) => range.isProved && range.earliest!.isBefore(now) && range.latest!.isAfter(now));
 }

@@ -8,6 +8,7 @@ import 'src/fake_host.dart';
 import 'src/messages.g.dart' show CheckResultMessage, CheckState, Threat;
 import 'src/runtime_guard.dart';
 import 'src/threat_result.dart';
+import 'src/trusted_time_range.dart';
 
 /// A [RuntimeGuard] whose results the test sets. It calls no platform code.
 ///
@@ -32,6 +33,24 @@ class FakeRuntimeGuard extends RuntimeGuard {
 
   /// How many times [RuntimeGuard] tried to end the app. The fake never ends it.
   int get closeCalls => _host.closeCalls;
+
+  /// What [trustedNow] gives. Empty until the test sets it, as on a device
+  /// with no trusted time.
+  TrustedTimeRange trustedRange = const TrustedTimeRange();
+
+  /// Set it to false to test an answer that is too old: [updateTrustedTime]
+  /// then runs the request and returns false.
+  bool acceptsTrustedTime = true;
+
+  @override
+  Future<TrustedTimeRange> trustedNow() async => trustedRange;
+
+  @override
+  Future<bool> updateTrustedTime(Future<DateTime> Function() fetch) async {
+    if (acceptsTrustedTime) return super.updateTrustedTime(fetch);
+    await fetch();
+    return false;
+  }
 
   /// Sets what the next scans give for [threat].
   ///

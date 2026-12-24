@@ -5,6 +5,7 @@ import 'clock_record_store.dart';
 import 'guard_config.dart';
 import 'messages.g.dart';
 import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
+import 'trusted_time_range.dart';
 
 /// The reason of each check that this package does not have on the platform.
 const String platformNotSupported = 'platform_not_supported';
@@ -73,6 +74,14 @@ class UnsupportedHost implements RuntimeGuardHostApi {
 
   @override
   Future<void> setTrustedTime(int serverEpochMilliseconds) async => clock?.setTrustedTime(serverEpochMilliseconds);
+
+  /// See [ClockRecordStore.updateTrustedTime].
+  Future<bool> updateTrustedTime(Future<DateTime> Function() fetch) async =>
+      await clock?.updateTrustedTime(fetch) ?? false;
+
+  /// See [ClockRecordStore.trustedNow].
+  TrustedTimeRange trustedNow(Duration tolerance) =>
+      clock?.trustedNow(tolerance.inMilliseconds) ?? const TrustedTimeRange();
 
   @override
   Future<bool> setScreenCaptureBlocked(bool blocked) async => false;

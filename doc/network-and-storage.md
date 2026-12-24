@@ -42,33 +42,64 @@ network. It does not protect your server from the user.
 
 ## A server time for `timeSpoofing`
 
-`setTrustedTime` keeps the time on the device until the next call. So a wrong or an old answer stays too, and
-then an honest clock looks wrong. Ask your own server, with a random value:
+`updateTrustedTime` runs the request of your app and keeps the answer on the device until the next one. So a
+wrong answer stays too, and then an honest clock looks wrong. Ask your own server, with a random value:
 
 ```dart
-Future<void> readServerTime() async {
-  final start = DateTime.now();
+final isFresh = await RuntimeGuard.instance.updateTrustedTime(() async {
   final random = Random.secure();
   final value = base64UrlEncode([for (var i = 0; i < 16; i++) random.nextInt(256)]);
   // api: your client. The answer is {"value": <the same value>, "time": <milliseconds since 1970, UTC>}.
   final answer = await api.post('/time', {'value': value}).timeout(const Duration(seconds: 10));
-  if (answer['value'] != value) return; // an old answer, or one from a cache
-  // The system stopped the app during the request, so the time of the server is old now.
-  if (DateTime.now().difference(start).abs() > const Duration(seconds: 10)) return;
-  await RuntimeGuard.instance.setTrustedTime(DateTime.fromMillisecondsSinceEpoch(answer['time'] as int));
-}
+  if (answer['value'] != value) throw StateError('an old answer, or one from a cache');
+  return DateTime.fromMillisecondsSinceEpoch(answer['time'] as int);
+});
 ```
 
+- **`false`: ask again.** The request took more than 10 seconds, the system stopped the app in that time, or a
+  clock changed or could not be read. The earlier trusted time stays. An error of your request goes to your app.
 - **On the server:** read the time last, just before the answer. Put it in the body, and send
   `Cache-Control: no-store`. Monitor the clock of the server.
-- **Give the time at once.** The package counts with an error of one minute. The system can stop the app in the
-  background before it reads the answer, and `timeout` can miss that time. So the example also compares the
-  device clock and drops a late answer. Ask again then.
+- **How exact it is.** Linux, macOS, Windows and web save half of the request time plus 2 seconds as the error.
+  Android and iOS count with one minute. There, a stop of the app in the last step between Dart and the
+  system also gives `false`, but the old answer is then saved, so ask again.
+- **`setTrustedTime` is for a time that you already have.** It cannot see how old the time is, so give it at once.
 - **Do not use the `Date` header of a public site.** Such an answer can come from a cache and be hours old.
 - **A very wrong device clock can break TLS,** so the request fails. Never turn off the certificate check to
   get the time.
 - **TLS does not stop the owner of the device.** On iOS a user can trust an own certificate, and then a proxy
   can give a false time. So decide on the server when it matters.
+
+### The time for an expiry or an unlock date
+
+`trustedNow()` gives the earliest and the latest possible real time, in UTC. It never uses the device clock:
+
+```dart
+final range = await RuntimeGuard.instance.trustedNow();
+final earliest = range.earliest;
+final now = DateTime.now();
+
+// An expiry: the later one of the device clock and earliest.
+final isExpired = !(earliest != null && earliest.isAfter(now) ? earliest : now).isBefore(expiry);
+// An unlock date or a daily reward: only when earliest has reached it.
+final isOpen = earliest != null && !earliest.isBefore(unlockDate);
+```
+
+| Situation | `earliest` | `latest` | `isProved` |
+|---|---|---|---|
+| Linux, macOS, Windows: the device did not start again after the trusted time | yes | yes | true |
+| The device started again, or the package cannot prove that it did not | yes | null | false |
+| Web | yes | null, because the timer of a browser can stop in sleep | false |
+| No trusted time, or it cannot be read | null | null | false |
+| **Android and iOS** | **null: this version has no native part for it** | null | false |
+
+- **What `earliest` does not count after a restart:** the time when the device was off, and the time between the
+  last check (or call of `trustedNow`) and the restart. A Mac normally counts both. On web it does not count the
+  time when the page was closed. So it can be days behind, and an unlock date can open late until the next
+  answer of your server. With a right server time, it is never later than the real time of an honest user.
+- **On Android and iOS the unlock rule never opens.** Ask your server there.
+- **The user can change or delete the saved time** on desktop and web. `isProved` is about the restart, and no proof
+  against that user. A virtual machine that was paused can also be later than `latest`.
 
 ## Storage and backups
 
@@ -82,14 +113,14 @@ Future<void> readServerTime() async {
   [stays fully on](https://developer.android.com/identity/data/autobackup). For an app that targets
   Android 12 or later, `allowBackup="false"` does not stop the transfer to a new phone on all devices.
   Files in `noBackupFilesDir` are never copied.
-- **What `setTrustedTime` saves (Android):** one small file in `noBackupFilesDir` with the trusted time, the
-  time since the start of the device, and salted hashes of the boot identifier and of the `ANDROID_ID`. No
+- **What `updateTrustedTime` and `setTrustedTime` save (Android):** one small file in `noBackupFilesDir` with the
+  trusted time, the time since the start of the device, and salted hashes of the boot identifier and of the `ANDROID_ID`. No
   plain identifier is in it, and the package sends it nowhere. It goes away when the user clears the data of
   the app or removes it.
-- **What `setTrustedTime` saves (iOS):** one Keychain item that stays on the device and does not sync, with the
+- **What they save (iOS):** one Keychain item that stays on the device and does not sync, with the
   trusted time and the time since the start of the device, with and without sleep. It holds no identifier, and
   the package sends it nowhere. The system normally keeps it when the app is removed.
-- **What `setTrustedTime` saves (desktop and web):** the trusted time, the time since the start of the
+- **What they save (desktop and web):** the trusted time and its error, the time since the start of the
   device, and salted hashes of the boot identifier and of the identifier (Linux, macOS) or the name
   (Windows) of the computer. macOS also saves a system counter that goes on over a restart.
   The file `runtime_guard_clock.record` is in a folder of the app in

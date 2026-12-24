@@ -26,7 +26,7 @@ them.
 | `secureHardwareNotAvailable` | If keys are in secure hardware | Diagnostics |
 | `passcode`, `devMode`, `adbEnabled` | If a screen lock exists, and developer settings. iOS: if a developer disk image is mounted. Never the code of the lock | Diagnostics |
 | `systemVPN`, `proxy`, `unsecureWifi` | If a VPN, a proxy, a private DNS server, a user certificate (Android) or an open Wi-Fi is in use. Never traffic or web addresses. The answer of the system can also hold the address of the proxy, the name of the DNS server, the network addresses of the device (Android), or the name and the hardware address (BSSID) of the Wi-Fi (iOS). The package does not use these | Diagnostics |
-| `timeSpoofing`, `setTrustedTime()` | The clock, the time since the start of the device, and the saved values in the next table. Android also: the build date of the system and the automatic time setting | Diagnostics. On iOS keep it on the device, see [Apple](#apple) |
+| `timeSpoofing`, `updateTrustedTime()`, `setTrustedTime()`, `trustedNow()` | The clock, the time since the start of the device, and the saved values in the next table. Android also: the build date of the system and the automatic time setting | Diagnostics. On iOS keep it on the device, see [Apple](#apple) |
 | `locationSpoofing` | The last location, when your app already has the permission. Android also: new locations that the device gives while the app is on the screen, and the permissions of all visible apps, to find an app that can give false locations. The result never holds the position | Diagnostics. With an app name: Installed apps |
 | `multiInstance` | Folder, process and header of your app. Android also: its loaded files, user id, profile, environment names and the class that starts its screens | Diagnostics. The part after `:` of `host_screen_starter` can name another app: Installed apps |
 | `riskyAccessibilityService` (Android) | Names and rights of the accessibility services | Best: do not send it. If you do: Installed apps, and possible health data |
@@ -47,17 +47,18 @@ them.
 |---|---|---|---|
 | Android | The key of `deviceBinding`, and a file with its hash | The check runs | `resetDeviceBinding()`, or the user clears the data or removes the app |
 | Android | A key for the hardware test | `secureHardwareNotAvailable` or `deviceBinding` runs | The user clears the data or removes the app |
-| Android | A file with the trusted time, the time since the start of the device, and salted hashes of `ANDROID_ID` and of the boot identifier | `setTrustedTime()` | The user clears the data or removes the app |
+| Android | A file with the trusted time, the time since the start of the device, and salted hashes of `ANDROID_ID` and of the boot identifier | `updateTrustedTime()` or `setTrustedTime()` | The user clears the data or removes the app |
 | iOS | Keychain: the random value of `deviceBinding`. The same value is in a file of the app that is in the backup | The check runs | `resetDeviceBinding()` |
 | iOS | Keychain: a plain copy of the vendor identifier | `appReinstalled` runs | `resetDeviceBinding()` |
 | iOS | Keychain: the value of `deviceId()` | You call it | Erase of the device. The package has no call for it |
-| iOS | Keychain: the trusted time and the time since the start of the device. No identifier | `setTrustedTime()` | Erase of the device. The package has no call for it |
+| iOS | Keychain: the trusted time and the time since the start of the device. No identifier | `updateTrustedTime()` or `setTrustedTime()` | Erase of the device. The package has no call for it |
 | iOS | Keychain: a fixed test word, no data of the user | `appIntegrity` with `teamIds`, `appSigners()` or `binding` | Erase of the device. The package has no call for it |
-| macOS, Linux | A file with the trusted time, the time since the start of the device, and salted hashes of the boot identifier and of the computer identifier. macOS also: a system counter that goes on over a restart | `setTrustedTime()` | The user deletes the file |
-| Windows | An encrypted file with the same data, but with a hash of the computer name. Also a random value in the registry | `setTrustedTime()` | The user deletes the file. The registry value goes away at sign-out |
-| Web | One item in `localStorage`: the trusted time, the time since the page opened, and hashes of a random value | `setTrustedTime()` | The user clears the site data |
+| macOS, Linux | A file with the trusted time, the time since the start of the device, and salted hashes of the boot identifier and of the computer identifier. macOS also: a system counter that goes on over a restart | `updateTrustedTime()` or `setTrustedTime()` | The user deletes the file |
+| Windows | An encrypted file with the same data, but with a hash of the computer name. Also a random value in the registry | `updateTrustedTime()` or `setTrustedTime()` | The user deletes the file. The registry value goes away at sign-out |
+| Web | One item in `localStorage`: the trusted time, the time since the page opened, and hashes of a random value | `updateTrustedTime()` or `setTrustedTime()` | The user clears the site data |
 
-- `setTrustedTime()` stores its value also when `timeSpoofing` is not selected.
+- `updateTrustedTime()` and `setTrustedTime()` store the value also when `timeSpoofing` is not selected. The request of
+  `updateTrustedTime()` is code of your app: the package makes none.
 - Keychain items normally stay when the user removes the app. They do not sync to other devices.
 - The text of `copySensitive()` is on the clipboard of the system. iOS removes it after `expiry`, Android has no
   expiry. The package keeps no copy.

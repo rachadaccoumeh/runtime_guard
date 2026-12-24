@@ -16,7 +16,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first `setTrustedTime`, see [Desktop and web](#desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
 
 ## What an attacker can change
 
@@ -320,10 +320,12 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 
 ## Changed clock
 
-`timeSpoofing` compares the device clock with the last time that your server gave (`setTrustedTime`). The
+`timeSpoofing` compares the device clock with the last time that your server gave (`updateTrustedTime`
+or `setTrustedTime`). The
 package saves that time together with the time since the start of the device, which the user cannot set. A
 clock is wrong when the difference is above `timeTolerance` plus one minute and plus 100 parts in a million
-(about 4 minutes in 30 days).
+(about 4 minutes in 30 days). After `updateTrustedTime` on desktop and web it is not one minute, but half of the
+request time plus 2 seconds.
 
 | Situation | Android | iOS |
 |---|---|---|
@@ -337,7 +339,7 @@ clock and for one that is ahead, and `clock_behind` for one that is behind.
 
 ### Desktop and web
 
-On Linux, macOS, Windows and web the check is `notSupported` until the first `setTrustedTime`. After it, each
+On Linux, macOS, Windows and web the check is `notSupported` until the first trusted time. After it, each
 reason is weak, because the user can change or delete the saved time. So nothing blocks, unless
 `Threat.timeSpoofing` is in `strictThreats` or, for `unknown`, in `unknownIsThreat`.
 
@@ -347,7 +349,7 @@ reason is weak, because the user can change or delete the saved time. So nothing
 | The app started again, the device stayed on | The same. On Windows only until the user signs out | The same as in the next row, also for a second tab and after a reload |
 | The device started again, no new trusted time | A clock before the earliest possible time is found (`clock_behind`). Each other clock, also a right one, is `unknown` (`not_verified_since_reboot`). A Mac also counts the time when it was off | The same, with no time when the page was closed |
 
-- **When it checks:** at a scan, at `setTrustedTime`, and when the app comes back to the front. There is no live
+- **When it checks:** at a scan, at each new trusted time, and when the app comes back to the front. There is no live
   listener, and no check on the way to the background as on a phone.
 - **A computer or virtual machine that pauses.** When its timer stops, a right clock looks ahead (`clock_ahead`).
   Windows can also set an old time after a start with no network (`clock_behind`). A new trusted time corrects
@@ -390,6 +392,10 @@ Do not put `Threat.timeSpoofing` in `unknownIsThreat` for this: it blocks each h
 trusted time, after a restart of the device and, on iOS, after a restart of the app. How to give a good
 server time: see [Network and storage](network-and-storage.md#a-server-time-for-timespoofing).
 
+On desktop and web, `trustedNow()` gives the earliest possible real time also when the answer is not `clean`. It has
+[two rules](network-and-storage.md#the-time-for-an-expiry-or-an-unlock-date) for an expiry and for an unlock date. On
+Android and iOS it is always empty in this version.
+
 **Honest users who can get an alarm:**
 
 - **Empty battery.** The clock can start at an old date, so `clock_behind`, `clock_before_build` or, on
@@ -401,8 +407,9 @@ server time: see [Network and storage](network-and-storage.md#a-server-time-for-
 - **A clock that the user set by hand to correct a wrong time zone.** A good text is: "Turn on the automatic
   time zone."
 - **A wrong server time.** It makes each right clock wrong, for all users at once. A time that your app gives
-  some minutes late does the same for one user (`clock_skew`, strong). It stays on the device until
-  the next `setTrustedTime`, also after a restart of the app. A new trusted time always replaces the old one.
+  some minutes late does the same for one user (`clock_skew`, strong): `updateTrustedTime` refuses such a time,
+  `setTrustedTime` cannot. It stays on the device until the next trusted time, also after a restart of the app. A new
+  trusted time always replaces the old one.
 - **A device timer that stops,** for example in a paused emulator or virtual machine. A right clock then looks
   ahead (`clock_skew`, strong). A new trusted time clears it.
 

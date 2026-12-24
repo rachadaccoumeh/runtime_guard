@@ -15,3 +15,4 @@ export 'src/runtime_guard_idle_timeout.dart';
 export 'src/runtime_guard_secrets.dart';
 export 'src/runtime_guard_scope.dart';
 export 'src/threat_result.dart';
+export 'src/trusted_time_range.dart';

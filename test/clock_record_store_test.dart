@@ -37,11 +37,14 @@ class _Device extends ClockDevice {
   /// What the clock moves at each read.
   int step = 0;
 
+  /// The tick moves in steps of this size.
+  int resolution = 1;
+
   @override
   bool countsSleep = true;
 
   @override
-  int tick() => isClockReadable ? now += step : throw StateError('no clock');
+  int tick() => isClockReadable ? (now += step) ~/ resolution * resolution : throw StateError('no clock');
 
   @override
   int? counter() => counterNow;
@@ -203,6 +206,123 @@ void main() {
     expect(process().result, (CheckState.detected, 'clock_behind'));
   });
 
+  /// A request of the app: the server reads its clock after [before], and the answer needs [after].
+  Future<DateTime> Function() request(int before, int after) => () async {
+        pass(before);
+        final answer = DateTime.fromMillisecondsSinceEpoch(wall);
+        pass(after);
+        return answer;
+      };
+
+  test('a fresh answer is saved with the middle and half of the trip', () async {
+    process().setTrustedTime(_t - _day);
+    expect(await process().updateTrustedTime(request(2 * _second, 4 * _second)), isTrue);
+    final record = saved();
+    expect(record.trusted, _t + 2 * _second);
+    expect(record.trustedTick, 10 * _hour + 3 * _second);
+    expect(record.error, 3 * _second + ClockRecordStore.readError);
+    expect(process().result, _clean);
+  });
+
+  test('an answer that is too old is refused and the earlier trusted time stays', () async {
+    process().setTrustedTime(_t);
+    final text = disk.text;
+    expect(await process().updateTrustedTime(request(5 * _second, 5 * _second + 1)), isFalse);
+    // The system stopped the app after the answer.
+    expect(await process().updateTrustedTime(request(0, _hour)), isFalse);
+    expect(await process().updateTrustedTime(() async {
+      device.now -= _second;
+      return DateTime.fromMillisecondsSinceEpoch(_t);
+    }), isFalse);
+    device.isClockReadable = false;
+    expect(await process().updateTrustedTime(request(0, 0)), isFalse);
+    expect(disk.text, text);
+  });
+
+  test('the device clock counts only where the tick can stop in sleep', () async {
+    Future<DateTime> sleep() async {
+      final answer = DateTime.fromMillisecondsSinceEpoch(wall);
+      wall += _hour;
+      return answer;
+    }
+
+    expect(await process().updateTrustedTime(sleep), isTrue);
+    device.countsSleep = false;
+    expect(await process().updateTrustedTime(sleep), isFalse);
+  });
+
+  test('an error of the request goes to the app and changes nothing', () async {
+    await expectLater(process().updateTrustedTime(() async => throw StateError('offline')), throwsStateError);
+    await expectLater(process().updateTrustedTime(() => throw StateError('offline')), throwsStateError);
+    expect(disk.text, isNull);
+    expect(process().result, isNull);
+  });
+
+  test('the range has both ends in the same run, and only the earliest time after a restart', () {
+    process().setTrustedTime(_t);
+    pass(10 * _hour);
+    // The device clock is not in the answer.
+    wall = 0;
+    final range = process().trustedNow(_tolerance);
+    expect(range.isProved, isTrue);
+    expect(range.earliest, DateTime.fromMillisecondsSinceEpoch(_t + 10 * _hour - _minute - 3600, isUtc: true));
+    expect(range.latest, DateTime.fromMillisecondsSinceEpoch(_t + 10 * _hour + _minute + 3600, isUtc: true));
+
+    device
+      ..now = _hour
+      ..boot = 'boot-2';
+    final after = process().trustedNow(_tolerance);
+    expect((after.isProved, after.latest), (false, null));
+    // The error of the tick in one hour is 360 ms.
+    expect(after.earliest, range.earliest!.add(const Duration(hours: 1, milliseconds: -360)));
+  });
+
+  test('the range has no latest time when the same run is not proved or the tick can stop in sleep', () {
+    device.boot = '';
+    final own = process()..setTrustedTime(_t);
+    expect(own.trustedNow(_tolerance).isProved, isTrue);
+    expect(process().trustedNow(_tolerance).latest, isNull);
+    expect(process().trustedNow(_tolerance).earliest, isNotNull);
+    device.countsSleep = false;
+    expect(own.trustedNow(_tolerance).latest, isNull);
+    expect(own.trustedNow(_tolerance).earliest, isNotNull);
+  });
+
+  test('the counter of macOS gives a later earliest time after a restart', () {
+    device.counterNow = 1000 * _hour;
+    process().setTrustedTime(_t);
+    device
+      ..now = _hour
+      ..boot = 'boot-2'
+      ..counterNow = 1050 * _hour;
+    expect(
+      process().trustedNow(_tolerance).earliest!.millisecondsSinceEpoch,
+      _t + 50 * _hour - _minute - 50 * _hour ~/ 10000,
+    );
+  });
+
+  test('the range is empty with no trusted time and after an error', () {
+    void expectEmpty(String reason) {
+      final range = process().trustedNow(_tolerance);
+      expect((range.earliest, range.latest, range.isProved), (null, null, false), reason: reason);
+    }
+
+    expectEmpty('no trusted time');
+    process().setTrustedTime(_t);
+    final text = disk.text!;
+    disk.text = 'x';
+    expectEmpty('broken record');
+    disk.text = text.replaceFirst('$_t', '9000000000000000');
+    expectEmpty('a number that is no date');
+    disk
+      ..text = text
+      ..isReadable = false;
+    expectEmpty('storage error');
+    disk.isReadable = true;
+    device.isClockReadable = false;
+    expectEmpty('no clock');
+  });
+
   test('the text has no plain identifier and no equal hash in two records', () {
     process().setTrustedTime(_t);
     final first = saved();
@@ -263,14 +383,29 @@ void main() {
     }
     expect(guard.latestResults[Threat.hooks]!.state, CheckState.notSupported);
     expect(guard.blockingThreats.value, isEmpty);
+
+    // A fresh answer runs the check at once, a refused one does not.
+    expect(await guard.updateTrustedTime(request(0, _hour)), isFalse);
+    await pumpEventQueue();
+    expect(guard.latestResults[Threat.timeSpoofing]!.state, CheckState.detected);
+    expect(await guard.updateTrustedTime(request(0, 0)), isTrue);
+    await pumpEventQueue();
+    expect(guard.latestResults[Threat.timeSpoofing]!.state, CheckState.clean);
+    final range = await guard.trustedNow();
+    expect(range.earliest!.millisecondsSinceEpoch, wall - ClockRecordStore.readError);
+    expect(range.latest!.millisecondsSinceEpoch, wall + ClockRecordStore.readError);
   });
 
   for (final system in _System.values) {
-    test('random histories of honest ${system.name} users give no threat and no lower limit above the real time', () {
+    test('random histories of honest ${system.name} users give no threat and a range with the real time', () async {
       final random = Random(20261224);
+      var provedRanges = 0;
       for (var history = 0; history < 4000; history++) {
-        _HonestUser(system, random).run();
+        final user = _HonestUser(system, random);
+        await user.run();
+        provedRanges += user.provedRanges;
       }
+      expect(provedRanges, system == _System.web ? 0 : greaterThan(4000));
     });
   }
 }
@@ -286,7 +421,9 @@ class _HonestUser {
     for (final device in devices) {
       device
         ..now = 0
-        ..countsSleep = system != _System.web;
+        ..countsSleep = system != _System.web
+        // The tick of Windows moves in steps.
+        ..resolution = system == _System.windows ? 16 : 1;
     }
     _setTicks(_upTo(_day));
     final counter = _upTo(900 * _day);
@@ -303,6 +440,7 @@ class _HonestUser {
   final List<ClockRecordStore> stores = List.filled(2, ClockRecordStore(_Device(_Disk())));
   int real = _t;
   int ids = 0;
+  int provedRanges = 0;
 
   /// `nextInt` stops at 49 days.
   int _upTo(int milliseconds) => (random.nextDouble() * milliseconds).toInt();
@@ -361,12 +499,30 @@ class _HonestUser {
     startProcess(1);
   }
 
-  void run() {
+  Future<void> update(int number) async {
+    final before = random.nextInt(8 * _second);
+    final after = random.nextInt(8 * _second);
+    final isSleep = random.nextBool();
+    // Some servers send whole seconds.
+    final unit = random.nextBool() ? _second : 1;
+    final isAccepted = await stores[number].updateTrustedTime(() async {
+      pass(before);
+      final answer = real ~/ unit * unit;
+      pass(after, isSleep: isSleep);
+      return DateTime.fromMillisecondsSinceEpoch(answer);
+    });
+    // The clock of this user jumps, and in a browser it also counts.
+    if (system == _System.web) return;
+    if (before + after < 9 * _second) expect(isAccepted, isTrue);
+    if (before + after > 11 * _second) expect(isAccepted, isFalse);
+  }
+
+  Future<void> run() async {
     newBootId();
     if (system == _System.web) [0, 1].forEach(startProcess);
     for (var i = 0; i < 25; i++) {
       final number = random.nextInt(2);
-      switch (random.nextInt(14)) {
+      switch (random.nextInt(16)) {
         case 0 || 1:
           pass(_upTo(3 * _day), isSleep: random.nextBool());
         case 2:
@@ -378,7 +534,8 @@ class _HonestUser {
         case 5:
           restart(random.nextInt(_minute));
         case 6 || 7:
-          stores[number].setTrustedTime(real - random.nextInt(_minute));
+          // One second less than the permitted error, for the rounding of this device.
+          stores[number].setTrustedTime(real - random.nextInt(_minute - _second));
         case 8 when system == _System.container:
           newBootId();
           startProcess(0);
@@ -387,6 +544,8 @@ class _HonestUser {
           moveToOtherDevice();
         case 10:
           disk.isWritable = random.nextInt(4) != 0;
+        case 11 || 12:
+          await update(number);
         default:
           check(number);
       }
@@ -396,6 +555,13 @@ class _HonestUser {
   }
 
   void check(int number) {
+    final range = stores[number].trustedNow(_tolerance);
+    final now = DateTime.fromMillisecondsSinceEpoch(real, isUtc: true);
+    String reason() => '${system.name} $range $now ${disk.text}';
+    expect(range.earliest?.isAfter(now) ?? false, isFalse, reason: reason());
+    expect(range.latest?.isBefore(now) ?? false, isFalse, reason: reason());
+    if (range.isProved) provedRanges++;
+
     final answer = stores[number].check(_tolerance);
     if (answer == null) return;
     expect(answer.state, isNot(CheckState.detected), reason: '${system.name} ${answer.reason} ${disk.text}');

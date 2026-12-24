@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'clock_rule.dart';
 import 'messages.g.dart';
 import 'sha256.dart';
+import 'trusted_time_range.dart';
 
 /// The clocks, the identifiers and the storage of one system. Each call can
 /// throw. The identifiers are read only when there is a trusted time.
@@ -34,7 +37,7 @@ abstract class ClockDevice {
 /// Keeps the trusted time in the storage of the app, so that it is still
 /// there after a restart of the app or of the device.
 ///
-/// It never throws. When the storage fails, the trusted time of this process
+/// It never throws an error of its own. When the storage fails, the trusted time of this process
 /// stays in memory, and each check tries to save it again.
 ///
 /// More than one process of the app, or more than one page of a browser, can
@@ -45,6 +48,13 @@ class ClockRecordStore {
 
   /// The app does not tell how long its request took.
   static const int trustedTimeError = 60000;
+
+  /// The longest request of [updateTrustedTime].
+  static const int maxTrip = 10000;
+
+  /// The error of [updateTrustedTime] next to the trip: a server can send
+  /// whole seconds, and the tick of Windows moves in steps of about 16 ms.
+  static const int readError = 2000;
   static const int _maxReads = 3;
   static const int _maxReadMilliseconds = 1000;
 
@@ -59,15 +69,34 @@ class ClockRecordStore {
 
   static int _deviceClock() => DateTime.now().millisecondsSinceEpoch;
 
-  /// Saves the trusted time with the clocks of this moment.
-  void setTrustedTime(int milliseconds) {
+  /// Runs [fetch], the request of the app, and saves its answer when it is
+  /// fresh. False when it is not saved: the earlier trusted time then stays.
+  /// An error of [fetch] goes to the caller.
+  Future<bool> updateTrustedTime(Future<DateTime> Function() fetch) async {
+    final start = _orNull(_device.tick);
+    final wall = _wall();
+    final time = await fetch();
+    final end = _orNull(_device.tick);
+    if (start == null || end == null || end < start) return false;
+    // The tick of a browser can stop in sleep. Only the device clock shows it.
+    final slept = _device.countsSleep ? 0 : (_wall() - wall).abs();
+    final trip = end - start;
+    if (max(trip, slept) > maxTrip) return false;
+    // The server read its clock between the two ticks. A stop of the app after
+    // the second one changes nothing, because the tick of the middle is saved.
+    setTrustedTime(time.millisecondsSinceEpoch, error: (trip + 1) ~/ 2 + readError, tick: start + trip ~/ 2);
+    return !_isTimeLost;
+  }
+
+  /// Saves the trusted time with the clocks of this moment, or with [tick].
+  void setTrustedTime(int milliseconds, {int error = trustedTimeError, int? tick}) {
     try {
-      final tick = _device.tick();
+      tick ??= _device.tick();
       final counter = _orNull(_device.counter);
       final salt = randomHex();
       final own = _own = ClockRecord(
         trusted: milliseconds,
-        error: trustedTimeError,
+        error: error,
         trustedTick: tick,
         lastTick: tick,
         isExact: true,
@@ -75,7 +104,7 @@ class ClockRecordStore {
         device: _hash(salt, _device.deviceId),
         salt: salt,
         counter: counter,
-        counterFloor: counter == null ? null : milliseconds - trustedTimeError,
+        counterFloor: counter == null ? null : milliseconds - error,
       );
       _isTimeLost = false;
       _write(encode(own));
@@ -101,6 +130,23 @@ class ClockRecordStore {
     // A text that is no record: there was a trusted time, and it is lost.
     return text == null ? null : (state: CheckState.unknown, reason: 'no_trusted_time', record: null);
   }
+
+  /// The earliest and the latest possible real time, empty when they are not
+  /// known. It also saves the tick, as [check] does.
+  TrustedTimeRange trustedNow(int tolerance) {
+    final record = check(tolerance)?.record;
+    final now = record == null ? null : _readClocks(record);
+    if (record == null || now == null) return const TrustedTimeRange();
+    final (:earliest, :latest) = rangeOf(record, now, countsSleep: _device.countsSleep);
+    try {
+      return TrustedTimeRange(earliest: _utc(earliest), latest: latest == null ? null : _utc(latest));
+    } on ArgumentError {
+      // The user can write a number in the record that is no date.
+      return const TrustedTimeRange();
+    }
+  }
+
+  static DateTime _utc(int milliseconds) => DateTime.fromMillisecondsSinceEpoch(milliseconds, isUtc: true);
 
   static const ClockAnswer _clockNotReadable =
       (state: CheckState.unknown, reason: 'clock_not_readable', record: null);

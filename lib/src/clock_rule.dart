@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'messages.g.dart';
 
 /// The saved trusted time. All times are in milliseconds. A tick is the time
@@ -131,7 +133,7 @@ ClockAnswer assessClock(ClockRecord? saved, ClockReading now, int tolerance, {bo
   if (saved == null) return (state: CheckState.unknown, reason: 'no_trusted_time', record: null);
 
   final record = _prepare(saved, now);
-  final isSameBoot = now.isSameProcess || (record.boot.isNotEmpty && record.boot == now.boot);
+  final isSameBoot = _isSameBoot(record, now);
   final error = record.error + record.drift(now.tick);
   final isBehind = now.wall < record.floor(now.tick) - tolerance;
   final isAhead = now.wall > record.trusted + (now.tick - record.trustedTick) + tolerance + error;
@@ -161,6 +163,22 @@ ClockAnswer assessClock(ClockRecord? saved, ClockReading now, int tolerance, {bo
   }
   return (state: CheckState.unknown, reason: 'not_verified_since_reboot', record: next);
 }
+
+/// The earliest and the latest possible real time. [record] is the record that
+/// [assessClock] gave for this run of the device. The latest time is null when
+/// the same run is not proved, and when the tick can stop while the device
+/// sleeps. The device clock is not in the answer.
+({int earliest, int? latest}) rangeOf(ClockRecord record, ClockReading now, {bool countsSleep = true}) {
+  final floor = record.floor(now.tick);
+  final isProved = countsSleep && record.isExact && _isSameBoot(record, now);
+  return (
+    earliest: max(floor, record.floorOfCounter(now.counter) ?? floor),
+    latest: isProved ? record.trusted + (now.tick - record.trustedTick) + record.error + record.drift(now.tick) : null,
+  );
+}
+
+bool _isSameBoot(ClockRecord record, ClockReading now) =>
+    now.isSameProcess || (record.boot.isNotEmpty && record.boot == now.boot);
 
 /// Makes the record a lower limit when the device or its run is not surely the same.
 ClockRecord _prepare(ClockRecord record, ClockReading now) {

@@ -18,7 +18,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `platform_error` | all | unknown |  | The call to the platform side failed, or its answer cannot be read. |
 | `native_side_missing` | all | unknown |  | The native code of the package did not answer. A tool removed it, or the Flutter engine has no registered plugins, or the call came too early or too late. |
 | `scan_timeout` | all | unknown |  | The check was not ready after `scanTimeout`. |
-| `platform_not_supported` | all | notSupported |  | The package has no such check on a system other than Android and iOS. There, `timeSpoofing` gives it until the first `setTrustedTime`. |
+| `platform_not_supported` | all | notSupported |  | The package has no such check on a system other than Android and iOS. There, `timeSpoofing` gives it until the first trusted time. |
 | `not_available` | Android, iOS | notSupported |  | The package has no such check on this platform. |
 | `live_event_only` | Android, iOS | notSupported |  | A scan cannot read this threat. Only a live listener reports it. |
 | `no_live_listener` | Android | notSupported |  | The package has no live listener for this threat. |
@@ -257,7 +257,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `clock_behind` | Android, iOS, desktop, web | detected | weak | The device or the app started again after the last trusted time, and the clock is before the earliest time that is possible. An empty battery can also cause it. On desktop and web also with no new start. |
 | `clock_ahead` | iOS, desktop, web | detected | weak | iOS: the app started again after the last trusted time, and the clock is too late for the same run of the device and too early for a new one. An empty battery can also cause it. Linux, macOS, Windows: the clock is later than the trusted time and the time since it. Not on web. |
 | `clock_before_build` | Android | detected | weak | There is no trusted time, and the clock is more than one day before the build date of the system. An empty battery can also cause it. |
-| `no_trusted_time` | Android, iOS, desktop, web | unknown |  | There is no trusted time: the app never called `setTrustedTime`, or the saved time was lost. |
+| `no_trusted_time` | Android, iOS, desktop, web | unknown |  | There is no trusted time: the app never called `updateTrustedTime` or `setTrustedTime`, or the saved time was lost. |
 | `same_boot_not_proved` | Android, iOS, desktop, web | unknown |  | The clock fits the trusted time, but the check cannot prove that the device did not start again. On iOS this is the normal answer after a restart of the app. On the other systems it needs a boot identifier that the app cannot read. |
 | `not_verified_since_reboot` | Android, iOS, desktop, web | unknown |  | The device, or on web the page, started again after the last trusted time, or the check cannot prove that it did not, and the clock is not surely wrong. A right clock and a changed one can then look the same. |
 | `state_not_readable` | Android, iOS, desktop, web | unknown |  | The saved trusted time could not be read, for example before the first unlock of the device. |

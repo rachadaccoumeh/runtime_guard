@@ -77,7 +77,7 @@ is ready, not after the slowest check. It does not throw when the platform side
 fails: the checks then report `unknown`. On web, desktop and each other system that is not Android
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
 `notSupported`. Two checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
-web), and `timeSpoofing` works on Linux, macOS, Windows and web after the first `setTrustedTime`, see
+web), and `timeSpoofing` works on Linux, macOS, Windows and web after the first trusted time, see
 [Changed clock](doc/limits.md#desktop-and-web).
 
 The block screen needs this widget above the pages of the app. Without it, `blockScreen` covers nothing:
@@ -194,6 +194,8 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 |---|---|
 | `scan()` | Runs the selected checks now, for example before a payment. |
 | `serverReport(challenge)` | Runs a new scan and gives one text for your server, with the challenge of the server, the state of each check and the reason keys. It is a report, not a proof: see [Server report](doc/server.md). |
+| `updateTrustedTime(fetch)` | Runs your request for the time of your server and gives the answer to the time check. Returns false, so ask again, when it took more than 10 seconds or the system stopped the app: see [the server recipe](doc/network-and-storage.md#a-server-time-for-timespoofing). |
+| `trustedNow()` | Desktop and web: the earliest and, when it is proved, the latest possible real time, for an expiry or an unlock date. **Always empty on Android and iOS in this version**: see [the two rules](doc/network-and-storage.md#the-time-for-an-expiry-or-an-unlock-date). |
 | `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. Call it at once after the answer. The package saves it on the device, so a wrong time also stays until the next call: see [the server recipe](doc/network-and-storage.md#a-server-time-for-timespoofing). When `timeSpoofing` is selected and the guard is started, the check then runs at once. |
 | `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `appReinstalled` reported a threat and your app verified the user again. |
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](doc/install-source.md). |
@@ -311,7 +313,7 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 | `screenshot` | Android 14+ | yes | Live event. |
 | `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
 | `ongoingCall` | yes | yes | Live event. No permission is necessary. Android: only while the app is on the screen; when the app comes back, it reads the call state again. iOS: phone calls, and calls of other apps that use the system call screen (reason `call_active`). The iOS part always links CallKit, a risk for an app in the China store, see [Limits](doc/limits.md). |
-| `timeSpoofing` | yes | yes | Needs `setTrustedTime`; without it the result is `unknown`. Android also finds a change from the time when the app was closed, iOS only a part of these changes. After a restart of the device, and on iOS of the app, a `clean` result needs a new trusted time. A change of the time zone is `clean`: calculate days in UTC or in one fixed zone. Check at the moment of the action, see [Changed clock](doc/limits.md#changed-clock). |
+| `timeSpoofing` | yes | yes | Needs `updateTrustedTime`; without it the result is `unknown`. Android also finds a change from the time when the app was closed, iOS only a part of these changes. After a restart of the device, and on iOS of the app, a `clean` result needs a new trusted time. A change of the time zone is `clean`: calculate days in UTC or in one fixed zone. Check at the moment of the action, see [Changed clock](doc/limits.md#changed-clock). |
 | `locationSpoofing` | yes | yes | A mock or simulated location, or a selected mock location app. Scan and live event on Android (the live listener works only while the app is on the screen), scan on iOS. See [Location spoofing](doc/location-spoofing.md). |
 | `automation` | yes | yes | |
 | `riskyAccessibilityService` | yes | no | Not in freeRASP. An honest password manager also gives the strong reason `service:<service>`, and so does a screen reader on Android 7 to 11: permit the apps that your users need with `acceptedApps`, see [Platform setup](doc/platform-setup.md). |

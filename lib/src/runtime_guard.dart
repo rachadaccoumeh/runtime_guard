@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'clock_record_store.dart';
 import 'device_id.dart';
 import 'guard_config.dart';
 import 'install_source.dart';
@@ -14,6 +15,7 @@ import 'messages.g.dart';
 import 'reason_table.dart';
 import 'result_judge.dart';
 import 'threat_result.dart';
+import 'trusted_time_range.dart';
 import 'unsupported_host.dart';
 
 /// Runs the selected checks and applies the selected actions.
@@ -33,11 +35,12 @@ import 'unsupported_host.dart';
 /// );
 /// ```
 class RuntimeGuard with WidgetsBindingObserver {
-  RuntimeGuard._(this._host);
+  RuntimeGuard._(this._host, [this._now = DateTime.now]);
 
-  /// Creates a guard that talks to [host]. For tests only.
+  /// Creates a guard that talks to [host]. For tests only. [now] is the
+  /// device clock of [updateTrustedTime] on Android and iOS.
   @visibleForTesting
-  RuntimeGuard.withHost(RuntimeGuardHostApi host) : this._(host);
+  RuntimeGuard.withHost(RuntimeGuardHostApi host, {DateTime Function() now = DateTime.now}) : this._(host, now);
 
   /// The guard of the app.
   static final RuntimeGuard instance = RuntimeGuard._(platformHost());
@@ -58,6 +61,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   };
 
   final RuntimeGuardHostApi _host;
+  final DateTime Function() _now;
   final StreamController<ThreatResult> _results =
       StreamController<ThreatResult>.broadcast();
   final ValueNotifier<List<ThreatResult>> _blockingThreats =
@@ -197,7 +201,62 @@ class RuntimeGuard with WidgetsBindingObserver {
     });
   }
 
-  /// Gives the time check a trusted time from your server. Call it after
+  /// Runs [fetch], a request of your app for the time of your server, and gives
+  /// the answer to the time check when it is fresh. Use it in place of
+  /// [setTrustedTime]: it finds an answer that is too old.
+  ///
+  /// Returns false when the request took more than 10 seconds, also when the
+  /// system stopped the app in that time. Ask again then. An error of [fetch]
+  /// goes to your app. Give the request a time limit in [fetch]: this call
+  /// waits for it.
+  ///
+  /// ```dart
+  /// final isFresh = await RuntimeGuard.instance.updateTrustedTime(readServerTime);
+  /// ```
+  ///
+  /// The answer must be from your server and not from a cache, see
+  /// `doc/network-and-storage.md`.
+  ///
+  /// On Linux, macOS, Windows and web the package saves how long the request
+  /// took, so the limit of the check is smaller than with [setTrustedTime]. On
+  /// Android and iOS it cannot see a stop of the app in the last step, between
+  /// Dart and the system, before that step ends: it then returns false, and
+  /// the old answer stays until you ask again.
+  Future<bool> updateTrustedTime(Future<DateTime> Function() fetch) async {
+    if (_host case final UnsupportedHost host) {
+      final isSaved = await host.updateTrustedTime(fetch);
+      if (isSaved) _recheckTimeNow();
+      return isSaved;
+    }
+    final watch = Stopwatch()..start();
+    final start = _now();
+    // Stopwatch can stop in sleep, and the user can change the clock.
+    bool isFresh() =>
+        max(watch.elapsedMilliseconds, _now().difference(start).inMilliseconds.abs()) <= ClockRecordStore.maxTrip;
+    final time = await fetch();
+    if (!isFresh()) return false;
+    await setTrustedTime(time);
+    return isFresh();
+  }
+
+  /// Gives the earliest and the latest possible real time, for an expiry, an
+  /// unlock date or a daily reward. It never uses the device clock. The guard
+  /// does not need to be started.
+  ///
+  /// Linux, macOS, Windows: both ends when the device did not start again after
+  /// the last trusted time. If not, only the earliest one. Web: always only the
+  /// earliest one, because the timer of a browser can stop in sleep.
+  ///
+  /// The answer is empty with no trusted time, after an error, and **always on
+  /// Android and iOS**: this version has no native part for it.
+  Future<TrustedTimeRange> trustedNow() async => switch (_host) {
+        final UnsupportedHost host =>
+          host.trustedNow((_config ?? const RuntimeGuardConfig(checks: {}, enforce: false)).timeTolerance),
+        _ => const TrustedTimeRange(),
+      };
+
+  /// Gives the time check a trusted time from your server. Prefer
+  /// [updateTrustedTime], which refuses an old answer. Call this one after
   /// each response that carries the server time, at once: a time that waits
   /// makes a right clock look ahead.
   ///
@@ -214,6 +273,10 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// goes to [results] when it is not equal to the latest one.
   Future<void> setTrustedTime(DateTime serverTime) async {
     await _host.setTrustedTime(serverTime.millisecondsSinceEpoch);
+    _recheckTimeNow();
+  }
+
+  void _recheckTimeNow() {
     final config = _config;
     if (config != null) _recheckTime(config, config.scanTimeout);
   }

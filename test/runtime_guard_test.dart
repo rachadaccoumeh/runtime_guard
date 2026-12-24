@@ -654,6 +654,45 @@ void main() {
     expect(host.trustedTime, 1234567);
   });
 
+  group('updateTrustedTime on Android and iOS', () {
+    final answer = DateTime.fromMillisecondsSinceEpoch(1234567);
+
+    test('gives a fresh answer to the platform and runs the time check', () async {
+      await guard.start(config({Threat.timeSpoofing: ThreatAction.report}));
+      host.scans.clear();
+
+      expect(await guard.updateTrustedTime(() async => answer), isTrue);
+      await pumpEventQueue();
+
+      expect(host.trustedTime, 1234567);
+      expect(host.scannedThreats, [Threat.timeSpoofing]);
+    });
+
+    test('refuses an answer when the device clock moved too far, in both directions', () async {
+      for (final change in const [Duration(milliseconds: 10001), Duration(hours: -1)]) {
+        var now = DateTime(2027);
+        final guard = RuntimeGuard.withHost(host, now: () => now);
+        final isAccepted = await guard.updateTrustedTime(() async {
+          now = now.add(change);
+          return answer;
+        });
+        expect(isAccepted, isFalse);
+      }
+      expect(host.trustedTime, isNull);
+    });
+
+    test('an error of the request goes to the app', () async {
+      await expectLater(guard.updateTrustedTime(() async => throw StateError('offline')), throwsStateError);
+      expect(host.trustedTime, isNull);
+    });
+
+    test('trustedNow is empty', () async {
+      await guard.updateTrustedTime(() async => answer);
+      final range = await guard.trustedNow();
+      expect((range.earliest, range.latest, range.isProved), (null, null, false));
+    });
+  });
+
   group('time check after setTrustedTime', () {
     test('runs at once when the check is selected and the guard is started', () async {
       await guard.start(config({Threat.timeSpoofing: ThreatAction.blockScreen, Threat.debug: ThreatAction.report}));

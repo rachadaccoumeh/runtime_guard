@@ -81,6 +81,19 @@ void main() {
     );
   });
 
+  test('the trusted time follows what the test sets', () async {
+    expect(await guard.updateTrustedTime(() async => DateTime.now()), isTrue);
+    expect((await guard.trustedNow()).earliest, isNull);
+
+    guard.acceptsTrustedTime = false;
+    guard.trustedRange = TrustedTimeRange(earliest: DateTime.utc(2027));
+
+    expect(await guard.updateTrustedTime(() async => DateTime.now()), isFalse);
+    await expectLater(guard.updateTrustedTime(() async => throw StateError('offline')), throwsStateError);
+    expect((await guard.trustedNow()).earliest, DateTime.utc(2027));
+    expect((await guard.trustedNow()).isProved, isFalse);
+  });
+
   testWidgets('works in a widget test, also with setUp and tearDown', (tester) async {
     guard.setResult(Threat.systemVPN, CheckState.detected);
     await guard.start(const RuntimeGuardConfig(
