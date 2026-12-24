@@ -16,8 +16,9 @@ const _warmUp = 1000;
 /// Dart opens and closes some handles for its threads.
 const _maxHandles = 20;
 
-/// Each helper isolate costs Dart itself about 100 bytes on macOS, and one scan of
-/// this loop starts up to four. The package keeps nothing.
+/// Each helper isolate leaves objects that Dart frees late, on macOS about 9 MiB
+/// after 10,000 scans. So start the program with `--old_gen_heap_size=12` (MiB) in
+/// `DART_VM_OPTIONS`: then a growth above it is a leak.
 ///
 /// shortcut: a wide limit for Windows and Linux, make it smaller when some CI
 /// runs show their normal growth.

@@ -255,7 +255,7 @@ jobs:
         run: dart compile exe tool/soak/soak.dart -o rg_soak.exe
       - name: 10,000 scans, then with a planted leak
         run: |
-          $SOAK 10000
+          DART_VM_OPTIONS=--old_gen_heap_size=12 $SOAK 10000
           $SOAK 10000 --in-main
           if $SOAK 10000 --leak > soak.log; then exit 1; fi
           grep SOAK_FAILED soak.log
