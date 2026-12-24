@@ -16,7 +16,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except `obfuscationIssues`: it works on all of them but web, so a build without `--obfuscate` is a threat there too. A build tool that names such a system `ios` or `android` gives `unknown` |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first `setTrustedTime`, see [Desktop and web](#desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` |
 
 ## All checks
 
@@ -291,7 +291,31 @@ clock is wrong when the difference is above `timeTolerance` plus one minute and 
 When Android does not let the app read the boot identifier, a restart of the app gives `unknown` for a right
 clock and for one that is ahead, and `clock_behind` for one that is behind.
 
-**What is not found:**
+### Desktop and web
+
+On Linux, macOS, Windows and web the check is `notSupported` until the first `setTrustedTime`. After it, each
+reason is weak, because the user can change or delete the saved time. So nothing blocks, unless
+`Threat.timeSpoofing` is in `strictThreats` or, for `unknown`, in `unknownIsThreat`.
+
+| Situation | Linux, macOS, Windows | Web |
+|---|---|---|
+| The run of the app that got the trusted time | A wrong clock is found in both directions (`clock_behind`, `clock_ahead`). A right clock is `clean` | A clock that is behind is found, but not when the change is smaller than the time that the computer slept: `clean`. A clock that is ahead is `unknown` (`clock_ahead_not_proved`), and so is a right clock after the computer slept |
+| The app started again, the device stayed on | The same. On Windows only until the user signs out | The same as in the next row, also for a second tab and after a reload |
+| The device started again, no new trusted time | A clock before the earliest possible time is found (`clock_behind`). Each other clock, also a right one, is `unknown` (`not_verified_since_reboot`). A Mac also counts the time when it was off | The same, with no time when the page was closed |
+
+- **When it checks:** at a scan, at `setTrustedTime`, and when the app comes back to the front. There is no live
+  listener, and no check on the way to the background as on a phone.
+- **A computer or virtual machine that pauses.** When its timer stops, a right clock looks ahead (`clock_ahead`).
+  Windows can also set an old time after a start with no network (`clock_behind`). A new trusted time corrects
+  the first one, the network time the second one.
+- **Which app owns the record.** Two apps with the same identifier share one: the bundle identifier (macOS), the
+  application identifier of the GTK runner (Linux), the package family name of an MSIX app (Windows), or the
+  folder of the page on one web site. So do not keep an identifier from an example. An app with no such
+  identifier, as most Windows apps, uses a hash of the path of its program. When it moves, also in an update
+  that puts the version in the path, the record is lost and the check is `notSupported` until the next trusted
+  time.
+
+### What is not found
 
 - **After a restart of the device with no network, a clock that is ahead.** The device cannot know
   how long it was off. A clock that is behind, but after the earliest possible time, is not found too.
@@ -303,7 +327,8 @@ clock and for one that is ahead, and `clock_behind` for one that is behind.
 - **A clock that was changed and corrected before the check.** Check at the moment of the action, not only at
   the start of the app.
 - **A lost trusted time.** On Android it is lost when the user clears the data of the app. On iOS the Keychain
-  item normally stays when the app is removed, but the system does not promise it.
+  item normally stays when the app is removed, but the system does not promise it. On desktop and web the user
+  can delete it, and Safari deletes it after 7 days without use. The check is then `notSupported`.
 
 **What your app should do:** for a trial, an expiry or a daily reward, read each answer that is not `clean` as
 "the time is not proved". Then ask for one contact with your server, or permit only a few such starts. On iOS an

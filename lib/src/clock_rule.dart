@@ -1,0 +1,195 @@
+import 'messages.g.dart';
+
+/// The saved trusted time. All times are in milliseconds. A tick is the time
+/// since the start of the device: the user cannot set it.
+///
+/// The device clock is never in the record. A record with the highest clock
+/// value would alarm an honest user whose clock was ahead one time.
+class ClockRecord {
+  /// Creates a record.
+  const ClockRecord({
+    required this.trusted,
+    required this.error,
+    required this.trustedTick,
+    required this.lastTick,
+    required this.isExact,
+    required this.boot,
+    required this.device,
+    required this.salt,
+    this.counter,
+    this.counterFloor,
+  });
+
+  /// The trusted time, or a time that the real time is not below.
+  final int trusted;
+
+  /// The largest error of [trusted].
+  final int error;
+
+  /// The tick at [trusted].
+  final int trustedTick;
+
+  /// The last tick that was saved.
+  final int lastTick;
+
+  /// True for a trusted time of one known run of the device, false for a
+  /// lower limit only.
+  final bool isExact;
+
+  /// Salted hash of the boot identifier, empty when it could not be read.
+  final String boot;
+
+  /// Salted hash of the device identifier, empty when it could not be read.
+  final String device;
+
+  /// The salt of the two hashes.
+  final String salt;
+
+  /// A counter that goes on over a restart of the device (macOS), at the
+  /// moment of the trusted time.
+  final int? counter;
+
+  /// The real time was not below this value at [counter].
+  final int? counterFloor;
+
+  /// The real time is not below this value at [tick] of the same run of the device.
+  int floor(int tick) => trusted - error + (tick - trustedTick) - drift(tick);
+
+  /// The largest error of the tick itself: 100 parts in a million.
+  int drift(int tick) => _drift(tick - trustedTick);
+
+  /// The lower limit that the counter gives. A counter that is not higher
+  /// started again, so it gives none.
+  int? floorOfCounter(int? now) {
+    final (start, floor) = (counter, counterFloor);
+    if (now == null || start == null || floor == null || now <= start) return null;
+    return floor + (now - start) - _drift(now - start);
+  }
+
+  static int _drift(int milliseconds) => milliseconds ~/ 10000;
+
+  ClockRecord _copyWith({int? lastTick, bool? isExact, String? boot}) => ClockRecord(
+        trusted: trusted,
+        error: error,
+        trustedTick: trustedTick,
+        lastTick: lastTick ?? this.lastTick,
+        isExact: isExact ?? this.isExact,
+        boot: boot ?? this.boot,
+        device: device,
+        salt: salt,
+        counter: counter,
+        counterFloor: counterFloor,
+      );
+}
+
+/// The values of one moment.
+class ClockReading {
+  /// Creates a reading.
+  const ClockReading({
+    required this.tick,
+    required this.wall,
+    required this.boot,
+    required this.device,
+    required this.isSameProcess,
+    this.counter,
+  });
+
+  /// The time since the start of the device.
+  final int tick;
+
+  /// The device clock.
+  final int wall;
+
+  /// Hash of the boot identifier with the salt of the record, empty when it cannot be read.
+  final String boot;
+
+  /// Hash of the device identifier with the salt of the record, empty when it cannot be read.
+  final String device;
+
+  /// True when this process got the trusted time of the record. A process
+  /// does not live through a restart of the device, so this proves the same run.
+  final bool isSameProcess;
+
+  /// See [ClockRecord.counter]. Null when the system has none.
+  final int? counter;
+}
+
+/// The answer of the rule. [record] is the record to save, null when there is none.
+typedef ClockAnswer = ({CheckState state, String? reason, ClockRecord? record});
+
+/// Two reads can come in the wrong order, so a tick that is a little lower proves nothing.
+const int _tickMargin = 5000;
+
+/// Compares the device clock with the saved trusted time. It calls no platform
+/// code. The Kotlin and the Swift code have the same rule, but here each
+/// detected reason is weak: the user can change the saved record.
+///
+/// [tolerance] is the permitted difference. [countsSleep] is false when the
+/// tick can stop while the device sleeps: a clock that is ahead then proves
+/// nothing.
+ClockAnswer assessClock(ClockRecord? saved, ClockReading now, int tolerance, {bool countsSleep = true}) {
+  if (saved == null) return (state: CheckState.unknown, reason: 'no_trusted_time', record: null);
+
+  final record = _prepare(saved, now);
+  final isSameBoot = now.isSameProcess || (record.boot.isNotEmpty && record.boot == now.boot);
+  final error = record.error + record.drift(now.tick);
+  final isBehind = now.wall < record.floor(now.tick) - tolerance;
+  final isAhead = now.wall > record.trusted + (now.tick - record.trustedTick) + tolerance + error;
+  final moved = now.tick > record.lastTick ? record._copyWith(lastTick: now.tick) : record;
+
+  if (record.isExact && isSameBoot) {
+    return switch ((isBehind, isAhead)) {
+      (true, _) => (state: CheckState.detected, reason: 'clock_behind', record: moved),
+      (_, false) => (state: CheckState.clean, reason: null, record: moved),
+      _ when countsSleep => (state: CheckState.detected, reason: 'clock_ahead', record: moved),
+      _ => (state: CheckState.unknown, reason: 'clock_ahead_not_proved', record: moved),
+    };
+  }
+  // An exact record with no proof of the same run stays as it is.
+  final next = record.isExact ? record : moved;
+  final counterFloor = record.floorOfCounter(now.counter);
+  if (isBehind || (counterFloor != null && now.wall < counterFloor - tolerance)) {
+    return (state: CheckState.detected, reason: 'clock_behind', record: next);
+  }
+  if (record.isExact && !isAhead) {
+    return (
+      state: CheckState.unknown,
+      reason: 'same_boot_not_proved',
+      // A new run can look like this one when the trusted time came soon after a start.
+      record: record.trustedTick > 2 * tolerance + error ? moved : record,
+    );
+  }
+  return (state: CheckState.unknown, reason: 'not_verified_since_reboot', record: next);
+}
+
+/// Makes the record a lower limit when the device or its run is not surely the same.
+ClockRecord _prepare(ClockRecord record, ClockReading now) {
+  final isOtherDevice = !now.isSameProcess && (now.device.isEmpty || now.device != record.device);
+  final isTickLower = now.tick < record.lastTick - _tickMargin;
+  final isBootKnown = record.boot.isNotEmpty && now.boot.isNotEmpty;
+
+  // The tick and the counter of another device, or of a copy of a virtual
+  // machine, say nothing about the saved time.
+  final isCopy = isOtherDevice || (isTickLower && isBootKnown && record.boot == now.boot);
+  if (isCopy || isTickLower) {
+    return ClockRecord(
+      trusted: record.floor(record.lastTick),
+      error: 0,
+      // After a restart of the device the full tick is new time.
+      trustedTick: isCopy ? now.tick : 0,
+      lastTick: now.tick,
+      isExact: false,
+      boot: now.boot,
+      device: now.device,
+      salt: record.salt,
+      counter: isCopy ? null : record.counter,
+      counterFloor: isCopy ? null : record.counterFloor,
+    );
+  }
+  // A container can give a new identifier while the tick goes on, and
+  // Windows forgets it at a sign-out, so this proves no restart.
+  if (!now.isSameProcess && isBootKnown && record.boot != now.boot) {
+    return record._copyWith(isExact: false, boot: now.boot);
+  }
+  return record;
+}

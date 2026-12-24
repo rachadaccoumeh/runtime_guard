@@ -51,7 +51,15 @@ const _notReasons = {
     // Signals of installSource() and deviceId().
     'ios_app_on_mac', 'keychain_unavailable', 'new_identifier',
   },
+  ReasonSource.desktopAndWeb: {
+    // System functions and our own values.
+    'clock_gettime', 'clock_gettime_nsec_np', 'chmod', 'sysctlbyname', 'gethostuuid', //
+    'g_application_get_default', 'g_application_get_application_id', 'session', 'sealed', 'runtime_guard_', 'runtime_guard_clock',
+  },
 };
+
+/// True for a file with the clock check for the systems other than Android and iOS.
+bool _isClockFile(File file) => file.uri.pathSegments.last.startsWith('clock_');
 
 /// A string of one source file that has the form of a reason key.
 typedef _Word = ({ReasonSource source, String file, Set<Threat> threats, String key});
@@ -63,13 +71,16 @@ final _folders = {
 };
 
 List<_Word> _words() => [
-      for (final MapEntry(key: source, value: folder) in _folders.entries) ..._wordsOf(source, _codeIn(folder)),
+      for (final MapEntry(key: source, value: folder) in _folders.entries)
+        ..._wordsOf(source, _codeIn(folder, (file) => source != ReasonSource.dart || !_isClockFile(file))),
+      ..._wordsOf(ReasonSource.desktopAndWeb, _codeIn('lib/src', _isClockFile)),
     ];
 
 /// The code of each file, by path, with no comments and no imports.
-Map<String, String> _codeIn(String folder) => {
+Map<String, String> _codeIn(String folder, bool Function(File) isUsed) => {
       for (final file in Directory(folder).listSync(recursive: true).whereType<File>())
-        if (RegExp(r'\.(kt|swift|dart)$').hasMatch(file.path) &&
+        if (isUsed(file) &&
+            RegExp(r'\.(kt|swift|dart)$').hasMatch(file.path) &&
             !RegExp(r'\.g\.\w+$|(fake_host|reason_table|reason_strength)\.dart$').hasMatch(file.path))
           file.path: file
               .readAsLinesSync()
@@ -97,7 +108,7 @@ Iterable<_Word> _wordsOfFile(ReasonSource source, String path, String code) {
   // The file of one check names only its own threat, so the threat of a reason is compared too.
   final names = RegExp(r'\.(\w+)').allMatches(code).map((m) => m[1]!.replaceAll('_', '').toLowerCase()).toSet();
   final threats = Threat.values.where((threat) => names.contains(threat.name.toLowerCase())).toSet();
-  final strings = RegExp(source == ReasonSource.dart ? r"'([^'\n]*)'" : r'"([^"\n]*)"');
+  final strings = RegExp(path.endsWith('.dart') ? r"'([^'\n]*)'" : r'"([^"\n]*)"');
   return strings
       .allMatches(code)
       .map((match) => match[1]!.split(RegExp(r':|\$|\\\(')).first)

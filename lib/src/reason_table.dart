@@ -12,7 +12,10 @@ enum ReasonSource {
   ios('iOS'),
 
   /// The Dart code, so the reason can come on each platform.
-  dart('all');
+  dart('all'),
+
+  /// The clock check in Dart, only for the systems other than Android and iOS.
+  desktopAndWeb('desktop, web');
 
   const ReasonSource(this.label);
 
@@ -77,6 +80,8 @@ const _android = {ReasonSource.android};
 const _ios = {ReasonSource.ios};
 const _both = {ReasonSource.android, ReasonSource.ios};
 const _dart = {ReasonSource.dart};
+const _desktopAndWeb = {ReasonSource.desktopAndWeb};
+const _allClocks = {..._both, ..._desktopAndWeb};
 
 const _detected = CheckState.detected;
 const _unknown = CheckState.unknown;
@@ -88,7 +93,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(null, 'error', _android, _unknown, 'The check stopped with an error. The part after `:` is the type of the error.'),
   ReasonInfo(null, 'platform_error', _dart, _unknown, 'The call to the platform side failed.'),
   ReasonInfo(null, 'scan_timeout', _dart, _unknown, 'The check was not ready after `scanTimeout`.'),
-  ReasonInfo(null, 'platform_not_supported', _dart, _notSupported, 'The app runs on a system other than Android and iOS, where the package has no checks.'),
+  ReasonInfo(null, 'platform_not_supported', _dart, _notSupported, 'The package has no such check on a system other than Android and iOS. There, `timeSpoofing` gives it until the first `setTrustedTime`.'),
   ReasonInfo(null, 'not_available', _both, _notSupported, 'The package has no such check on this platform.'),
   ReasonInfo(null, 'live_event_only', _both, _notSupported, 'A scan cannot read this threat. Only a live listener reports it.'),
   ReasonInfo(null, 'no_live_listener', _android, _notSupported, 'The package has no live listener for this threat.'),
@@ -252,14 +257,15 @@ const List<ReasonInfo> reasonTable = [
 
   ReasonInfo(Threat.timeSpoofing, 'clock_skew', _both, _detected, 'The clock of the device differs from the trusted time by more than `timeTolerance` plus one minute and the error of the device timer.'),
   ReasonInfo(Threat.timeSpoofing, 'automatic_time_off', _android, null, 'The automatic time is off. It only explains a result and does not make a clean result a threat.'),
-  ReasonInfo(Threat.timeSpoofing, 'clock_behind', _both, _detected, 'The device or the app started again after the last trusted time, and the clock is before the earliest time that is possible. An empty battery can also cause it.'),
-  ReasonInfo(Threat.timeSpoofing, 'clock_ahead', _ios, _detected, 'The app started again after the last trusted time, and the clock is too late for the same run of the device and too early for a new one. An empty battery can also cause it.'),
+  ReasonInfo(Threat.timeSpoofing, 'clock_behind', _allClocks, _detected, 'The device or the app started again after the last trusted time, and the clock is before the earliest time that is possible. An empty battery can also cause it. On desktop and web also with no new start.'),
+  ReasonInfo(Threat.timeSpoofing, 'clock_ahead', {..._ios, ..._desktopAndWeb}, _detected, 'iOS: the app started again after the last trusted time, and the clock is too late for the same run of the device and too early for a new one. An empty battery can also cause it. Linux, macOS, Windows: the clock is later than the trusted time and the time since it. Not on web.'),
   ReasonInfo(Threat.timeSpoofing, 'clock_before_build', _android, _detected, 'There is no trusted time, and the clock is more than one day before the build date of the system. An empty battery can also cause it.'),
-  ReasonInfo(Threat.timeSpoofing, 'no_trusted_time', _both, _unknown, 'There is no trusted time: the app never called `setTrustedTime`, or the saved time was lost.'),
-  ReasonInfo(Threat.timeSpoofing, 'same_boot_not_proved', _both, _unknown, 'The clock fits the trusted time, but the check cannot prove that the device did not start again. On iOS this is the normal answer after a restart of the app. On Android it needs a boot identifier that the app cannot read.'),
-  ReasonInfo(Threat.timeSpoofing, 'not_verified_since_reboot', _both, _unknown, 'The device started again after the last trusted time, or the check cannot prove that it did not, and the clock is not surely wrong. A right clock and a changed one can then look the same.'),
-  ReasonInfo(Threat.timeSpoofing, 'state_not_readable', _both, _unknown, 'The saved trusted time could not be read, for example before the first unlock of the device.'),
-  ReasonInfo(Threat.timeSpoofing, 'clock_not_readable', _both, _unknown, 'The clock could not be read in one step, 3 times.'),
+  ReasonInfo(Threat.timeSpoofing, 'no_trusted_time', _allClocks, _unknown, 'There is no trusted time: the app never called `setTrustedTime`, or the saved time was lost.'),
+  ReasonInfo(Threat.timeSpoofing, 'same_boot_not_proved', _allClocks, _unknown, 'The clock fits the trusted time, but the check cannot prove that the device did not start again. On iOS this is the normal answer after a restart of the app. On the other systems it needs a boot identifier that the app cannot read.'),
+  ReasonInfo(Threat.timeSpoofing, 'not_verified_since_reboot', _allClocks, _unknown, 'The device, or on web the page, started again after the last trusted time, or the check cannot prove that it did not, and the clock is not surely wrong. A right clock and a changed one can then look the same.'),
+  ReasonInfo(Threat.timeSpoofing, 'state_not_readable', _allClocks, _unknown, 'The saved trusted time could not be read, for example before the first unlock of the device.'),
+  ReasonInfo(Threat.timeSpoofing, 'clock_not_readable', _allClocks, _unknown, 'The clock could not be read in one step, 3 times.'),
+  ReasonInfo(Threat.timeSpoofing, 'clock_ahead_not_proved', _desktopAndWeb, _unknown, 'Web only: the clock is later than expected, but the computer can also have slept. The timer of a browser can stop in sleep.'),
 
   ReasonInfo(Threat.locationSpoofing, 'mock_location', _android, _detected, 'The system marks a recent location as a mock location.'),
   ReasonInfo(Threat.locationSpoofing, 'mock_app_selected', _android, _detected, 'An app is selected as the mock location app. The part after `:` is its package name.'),

@@ -110,7 +110,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   ///
   /// It does not throw when the platform side fails: the checks then
   /// report [CheckState.unknown]. On a system other than Android and iOS,
-  /// where this package has no checks, they report [CheckState.notSupported].
+  /// where this package has no native checks, they report [CheckState.notSupported].
   Future<List<ThreatResult>> start(RuntimeGuardConfig config) async {
     await _serialized(() async {
       await _stop();
@@ -152,6 +152,9 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// of the app, until the next trusted time. So a wrong time also stays.
   /// After a restart of the device, and on iOS also of the app, a right clock
   /// gives [CheckState.unknown] until the next one. See `doc/limits.md`.
+  ///
+  /// It also works on Linux, macOS, Windows and web, where each reason is weak.
+  /// Without a trusted time, the check is [CheckState.notSupported] there.
   ///
   /// When the guard is started and [Threat.timeSpoofing] is selected, that
   /// check then runs at once. This call does not wait for it: the result

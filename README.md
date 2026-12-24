@@ -76,8 +76,9 @@ Let real users run this first. Then turn on one action for one check at a time: 
 is ready, not after the slowest check. It does not throw when the platform side
 fails: the checks then report `unknown`. On web, desktop and each other system that is not Android
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
-`notSupported`. One check works on all of them but web: `obfuscationIssues` reports a build
-without `--obfuscate`.
+`notSupported`. Two checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
+web), and `timeSpoofing` works on Linux, macOS, Windows and web after the first `setTrustedTime`, see
+[Changed clock](doc/limits.md#desktop-and-web).
 
 The block screen needs this widget above the pages of the app. Without it, `blockScreen` covers nothing:
 
@@ -128,7 +129,7 @@ Weak by default:
 | `multiInstance` | `data_folder_inside_other_app`, `main_program_is_library` | iOS: the app runs inside a host app, for example LiveContainer. Not tested with a host yet, see [Status](doc/status.md). |
 | `proxy` | `user_certificate` | Android: the user added a certificate authority. It shows that a certificate exists, not that a tool can read this app: see [Network and storage](doc/network-and-storage.md). |
 | `proxy` | `private_dns_server` | Android 9+: the network uses a private DNS server with a fixed name. It sees the name of each server that the app contacts, but an ad blocker and a company device use one too. The automatic mode of Android gives no reason. |
-| `timeSpoofing` | `clock_behind`, `clock_ahead`, `clock_before_build` | `clock_ahead` is iOS only, `clock_before_build` Android only. The clock is wrong, but the trusted time is from an earlier run of the app or of the device, or there is none. An empty battery can also cause it. |
+| `timeSpoofing` | `clock_behind`, `clock_ahead`, `clock_before_build` | `clock_ahead` is on iOS and desktop only, `clock_before_build` on Android only. Desktop and web have only these weak reasons, never `clock_skew`. The clock is wrong, but the trusted time is from an earlier run of the app or of the device, or there is none, or the user can change it (desktop and web). An empty battery can also cause it. |
 | `timeSpoofing` | `automatic_time_off` | Android: the automatic time is off. It only adds information to a result. |
 | `riskyAccessibilityService` | `service_not_listed:<service>` | Android: the service is on in the system setting, but the system leaves it out of its list. Before Android 14 a service can cause this itself. The setting can also keep the name of a service that was removed. |
 | `malware` | `watched_app:<package>` | Android: an app of `watchedPackageNames` is installed. |

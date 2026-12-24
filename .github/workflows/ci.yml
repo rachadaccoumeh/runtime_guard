@@ -99,7 +99,8 @@ jobs:
         run: flutter build ios --release --no-codesign
         working-directory: example
 
-  # The package has no checks here. It must say so and must not block the app.
+  # The package has no native checks here. It must say so and must not block the
+  # app. Then the app compares the real clock with trusted times.
   start:
     name: Start on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
