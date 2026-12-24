@@ -1,5 +1,39 @@
 ## Unreleased
 
+**Read this first.** These changes can alter who is blocked. An action runs only with `enforce: true` and `blockScreen` or `close`. The full list with all details is below. Before you block, use `report` again for the checks that you use from this list, see `doc/rollout.md`.
+
+Can block more users, with your present configuration:
+
+- `timeSpoofing` on Android: a changed clock gives the strong `clock_skew` also after a restart of the app. A wrong server time also stays until the next `setTrustedTime`.
+- `hooks` on Android: a thread name that starts with `frida-` is a strong sign. With `toolCheck: SecretsCheck.enforce` it also closes the hidden values.
+- `hooks` on Android: when you have `frida_memory_marker` in `ignoredReasons` or `reasonStrengths` because your own app has this text, add `frida_marker_in_app_file` there too. It is a new strong reason for a text in a file of the app.
+- `ongoingCall` on Android 13 and later: a call whose sound goes to another device counts too.
+- `simulator` on Android: the virtual device Cuttlefish is found.
+- `ThreatAction.close` can end the app earlier, because it does not wait for the slowest check.
+
+Can block more users, only when the check is in `strictThreats` (new weak reasons):
+
+- `timeSpoofing`: `clock_behind`, `clock_ahead`, `clock_before_build`, and after the first `setTrustedTime` also on web and desktop.
+- `hooks`: `library_count_mismatch`, `library_from_memory_file`, `library_outside_loader` (Android), `loose_library`, `security_function_replaced` (iOS).
+- `appIntegrity` on Android: `app_file_in_data_folder`, `attested_package_name`, `attested_certificate`.
+- `privilegedAccess` on Android: `system_certificates_replaced`.
+- `proxy` on Android: `private_dns_server`. Many honest users have a private DNS server.
+- `riskyAccessibilityService` on Android: `service_not_listed`.
+- `multiInstance` on iOS: `data_folder_inside_other_app`, `main_program_is_library`. This check did not run on iOS before.
+
+Can block more users, only when the check is in `unknownIsThreat` (`unknown` in place of `clean` or `notSupported`):
+
+- `hooks` on Android with no native library, `unsecureWifi` and `riskyAccessibilityService` on Android when the system gives no answer, `multiInstance` on iOS, and `timeSpoofing` on web and desktop after the first `setTrustedTime`.
+
+Blocks fewer users:
+
+- `passcode` on a device with no screen lock function, `deviceBinding` after an error of the keystore, `appIntegrity` after a change of the signing key (Android) or with a wrong form in `teamIds` (iOS), `hooks` on iOS for libraries with a similar name, and `timeSpoofing`, whose limit is one minute wider.
+- Web, desktop and systems such as tvOS: a check that does not exist there is `notSupported` and not `unknown`.
+- `RuntimeGuardSecrets` with a binding: only a strong sign closes the values.
+- New lists for apps and systems that you permit: `acceptedApps` and `trustedBootKeys`.
+
+All changes:
+
 - **Change:** `timeSpoofing` on Android saves the trusted time, so it still counts after a restart of the app. A changed clock then gives the strong `clock_skew`, which can block. Before, the result was `unknown` (`no_trusted_time`). A wrong server time now also stays, until the next `setTrustedTime`. The file also holds a salted hash of the `ANDROID_ID`, so the check now reads this identifier after `setTrustedTime`.
 - **Change:** `timeSpoofing` on Android after a restart of the device: a clock before the earliest possible time gives the new weak reason `clock_behind`. With no trusted time, a clock before the build date of the system gives the new weak reason `clock_before_build`. An app with `Threat.timeSpoofing` in `strictThreats` can now block for them, also for a user with an empty battery. Other new reasons, all `unknown`: `not_verified_since_reboot`, `same_boot_not_proved`, `state_not_readable`, `clock_not_readable`.
 - **Change:** `timeSpoofing` on Android: the limit is `timeTolerance` plus one minute for the answer of the server and plus 100 parts in a million for the device timer. So the default limit is 6 minutes, not 5.
