@@ -1,0 +1,159 @@
+# Tests each platform of the package. It needs no secrets and publishes nothing.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  FLUTTER_VERSION: 3.50.3
+  # The commit of that tag. A moved tag stops the job.
+  FLUTTER_COMMIT: 493b58a7f990b9f69491a0116208c713946ece77
+
+jobs:
+  # No format check: the code has longer lines than `dart format` makes.
+  dart:
+    name: Dart
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &flutter
+        name: Get Flutter
+        run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter test
+        working-directory: example
+
+  web:
+    name: Browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - *checkout
+      - *flutter
+      - name: Test as JavaScript
+        run: flutter test --platform chrome
+      - name: Test as WebAssembly
+        run: flutter test --platform chrome --wasm
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - *checkout
+      - *flutter
+      # First, because it also makes gradlew and local.properties.
+      - name: Build the example
+        run: flutter build apk --release
+        working-directory: example
+      - name: Unit tests
+        run: ./gradlew :runtime_guard:testDebugUnitTest
+        working-directory: example/android
+      - name: Lint
+        run: ./gradlew :runtime_guard:lintDebug
+        working-directory: example/android
+
+  ios:
+    name: iOS
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - *checkout
+      - *flutter
+      - name: Build for the simulator
+        run: flutter build ios --simulator --debug
+        working-directory: example
+      - name: Swift tests
+        run: >-
+          xcodebuild test -workspace Runner.xcworkspace -scheme Runner
+          -destination 'platform=iOS Simulator,name=iPhone 17,OS=26.5'
+          CODE_SIGNING_ALLOWED=NO
+        working-directory: example/ios
+      # Some checks are only in a release build.
+      - name: Build for a device
+        run: flutter build ios --release --no-codesign
+        working-directory: example
+
+  # The package has no checks here. It must say so and must not block the app.
+  start:
+    name: Start on ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            runner: macos-26
+            platform: macos
+            app: build/macos/Build/Products/Release/start_app.app/Contents/MacOS/start_app
+          - name: Windows x64
+            runner: windows-2025
+            platform: windows
+            app: build/windows/x64/runner/Release/start_app.exe
+          - name: Windows Arm64
+            runner: windows-11-arm
+            platform: windows
+            app: build/windows/arm64/runner/Release/start_app.exe
+          - name: Linux
+            runner: ubuntu-24.04
+            platform: linux
+            app: xvfb-run -a build/linux/x64/release/bundle/start_app
+    steps:
+      - *checkout
+      - *flutter
+      - name: Install the Linux build tools
+        if: matrix.platform == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev xvfb
+      - name: Build
+        run: |
+          flutter create --empty --platforms="$PLATFORM" .
+          flutter build "$PLATFORM" --release --obfuscate --split-debug-info=build/symbols
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        working-directory: tool/start_app
+      - name: Start
+        timeout-minutes: 2
+        run: |
+          ${{ matrix.app }} | tee start.log
+          grep -q START_APP_OK start.log
+        working-directory: tool/start_app
+
+  package:
+    name: Package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *flutter
+      - name: Check the archive for pub.dev
+        run: |
+          flutter pub publish --dry-run 2>&1 | tee "$RUNNER_TEMP/archive.txt"
+          ! grep -E 'start_app|\.github|ci\.yml' "$RUNNER_TEMP/archive.txt"

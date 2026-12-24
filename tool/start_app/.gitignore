@@ -1,0 +1,6 @@
+# CI makes the platform folders with `flutter create`.
+/*
+!/.gitignore
+!/.pubignore
+!/lib/
+!/pubspec.yaml
