@@ -187,6 +187,27 @@ void main() {
       expect(calls, 1);
     });
 
+    test('a new start while beforeClose of the old one runs still gets its call', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      final oldHook = Completer<void>();
+      var calls = 0;
+      RuntimeGuardConfig config(Future<void> Function(ThreatResult) beforeClose) => RuntimeGuardConfig(
+            checks: const {Threat.hooks: ThreatAction.close},
+            enforce: true,
+            beforeClose: beforeClose,
+          );
+      await guard.start(config((_) => oldHook.future));
+      await guard.start(config((_) async => calls++));
+      oldHook.complete();
+      await pumpEventQueue();
+
+      for (var i = 0; i < 2; i++) {
+        await guard.scan();
+        await pumpEventQueue();
+      }
+      expect(calls, 1);
+    });
+
     test('with enforce off, no action blocks or closes', () async {
       host.states[Threat.systemVPN] = CheckState.detected;
       host.states[Threat.hooks] = CheckState.detected;

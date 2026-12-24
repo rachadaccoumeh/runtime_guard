@@ -366,6 +366,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// does not end, each scan tries to close, with no new call of the hook
   /// for a threat that is still there.
   Future<void> _close(ThreatResult result, RuntimeGuardConfig config) async {
+    final run = _run;
     final isNew = _closeReported.add(result.threat);
     if (_closing) return;
     _closing = isNew;
@@ -382,7 +383,11 @@ class RuntimeGuard with WidgetsBindingObserver {
     } on Exception {
       // The result of the check is already published to the app.
     } finally {
-      if (isNew) _closing = false;
+      if (isNew) {
+        _closing = false;
+        // A new start() during the hook got no call for its threats yet.
+        if (run != _run) _closeReported.clear();
+      }
     }
   }
 
