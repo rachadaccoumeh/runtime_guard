@@ -31,6 +31,11 @@ internal object RootCheck {
         // The name of the same manager before its version 3.0.0.
         "com.sukisu.ultra",
         "me.bmax.apatch",
+        // Other builds of the same tools with a name of their own.
+        "com.resukisu.resukisu",
+        "io.github.a13e300.mksu",
+        "io.github.vvb2060.magisk",
+        "me.yuki.folk",
     )
 
     private val MOUNT_TABLES = listOf("/proc/self/mounts", "/proc/self/mountinfo")

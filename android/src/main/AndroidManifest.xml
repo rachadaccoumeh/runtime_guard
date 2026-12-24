@@ -17,6 +17,10 @@
         <package android:name="com.sukisu.nova" />
         <package android:name="com.sukisu.ultra" />
         <package android:name="me.bmax.apatch" />
+        <package android:name="com.resukisu.resukisu" />
+        <package android:name="io.github.a13e300.mksu" />
+        <package android:name="io.github.vvb2060.magisk" />
+        <package android:name="me.yuki.folk" />
         <package android:name="com.bignox.app" />
         <package android:name="com.google.android.launcher.layouts.genymotion" />
         <package android:name="io.appium.uiautomator2.server" />

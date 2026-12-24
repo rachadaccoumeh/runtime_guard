@@ -306,6 +306,8 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.bootloader, 'attested_boot_unverified', _android, _detected, 'The key attestation says that the device did not verify the system at the start.'),
   ReasonInfo(Threat.bootloader, 'attested_boot_failed', _android, _detected, 'The key attestation says that the start check of the system failed.'),
   ReasonInfo(Threat.bootloader, 'attested_boot_unknown_state', _android, _detected, 'The key attestation gives a start state that the package does not know.'),
+  ReasonInfo(Threat.bootloader, 'boot_hash_mismatch', _android, _detected, 'The hash of the started system is not the same in the system values and in the key attestation.'),
+  ReasonInfo(Threat.bootloader, 'boot_hash_of_nothing', _android, _detected, 'The system value for the hash of the started system is the hash of no data.'),
   ReasonInfo(Threat.bootloader, 'boot_state_unreadable', _android, _unknown, 'The device gave no start state and no key attestation.'),
   ReasonInfo(Threat.bootloader, 'boot_key_unreadable', _android, _unknown, 'The device gave no key attestation to compare with `trustedBootKeys`.'),
   ReasonInfo(Threat.bootloader, 'bad_hash_configuration', _android, _unknown, 'A value of `trustedBootKeys` is not a SHA-256 hash.'),

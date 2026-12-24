@@ -318,6 +318,8 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `attested_boot_unverified` | Android | detected | strong | The key attestation says that the device did not verify the system at the start. |
 | `attested_boot_failed` | Android | detected | strong | The key attestation says that the start check of the system failed. |
 | `attested_boot_unknown_state` | Android | detected | strong | The key attestation gives a start state that the package does not know. |
+| `boot_hash_mismatch` | Android | detected | weak | The hash of the started system is not the same in the system values and in the key attestation. |
+| `boot_hash_of_nothing` | Android | detected | weak | The system value for the hash of the started system is the hash of no data. |
 | `boot_state_unreadable` | Android | unknown |  | The device gave no start state and no key attestation. |
 | `boot_key_unreadable` | Android | unknown |  | The device gave no key attestation to compare with `trustedBootKeys`. |
 | `bad_hash_configuration` | Android | unknown |  | A value of `trustedBootKeys` is not a SHA-256 hash. |

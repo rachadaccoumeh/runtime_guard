@@ -491,11 +491,11 @@ class CheckLogicTest {
     /** Context tag 704, constructed: the root of trust entry of an authorization list. */
     private val rootOfTrustTag = byteArrayOf(0xBF.toByte(), 0x85.toByte(), 0x40)
 
-    private fun rootOfTrust(isLocked: Boolean, bootState: Int, withBootHash: Boolean = true): ByteArray {
+    private fun rootOfTrust(isLocked: Boolean, bootState: Int, withBootHash: Boolean = true, bootHash: ByteArray = ByteArray(32)): ByteArray {
         val fields = der(octetStringTag, ByteArray(32) { 0xAB.toByte() }) +
             der(0x01, byteArrayOf(if (isLocked) 0xFF.toByte() else 0)) +
             der(0x0A, byteArrayOf(bootState.toByte())) +
-            if (withBootHash) der(octetStringTag, ByteArray(32)) else ByteArray(0)
+            if (withBootHash) der(octetStringTag, bootHash) else ByteArray(0)
         return der(rootOfTrustTag, der(sequenceTag, fields))
     }
 
@@ -597,6 +597,44 @@ class CheckLogicTest {
         // Many apps with one user id: the system leaves out the names that do not fit.
         val cut = attested!!.copy(isComplete = false)
         assertTrue(signals(app = cut, name = "com.example.copy").isEmpty())
+    }
+
+    @Test
+    fun `the boot hash of the system values must be the one of the secure hardware`() {
+        val hash = "0a".repeat(32)
+        fun reasons(property: String, attested: String?, state: Int = 0) = BootloaderCheck.judge(
+            BootloaderCheck.BootValues("green", "1", "locked", property),
+            BootAttestation.RootOfTrust(isDeviceLocked = true, state, bootKey, attested),
+            trustedKeys = emptySet(),
+        ).reasons
+
+        assertEquals(emptyList(), reasons(hash, hash))
+        assertEquals(emptyList(), reasons(hash.uppercase(), hash))
+        assertEquals(listOf("boot_hash_mismatch"), reasons("0b".repeat(32), hash))
+        // No value, a hash of another kind, or a system that was not verified: there is nothing to compare.
+        assertEquals(emptyList(), reasons("", hash))
+        assertEquals(emptyList(), reasons(hash, null))
+        assertEquals(emptyList(), reasons("0b".repeat(64), hash))
+        assertFalse("boot_hash_mismatch" in reasons("0b".repeat(32), hash, state = 2))
+    }
+
+    @Test
+    fun `the hash of no data is a sign, also with no attestation`() {
+        val ofNothing = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        val result = BootloaderCheck.judge(
+            BootloaderCheck.BootValues("green", "1", "locked", ofNothing), attested = null, trustedKeys = emptySet(),
+        )
+        assertEquals(listOf("boot_hash_of_nothing"), result.reasons)
+    }
+
+    @Test
+    fun `the boot hash is read from an attestation, only zeros are no hash`() {
+        fun parsed(hash: ByteArray) = BootAttestation.parseRootOfTrust(
+            attestationExtension(ByteArray(0), rootOfTrust(isLocked = true, bootState = 0, bootHash = hash)),
+        )?.verifiedBootHash
+
+        assertEquals("0a".repeat(32), parsed(ByteArray(32) { 0x0A }))
+        assertNull(parsed(ByteArray(32)))
     }
 
     private fun judgeBoot(

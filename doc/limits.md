@@ -221,6 +221,12 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   changed app used [a leaked factory key](https://promon.io/security-news/watching-the-apps-we-protect-how-we-found-hirudo-by-accident)
   that was not on the list of Google yet (report of a security company). A device that gives no boot state,
   for example an emulator, reports `unknown`.
+- **`bootloader`:** `boot_hash_mismatch` needs a phone that gives the hash in both places. When one is
+  missing, or when they are hashes of different kinds, there is no sign and no error. A tool that writes the
+  correct hash into the system values passes. Some root tools start only after the system, on a locked phone
+  (KernelSU has such a mode): then the boot state is good and `bootloader` can be clean.
+- **`privilegedAccess`:** the names of the root manager apps are a fixed list. A person can build most of these
+  tools with another name, so a clean result never proves that there is no root.
 - **`bootloader`:** a locked phone with a system of another maker, for example GrapheneOS, is reported
   with `verified_boot_yellow` and `attested_boot_self_signed`. To permit it, add the boot keys of that
   system to `trustedBootKeys`. GrapheneOS publishes its keys in its

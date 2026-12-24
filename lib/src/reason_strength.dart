@@ -64,6 +64,8 @@ const Map<Threat, Set<String>> weakReasonKeys = {
     'clock_before_build',
     'automatic_time_off',
   },
+  // Android: not compared on many phone models yet.
+  Threat.bootloader: {'boot_hash_mismatch', 'boot_hash_of_nothing'},
   // iOS: not tested yet with a host app and with an install from the store.
   Threat.multiInstance: {
     'data_folder_inside_other_app',

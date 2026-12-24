@@ -48,9 +48,20 @@ internal object BootAttestation {
     private const val BOOT_STATE_SELF_SIGNED = 1
     private val BOOT_STATE_NAMES = mapOf(BOOT_STATE_SELF_SIGNED to "self_signed", 2 to "unverified", 3 to "failed")
 
-    /** @property verifiedBootKey the hash of the key that signs the system, in hex */
-    data class RootOfTrust(val isDeviceLocked: Boolean, val verifiedBootState: Int, val verifiedBootKey: String) {
+    /**
+     * @property verifiedBootKey the hash of the key that signs the system, in hex
+     * @property verifiedBootHash the hash of the system that started, in hex. Null when the device gives none
+     */
+    data class RootOfTrust(
+        val isDeviceLocked: Boolean,
+        val verifiedBootState: Int,
+        val verifiedBootKey: String,
+        val verifiedBootHash: String? = null,
+    ) {
         val isLockedWithOtherKey get() = isDeviceLocked && verifiedBootState == BOOT_STATE_SELF_SIGNED
+
+        /** True when the device verified its system, with the key of the maker or with another one. */
+        val isSystemVerified get() = verifiedBootState == BOOT_STATE_VERIFIED || verifiedBootState == BOOT_STATE_SELF_SIGNED
     }
 
     /**
@@ -125,6 +136,8 @@ internal object BootAttestation {
                 isDeviceLocked = fields[1].content.single() != 0.toByte(),
                 verifiedBootState = fields[2].content.last().toInt(),
                 verifiedBootKey = fields[0].content.toHex(),
+                // A device with no such value can write only zeros.
+                verifiedBootHash = fields.getOrNull(3)?.content?.takeIf { hash -> hash.any { it != 0.toByte() } }?.toHex(),
             )
         }.getOrNull()
     }
