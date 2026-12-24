@@ -30,7 +30,10 @@ import 'package:flutter/widgets.dart';
 /// the time starts again with the next action.
 ///
 /// Text from the keyboard on the screen is not such an action. Call
-/// [reset] for it, for example in `TextField.onChanged`.
+/// [reset] for it, for example in `TextField.onChanged`. A screen reader that
+/// only moves from item to item is not one too, because the system can also
+/// move its focus. For a page with much text, call [reset] when it scrolls, or
+/// use a longer [timeout].
 class RuntimeGuardIdleTimeout extends StatefulWidget {
   /// Creates the idle timeout.
   const RuntimeGuardIdleTimeout({

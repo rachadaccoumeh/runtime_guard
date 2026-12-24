@@ -185,8 +185,9 @@ A screenshot is an event with no end. With `blockScreen`, "Check again" removes 
 screen, call `RuntimeGuard.instance.dismiss(Threat.screenshot)`.
 
 When a check found a threat and a later scan gives no answer (`scan_timeout`, `platform_error`,
-`native_side_missing`), the screen stays. Each other `unknown` removes it. With a second `start()`, the screen
-also stays until the first new result, when the new configuration blocks for the same threat.
+`native_side_missing`, `error:<name>`), the screen stays. Each other `unknown` removes it. With a second `start()`, the screen
+also stays until the first new result, when the new configuration blocks for the same threat. A
+screenshot has no later result: its block stays until "Check again" or `dismiss()`.
 
 ### Idle timeout
 
@@ -205,9 +206,10 @@ MaterialApp(
 ```
 
 - A touch, a key of a hardware keyboard, the mouse wheel, the trackpad and a mouse movement start the
-  time again. So does an action with a screen reader. The time in the background and in the sleep of the device counts.
+  time again. So does an action with a screen reader, for example a double tap or a scroll. The time in the background and in the sleep of the device counts.
 - Text from the keyboard on the screen is not such an action. Call
-  `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
+  `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`. A screen reader
+  that only moves from item to item does not count too, because the system can also move its focus.
 - It works alone: `RuntimeGuard.start` is not necessary for it.
 
 ### Hidden values (`secrets.env`)

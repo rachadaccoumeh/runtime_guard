@@ -304,6 +304,10 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   block. Before this sign existed, `hooks` was `clean` there. `runtime_compiler_replaced` did not fire,
   because the app did not see the mount. A clean result never proves that no hook is there: use a server check
   for each action that matters.
+- **`hooks`** on Android: some honest libraries change system code inside their own app, for example
+  [ShadowHook](https://github.com/bytedance/android-inline-hook) and
+  [ByteHook](https://github.com/bytedance/bhook), which some tools for crash and speed reports use. An app with such
+  a library can report `system_code_changed` with no tool on the device. Look at your own release build first.
 - **`hooks`:** `system_code_changed` compares the code of `libart.so` and `libc.so` in memory with the files of
   the system. It is weak, because no data from many phone models exists yet, and an app with its own hook
   engine has it too. After a time in `report` with no such reason, make it strong:

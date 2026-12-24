@@ -115,7 +115,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Starts the guard with [config], runs the first scan and returns its
   /// results. A second call replaces the configuration. A threat that blocks
   /// the app then stays on the block screen until the new check gives its
-  /// first result, when [config] also blocks for it.
+  /// first result, when [config] also blocks for it. A screenshot has no later
+  /// result: its block stays until [dismiss].
   ///
   /// Do not wait for it before `runApp`: it returns after the slowest check,
   /// and the user sees only the launch screen in that time.
@@ -125,6 +126,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// where this package has no native checks, they report [CheckState.notSupported].
   Future<List<ThreatResult>> start(RuntimeGuardConfig config) async {
     await _serialized(() async {
+      _debugCheck(config);
       await _stop(next: config);
       await _setUp(config);
     });
@@ -420,7 +422,8 @@ class RuntimeGuard with WidgetsBindingObserver {
     return result;
   }
 
-  Future<void> _setUp(RuntimeGuardConfig config) async {
+  /// Finds a mistake in [config] in a debug build, before the present guard stops.
+  static void _debugCheck(RuntimeGuardConfig config) {
     assert(
       [
         ...config.android.signingCertificateHashes,
@@ -437,6 +440,9 @@ class RuntimeGuard with WidgetsBindingObserver {
       'timeTolerance must be one second or more.',
     );
     assert(debugCheckReasonKeys([...config.reasonStrengths.keys, ...config.ignoredReasons]));
+  }
+
+  Future<void> _setUp(RuntimeGuardConfig config) async {
     _config = config;
     WidgetsFlutterBinding.ensureInitialized().addObserver(this);
     RuntimeGuardFlutterApi.setUp(_ResultReceiver(_handle));
@@ -474,6 +480,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// With [next], the guard starts again at once: the app must not be open
   /// between the old block and the first result of the new check.
   Future<void> _stop({RuntimeGuardConfig? next}) async {
+    if (next == null) _blockingThreats.value = const [];
     if (_config == null) return;
     _config = null;
     _run++;
@@ -486,12 +493,12 @@ class RuntimeGuard with WidgetsBindingObserver {
     _latestOrder.clear();
     _closeReported.clear();
     _closeWaiting.clear();
-    final staying = [
-      for (final result in _blockingThreats.value)
-        if (next != null && next.enforce && (next.checks[result.threat] ?? ThreatAction.report) != ThreatAction.report)
-          result,
-    ];
-    if (staying.length != _blockingThreats.value.length) _blockingThreats.value = List.unmodifiable(staying);
+    if (next != null) {
+      _blockingThreats.value = List.unmodifiable([
+        for (final result in _blockingThreats.value)
+          if (_judgeAgain(result, next) case final judged?) judged,
+      ]);
+    }
     try {
       await _ask(_host.stopMonitoring);
     } on Exception {
@@ -680,7 +687,8 @@ class RuntimeGuard with WidgetsBindingObserver {
     final acts = config.enforce && result.isThreat;
     // The close action also blocks: the app stays covered until the process ends.
     final blocks = acts && result.action != ThreatAction.report;
-    if (blocks || !_isNoAnswer(result)) _setBlocking(result.threat, blocks ? result : null);
+    final isFound = _blockingThreats.value.any((r) => r.threat == result.threat && r.state == CheckState.detected);
+    if (blocks || !isFound || !_isNoAnswer(result)) _setBlocking(result.threat, blocks ? result : null);
     if (acts && result.action == ThreatAction.close) {
       unawaited(_close(result, config));
     } else if (result.state != CheckState.unknown) {
@@ -689,13 +697,22 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
+  /// The present block under a new configuration, or null when [config] does not block for it.
+  static ThreatResult? _judgeAgain(ThreatResult result, RuntimeGuardConfig config) {
+    final action = config.checks[result.threat];
+    if (!config.enforce || action == null || action == ThreatAction.report) return null;
+    final message = CheckResultMessage(threat: result.threat, state: result.state, reasons: result.reasons);
+    final judged = judgeResult(message, config, action);
+    return judged.isThreat ? judged : null;
+  }
+
   /// True when the check did not run or gave no answer. It says nothing about
   /// a threat that an earlier scan found, so its block stays. No scan reads a
   /// live-only threat, so its block would stay without end.
   static bool _isNoAnswer(ThreatResult result) =>
       result.state == CheckState.unknown &&
       !_liveOnlyThreats.contains(result.threat) &&
-      result.reasons.any(const {_timeoutReason, _noNativeSideReason, _errorReason}.contains);
+      result.reasonKeys.any(const {_timeoutReason, _noNativeSideReason, _errorReason, 'error'}.contains);
 
   void _setBlocking(Threat threat, ThreatResult? result) {
     final blocking = {for (final r in _blockingThreats.value) r.threat: r};

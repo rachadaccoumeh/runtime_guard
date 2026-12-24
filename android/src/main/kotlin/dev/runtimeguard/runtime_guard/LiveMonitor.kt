@@ -18,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.WindowManager
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import dev.runtimeguard.runtime_guard.checks.LocationCheck
 import java.util.function.Consumer
 
@@ -53,11 +54,16 @@ internal class LiveMonitor(
         }
     }
 
-    /** @param lifecycle the one that Flutter gives: an activity of a host app can have none of its own */
+    /**
+     * @param lifecycle the one that Flutter gives. It is used when the activity
+     *   of a host app has none of its own. For a Flutter fragment it is the one
+     *   of the fragment, which starts later than the activity.
+     */
     fun attach(newActivity: Activity, lifecycle: Lifecycle) {
         activity = newActivity
         // The plugin can get an activity that is already on the screen.
-        isActivityStarted = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+        val activityLifecycle = (newActivity as? LifecycleOwner)?.lifecycle ?: lifecycle
+        isActivityStarted = activityLifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
         newActivity.application.registerActivityLifecycleCallbacks(this)
         if (threats.isNotEmpty()) registerAll()
     }

@@ -11,7 +11,7 @@ Can block more users, with your present configuration:
 - `screenRecording` on iOS: a recording is also found when the system gives no capture state for the window.
 - `proxy` on iOS: a proxy only for HTTPS and a SOCKS proxy are found (`https_proxy`, `socks_proxy`).
 - `hooks` and `privilegedAccess` on iOS: the tweak folders `/usr/lib/TweakInject` and `/usr/lib/ellekit` count. No normal iPhone is known to have them.
-- A block screen stays when the next scan gives no answer, for example after a timeout. Before, the app opened.
+- The block screen of a threat that was found stays when the next scan gives no answer (`scan_timeout`, `platform_error`, `native_side_missing`, `error`). Before, the app opened.
 - `ongoingCall` on Android 13 and later: a call whose sound goes to another device counts too.
 - `simulator` on Android: the virtual device Cuttlefish is found.
 - `ThreatAction.close` can end the app earlier, because it does not wait for the slowest check.
@@ -75,7 +75,7 @@ All changes:
 - **Fix:** "Check again" on the default block screen also removes the block of a screenshot. Before, that block stayed until the app started again.
 - **Fix:** a second `start()` opened a blocked app until the new check was ready. Now the block stays until the first new result.
 - **Fix:** the texts for `devMode` on iOS, `adbEnabled`, `locationSpoofing` and `appReinstalled` now say what the user can do.
-- **Fix:** `RuntimeGuardIdleTimeout` ended the session of a person who works with a screen reader. Now these actions count.
+- **Fix:** `RuntimeGuardIdleTimeout` ended the session of a person who works with a screen reader. Now a double tap, a scroll and similar actions count. Moving from item to item does not.
 - **Fix:** `RuntimeGuardSecrets.load()` before `runApp` gave `asset_missing`.
 - **Fix:** `locationSpoofing` on iOS reads the last location off the main thread. When the location service was slow, the app could stand still.
 - **Fix:** `screenRecording` on iOS asks only the windows that the user can see, and `ongoingCall` reads the calls again when the app comes back.

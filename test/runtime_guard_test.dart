@@ -381,6 +381,52 @@ void main() {
       expect(guard.blockingThreats.value, isEmpty);
     });
 
+    test('an error in the native check keeps the block', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      await guard.start(config(block));
+      host.states[Threat.hooks] = CheckState.unknown;
+      host.reasons[Threat.hooks] = ['error:SecurityException'];
+      await guard.scan();
+      expect(guard.blockingThreats.value.single.threat, Threat.hooks);
+    });
+
+    test('a block for an unknown result ends when the new configuration permits it', () async {
+      host.scanError = PlatformException(code: 'broken');
+      await guard.start(config(block, unknownIsThreat: {Threat.hooks}));
+      expect(guard.blockingThreats.value.single.state, CheckState.unknown);
+      await guard.start(config(block));
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('a block ends when the new configuration makes its reason weak, also with no answer', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      host.reasons[Threat.hooks] = ['frida_thread'];
+      await guard.start(config(block));
+      expect(guard.blockingThreats.value, hasLength(1));
+      host.scanError = PlatformException(code: 'broken');
+      await guard.start(
+        const RuntimeGuardConfig(
+          checks: block,
+          enforce: true,
+          reasonStrengths: {'frida_thread': ReasonStrength.weak},
+        ),
+      );
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    test('a start with a wrong configuration changes nothing', () async {
+      host.states[Threat.hooks] = CheckState.detected;
+      await guard.start(config(block));
+      await expectLater(
+        guard.start(const RuntimeGuardConfig(checks: block, enforce: true, timeTolerance: Duration.zero)),
+        throwsAssertionError,
+      );
+      expect(guard.isStarted, isTrue);
+      expect(guard.blockingThreats.value, hasLength(1));
+      await guard.stop();
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
     test('a check that gives no answer never starts a block', () async {
       host.scanError = PlatformException(code: 'broken');
       await guard.start(config(block));

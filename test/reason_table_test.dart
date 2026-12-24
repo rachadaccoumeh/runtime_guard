@@ -47,6 +47,8 @@ const _notReasons = {
     'format', 'challenge', 'time', 'results', //
     // The name of a parameter.
     'expiry', //
+    // A native check that threw. The key is in the table for the native sides.
+    'error', //
     // SecretsStatus.
     'runtime_guard', 'binding_off', 'not_release', 'tool_check_off', 'asset_missing', 'asset_unreadable', //
     // Signals of installSource() and deviceId().
