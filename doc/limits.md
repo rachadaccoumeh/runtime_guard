@@ -99,6 +99,12 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   default and it is not tested with such a tool yet. The check does not compare the form of the
   install path: Android gives no stable form (it changed in Android 8 and again in Android 11), and
   an app can also be on a memory card. A host app that makes a copy of an app can give the same sign.
+- **`appIntegrity`** on Android compares the app with the one in a key attestation
+  (`attested_package_name`, `attested_certificate`) only when the `bootloader` check is on too, because
+  that check reads the attestation. Both run at the same time, so the sign can come in the next scan. A
+  device with no attestation, Android 7 and an app with the user id of the system give no such sign. The
+  comparison has unit tests only, so both reasons are weak. A tool that changes the answer of the
+  keystore in the app is not found.
 - **`appIntegrity`** on iOS reads the App ID prefix. It is the Team ID for all apps but some old ones,
   which have their own prefix: for such an app, put that prefix in `teamIds`. A simulator build with
   no signature gives `unknown` when `teamIds` is set. A value in `teamIds` with a wrong form gives

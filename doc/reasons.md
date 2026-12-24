@@ -111,6 +111,8 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `signing_certificate` | Android | detected | strong | The system says that a certificate outside your list signed the app. |
 | `app_file_certificate` | Android | detected | strong | The file of the app has a certificate outside your list. |
 | `app_file_in_data_folder` | Android | detected | weak | The app runs from a file in its own folder, not from the file that the system installed. |
+| `attested_package_name` | Android | detected | weak | The system wrote the name of another app into the key attestation. |
+| `attested_certificate` | Android | detected | weak | The key attestation has a certificate that is not in your list and not in the history of the installed app. |
 | `bad_hash_configuration` | Android | unknown |  | A value of `signingCertificateHashes` is not a SHA-256 hash. |
 | `signing_certificate_unreadable` | Android | unknown |  | The system gave no certificate of the app. |
 | `app_file_certificate_unreadable` | Android | unknown |  | The certificate in the file of the app could not be read. |

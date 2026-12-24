@@ -162,6 +162,8 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.appIntegrity, 'signing_certificate', _android, _detected, 'The system says that a certificate outside your list signed the app.'),
   ReasonInfo(Threat.appIntegrity, 'app_file_certificate', _android, _detected, 'The file of the app has a certificate outside your list.'),
   ReasonInfo(Threat.appIntegrity, 'app_file_in_data_folder', _android, _detected, 'The app runs from a file in its own folder, not from the file that the system installed.'),
+  ReasonInfo(Threat.appIntegrity, 'attested_package_name', _android, _detected, 'The system wrote the name of another app into the key attestation.'),
+  ReasonInfo(Threat.appIntegrity, 'attested_certificate', _android, _detected, 'The key attestation has a certificate that is not in your list and not in the history of the installed app.'),
   ReasonInfo(Threat.appIntegrity, 'bad_hash_configuration', _android, _unknown, 'A value of `signingCertificateHashes` is not a SHA-256 hash.'),
   ReasonInfo(Threat.appIntegrity, 'signing_certificate_unreadable', _android, _unknown, 'The system gave no certificate of the app.'),
   ReasonInfo(Threat.appIntegrity, 'app_file_certificate_unreadable', _android, _unknown, 'The certificate in the file of the app could not be read.'),

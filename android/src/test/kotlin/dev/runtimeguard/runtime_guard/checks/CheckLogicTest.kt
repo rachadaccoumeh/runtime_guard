@@ -479,6 +479,7 @@ class CheckLogicTest {
 
     private val sequenceTag = 0x30
     private val octetStringTag = 0x04
+    private val setTag = 0x31
 
     /** The boot key of [rootOfTrust], in the form of the configuration. */
     private val bootKey = "ab".repeat(32)
@@ -531,6 +532,62 @@ class CheckLogicTest {
 
         assertEquals(BootAttestation.RootOfTrust(isDeviceLocked = true, verifiedBootState = 0, verifiedBootKey = bootKey), rootOfTrust)
         assertTrue(BootAttestation.signals(rootOfTrust!!).isEmpty())
+    }
+
+    /** Context tag 709, constructed: the app that asked for the key. */
+    private val applicationIdTag = byteArrayOf(0xBF.toByte(), 0x85.toByte(), 0x45)
+
+    private fun applicationId(names: List<String>, digests: List<ByteArray>): ByteArray {
+        val packages = names.fold(ByteArray(0)) { all, name ->
+            all + der(sequenceTag, der(octetStringTag, name.toByteArray()) + der(0x02, byteArrayOf(1)))
+        }
+        val hashes = digests.fold(ByteArray(0)) { all, digest -> all + der(octetStringTag, digest) }
+        return der(applicationIdTag, der(octetStringTag, der(sequenceTag, der(setTag, packages) + der(setTag, hashes))))
+    }
+
+    private fun attestedApp(names: List<String>, digests: List<ByteArray> = listOf(ByteArray(32) { 0xCD.toByte() })) =
+        BootAttestation.parseApplicationId(attestationExtension(applicationId(names, digests), ByteArray(0)))
+
+    @Test
+    fun `the app of an attestation is read from the software list`() {
+        val app = attestedApp(listOf("com.example.app", "com.example.other"))!!
+
+        assertEquals(setOf("com.example.app", "com.example.other"), app.packageNames)
+        assertEquals(setOf("cd".repeat(32)), app.certificateHashes)
+        assertTrue(app.isComplete)
+    }
+
+    @Test
+    fun `an attestation with no app or with no certificate gives no answer`() {
+        assertNull(BootAttestation.parseApplicationId(null))
+        assertNull(BootAttestation.parseApplicationId(byteArrayOf(0x04, 0x7F, 0x30)))
+        assertNull(BootAttestation.parseApplicationId(attestationExtension(ByteArray(0), ByteArray(0))))
+        // The system gives this fixed name, and no certificate, to each app with its own user id.
+        assertNull(attestedApp(listOf("AndroidSystem"), digests = emptyList()))
+    }
+
+    @Test
+    fun `an attestation for another app or another certificate is a sign`() {
+        val attested = attestedApp(listOf("com.example.app"))
+        val attestedHash = "cd".repeat(32)
+        fun signals(
+            app: BootAttestation.ApplicationId? = attested,
+            name: String = "com.example.app",
+            expected: Set<String> = emptySet(),
+            installed: List<String>? = listOf(attestedHash),
+        ) = IntegrityCheck.attestationSignals(app, name, expected) { installed }
+
+        assertEquals(listOf("attested_package_name"), signals(name = "com.example.copy"))
+        assertEquals(listOf("attested_certificate"), signals(installed = listOf(hashA)))
+        // After a key change the attestation has the oldest certificate, and the history of the app has it too.
+        assertTrue(signals(installed = listOf(attestedHash, hashA), expected = setOf(hashA)).isEmpty())
+        assertTrue(signals(installed = listOf(hashA), expected = setOf(attestedHash)).isEmpty())
+        // No answer is no sign.
+        assertTrue(signals(app = null, name = "com.example.copy").isEmpty())
+        assertTrue(signals(installed = null, expected = setOf(hashA)).isEmpty())
+        // Many apps with one user id: the system leaves out the names that do not fit.
+        val cut = attested!!.copy(isComplete = false)
+        assertTrue(signals(app = cut, name = "com.example.copy").isEmpty())
     }
 
     private fun judgeBoot(
@@ -606,7 +663,7 @@ class CheckLogicTest {
     @Test
     fun `a failed attestation is read again, after a wait when it was slow, an answer is kept`() {
         val locked = attestationExtension(
-            softwareEnforced = ByteArray(0),
+            softwareEnforced = applicationId(listOf("com.example.app"), listOf(ByteArray(32))),
             hardwareEnforced = rootOfTrust(isLocked = true, bootState = 0),
         )
 
@@ -633,6 +690,7 @@ class CheckLogicTest {
         time += 3_600_000
         assertEquals(true, read(duration = 0) { locked }?.isDeviceLocked, "a device that slept during a read waits one hour at most")
         assertEquals(true, read(duration = 0) { throw ProviderException() }?.isDeviceLocked)
+        assertEquals(setOf("com.example.app"), BootAttestation.applicationId?.packageNames)
         assertEquals(4, reads)
     }
 

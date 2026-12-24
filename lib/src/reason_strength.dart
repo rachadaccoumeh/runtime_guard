@@ -28,8 +28,13 @@ const Map<Threat, Set<String>> weakReasonKeys = {
   // private DNS server.
   Threat.proxy: {'user_certificate', 'private_dns_server'},
   // Android: the app runs from a file in its own folder. A host app that
-  // makes a copy of an app (see multiInstance) also gives such a path.
-  Threat.appIntegrity: {'app_file_in_data_folder'},
+  // makes a copy of an app (see multiInstance) also gives such a path. The
+  // app in a key attestation is not compared on many phone models yet.
+  Threat.appIntegrity: {
+    'app_file_in_data_folder',
+    'attested_package_name',
+    'attested_certificate',
+  },
   // Android: an app that loads its own code from memory (some app packers
   // do) also has these signs of the library list.
   Threat.hooks: {

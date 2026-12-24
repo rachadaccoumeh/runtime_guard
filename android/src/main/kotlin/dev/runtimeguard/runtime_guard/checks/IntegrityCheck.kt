@@ -20,7 +20,9 @@ import java.security.MessageDigest
  * The certificate is read 2 times: from the record that the system keeps
  * of the installed app, and from the app file itself. A tool that signs
  * the app again and then gives the old certificate for the first read
- * does not always change the second read.
+ * does not always change the second read. When the bootloader check has
+ * read a key attestation, the app that the system wrote into it is a third
+ * source.
  *
  * Limit: a hook on the package manager or on file reads can return the
  * expected values for both reads, so the server must check the
@@ -34,21 +36,24 @@ internal object IntegrityCheck {
     fun check(context: Context, config: NativeConfigMessage): CheckResultMessage {
         val expectedHashes = config.androidSigningCertificateHashes.map(::normalizeHash).toSet()
         val expectedNames = config.androidPackageNames
-        // This sign needs no configuration.
-        val pathSignals = pathSignals(context)
+        // These signs need no configuration.
+        val ownSignals = pathSignals(context) +
+            attestationSignals(BootAttestation.applicationId, context.packageName, expectedHashes) {
+                installedSigners(context)?.hashes
+            }
         if (expectedHashes.isEmpty() && expectedNames.isEmpty()) {
-            return withPathSignals(pathSignals, "not_configured")
+            return withOwnSignals(ownSignals, "not_configured")
         }
         // A wrong value in the configuration must not report every user as a threat.
         if (!expectedHashes.all(::isSha256Hex)) {
-            return withPathSignals(pathSignals, "bad_hash_configuration")
+            return withOwnSignals(ownSignals, "bad_hash_configuration")
         }
         val installed = if (expectedHashes.isEmpty()) null else installedSigners(context)
         val appFile = if (expectedHashes.isEmpty()) null else appFileSigners(context)
         return verdict(
             Threat.APP_INTEGRITY,
             signals = buildList {
-                addAll(pathSignals)
+                addAll(ownSignals)
                 if (expectedNames.isNotEmpty() && context.packageName !in expectedNames) add("package_name")
                 if (installed != null && !isExpected(installed, expectedHashes)) add("signing_certificate")
                 if (appFile != null && !isExpected(appFile, expectedHashes)) add("app_file_certificate")
@@ -61,12 +66,36 @@ internal object IntegrityCheck {
     }
 
     /**
-     * The result when the certificate reads cannot run. The path sign does
-     * not use the configuration, so it still counts.
+     * The result when the comparison with the configuration cannot run.
+     * [ownSignals] do not need the configuration, so they still count.
      */
-    private fun withPathSignals(pathSignals: List<String>, configurationReason: String): CheckResultMessage =
-        if (pathSignals.isEmpty()) result(Threat.APP_INTEGRITY, CheckState.UNKNOWN, configurationReason)
-        else verdict(Threat.APP_INTEGRITY, pathSignals)
+    private fun withOwnSignals(ownSignals: List<String>, configurationReason: String): CheckResultMessage =
+        if (ownSignals.isEmpty()) result(Threat.APP_INTEGRITY, CheckState.UNKNOWN, configurationReason)
+        else verdict(Threat.APP_INTEGRITY, ownSignals)
+
+    /**
+     * The app of a key attestation must be this app. This check does not
+     * make the attestation itself: it can be slow, and then the other
+     * signs of this check would be lost in the time limit of the scan.
+     *
+     * @param readInstalledHashes the certificate history of the installed
+     *   app, which also has the certificate from before a key change
+     */
+    internal fun attestationSignals(
+        attested: BootAttestation.ApplicationId?,
+        packageName: String,
+        expectedHashes: Set<String>,
+        readInstalledHashes: () -> List<String>?,
+    ): List<String> {
+        if (attested == null) return emptyList()
+        val installedHashes = readInstalledHashes()
+        return buildList {
+            if (attested.isComplete && packageName !in attested.packageNames) add("attested_package_name")
+            if (installedHashes != null && attested.certificateHashes.none { it in expectedHashes || it in installedHashes }) {
+                add("attested_certificate")
+            }
+        }
+    }
 
     /**
      * The app file must be the file that the system installed. A tool that
