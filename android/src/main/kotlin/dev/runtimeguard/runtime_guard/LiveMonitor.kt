@@ -1,6 +1,7 @@
 package dev.runtimeguard.runtime_guard
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.BroadcastReceiver
@@ -233,6 +234,8 @@ internal class LiveMonitor(
      * permission that the app already has: without one, only the scan
      * reports.
      */
+    // A missing permission is an exception that runCatching handles.
+    @SuppressLint("MissingPermission")
     private fun registerLocationListener(current: Activity) {
         if (Threat.LOCATION_SPOOFING !in threats || locationListener != null) return
         val manager = current.getSystemService(LocationManager::class.java) ?: return

@@ -1,5 +1,6 @@
 package dev.runtimeguard.runtime_guard.checks
 
+import android.annotation.TargetApi
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
@@ -86,6 +87,7 @@ internal object LocationSelfTest {
             (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isMockMarkHidden(location))
 
     /** Some tools replace only the old method that reads the mock mark. */
+    @TargetApi(Build.VERSION_CODES.S)
     @Suppress("DEPRECATION")
     private fun isMockMarkHidden(location: Location): Boolean =
         !location.isMock || !location.isFromMockProvider
