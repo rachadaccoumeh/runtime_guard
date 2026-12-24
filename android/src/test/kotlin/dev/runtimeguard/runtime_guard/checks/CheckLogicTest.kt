@@ -42,6 +42,12 @@ class CheckLogicTest {
     }
 
     @Test
+    fun `the virtual device of google for its own system is found by its exact hardware name`() {
+        assertTrue(EmulatorCheck.isEmulatorScore(EmulatorCheck.buildSignals(realPhone.copy(hardware = "cutf_cvm"))))
+        assertTrue(EmulatorCheck.buildSignals(realPhone.copy(hardware = "cutf")).isEmpty())
+    }
+
+    @Test
     fun `one weak build word alone is not enough`() {
         val signals = EmulatorCheck.buildSignals(realPhone.copy(tags = "test-keys"))
 

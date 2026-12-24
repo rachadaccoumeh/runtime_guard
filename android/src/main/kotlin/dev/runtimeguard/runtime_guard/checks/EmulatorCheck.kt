@@ -17,7 +17,8 @@ internal object EmulatorCheck {
     private const val WEAK = 1
     private const val THRESHOLD = 3
 
-    private val EMULATOR_HARDWARE = listOf("ranchu", "goldfish")
+    /** The last one is Cuttlefish, the virtual device that Google uses to test Android. */
+    private val EMULATOR_HARDWARE = listOf("ranchu", "goldfish", "cutf_cvm")
     private const val VIRTUAL_BOX_HARDWARE_PREFIX = "vbox86"
 
     private val EMULATOR_DEVICE_FILES = listOf(

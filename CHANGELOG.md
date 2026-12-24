@@ -54,6 +54,7 @@
 - New library `package:runtime_guard/testing.dart` for the tests of your app: `FakeRuntimeGuard` gives the results that the test sets and calls no platform code.
 - New call `RuntimeGuard.copySensitive(text)`: copies a secret. Android marks it as sensitive, so the copy preview of Android 13 and later hides it. iOS keeps it on this device and removes it after `expiry`, 2 minutes by default. Android has no expiry. On web and desktop the call copies nothing and returns `false`.
 - **Fix:** under the block screen, the Android back action went to the covered app and could close its pages. Now it leaves the app, as on the first page of an app, and the covered app gets no back action and no back gesture. After the block, back works as before. This is also so for your own block screen. See `doc/limits.md` for the limits.
+- `simulator` on Android: the virtual device Cuttlefish of Google is found by its hardware name (`hardware:cutf_cvm`, strong). Not tested on such a device.
 
 ## 0.3.0
 

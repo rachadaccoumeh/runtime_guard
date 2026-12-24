@@ -15,7 +15,7 @@ const _notReasons = {
     // Names and values that the checks look for.
     'su', 'magisk', 'tmpfs', 'user', 'green', 'unlocked', 'comm', 'linjector', 'adb_wifi_enabled', //
     'libzygisk', 'zygisk', 'libriru', 'liblspd', 'libxposed', //
-    'ranchu', 'goldfish', 'vbox86', 'vbox86p', 'emulation', 'emulator', 'sdk_gphone', 'google_sdk', //
+    'ranchu', 'goldfish', 'cutf_cvm', 'vbox86', 'vbox86p', 'emulation', 'emulator', 'sdk_gphone', 'google_sdk', //
     'nox', 'droid4x', 'tiantianvm', 'andy', 'generic', 'genymotion', //
     // Names for the system or for the package itself.
     'get', 'r', 'secp256r1', 'runtime_guard', 'runtime_guard_probe', 'runtime_guard_boot_probe', //
