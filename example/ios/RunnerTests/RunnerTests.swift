@@ -1,5 +1,6 @@
 import UIKit
 import CoreLocation
+import Flutter
 import ObjectiveC
 import Testing
 
@@ -331,6 +332,33 @@ struct IntegrityTests {
     #expect(check(teamIds: ["ABCDE12345"]) == result(.appIntegrity, .clean))
     #expect(check(teamIds: ["ZZZZZ99999"]) == result(.appIntegrity, .detected, ["team_identifier"]))
     #expect(check(teamIds: ["ABCDE12345"], prefix: nil) == result(.appIntegrity, .unknown, ["team_identifier_unavailable"]))
+  }
+}
+
+@MainActor struct LiveMonitorTests {
+  @Test func theObserversEndWithTheMonitor() {
+    var monitor: LiveMonitor? = LiveMonitor(emit: { _ in }, onClockChanged: {})
+    monitor?.start(threats: [.screenshot, .screenRecording, .timeSpoofing, .ongoingCall])
+    weak var observer = monitor?.observers.first
+    #expect(observer != nil)
+
+    autoreleasepool { monitor = nil }
+
+    // The notification center keeps an observer until its removal.
+    #expect(observer == nil)
+  }
+
+  @Test func thePluginEndsWithTheEngine() async throws {
+    weak var plugin: RuntimeGuardPlugin?
+    autoreleasepool {
+      let engine = FlutterEngine(name: "test", project: nil, allowHeadlessExecution: true)
+      engine.run(withEntrypoint: "none")
+      let instance = RuntimeGuardPlugin(messenger: engine.binaryMessenger)
+      RuntimeGuardHostApiSetup.setUp(binaryMessenger: engine.binaryMessenger, api: instance)
+      plugin = instance
+    }
+    for _ in 0..<50 where plugin != nil { try await Task.sleep(nanoseconds: 100_000_000) }
+    #expect(plugin == nil)
   }
 }
 

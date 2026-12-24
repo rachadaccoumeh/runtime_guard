@@ -42,6 +42,7 @@
 - `riskyAccessibilityService` on Android: new weak reason `service_not_listed:<service>`, for a service that is on in the system setting and that the system leaves out of its list. Before, the result was `clean`. When the setting cannot be read and no sign is found, the state is `unknown` (`service_setting_unreadable`). With `strictThreats: {Threat.riskyAccessibilityService}` the new reason is a threat.
 - `bootloader`: new list `AndroidGuardConfig.trustedBootKeys` of boot keys of other systems that you permit, for example GrapheneOS. A locked device whose hardware attestation shows such a key gives no reason. Before, it always gave the strong reasons `verified_boot_yellow` and `attested_boot_self_signed`. An unlocked device is always reported. A key that cannot be compared gives `unknown` (`bad_hash_configuration` or `boot_key_unreadable`).
 - **Fix:** `appIntegrity` on iOS reported the strong threat `team_identifier` for each user when a value of `teamIds` had a wrong form, for example a space or a lower case letter. Now it is `unknown` (`bad_team_id_configuration`). A wrong bundle identifier is still reported.
+- **Fix:** the live listeners on iOS stayed after the Flutter engine ended. Now they end with it.
 
 ## 0.3.0
 

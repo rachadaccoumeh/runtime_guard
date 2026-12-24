@@ -5,12 +5,15 @@ import UIKit
 /// read: screenshot, screen recording or mirroring, ongoing call and
 /// clock change.
 ///
-/// All methods run on the main thread.
+/// All methods run on the main thread. Only the deinit can run on another one.
 final class LiveMonitor {
+  private typealias TraitRegistration = (scene: UIWindowScene, registration: Any)
+
   private let emit: (CheckResultMessage) -> Void
   private let onClockChanged: () -> Void
-  private var observers: [NSObjectProtocol] = []
-  private var traitRegistrations: [(scene: UIWindowScene, registration: Any)] = []
+  /// Readable for tests.
+  private(set) var observers: [NSObjectProtocol] = []
+  private var traitRegistrations: [TraitRegistration] = []
   private var lastCaptureState: CheckState?
   private var callObserver: CXCallObserver?
   private var callDelegate: CallDelegate?
@@ -19,6 +22,15 @@ final class LiveMonitor {
   init(emit: @escaping (CheckResultMessage) -> Void, onClockChanged: @escaping () -> Void) {
     self.emit = emit
     self.onClockChanged = onClockChanged
+  }
+
+  deinit {
+    observers.forEach(NotificationCenter.default.removeObserver)
+    // A check that still runs can keep the last reference, so this can be
+    // another thread. UIKit needs the main thread.
+    let registrations = traitRegistrations
+    guard !registrations.isEmpty else { return }
+    DispatchQueue.main.async { Self.unregister(registrations) }
   }
 
   func start(threats: Set<Threat>) {
@@ -57,7 +69,8 @@ final class LiveMonitor {
   func stop() {
     observers.forEach(NotificationCenter.default.removeObserver)
     observers = []
-    onMainActor { self.removeSceneObservers() }
+    onMainActor { Self.unregister(self.traitRegistrations) }
+    traitRegistrations = []
     lastCaptureState = nil
     callObserver = nil
     callDelegate = nil
@@ -71,15 +84,13 @@ final class LiveMonitor {
   }
 
   @MainActor
-  private func removeSceneObservers() {
-    if #available(iOS 17.0, *) {
-      for entry in traitRegistrations {
-        if let registration = entry.registration as? UITraitChangeRegistration {
-          entry.scene.unregisterForTraitChanges(registration)
-        }
+  private static func unregister(_ registrations: [TraitRegistration]) {
+    guard #available(iOS 17.0, *) else { return }
+    for entry in registrations {
+      if let registration = entry.registration as? UITraitChangeRegistration {
+        entry.scene.unregisterForTraitChanges(registration)
       }
     }
-    traitRegistrations = []
   }
 
   /// From iOS 17 the capture state is a trait of each window scene.
