@@ -15,7 +15,8 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | Key | Platform | State | Strength | Meaning |
 |---|---|---|---|---|
 | `error` | Android | unknown |  | The check stopped with an error. The part after `:` is the type of the error. |
-| `platform_error` | all | unknown |  | The call to the platform side failed. |
+| `platform_error` | all | unknown |  | The call to the platform side failed, or its answer cannot be read. |
+| `native_side_missing` | all | unknown |  | The native code of the package did not answer. A tool removed it, or the Flutter engine has no registered plugins, or the call came too early or too late. |
 | `scan_timeout` | all | unknown |  | The check was not ready after `scanTimeout`. |
 | `platform_not_supported` | all | notSupported |  | The package has no such check on a system other than Android and iOS. There, `timeSpoofing` gives it until the first `setTrustedTime`. |
 | `not_available` | Android, iOS | notSupported |  | The package has no such check on this platform. |

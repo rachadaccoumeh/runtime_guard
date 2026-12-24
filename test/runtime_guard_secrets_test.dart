@@ -5,6 +5,8 @@ import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/fake_host.dart';
 import 'package:runtime_guard/src/secrets_file.dart';
 
+import 'raw_host.dart';
+
 class _Bundle extends CachingAssetBundle {
   _Bundle(this.files);
 
@@ -217,6 +219,27 @@ void main() {
     expect(secrets.status.tools, CheckState.unknown);
     expect(secrets.read('MAPS_KEY'), 'abc');
   });
+
+  test('enforce: an answer that cannot be read is unknown and never closes the values', () async {
+    for (final answer in ['text', <Object?>['text'], <Object?>[<Object?>[1]]]) {
+      guard = RuntimeGuard.withHost(rawHost(answer));
+
+      final secrets = await load(SecretsCheck.enforce, toolCheck: SecretsCheck.enforce);
+
+      expect(secrets.status.binding, CheckState.unknown);
+      expect(secrets.status.reasons, ['platform_error']);
+      expect(secrets.status.appSigners, isEmpty);
+      expect(secrets.status.tools, CheckState.unknown);
+      expect(secrets.status.toolReasons, ['platform_error', 'platform_error']);
+      expect(secrets.read('MAPS_KEY'), 'abc');
+    }
+  }, skip: kIsWeb);
+
+  test('a check from an isolate with no messenger still throws', () async {
+    guard = RuntimeGuard.withHost(rawHost(StateError('no messenger')));
+
+    await expectLater(load(SecretsCheck.enforce), throwsStateError);
+  }, skip: kIsWeb);
 
   test('a debug build skips the tool check', () async {
     RuntimeGuardSecrets.debugReleaseMode = false;

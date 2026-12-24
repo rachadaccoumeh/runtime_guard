@@ -36,6 +36,7 @@ void main() {
     print('INSTALL_SOURCE ${source.kind.name}: ${source.installer} ${source.signals}');
 
     expect(source.signals, isNot(contains('platform_error')));
+    expect(source.signals, isNot(contains('native_side_missing')));
   });
 
   testWidgets('the platform gives the same device id on each call', (tester) async {

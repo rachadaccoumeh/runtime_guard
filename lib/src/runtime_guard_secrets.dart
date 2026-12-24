@@ -98,8 +98,9 @@ class RuntimeGuardSecrets {
   @visibleForTesting
   static bool debugReleaseMode = kReleaseMode;
 
-  /// Reads and opens the encrypted [asset]. It never throws: when the
-  /// values do not open, [status] tells why and [read] gives null.
+  /// Reads and opens the encrypted [asset]. It does not throw when the platform
+  /// side fails: when the values do not open, [status] tells why and [read]
+  /// gives null.
   ///
   /// With [binding], this call opens the values only in an app that your
   /// certificate (Android) or your Team ID (iOS) signed. It does not protect

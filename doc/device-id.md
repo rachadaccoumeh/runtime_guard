@@ -36,6 +36,7 @@ reads the `ANDROID_ID`: `timeSpoofing`, after `setTrustedTime`. It saves only a 
 | `shared_by_all_apps` | Android 7: all apps of one user get the same value. |
 | `ios_app_on_mac` | An iPhone or iPad app that runs on a Mac. |
 | `platform_error`, `error:<name>` | The platform side failed. |
+| `native_side_missing` | The native code of the package did not answer. |
 
 ## An app that already has an identifier
 

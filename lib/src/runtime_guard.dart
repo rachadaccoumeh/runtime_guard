@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'device_id.dart';
@@ -179,14 +180,16 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [InstallSourceKind.unknown].
   Future<InstallSource> installSource() async {
     try {
-      final source = await _host.installSource();
-      return InstallSource(
-        kind: source.kind,
-        installer: source.installer,
-        signals: List.unmodifiable(source.signals),
-      );
-    } on Exception {
-      return const InstallSource(kind: InstallSourceKind.unknown, signals: ['platform_error']);
+      return await _ask(() async {
+        final source = await _host.installSource();
+        return InstallSource(
+          kind: source.kind,
+          installer: source.installer,
+          signals: List.unmodifiable(source.signals),
+        );
+      });
+    } on Exception catch (error) {
+      return InstallSource(kind: InstallSourceKind.unknown, signals: List.unmodifiable([_failure(error)]));
     }
   }
 
@@ -202,10 +205,12 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [DeviceIdKind.unknown].
   Future<DeviceId> deviceId({String? existingId}) async {
     try {
-      final id = await _host.deviceId(existingId);
-      return DeviceId(kind: id.kind, value: id.value, signals: List.unmodifiable(id.signals));
-    } on Exception {
-      return const DeviceId(kind: DeviceIdKind.unknown, signals: ['platform_error']);
+      return await _ask(() async {
+        final id = await _host.deviceId(existingId);
+        return DeviceId(kind: id.kind, value: id.value, signals: List.unmodifiable(id.signals));
+      });
+    } on Exception catch (error) {
+      return DeviceId(kind: DeviceIdKind.unknown, signals: List.unmodifiable([_failure(error)]));
     }
   }
 
@@ -218,7 +223,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// show it to this app, on iOS, and when the platform side fails.
   Future<InstalledApp?> installedApp(String packageName) async {
     try {
-      final app = await _host.installedApp(packageName);
+      final app = await _ask(() => _host.installedApp(packageName));
       return app == null
           ? null
           : InstalledApp(packageName: app.packageName, label: app.label, icon: app.icon);
@@ -239,7 +244,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// side fails.
   Future<List<String>> appSigners() async {
     try {
-      return await _host.appSigners();
+      return await _ask(() async => [...await _host.appSigners()]);
     } on Exception {
       return const [];
     }
@@ -374,14 +379,16 @@ class RuntimeGuard with WidgetsBindingObserver {
     final liveThreats = config.checks.keys.where(_liveThreats.contains).toList();
     if (liveThreats.isNotEmpty) {
       try {
-        await _host.startMonitoring(liveThreats);
+        await _ask(() => _host.startMonitoring(liveThreats));
         if (_host is UnsupportedHost) {
           // A scan does not read these threats, so it cannot report them.
           final liveOnly = liveThreats.where(_liveOnlyThreats.contains).toList();
           (await _host.runChecks(liveOnly, _nativeConfig(config))).forEach(_handle);
         }
-      } on Exception {
-        liveThreats.where(_liveOnlyThreats.contains).map(_platformError).forEach(_handle);
+      } on Exception catch (error) {
+        for (final threat in liveThreats.where(_liveOnlyThreats.contains)) {
+          _handle(_unknown(threat, _failure(error)));
+        }
       }
     }
 
@@ -414,7 +421,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     _closeWaiting.clear();
     _blockingThreats.value = const [];
     try {
-      await _host.stopMonitoring();
+      await _ask(_host.stopMonitoring);
     } on Exception {
       // The listeners end with the platform side. Nothing more to stop.
     }
@@ -422,7 +429,7 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   Future<bool> _protection(Future<bool> Function() apply) async {
     try {
-      return await apply();
+      return await _ask(apply);
     } on Exception {
       return false;
     }
@@ -453,7 +460,7 @@ class RuntimeGuard with WidgetsBindingObserver {
       }
     }
     try {
-      await _host.closeApp();
+      await _ask(_host.closeApp);
     } on Exception {
       // The result of the check is already published to the app.
     } finally {
@@ -469,7 +476,29 @@ class RuntimeGuard with WidgetsBindingObserver {
   static bool _isSha256Hex(String hash) =>
       RegExp(r'^[0-9a-fA-F]{64}$').hasMatch(hash.replaceAll(RegExp('[^0-9a-zA-Z]'), ''));
 
-  static CheckResultMessage _platformError(Threat threat, [String reason = 'platform_error']) =>
+  /// Runs [call] and turns an answer that cannot be read into an [Exception].
+  /// Dart gives an [Error] for it, and `on Exception` does not catch that.
+  /// A [StateError] goes to the app: Flutter gives it in a background isolate
+  /// with no messenger, which is a mistake in the code of the app.
+  static Future<T> _ask<T>(Future<T> Function() call) async {
+    try {
+      return await call();
+    } on TypeError catch (error) {
+      throw FormatException('$error');
+    } on RangeError catch (error) {
+      // The answer has an enum value that this version does not know, or a value is missing.
+      throw FormatException('$error');
+    }
+  }
+
+  /// Flutter gives the code `channel-error` when nothing answers on the channel.
+  static String _failure(Exception error) => switch (error) {
+        TimeoutException() => 'scan_timeout',
+        PlatformException(code: 'channel-error') => 'native_side_missing',
+        _ => 'platform_error',
+      };
+
+  static CheckResultMessage _unknown(Threat threat, String reason) =>
       CheckResultMessage(threat: threat, state: CheckState.unknown, reasons: [reason]);
 
   /// Each check is a call of its own with its own time limit: a slow
@@ -512,13 +541,18 @@ class RuntimeGuard with WidgetsBindingObserver {
     Duration? timeout,
   ) async {
     try {
-      final answer = _host.runChecks([threat], nativeConfig);
-      final messages = await (timeout == null ? answer : answer.timeout(timeout));
-      return messages.firstWhere((m) => m.threat == threat, orElse: () => _platformError(threat));
-    } on TimeoutException {
-      return _platformError(threat, 'scan_timeout');
-    } on Exception {
-      return _platformError(threat);
+      return await _ask(() async {
+        final answer = _host.runChecks([threat], nativeConfig);
+        final messages = await (timeout == null ? answer : answer.timeout(timeout));
+        final message = messages.firstWhere(
+          (m) => m.threat == threat,
+          orElse: () => _unknown(threat, 'platform_error'),
+        );
+        // The copy reads each reason here, so a wrong type gives its error here.
+        return CheckResultMessage(threat: threat, state: message.state, reasons: [...message.reasons]);
+      });
+    } on Exception catch (error) {
+      return _unknown(threat, _failure(error));
     }
   }
 

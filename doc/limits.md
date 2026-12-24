@@ -16,7 +16,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first `setTrustedTime`, see [Desktop and web](#desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first `setTrustedTime`, see [Desktop and web](#desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
 
 ## All checks
 
@@ -25,6 +25,10 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 
 - **A check that did not run gives `unknown`.** List a threat in `unknownIsThreat` only when you
   accept that some devices can be blocked for it.
+- **`native_side_missing` says that the native code of the package did not answer.** A tool can cause it,
+  but also an honest app, for example with a Flutter engine that has no registered plugins. No setting
+  blocks for this reason alone: `unknownIsThreat` counts for each `unknown` result of a check. Read the
+  reason in `results`, or send it to your server.
 - **`clean` does not prove that each source was read.** Most sources that cannot be read give `unknown`.
   These cases do not:
   - `hooks` on Android: memory that the system does not let the package read counts as memory with no sign.

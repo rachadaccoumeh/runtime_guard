@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/fake_host.dart';
 import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, DeviceIdMessage, InstallSourceMessage, InstalledAppMessage;
+
+import 'raw_host.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -775,6 +778,109 @@ void main() {
       'action': 'report',
     });
   });
+
+  group('platform side', () {
+    test('a missing native side has its own reason and does not block', () async {
+      guard = RuntimeGuard.withHost(rawHost(null));
+
+      final results = await guard.start(config({
+        Threat.debug: ThreatAction.close,
+        Threat.screenshot: ThreatAction.blockScreen,
+      }));
+
+      expect(results.single.state, CheckState.unknown);
+      expect(results.single.reasons, ['native_side_missing']);
+      expect(guard.latestResults[Threat.screenshot]?.reasons, ['native_side_missing']);
+      expect(guard.blockingThreats.value, isEmpty);
+      expect((await guard.installSource()).toJson(), {
+        'kind': 'unknown',
+        'installer': null,
+        'signals': ['native_side_missing'],
+      });
+      expect((await guard.deviceId()).toJson(), {
+        'kind': 'unknown',
+        'value': null,
+        'signals': ['native_side_missing'],
+      });
+    });
+
+    test('another error code is a platform error', () async {
+      final error = PlatformException(code: 'other');
+      host
+        ..scanError = error
+        ..installSourceError = error
+        ..deviceIdError = error;
+
+      final results = await guard.start(config({Threat.debug: ThreatAction.report}));
+
+      expect(results.single.reasons, ['platform_error']);
+      expect((await guard.installSource()).signals, ['platform_error']);
+      expect((await guard.deviceId()).signals, ['platform_error']);
+    });
+
+    for (final (name, answer) in [
+      ('no list', 'text'),
+      ('a wrong value', <Object?>['text']),
+      ('a list with a wrong item', <Object?>[<Object?>[1]]),
+      // A list with the value 99 of the enum Threat.
+      ('an enum value that is not known', ByteData.sublistView(Uint8List.fromList([12, 1, 129, 3, 99, 0, 0, 0]))),
+    ]) {
+      test('an answer that cannot be read is a platform error: $name', () async {
+        guard = RuntimeGuard.withHost(rawHost(answer));
+
+        final results = await guard.start(config({Threat.debug: ThreatAction.close}));
+
+        expect(results.single.state, CheckState.unknown);
+        expect(results.single.reasons, ['platform_error']);
+        expect(guard.blockingThreats.value, isEmpty);
+        expect((await guard.installSource()).signals, ['platform_error']);
+        expect((await guard.deviceId()).signals, ['platform_error']);
+        expect(await guard.installedApp('com.example.app'), isNull);
+        expect(await guard.appSigners(), isEmpty);
+        expect(await guard.setScreenCaptureBlocked(true), isFalse);
+        await guard.stop();
+      });
+    }
+
+    test('a close call with an answer that cannot be read does not throw', () async {
+      guard = RuntimeGuard.withHost(rawHost('text'));
+      await guard.start(config({Threat.debug: ThreatAction.close}));
+
+      guard.debugHandleNativeResult(
+        CheckResultMessage(threat: Threat.debug, state: CheckState.detected, reasons: ['traced']),
+      );
+      await pumpEventQueue();
+
+      expect(guard.blockingThreats.value.single.threat, Threat.debug);
+    });
+
+    test('a text list with a wrong item is a platform error', () async {
+      // As the generated code does it: the error comes when the item is read.
+      final wrong = <Object?>[1].cast<String>();
+      host
+        ..reasons[Threat.debug] = wrong
+        ..installSourceAnswer = InstallSourceMessage(kind: InstallSourceKind.unknown, signals: wrong)
+        ..deviceIdAnswer = DeviceIdMessage(kind: DeviceIdKind.unknown, signals: wrong);
+
+      final results = await guard.start(config({Threat.debug: ThreatAction.report}));
+
+      expect(results.single.reasons, ['platform_error']);
+      expect((await guard.installSource()).signals, ['platform_error']);
+      expect((await guard.deviceId()).signals, ['platform_error']);
+    });
+
+    test('a call from an isolate with no messenger still throws', () async {
+      guard = RuntimeGuard.withHost(rawHost(StateError('no messenger')));
+
+      await expectLater(guard.installSource(), throwsStateError);
+      await expectLater(guard.deviceId(), throwsStateError);
+      await expectLater(
+        guard.checkOnce(Threat.debug, config({Threat.debug: ThreatAction.report})),
+        throwsStateError,
+      );
+    });
+    // A browser cannot write the messages of the channel, and the package does not use it there.
+  }, skip: kIsWeb);
 
   group('device id', () {
     test('the identifier of the platform goes to the app, also before start', () async {

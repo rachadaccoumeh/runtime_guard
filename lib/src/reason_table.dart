@@ -91,7 +91,8 @@ const _notSupported = CheckState.notSupported;
 /// Dart code, and `doc/reasons.md` is made from it.
 const List<ReasonInfo> reasonTable = [
   ReasonInfo(null, 'error', _android, _unknown, 'The check stopped with an error. The part after `:` is the type of the error.'),
-  ReasonInfo(null, 'platform_error', _dart, _unknown, 'The call to the platform side failed.'),
+  ReasonInfo(null, 'platform_error', _dart, _unknown, 'The call to the platform side failed, or its answer cannot be read.'),
+  ReasonInfo(null, 'native_side_missing', _dart, _unknown, 'The native code of the package did not answer. A tool removed it, or the Flutter engine has no registered plugins, or the call came too early or too late.'),
   ReasonInfo(null, 'scan_timeout', _dart, _unknown, 'The check was not ready after `scanTimeout`.'),
   ReasonInfo(null, 'platform_not_supported', _dart, _notSupported, 'The package has no such check on a system other than Android and iOS. There, `timeSpoofing` gives it until the first `setTrustedTime`.'),
   ReasonInfo(null, 'not_available', _both, _notSupported, 'The package has no such check on this platform.'),

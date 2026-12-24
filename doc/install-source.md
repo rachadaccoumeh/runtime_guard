@@ -42,6 +42,8 @@ final isTestBuild = source.kind == InstallSourceKind.testFlight ||
 | `other_distribution`, `new_distribution` | iOS | The system named a source that is not in the list of kinds. |
 | `ios_app_on_mac` | iOS | The iPhone or iPad app runs on a Mac. `InstallSource.isIosAppOnMac` reads this signal. |
 | `simulator` | iOS | The app runs on a simulator. |
+| `platform_error` | both | The platform side failed. |
+| `native_side_missing` | both | The native code of the package did not answer. |
 
 How it reads:
 
