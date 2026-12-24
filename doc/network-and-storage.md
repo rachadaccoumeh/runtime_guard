@@ -40,6 +40,32 @@ A VPN, a proxy or a private DNS server alone is no reason to stop a user. Use `r
 A person who controls the phone can remove a pin. A pin protects the user from another person on the
 network. It does not protect your server from the user.
 
+## A server time for `timeSpoofing`
+
+`setTrustedTime` keeps the time on the device until the next call. So a wrong or an old answer stays too, and
+then an honest clock looks wrong. Ask your own server, with a random value:
+
+```dart
+Future<void> readServerTime() async {
+  final random = Random.secure();
+  final value = base64UrlEncode([for (var i = 0; i < 16; i++) random.nextInt(256)]);
+  // api: your client. The answer is {"value": <the same value>, "time": <milliseconds since 1970, UTC>}.
+  final answer = await api.post('/time', {'value': value}).timeout(const Duration(seconds: 10));
+  if (answer['value'] != value) return; // an old answer, or one from a cache
+  await RuntimeGuard.instance.setTrustedTime(DateTime.fromMillisecondsSinceEpoch(answer['time'] as int));
+}
+```
+
+- **On the server:** read the time last, just before the answer. Put it in the body, and send
+  `Cache-Control: no-store`. Monitor the clock of the server.
+- **Give the time at once.** The package counts with an error of one minute. When the app was in the
+  background during the request, drop the answer and ask again: the system can stop the app before it reads it.
+- **Do not use the `Date` header of a public site.** Such an answer can come from a cache and be hours old.
+- **A very wrong device clock can break TLS,** so the request fails. Never turn off the certificate check to
+  get the time.
+- **TLS does not stop the owner of the device.** On iOS a user can trust an own certificate, and then a proxy
+  can give a false time. So decide on the server when it matters.
+
 ## Storage and backups
 
 - **Tokens:** use a package that keeps them in the Android Keystore and the iOS Keychain, for example
@@ -55,7 +81,7 @@ network. It does not protect your server from the user.
 - **What `setTrustedTime` saves (Android):** one small file in `noBackupFilesDir` with the trusted time, the
   time since the start of the device, and salted hashes of the boot identifier and of the `ANDROID_ID`. No
   plain identifier is in it, and the package sends it nowhere. It goes away when the user clears the data of
-  the app.
+  the app or removes it.
 - **What `setTrustedTime` saves (iOS):** one Keychain item that stays on the device and does not sync, with the
   trusted time and the time since the start of the device, with and without sleep. It holds no identifier, and
   the package sends it nowhere. The system normally keeps it when the app is removed.

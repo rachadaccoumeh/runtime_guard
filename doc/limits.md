@@ -210,29 +210,8 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   Android 8.1 the setting was not readable. The other versions below Android 12 are not proven. On iOS the age of a location is measured with the device clock, so a changed
   clock can make a location look old (`unknown`); use `timeSpoofing` with it. On iOS the package links CoreLocation: App Store
   Connect can send a warning email about a missing location purpose text to an app that has none.
-- **`timeSpoofing`** on Android saves the trusted time. While the device stays on, a wrong clock is found in
-  both directions (`clock_skew`), also after a restart of the app. After a restart of the device, only a
-  clock before the earliest possible time is found (`clock_behind`, weak). A clock that is ahead gives
-  `unknown` (`not_verified_since_reboot`), because the device cannot know how long it was off. So a user
-  with no network can restart the device and set the clock: ask for one network contact, or permit only a few
-  such starts. When Android does not let the app read the
-  boot identifier, a restart of the app gives `unknown` for a clock that is ahead.
-- **`timeSpoofing`** on iOS also saves the trusted time, in a Keychain item that stays on the device. iOS gives
-  an app no proof that the device did not start again. So only the run of the app that got the trusted time
-  gives `clean` or `clock_skew`. After a restart of the app, a clock that is behind is found (`clock_behind`,
-  weak), and a clock that is ahead only when it is too early for a restart of the device (`clock_ahead`,
-  weak). A right clock then gives `unknown` (`same_boot_not_proved`) until the next `setTrustedTime`. The
-  system normally keeps the Keychain item when the app is removed, but it does not promise it.
-- **`timeSpoofing`:** a device timer that stops, for example in a paused emulator or virtual machine, makes a
-  right clock look ahead (`clock_skew`, strong). A new trusted time clears it.
-- **`timeSpoofing`:** `clock_behind` and `clock_before_build` also show on a phone with an empty battery. Do
-  not accuse the user: "Set the date, or connect to the internet."
-- **`timeSpoofing`:** a wrong server time makes each right clock wrong. It stays until the next
-  `setTrustedTime`, also after a restart of the app. A new trusted time always replaces the old one.
-- **`timeSpoofing`:** a change of the time zone alone is `clean`, because the clock itself is right. Compute
-  days in UTC or in one fixed zone. A clock that was changed and corrected before the check is not seen, so
-  call `scan()` at the moment of the action. When the user clears the data of the app on
-  Android, the trusted time is lost.
+- **`timeSpoofing`:** a clock that is ahead is not found after a restart of the device with no network, and a
+  change of the time zone is not a changed clock: see [Changed clock](#changed-clock).
 - **`privilegedAccess`:** the manager app of a root tool is one of the signs. Magisk 31.1 and later
   has no hidden copy of its app with another name, but it lets the user remove the app and keep
   root. A manager that is built with another package name is not found by its name.
@@ -294,6 +273,66 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   normal exit on both systems and never with `abort()`: the stores count an abort as a crash,
   and a high crash rate makes Google Play show the app less. No document of Apple or Google says
   how the stores count a normal exit that the app makes itself.
+
+## Changed clock
+
+`timeSpoofing` compares the device clock with the last time that your server gave (`setTrustedTime`). The
+package saves that time together with the time since the start of the device, which the user cannot set. A
+clock is wrong when the difference is above `timeTolerance` plus one minute and plus 100 parts in a million
+(about 4 minutes in 30 days).
+
+| Situation | Android | iOS |
+|---|---|---|
+| The run of the app that got the trusted time | A wrong clock is found in both directions (`clock_skew`, strong). A right clock is `clean` | The same |
+| The app started again, the device stayed on | The same | A clock that is behind is found (`clock_behind`, weak). A clock that is ahead is found (`clock_ahead`, weak) only when the change is smaller than the time that the device was on at the last check. A right clock is `unknown` (`same_boot_not_proved`): iOS gives an app no proof that the device did not start again |
+| The device started again, no new trusted time | A clock before the earliest possible time is found (`clock_behind`, weak). Each other clock, also a right one, is `unknown` (`not_verified_since_reboot`) | The same. A right clock can also give `same_boot_not_proved` |
+| No trusted time | A clock more than one day before the build date of the system is found (`clock_before_build`, weak). If not, `unknown` (`no_trusted_time`) | `unknown` (`no_trusted_time`) |
+
+When Android does not let the app read the boot identifier, a restart of the app gives `unknown` for a right
+clock and for one that is ahead, and `clock_behind` for one that is behind.
+
+**What is not found:**
+
+- **After a restart with no network, a clock that is ahead.** The device cannot know how long it was off. A
+  clock that is behind, but after the earliest possible time, is not found too.
+- **A clock that goes slowly.** A user can restart the device each day and set the clock to the earliest
+  possible time. Then only the time in which the device was on counts, up to the last check. To keep this
+  time new, the check also runs when the app goes to the background.
+- **A change of the time zone alone.** It is `clean`, because the clock itself is right. But the local date can
+  move by one day. Calculate days in UTC or in one fixed zone, never in the zone of the device.
+- **A clock that was changed and corrected before the check.** Check at the moment of the action, not only at
+  the start of the app.
+- **A lost trusted time.** On Android it is lost when the user clears the data of the app. On iOS the Keychain
+  item normally stays when the app is removed, but the system does not promise it.
+
+**What your app should do:** for a trial, an expiry or a daily reward, read each answer that is not `clean` as
+"the time is not proved". Then ask for one contact with your server, or permit only a few such starts:
+
+```dart
+final results = await RuntimeGuard.instance.scan(); // at the moment of the action
+final isTimeProved = results.any((r) => r.threat == Threat.timeSpoofing && r.state == CheckState.clean);
+if (!isTimeProved) {
+  // Ask your server for the time. With no network, permit a small number of starts.
+}
+```
+
+Do not put `Threat.timeSpoofing` in `unknownIsThreat` for this: it blocks each honest user after a restart of
+the device. How to give a good server time: see
+[Network and storage](network-and-storage.md#a-server-time-for-timespoofing).
+
+**Honest users who can get an alarm:**
+
+- **Empty battery.** The clock can start at an old date, so `clock_behind` and `clock_before_build` show. They
+  are weak, so nothing is blocked, unless `Threat.timeSpoofing` is in `strictThreats`. Do not accuse the user. A
+  good text is: "The date of this device is not correct. Set the date, or connect to the internet." The
+  default text of the block screen names only the automatic setting, which needs a network.
+- **A phone that did not get the network time yet.** Check again after 1 to 2 minutes, before a hard action.
+- **A clock that the user set by hand to correct a wrong time zone.** A good text is: "Turn on the automatic
+  time zone."
+- **A wrong server time.** It makes each right clock wrong, for all users at once. It stays on the device until
+  the next `setTrustedTime`, also after a restart of the app. A new trusted time always replaces the old one.
+- **A device timer that stops,** for example in a paused emulator or virtual machine. A right clock then looks
+  ahead (`clock_skew`, strong). A new trusted time clears it.
 
 ## Protections
 

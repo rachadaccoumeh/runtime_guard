@@ -225,9 +225,10 @@ class _ChecksPageState extends State<ChecksPage> {
               onChanged: (on) => _setProtection(protection, on),
             ),
           ListTile(
-            title: const Text('Use the device time as the trusted time'),
-            subtitle: const Text('Then change the device clock and scan again.'),
+            title: const Text('Test only: use the device time as the trusted time'),
+            subtitle: const Text('It stays saved until the next one. Then change the device clock and scan again.'),
             trailing: const Icon(Icons.schedule),
+            // A real app must give the time of its server: the device clock can be wrong.
             onTap: () => _guard.setTrustedTime(DateTime.now()),
           ),
           ListTile(
