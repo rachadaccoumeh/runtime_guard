@@ -47,19 +47,23 @@ then an honest clock looks wrong. Ask your own server, with a random value:
 
 ```dart
 Future<void> readServerTime() async {
+  final start = DateTime.now();
   final random = Random.secure();
   final value = base64UrlEncode([for (var i = 0; i < 16; i++) random.nextInt(256)]);
   // api: your client. The answer is {"value": <the same value>, "time": <milliseconds since 1970, UTC>}.
   final answer = await api.post('/time', {'value': value}).timeout(const Duration(seconds: 10));
   if (answer['value'] != value) return; // an old answer, or one from a cache
+  // The system stopped the app during the request, so the time of the server is old now.
+  if (DateTime.now().difference(start).abs() > const Duration(seconds: 10)) return;
   await RuntimeGuard.instance.setTrustedTime(DateTime.fromMillisecondsSinceEpoch(answer['time'] as int));
 }
 ```
 
 - **On the server:** read the time last, just before the answer. Put it in the body, and send
   `Cache-Control: no-store`. Monitor the clock of the server.
-- **Give the time at once.** The package counts with an error of one minute. When the app was in the
-  background during the request, drop the answer and ask again: the system can stop the app before it reads it.
+- **Give the time at once.** The package counts with an error of one minute. The system can stop the app in the
+  background before it reads the answer, and `timeout` can miss that time. So the example also compares the
+  device clock and drops a late answer. Ask again then.
 - **Do not use the `Date` header of a public site.** Such an answer can come from a cache and be hours old.
 - **A very wrong device clock can break TLS,** so the request fails. Never turn off the certificate check to
   get the time.
