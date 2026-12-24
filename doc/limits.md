@@ -30,8 +30,8 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   - `hooks` on Android: memory that the system does not let the package read counts as memory with no sign.
   - `privilegedAccess` on Android: when only one of the 2 mount tables can be read, some signs did not run.
   - `bootloader`: when the key attestation fails and the system values show a locked phone, the result is
-    `clean` from the system values alone. After a slow failure the attestation waits before it tries
-    again (60 times as long as the failure took), so the scans in that time also use only the system values.
+    `clean` from the system values alone. After a failure the attestation waits before it tries again (60 times
+    as long as the failure took, one hour at most), so the scans in that time also use only the system values.
   - `hooks` and `privilegedAccess` on iOS: a failed read counts as no sign.
   - A `detected` result, also with only a weak reason, does not name the sources that were not read.
 - **Each check of a scan has a time limit** (`scanTimeout`, 15 seconds by default). A check that is not

@@ -25,6 +25,9 @@ internal object BootAttestation {
     /** After a failed read, the next one waits this many times as long as the failure took. */
     private const val WAIT_FACTOR = 60
 
+    /** The longest wait: one hour. A device that slept during a read makes the failure look very slow. */
+    private const val MAX_WAIT_MILLIS = 3_600_000L
+
     /** Position of the hardware-enforced list in the key description. */
     private const val HARDWARE_ENFORCED_INDEX = 7
     private const val ROOT_OF_TRUST_TAG = 704
@@ -63,7 +66,7 @@ internal object BootAttestation {
         if (start < nextRead) return null
         cached = runCatching { parseRootOfTrust(extension()) }.getOrNull()
         val end = now()
-        nextRead = end + (end - start) * WAIT_FACTOR
+        nextRead = end + ((end - start) * WAIT_FACTOR).coerceAtMost(MAX_WAIT_MILLIS)
         cached
     }
 

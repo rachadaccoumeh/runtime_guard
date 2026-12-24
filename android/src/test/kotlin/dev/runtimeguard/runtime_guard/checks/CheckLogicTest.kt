@@ -621,9 +621,13 @@ class CheckLogicTest {
         assertEquals(2, reads, "a slow failure is not repeated in the next scans")
 
         time += 1
-        assertEquals(true, read(duration = 0) { locked }?.isDeviceLocked)
-        assertEquals(true, read(duration = 0) { throw ProviderException() }?.isDeviceLocked)
+        assertNull(read(duration = 28_800_000) { null })
         assertEquals(3, reads)
+
+        time += 3_600_000
+        assertEquals(true, read(duration = 0) { locked }?.isDeviceLocked, "a device that slept during a read waits one hour at most")
+        assertEquals(true, read(duration = 0) { throw ProviderException() }?.isDeviceLocked)
+        assertEquals(4, reads)
     }
 
     @Test
