@@ -6,6 +6,7 @@ import 'messages.g.dart';
 import 'reason_strength.dart';
 import 'runtime_guard.dart';
 import 'secrets_file.dart';
+import 'unsupported_host.dart';
 
 /// How a check of [RuntimeGuardSecrets.load] acts before the values open.
 ///
@@ -125,13 +126,7 @@ class RuntimeGuardSecrets {
     @visibleForTesting RuntimeGuard? guard,
   }) async {
     assert(
-      binding == SecretsCheck.off ||
-          kIsWeb ||
-          switch (defaultTargetPlatform) {
-            TargetPlatform.android => android.signingCertificateHashes.isNotEmpty,
-            TargetPlatform.iOS => ios.teamIds.isNotEmpty,
-            _ => true,
-          },
+      binding == SecretsCheck.off || !isSignerListMissing(android, ios),
       'runtime_guard: the secrets binding is on, but the list of signers for this platform is empty.',
     );
     final checker = guard ?? RuntimeGuard.instance;

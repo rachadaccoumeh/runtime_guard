@@ -34,6 +34,21 @@ void main() {
     expect(platformHost(system: 'ios'), isNot(isA<UnsupportedHost>()));
   });
 
+  test('the list of signers is missing only on a platform with checks', () {
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const android = AndroidGuardConfig();
+    const ios = IosGuardConfig();
+    for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+      debugDefaultTargetPlatformOverride = platform;
+      expect(isSignerListMissing(android, ios), !kIsWeb);
+      for (final system in ['tvos', 'watchos', 'web']) {
+        expect(isSignerListMissing(android, ios, system: system), isFalse, reason: '$system as $platform');
+      }
+    }
+    expect(isSignerListMissing(const AndroidGuardConfig(signingCertificateHashes: ['a']), ios, system: 'android'), isFalse);
+    expect(isSignerListMissing(android, const IosGuardConfig(teamIds: ['a']), system: 'ios'), isFalse);
+  });
+
   test('a test of an app can still replace the platform channel', () async {
     final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
     const channel = 'dev.flutter.pigeon.runtime_guard.RuntimeGuardHostApi.appSigners';

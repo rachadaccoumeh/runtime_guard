@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 
+import 'guard_config.dart';
 import 'messages.g.dart';
 import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
 
@@ -14,6 +15,15 @@ const String platformNotSupported = 'platform_not_supported';
 RuntimeGuardHostApi platformHost({String? system}) => switch (system ?? systemName) {
       'android' || 'ios' => RuntimeGuardHostApi(),
       _ => const UnsupportedHost(),
+    };
+
+/// True when the app runs on a platform with checks and has no list of
+/// signers for it. A test gives [system], as for [platformHost].
+bool isSignerListMissing(AndroidGuardConfig android, IosGuardConfig ios, {String? system}) =>
+    switch (system ?? systemName) {
+      'android' => android.signingCertificateHashes.isEmpty,
+      'ios' => ios.teamIds.isEmpty,
+      _ => false,
     };
 
 /// The platform side on each system other than Android and iOS, where this
