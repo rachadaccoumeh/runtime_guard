@@ -94,7 +94,7 @@ internal object ClockRule {
             record.isExact && !isAhead -> ClockAnswer(
                 CheckState.UNKNOWN,
                 "same_boot_not_proved",
-                if (record.trustedTick > 2 * tolerance + error) moved else record,
+                if (record.trustedTick > 2 * (tolerance + error)) moved else record,
             )
             else -> ClockAnswer(CheckState.UNKNOWN, "not_verified_since_reboot", next)
         }

@@ -126,6 +126,12 @@ class ClockRuleTest {
         // The trusted time came 2 minutes after a start, so a quick restart looks the same.
         val early = record.copy(trustedTick = 2 * MINUTE, lastTick = 2 * MINUTE)
         assertEquals(early, assess(3 * MINUTE, T + MINUTE, boot = "", saved = early).record)
+        // The error of the trusted time counts two times, as in the Swift rule.
+        val limit = 2 * (TOLERANCE + MINUTE)
+        for ((trustedTick, lastTick) in listOf(limit to limit, limit + SECOND to limit + MINUTE)) {
+            val saved = record.copy(trustedTick = trustedTick, lastTick = trustedTick)
+            assertEquals(lastTick, assess(limit + MINUTE, T + MINUTE, boot = "", saved = saved).record?.lastTick)
+        }
     }
 
     @Test

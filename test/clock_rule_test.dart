@@ -133,6 +133,12 @@ void main() {
     // The trusted time came 2 minutes after a start, so a quick restart looks the same.
     final early = _record(trustedTick: 2 * _minute, lastTick: 2 * _minute);
     expect(_assess(3 * _minute, _t + _minute, boot: '', saved: early).record!.lastTick, 2 * _minute);
+    // The error of the trusted time counts two times, as in the Swift rule.
+    const limit = 2 * (_tolerance + _minute);
+    for (final (trustedTick, lastTick) in [(limit, limit), (limit + 1000, limit + _minute)]) {
+      final saved = _record(trustedTick: trustedTick, lastTick: trustedTick);
+      expect(_assess(limit + _minute, _t + _minute, boot: '', saved: saved).record!.lastTick, lastTick);
+    }
   });
 
   test('the tick and the counter of another device or page or of a copied virtual machine are not added', () {

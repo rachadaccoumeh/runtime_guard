@@ -156,7 +156,7 @@ ClockAnswer assessClock(ClockRecord? saved, ClockReading now, int tolerance, {bo
       state: CheckState.unknown,
       reason: 'same_boot_not_proved',
       // A new run can look like this one when the trusted time came soon after a start.
-      record: record.trustedTick > 2 * tolerance + error ? moved : record,
+      record: record.trustedTick > 2 * (tolerance + error) ? moved : record,
     );
   }
   return (state: CheckState.unknown, reason: 'not_verified_since_reboot', record: next);
