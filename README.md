@@ -5,7 +5,8 @@ Runtime application self-protection (RASP) checks for Flutter apps on Android an
 - **Nothing is on by default.** Each app selects its own checks.
 - **One action for each check:** report, block screen, or close.
 - **No network, no telemetry, no device limit.** The package sends nothing.
-- **Honest results.** A check that cannot get an answer returns `unknown` or `notSupported`, never "clean".
+- **Honest results.** A check that did not run returns `unknown` or `notSupported`, never "clean". Some checks
+  read several sources and do not tell yet when one of them gave no answer: see [Limits](doc/limits.md#all-checks).
 
 > A client-side check makes an attack harder. It cannot stop a prepared attacker, who can change the
 > app or hook the check. Use these checks together with a server-side attestation (Play Integrity,
@@ -75,7 +76,7 @@ Let real users run this first. Then turn on one action for one check at a time: 
 is ready, not after the slowest check. It does not throw when the platform side
 fails: the checks then report `unknown`. On web, desktop and each other system that is not Android
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
-`notSupported`. One check works on desktop: `obfuscationIssues` reports a build
+`notSupported`. One check works on all of them but web: `obfuscationIssues` reports a build
 without `--obfuscate`.
 
 The block screen needs this widget above the pages of the app. Without it, `blockScreen` covers nothing:
@@ -304,7 +305,7 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 
 ## Guides
 
-- [Rollout](doc/rollout.md): from `report` to a block, with no block of honest users.
+- [Rollout](doc/rollout.md): from `report` to a block, step by step.
 - [Network and storage](doc/network-and-storage.md): user certificates, proxies, pinning, backups.
 - [Standards](doc/standards.md): what the package, your app and your server do for OWASP MASVS.
 

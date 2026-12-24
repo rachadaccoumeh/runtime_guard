@@ -12,19 +12,27 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 |---|---|
 | Android TV | The Android checks run. `passcode` is `notSupported` (`no_secure_lock_screen_feature`) on Android 10 or later when the TV has no screen lock function. On older versions such a TV reports `no_screen_lock`, and the user cannot correct it |
 | Watch with Wear OS, car with an Android system | The Android checks run |
-| Device with a store that is not Google Play (some TVs, cars and headsets) | `unofficialStore` reports `installer:<name>`, or `installer_unknown` for an app that came with the device. Add the store to `allowedInstallers` |
+| Device with a store that is not Google Play (some TVs, cars and headsets) | `unofficialStore` reports `installer:<name>`, or `installer_unknown` for an app that came with the device. Add the store to `allowedInstallers`. That list does not permit `installer_unknown`: use `report`, or make the reason weak |
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except `obfuscationIssues` on desktop. A build tool that names such a system `ios` or `android` gives `unknown` |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except `obfuscationIssues`: it works on all of them but web, so a build without `--obfuscate` is a threat there too. A build tool that names such a system `ios` or `android` gives `unknown` |
 
 ## All checks
 
 - **The guard works in the main isolate only.** A background isolate cannot receive messages of the
   platform side. The block screen covers the Flutter view, not native pages of the app.
 
-- **A source that cannot be read gives `unknown`.** List a threat in `unknownIsThreat` only when you
+- **A check that did not run gives `unknown`.** List a threat in `unknownIsThreat` only when you
   accept that some devices can be blocked for it.
+- **`clean` does not prove that each source was read.** Most sources that cannot be read give `unknown`.
+  These cases do not:
+  - `hooks` on Android: memory that the system does not let the package read counts as memory with no sign.
+  - `privilegedAccess` on Android: when only one of the 2 mount tables can be read, some signs did not run.
+  - `bootloader`: when the key attestation fails and the system values show a locked phone, the result is
+    `clean` from the system values alone.
+  - `hooks` and `privilegedAccess` on iOS: a failed read counts as no sign.
+  - A `detected` result, also with only a weak reason, does not name the sources that were not read.
 - **Each check of a scan has a time limit** (`scanTimeout`, 15 seconds by default). A check that is not
   ready after it reports `unknown` with the reason `scan_timeout`. The other checks keep their results.
 - **`unofficialStore`** on iOS: a development, ad hoc or enterprise build has a provisioning
@@ -48,8 +56,9 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   the result was `clean` inside the host, for an app that `adb` installed. Use `multiInstance`
   together with this check.
 - **`unofficialStore`:** the check reads the app that started the install. A copy from a device
-  transfer tool or a preinstalled copy reports `detected` until the store updates the app. Add such
-  installers to `allowedInstallers`.
+  transfer tool or a preinstalled copy reports `detected` until the store updates the app. Add the name
+  in `installer:<name>` to `allowedInstallers`. `installer_unknown` has no name, so that list does not
+  permit it: use `report`, or make the reason weak.
 - **`deviceBinding`:** a device that loses its hardware keys also reports `device_key_missing`.
   The check cannot tell that from moved app data.
   An error of the keystore reports `unknown` (`device_key_unavailable`). On Android 11 and earlier the
@@ -101,7 +110,8 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   thread names that only the tool has, and no port check.
 - **`hooks`** on Android: an agent that removes its known texts from memory is not found by the
   memory search. When the native library of the package does not load, a check with no sign
-  reports `unknown` (`native_library_not_loaded`), because 4 of its signs did not run.
+  reports `unknown` (`native_library_not_loaded`), because the memory search and the 3 signs of the
+  library list did not run.
 - **`hooks`** on Android: `frida_memory_marker` is a text of the tool in memory that no file of the
   app backs. `frida_marker_in_app_file` is the same text in a file of the app: a copy of the app with
   the tool inside has it, and an app that holds the text in its own code has it too. Such an app gets

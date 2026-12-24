@@ -32,7 +32,7 @@ A VPN, a proxy or a private DNS server alone is no reason to stop a user. Use `r
    [not recommended for Android apps](https://developer.android.com/privacy-and-security/security-ssl),
    because a change of the certificate authority stops the app until an update. OWASP calls it
    [a recommended practice](https://raw.githubusercontent.com/OWASP/mastg/master/Document/0x04f-Testing-Network-Communication.md),
-   especially for apps with its higher level MAS-L2.
+   and says that an app must have it to pass its higher level MAS-L2.
 4. **When you must pin:** pin the roots of two different authorities, not the server certificate. Keep a way
    to tell old installs to update that does not use the pin. Test the change of the authority before the
    release. This package has no tested example for it.
