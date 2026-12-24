@@ -210,6 +210,20 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
   Android 8.1 the setting was not readable. The other versions below Android 12 are not proven. On iOS the age of a location is measured with the device clock, so a changed
   clock can make a location look old (`unknown`); use `timeSpoofing` with it. On iOS the package links CoreLocation: App Store
   Connect can send a warning email about a missing location purpose text to an app that has none.
+- **`timeSpoofing`** on Android saves the trusted time. While the device stays on, a wrong clock is found in
+  both directions (`clock_skew`), also after a restart of the app. After a restart of the device, only a
+  clock before the earliest possible time is found (`clock_behind`, weak). A clock that is ahead gives
+  `unknown` (`not_verified_since_reboot`), because the device cannot know how long it was off. So a user
+  with no network can restart the device and set the clock: ask for one network contact, or permit only a few
+  such starts. On iOS the trusted time is lost when the app ends.
+- **`timeSpoofing`:** `clock_behind` and `clock_before_build` also show on a phone with an empty battery. Do
+  not accuse the user: "Set the date, or connect to the internet."
+- **`timeSpoofing`:** a wrong server time makes each right clock wrong. On Android it stays until the next
+  `setTrustedTime`, also after a restart of the app. A new trusted time always replaces the old one.
+- **`timeSpoofing`:** a change of the time zone alone is `clean`, because the clock itself is right. Compute
+  days in UTC or in one fixed zone. A clock that was changed and corrected before the check is not seen, so
+  call `scan()` at the moment of the action. When the user clears the data of the app, the trusted time is
+  lost.
 - **`privilegedAccess`:** the manager app of a root tool is one of the signs. Magisk 31.1 and later
   has no hidden copy of its app with another name, but it lets the user remove the app and keep
   root. A manager that is built with another package name is not found by its name.

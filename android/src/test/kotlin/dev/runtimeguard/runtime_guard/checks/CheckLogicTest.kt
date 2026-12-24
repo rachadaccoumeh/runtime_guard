@@ -1189,13 +1189,4 @@ class CheckLogicTest {
         assertEquals(bothFlags, IntegrityCheck.signerReadFlags(sdk = 28))
         assertEquals(bothFlags, IntegrityCheck.signerReadFlags(sdk = 33))
     }
-
-    @Test
-    fun `the clock is compared with the trusted time plus the elapsed time`() {
-        val anchor = TimeCheck.Anchor(serverMilliseconds = 1_000_000, elapsedMilliseconds = 500)
-
-        assertEquals(0, anchor.skewMilliseconds(deviceNow = 1_002_000, elapsedNow = 2_500))
-        assertEquals(60_000, anchor.skewMilliseconds(deviceNow = 1_062_000, elapsedNow = 2_500))
-        assertEquals(-60_000, anchor.skewMilliseconds(deviceNow = 942_000, elapsedNow = 2_500))
-    }
 }

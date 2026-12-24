@@ -145,7 +145,11 @@ class RuntimeGuard with WidgetsBindingObserver {
   }
 
   /// Gives the time check a trusted time from your server. Call it after
-  /// each response that carries the server time.
+  /// each response that carries the server time, at once: a time that waits
+  /// makes a right clock look ahead.
+  ///
+  /// Android saves it, so it also counts after a restart of the app, until
+  /// the next trusted time. So a wrong time also stays.
   ///
   /// When the guard is started and [Threat.timeSpoofing] is selected, that
   /// check then runs at once. This call does not wait for it: the result

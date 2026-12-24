@@ -21,6 +21,7 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
@@ -82,7 +83,7 @@ class RuntimeGuardPlugin :
         // Only the clock listener reads it. A check of its own (RuntimeGuardSecrets) must not replace it.
         if (Threat.TIME_SPOOFING in threats) lastConfig = config
         return threats
-            .map { threat -> CheckRunner.start(threat, config) { CheckRegistry.run(threat, applicationContext, config) } }
+            .map { threat -> startCheck(threat, config) }
             .awaitAll()
     }
 
@@ -100,8 +101,14 @@ class RuntimeGuardPlugin :
 
     override fun stopMonitoring() = liveMonitor.stop()
 
-    override fun setTrustedTime(serverEpochMilliseconds: Long) =
+    /**
+     * Takes the time at once, and writes the file off the main thread. The
+     * write is not in [scope]: it must also run when the engine ends now.
+     */
+    override fun setTrustedTime(serverEpochMilliseconds: Long) {
         TimeCheck.setTrustedTime(serverEpochMilliseconds)
+        CheckRunner.dispatcher.asExecutor().execute { TimeCheck.saveTrustedTime(applicationContext) }
+    }
 
     override fun setScreenCaptureBlocked(blocked: Boolean): Boolean =
         protect(WindowProtection.SCREEN_CAPTURE, blocked)
@@ -151,9 +158,13 @@ class RuntimeGuardPlugin :
         return activity?.let { protection.apply(it, blocked) } ?: false
     }
 
+    private fun startCheck(threat: Threat, config: NativeConfigMessage) =
+        CheckRunner.start(threat, config) { CheckRegistry.run(threat, applicationContext, config) }
+
+    /** The check reads and writes a file, so it runs off the main thread. */
     private fun recheckTime() {
         val config = lastConfig ?: return
-        send(CheckRegistry.run(Threat.TIME_SPOOFING, applicationContext, config))
+        scope.launch { send(startCheck(Threat.TIME_SPOOFING, config).await()) }
     }
 
     /**

@@ -97,7 +97,8 @@ app.
 
 `unknown` means that the check got no answer. It never blocks, unless you put the check in
 `unknownIsThreat`. Some checks give `unknown` on honest phones, for example `locationSpoofing` with no
-location permission and `timeSpoofing` before the first `setTrustedTime`.
+location permission, and `timeSpoofing` before the first `setTrustedTime` and after a restart of the device
+with no new one.
 
 `unknownIsThreat` is one set for both systems. The configuration holds normal Dart values, so select them
 for each system:

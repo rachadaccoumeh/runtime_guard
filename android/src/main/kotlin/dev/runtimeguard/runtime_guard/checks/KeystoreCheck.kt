@@ -59,7 +59,7 @@ internal object KeystoreCheck {
             if (publicKeyHash() == null) createKey(context, KEY_ALIAS)
             val created = publicKeyHash()
                 ?: return result(Threat.DEVICE_BINDING, CheckState.UNKNOWN, "device_key_unavailable")
-            writeMarker(marker, created)
+            marker.replaceText(created)
             return result(Threat.DEVICE_BINDING, CheckState.CLEAN)
         }
         return compareWithMarker(
@@ -105,16 +105,6 @@ internal object KeystoreCheck {
     fun resetDeviceBinding(context: Context) {
         keyStore().deleteEntry(KEY_ALIAS)
         File(context.noBackupFilesDir, MARKER_FILE).delete()
-    }
-
-    /** Writes through a temporary file, so a stopped process leaves no partial marker. */
-    private fun writeMarker(marker: File, hash: String) {
-        val temporary = File(marker.parentFile, marker.name + ".tmp")
-        temporary.writeText(hash)
-        if (!temporary.renameTo(marker)) {
-            temporary.delete()
-            throw IllegalStateException("The device key marker cannot be written.")
-        }
     }
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(KEYSTORE).apply { load(null) }

@@ -1,5 +1,10 @@
 ## Unreleased
 
+- **Change:** `timeSpoofing` on Android saves the trusted time, so it still counts after a restart of the app. A changed clock then gives the strong `clock_skew`, which can block. Before, the result was `unknown` (`no_trusted_time`). A wrong server time now also stays, until the next `setTrustedTime`.
+- **Change:** `timeSpoofing` on Android after a restart of the device: a clock before the earliest possible time gives the new weak reason `clock_behind`. With no trusted time, a clock before the build date of the system gives the new weak reason `clock_before_build`. An app with `Threat.timeSpoofing` in `strictThreats` can now block for them, also for a user with an empty battery. Other new reasons, all `unknown`: `not_verified_since_reboot`, `same_boot_not_proved`, `state_not_readable`, `clock_not_readable`.
+- **Change:** `timeSpoofing` on Android: the limit is `timeTolerance` plus one minute for the answer of the server and plus 100 parts in a million for the device timer. So the default limit is 6 minutes, not 5.
+- **Change:** `automatic_time_off` is now a weak reason. It only adds information, so it must not make a weak reason a threat.
+- **Fix:** `timeSpoofing` on Android reads the clock again when the system stopped the app between two reads. Before, this could give a false `clock_skew`.
 - **Change:** `hooks` on Android reports `unknown` (`native_library_not_loaded`) when the native library of the package does not load and no sign is found. Before, the result was `clean`, although 4 signs did not run. An unknown result blocks only when `unknownIsThreat` has `Threat.hooks`.
 - **Change:** `hooks` on Android: a Frida text that is only in a file of the app now has its own strong reason, `frida_marker_in_app_file`. Before, it was `frida_memory_marker`. An app whose own code holds that text can now ignore this reason alone.
 - **Fix:** `hooks` on iOS reported libraries with a similar name, for example `Friday`, `SubstrateSdk` or `DataBypass`. Names that are also a part of normal words now count only at the start of the file name.

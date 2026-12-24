@@ -45,6 +45,6 @@ internal object DeviceIdReader {
 
     // The identifier is the purpose of this call. It is different for each app signing key.
     @SuppressLint("HardwareIds")
-    private fun androidId(context: Context): String? =
+    fun androidId(context: Context): String? =
         Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
 }

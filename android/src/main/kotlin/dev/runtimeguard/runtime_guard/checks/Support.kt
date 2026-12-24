@@ -9,6 +9,8 @@ import dev.runtimeguard.runtime_guard.CheckResultMessage
 import dev.runtimeguard.runtime_guard.CheckState
 import dev.runtimeguard.runtime_guard.NativeConfigMessage
 import dev.runtimeguard.runtime_guard.Threat
+import java.io.File
+import java.io.IOException
 
 /** One check: reads the device state and returns a result for one threat. */
 internal typealias ThreatCheck = (Context, NativeConfigMessage) -> CheckResultMessage
@@ -34,7 +36,23 @@ internal fun systemProperty(key: String): String = try {
 
 /** Reads all lines of a file, or returns null when the file cannot be read. */
 internal fun readLinesOrNull(path: String): List<String>? =
-    runCatching { java.io.File(path).readLines() }.getOrNull()
+    runCatching { File(path).readLines() }.getOrNull()
+
+/**
+ * Writes through a temporary file, so a stopped process leaves no partial
+ * file. The sync does the same for a device that loses its power.
+ */
+internal fun File.replaceText(text: String) {
+    val temporary = File(parentFile, "$name.tmp")
+    temporary.outputStream().use {
+        it.write(text.toByteArray())
+        it.fd.sync()
+    }
+    if (!temporary.renameTo(this)) {
+        temporary.delete()
+        throw IOException("The file $name cannot be written.")
+    }
+}
 
 /**
  * The result for a check that reads several sources: detected when a
