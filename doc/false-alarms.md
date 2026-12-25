@@ -118,6 +118,7 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `performance.now` | Web | The time since the page opened | The time check |
 | `document.baseURI` | Web | The address of the app, for the name of the record | The time check |
 | `localStorage` | Web | The storage of the record | The time check |
+| `document.activeElement` | Web | Tells if a frame of the page has the focus. It reads only the kind of the element | `RuntimeGuardScope(coverWhenInactive: true)` |
 
 On desktop the time check also reads and writes one file in the data folder of the user, see
 [Privacy](privacy.md#what-stays-on-the-device). A test compares this table with the code.

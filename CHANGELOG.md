@@ -136,6 +136,7 @@ All changes:
 - New widget `RuntimeGuardCaptureBlock`: keeps the app out of screenshots and recordings while a page with a secret is open (Android and Windows). It counts the open pages, so the block ends only after the last one closes, and `onResult` tells when the system has no such block.
 - `FakeRuntimeGuard.appliesProtections` in `testing.dart`: set it to false to test a system with no protection.
 - New widget `RuntimeGuardProtectedKeyboard`: on macOS, other programs cannot read the keys while a field in it has the focus.
+- New option `RuntimeGuardScope(coverWhenInactive: true)`: on desktop and web, a plain color covers the app while its window is not active. Off by default.
 
 ## 0.3.0
 

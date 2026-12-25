@@ -188,6 +188,10 @@ covered app keeps its state, but it gets no keyboard focus and its animations st
 goes away. The Android back action leaves the app and does not change its pages. To change the texts, extend `RuntimeGuardMessages`. To use your own screen,
 give `blockBuilder` to `RuntimeGuardScope`.
 
+`RuntimeGuardScope(coverWhenInactive: true)` also hides the app behind a plain color while its window is not active
+(desktop and web, off by default). It is not a lock: the cover goes away when the user comes back. See
+[Limits](doc/limits.md#protections).
+
 A screenshot is an event with no end. With `blockScreen`, call `RuntimeGuard.instance.dismiss(Threat.screenshot)`
 to remove the screen.
 

@@ -468,5 +468,9 @@ version has no such check yet.
   of other apps, while the field has the focus. Use it only around password fields.
 - **`closeApp: true` on a desktop** ends the app also when the user has data that is not saved. Save it in `beforeClose`,
   or use `blockScreen`.
+- **`coverWhenInactive`** is not a lock, and it does not stop a screenshot of the active window. The system can take its
+  picture of a window or a tab before the cover shows. It also comes for an honest user who reads the app next to another
+  window, and during a file dialog. On web it does not come when the user clicks into a frame of the page, for example a
+  payment form, also when the user then goes to another window.
 - **`RuntimeGuardSecrets`:** the key of the hidden values is in the same file. `binding` and `toolCheck`
   protect the use of the values in the app, not the file. See [Hidden values](hidden-values.md).
