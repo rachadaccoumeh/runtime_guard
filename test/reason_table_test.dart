@@ -45,8 +45,8 @@ const _notReasons = {
     // JSON names and system names.
     'threat', 'state', 'reasons', 'action', 'kind', 'value', 'signals', 'installer', 'android', 'ios', 'web', //
     'format', 'challenge', 'platform', 'time', 'results', //
-    // The name of a parameter and of a saved value.
-    'expiry', 'active', //
+    // The names of two parameters and of a saved value.
+    'expiry', 'name', 'active', //
     // The names of the virtual machines, behind the key.
     'kvm', 'openstack', 'kubevirt', 'qemu', 'vmware', 'virtualbox', 'xen', 'bochs', 'parallels', 'bhyve', 'hyper_v', //
     'apple', 'cloud', //
@@ -108,7 +108,9 @@ const _notReasons = {
     // The name of the system and of our values in the storage.
     'web', 'runtime_guard_', //
     // Values of the browser.
-    'https', 'http', 'null', 'minified', 'resource', 'script', 'ran', 'div', 'x',
+    'https', 'http', 'null', 'minified', 'resource', 'script', 'ran', 'div', 'x', //
+    // Words of deviceKey().
+    'sign', 'verify', 'readonly', 'readwrite', 'keys', 'aborted', 'device_key', 'jwk', 'kty', 'crv', 'y',
   },
 };
 

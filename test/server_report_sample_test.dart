@@ -1,14 +1,25 @@
 @TestOn('vm')
 library;
 
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/reason_table.dart';
 import 'package:runtime_guard/testing.dart';
 
-/// `doc/server_report.py` is the server sample of `doc/server.md`.
+/// The same bytes as on the server. No value can have a line break.
+Uint8List bytesToSign({
+  required String challenge,
+  required String account,
+  required String action,
+  required String bodyHash,
+}) =>
+    utf8.encode(['device-key-1', challenge, account, action, bodyHash].join('\n'));
+
+/// `doc/server_report.py` and `doc/device_key.py` are the server samples of `doc/server.md`.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -41,14 +52,32 @@ void main() {
     }
   });
 
-  test('the server sample passes its own tests', () {
-    final ProcessResult result;
-    try {
-      result = Process.runSync('python3', ['-B', 'doc/server_report.py']);
-    } on ProcessException {
-      markTestSkipped('This computer has no python3.');
-      return;
-    }
-    expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+  for (final file in ['server_report.py', 'device_key.py']) {
+    test('$file passes its own tests', () {
+      final ProcessResult result;
+      try {
+        result = Process.runSync('python3', ['-B', 'doc/$file']);
+      } on ProcessException {
+        markTestSkipped('This computer has no python3.');
+        return;
+      }
+      if ('${result.stderr}'.contains("No module named 'cryptography'") && !Platform.environment.containsKey('CI')) {
+        markTestSkipped('This computer has no Python package "cryptography".');
+        return;
+      }
+      expect(result.exitCode, 0, reason: '${result.stdout}${result.stderr}');
+    });
+  }
+
+  test('the sample of the app signs the same bytes as the server sample', () {
+    final signed = RegExp(r'^SIGNED = b"(.*)"$', multiLine: true).firstMatch(File('doc/device_key.py').readAsStringSync())![1]!;
+    final [_, challenge, account, action, bodyHash] = signed.split(r'\n');
+    expect(
+      utf8.decode(bytesToSign(challenge: challenge, account: account, action: action, bodyHash: bodyHash)),
+      signed.replaceAll(r'\n', '\n'),
+    );
+    final own = File('test/server_report_sample_test.dart').readAsStringSync();
+    final sample = own.substring(own.indexOf('/// The same bytes'), own.indexOf('/// `doc/server_report.py`')).trim();
+    expect(File('doc/server.md').readAsStringSync(), contains(sample));
   });
 }

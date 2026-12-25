@@ -2,6 +2,8 @@ import 'dart:js_interop';
 
 import 'package:flutter/foundation.dart';
 
+import 'device_key.dart';
+import 'device_key_web.dart';
 import 'guard_config.dart';
 import 'messages.g.dart';
 import 'obfuscation_canary.dart';
@@ -87,6 +89,12 @@ class WebCalls extends SystemCalls {
 
   @override
   Future<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) => readPageFacts(wanted);
+
+  @override
+  Future<DeviceKey?> deviceKey(String name) => openPageKey(name);
+
+  @override
+  Future<void> deleteDeviceKey(String name) => deletePageKey(name);
 }
 
 @JS('location.origin')

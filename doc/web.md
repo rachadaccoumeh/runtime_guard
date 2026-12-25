@@ -115,6 +115,26 @@ web: WebGuardConfig(
   and a visitor can remove it with the developer tools. It returns `false` in a browser with no
   `adoptedStyleSheets`, for example Safari before 16.4.
 
+## A key that signs for this browser
+
+`deviceKey(name)` gives a signing key that the browser keeps. No script can copy it. Your server then sees that the same
+browser signs again, so a copied token alone does not work. It does not show that the page is genuine:
+
+```dart
+final key = await RuntimeGuard.instance.deviceKey('session-$accountNumber');
+if (key == null) {
+  // No https, or the storage of the browser is off. Your server asks for one more step.
+}
+```
+
+- [Server report](server.md#sign-a-request-in-a-browser) has the steps, the bytes to sign and a tested sample for your
+  server. The key alone does nothing: your server must verify the signature.
+- It needs `https`. A browser also accepts `http://localhost`.
+- It throws a `PlatformException` when the browser cannot tell if there is a key. It never makes a new key over an old
+  one. `deleteDeviceKey(name)` repairs a damaged one.
+- A key goes away for honest users too, see [Limits](limits.md#protections). Then the user signs in again.
+- Keep the session in an `HttpOnly` cookie where you can. That protects more than this key.
+
 ## Facts about the page
 
 `systemFacts` reads only the facts that you name. A fact is information and never a threat, and null means that the

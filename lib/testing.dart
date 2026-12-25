@@ -4,6 +4,9 @@
 /// not in a release app.
 library;
 
+import 'dart:typed_data';
+
+import 'src/device_key.dart';
 import 'src/fake_host.dart';
 import 'src/messages.g.dart' show CheckResultMessage, CheckState, Threat;
 import 'src/runtime_guard.dart';
@@ -87,6 +90,22 @@ class FakeRuntimeGuard extends RuntimeGuard {
           if (facts.containsKey(fact)) fact: facts[fact],
       };
 
+  /// Set it to true to test a browser that can keep a key. False is each other system,
+  /// where [deviceKey] gives null.
+  bool hasDeviceKeys = false;
+
+  final Set<String> _keyNames = {};
+
+  /// Each name has the same public key, and the signature is 64 zeros: it is not valid.
+  @override
+  Future<DeviceKey?> deviceKey(String name) async {
+    checkKeyName(name);
+    return hasDeviceKeys ? _FakeDeviceKey(() => deleteDeviceKey(name), isNew: _keyNames.add(name)) : null;
+  }
+
+  @override
+  Future<void> deleteDeviceKey(String name) async => _keyNames.remove(checkKeyName(name));
+
   /// Changes no file.
   @override
   Future<bool> protectFile(String path) async => appliesProtections;
@@ -117,4 +136,28 @@ class FakeRuntimeGuard extends RuntimeGuard {
 
   static List<String> _reasonsOf(CheckState state, List<String>? reasons) =>
       reasons ?? (state == CheckState.clean ? const [] : const ['test_signal']);
+}
+
+class _FakeDeviceKey implements DeviceKey {
+  const _FakeDeviceKey(this._delete, {required this.isNew});
+
+  final Future<void> Function() _delete;
+
+  @override
+  final bool isNew;
+
+  // The public key of the example in RFC 7515, A.3. Its private key is public too.
+  @override
+  Map<String, String> get publicJwk => const {
+        'kty': 'EC',
+        'crv': 'P-256',
+        'x': 'f83OJ3D2xF1Bg8vub9tLe1gHMzV76e8Tus9uPHvRVEU',
+        'y': 'x_FEzRu9m36HLN_tue659LNpXW6pCyStikYjKIWI5a0',
+      };
+
+  @override
+  Future<Uint8List> sign(Uint8List bytes) async => Uint8List(64);
+
+  @override
+  Future<void> delete() => _delete();
 }

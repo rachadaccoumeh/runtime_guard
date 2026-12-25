@@ -561,6 +561,19 @@ ones of a page, see [Web](web.md).
 - **`closeAddress` on web** leaves the page. It does not end the session on your server, and the visitor can open the app
   again. An address with no `https` or inside the app is ignored, and the block screen stays.
 - **`setPrintHidden(true)`** is a style rule of the page. It does not stop a screenshot, and a visitor can remove it.
+- **`deviceKey()` works only on web, and it is no proof of a genuine page.** It shows your server that the same browser signs
+  again.
+  - A script in your page can use the key while the page is open, also when it cannot copy it. So can a browser extension
+    and a program that controls the browser.
+  - A false client can register a key of its own. The key is only as good as the sign-in where your server saved it.
+  - The key is not in a security chip. A copy of the full browser profile can have the key too.
+  - Honest users lose the key. Safari [deletes the storage of a page](https://webkit.org/tracking-prevention/) after 7
+    days with no use of the site, except for an app on the Home Screen. A private window loses it at its end, and the
+    user can clear the site data. So a lost key means "sign in again" and never "attack".
+  - Two apps on one host in the same folder of `<base href>` share a key with the same name. Each script of the site can
+    also delete the key.
+  - After `deleteDeviceKey()`, a tab that has the key open can still sign until its page closes. So end the session on the
+    server first.
 - **`acrossTabs: true`** trusts a time in `localStorage` that each script of the site and the visitor can change, so it can
   only help an honest user. A time in the future does not count. When the browser refuses the storage, each tab counts
   alone. A tab writes the time at most each 5 seconds, so another tab can time out up to 5 seconds

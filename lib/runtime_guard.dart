@@ -5,6 +5,7 @@
 library;
 
 export 'src/device_id.dart';
+export 'src/device_key.dart' show DeviceKey;
 export 'src/guard_config.dart';
 export 'src/install_source.dart';
 export 'src/installed_app.dart';

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
@@ -106,6 +108,21 @@ void main() {
     expect(await guard.systemFacts({SystemFact.timeZone}), isEmpty);
     guard.facts = {SystemFact.timeZone: 'Asia/Beirut', SystemFact.passkeyDevice: null};
     expect(await guard.systemFacts({SystemFact.passkeyDevice, SystemFact.secureContext}), {SystemFact.passkeyDevice: null});
+  });
+
+  test('a device key is there only when the test wants it', () async {
+    expect(await guard.deviceKey('session'), isNull);
+    await expectLater(guard.deviceKey('a b'), throwsArgumentError);
+    guard.hasDeviceKeys = true;
+
+    final key = (await guard.deviceKey('session'))!;
+
+    expect(key.isNew, isTrue);
+    expect(key.publicJwk.keys, ['kty', 'crv', 'x', 'y']);
+    expect(await key.sign(Uint8List(3)), hasLength(64));
+    expect((await guard.deviceKey('session'))!.isNew, isFalse);
+    await key.delete();
+    expect((await guard.deviceKey('session'))!.isNew, isTrue);
   });
 
   test('the trusted time follows what the test sets', () async {

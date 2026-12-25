@@ -73,6 +73,66 @@ the device proof: use the service of Google or a library for that, and do it fir
 
 The answer for the user must not say which check found something. A person must be able to ask for help from a human.
 
+## Sign a request in a browser
+
+`deviceKey(name)` works only on web. The browser keeps the private key and gives it to no script. When each sensitive
+request has a new signature, a copied cookie, a copied token or an old request does not work in another browser.
+
+> **It shows that the same browser signs again, and nothing more.** A script in your page can use the key while the page
+> is open. A false client can register a key of its own, so the sign-in must be strong. It does not show that the page is
+> genuine, and it does not make `clean` in a report true.
+
+With a session only in an `HttpOnly` cookie, no script can copy the session, so the key adds little. It helps most when a token is in the page.
+
+```dart
+/// The same bytes as on the server. No value can have a line break.
+Uint8List bytesToSign({
+  required String challenge,
+  required String account,
+  required String action,
+  required String bodyHash,
+}) =>
+    utf8.encode(['device-key-1', challenge, account, action, bodyHash].join('\n'));
+```
+
+```dart
+// At the sign-in, in the same request as the password or the passkey.
+final key = await RuntimeGuard.instance.deviceKey('session-$accountNumber');
+await api.post('/sign-in', {..., 'key': key?.publicJwk});
+
+// For one payment. body: the exact bytes that you send.
+final challenge = await api.post('/challenge', {'action': 'pay-7'});
+final signature = await key?.sign(bytesToSign(
+  challenge: challenge,
+  account: accountNumber,
+  action: 'pay-7',
+  bodyHash: '${sha256.convert(body)}', // package:crypto
+));
+await api.sendBytes('/pay/7', body, challenge: challenge, signature: signature);
+
+// At the sign-out, after the server ended the session.
+await RuntimeGuard.instance.deleteDeviceKey('session-$accountNumber');
+```
+
+[device_key.py](device_key.py) is a sample for the server in Python, with the package `cryptography`. Run it to see its
+tests: `python3 device_key.py`. A browser made its fixed signature, so you can use it for a server in another language.
+
+1. **Take a key only in a fresh sign-in,** in the request with the password or the passkey, and save it with the new
+   session. A person with a copied session could bring an own key later. Send the key in each sign-in, not only when
+   `isNew` is true: the registration before can have failed.
+2. **The signed bytes have** a challenge for one use, the action, the account and the hash of the exact body. The server
+   makes these bytes from its own values. A signature over only the challenge fits any action.
+3. **Delete the challenge in one step** when you read it, as for a report.
+4. **No key is normal, and it is no attack:** a page with no `https`, a browser with its storage turned off, a phone app.
+   Ask for one more step. But a session that has a key must always sign.
+5. **A lost key means a new sign-in.** Safari deletes it after 7 days with no use of the site, and a private window loses
+   it at its end. See [Limits](limits.md#protections).
+6. **An error of `deviceKey()` is not a lost key.** The package makes no new key then. Try again. When the error stays,
+   call `deleteDeviceKey(name)` and ask the user to sign in again.
+
+You can also sign the bytes of `serverReport(challenge)`. This shows which browser sent the report, not that the report
+is true. The sample above still asks for one more step.
+
 ## When you check an Android key attestation yourself
 
 This package does not give you the certificate chain. When another package does, follow the

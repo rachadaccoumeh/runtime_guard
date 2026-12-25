@@ -8,6 +8,7 @@ import 'package:flutter/widgets.dart';
 
 import 'clock_record_store.dart';
 import 'device_id.dart';
+import 'device_key.dart';
 import 'guard_config.dart';
 import 'install_source.dart';
 import 'installed_app.dart';
@@ -591,6 +592,47 @@ class RuntimeGuard with WidgetsBindingObserver {
         final UnsupportedHost host => await host.systemFacts(wanted),
         _ => const {},
       };
+
+  /// **Null means that this system or this browser cannot do it:** each system except web,
+  /// a page with no `https`, and a browser with its storage turned off. There is no weaker
+  /// key in its place.
+  ///
+  /// Web: opens the signing key with this [name], or makes it. The browser keeps the
+  /// private part and gives it to no script, so your server can see that the same browser
+  /// signs again, and a copied token fails. It is **no proof** that the page or the visitor
+  /// is honest: a script in the page can use the key too. See `doc/server.md`. The guard
+  /// does not need to be started, and the package sends nothing.
+  ///
+  /// Use one name for each account, for example `session-` and the number of the account.
+  /// A [name] has 1 to 64 letters, digits, dots, `-` or `_`. Another one throws an
+  /// [ArgumentError].
+  ///
+  /// It throws a [PlatformException] when the browser cannot tell now if there is a key,
+  /// and it never makes a new key over an old one. Try again later. A damaged key gives
+  /// the same error each time: [deleteDeviceKey] repairs it, and the user signs in again.
+  /// The browser can also lose the key. You then get a new one with [DeviceKey.isNew].
+  ///
+  /// ```dart
+  /// final key = await RuntimeGuard.instance.deviceKey('session-$accountNumber');
+  /// ```
+  Future<DeviceKey?> deviceKey(String name) async {
+    checkKeyName(name);
+    return switch (_host) {
+      final UnsupportedHost host => await host.calls.deviceKey(name),
+      _ => null,
+    };
+  }
+
+  /// Web: deletes the key with this [name], also a damaged one. Call it at the sign-out.
+  /// It does nothing when there is no such key, and on each other system.
+  ///
+  /// It throws a [PlatformException] when the key can still be there. A [DeviceKey] that
+  /// is open, also in another tab, can sign until its page closes. So end the session on
+  /// your server first.
+  Future<void> deleteDeviceKey(String name) async {
+    checkKeyName(name);
+    if (_host case final UnsupportedHost host) await host.calls.deleteDeviceKey(name);
+  }
 
   /// Windows: true when the user locked the computer. Null when nobody knows it. For
   /// `RuntimeGuardIdleTimeout`.

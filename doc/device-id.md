@@ -25,7 +25,8 @@ On Android, `setTrustedTime` stores a salted hash of the `ANDROID_ID`. The full 
 | iOS | `keychain` | A random value that the package makes on the first call. It is in a Keychain item that stays on this device and does not sync. | The app is removed and installed again (see the limits). A restore of a backup to the same device. | The user erases the device. A restore of a backup to a different device. |
 | Windows, macOS, Linux | `localFile` | A random value that the package makes on the first call. It is in a file of the app, see [Desktop](#desktop). | A new start or an update of the app. | The app data is deleted. |
 
-On web there is no identifier.
+On web there is no identifier. A browser can sign for your server with
+[`deviceKey()`](web.md#a-key-that-signs-for-this-browser).
 
 `kind` is `unknown` when there is no identifier. `value` is then null, and `signals` gives the reason.
 

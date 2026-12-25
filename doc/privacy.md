@@ -40,6 +40,7 @@ them.
 | `deviceId()` | Android: `ANDROID_ID`. iOS and desktop: a random value, or the identifier that your app gave. Desktop also: the identifier of the computer, as for `deviceBinding`. It is never in the answer | Device or other IDs (Google), Device ID (Apple) |
 | `serverReport()` | A new scan of all your selected checks, and the clock. The text has your challenge, the name of the system (for example `windows`), states and reason keys: no name of another app, no device id | Each type of the checks in it |
 | `RuntimeGuardSecrets` | A file of your app. `binding` also runs `appIntegrity`, `toolCheck` also runs `hooks` and `debug` | Nothing about the user. Its status: Diagnostics |
+| `deviceKey()` (Web) | Nothing. It makes a random key, and your app gets the public part. **A public key that stays the same is an identifier,** see below | Device or other IDs |
 | `systemFacts()` (Web) | Only the facts that you name: for example the time zone, if the app is installed, if a passkey is possible, and the servers that the page used, with no path | Diagnostics. Many facts together: see the warning below |
 | `systemFacts()` (Windows, macOS, Linux) | Only the facts that you name, for example if the computer has a TPM. `foreignLibraries` gives the file names of libraries, so it can show which programs a person has, also ones for a disability. `microphoneInUse` tells that an app uses the device of the microphone, and never the sound. `addedRootCertificates` gives only a number | Diagnostics. `foreignLibraries`: Installed apps, and possible health data. Best: do not send it |
 | `copySensitive()` | Nothing. It puts your text on the clipboard | Not a result |
@@ -47,6 +48,10 @@ them.
 **Many facts together are a fingerprint.** The time zone, the browser and some more values can recognise one visitor, also
 with no name and no cookie. The facts of a computer can do the same. Privacy law treats this as an identifier. So read only the facts that you need, use them in
 the app or the page, and do not send or save them together.
+
+**The public key of `deviceKey()` recognises a browser,** as a cookie does. So use one key for each account, delete it at
+the sign-out with `deleteDeviceKey()`, and never send it together with `deviceId()`. The signed bytes need no data of the
+user but the account. In the EU it must have consent, or be strictly necessary for the service that the user asked for.
 
 **Send `reasonKeys`, not `reasons`.** A reason can hold the name of another app or of its library after the first `:`.
 
@@ -67,6 +72,7 @@ the app or the page, and do not send or save them together.
 | Windows, macOS, Linux | A file with a random identifier of the app (or the one that your app gave), a random salt, and a salted hash of the identifier of the computer. It is not encrypted. On macOS and Linux only the user can open it | You call `deviceId()`, or `deviceBinding` runs. `resetDeviceBinding()` writes a new hash and keeps the identifier | The user deletes the app data. Windows removes it with an MSIX app, and Linux with a Snap. After the uninstall of another app it can stay |
 | Web | One item in `localStorage`: the trusted time, the time since the page opened, and hashes of a random value | `updateTrustedTime()` or `setTrustedTime()` | The user clears the site data |
 | Web | One item in `localStorage`: the time of the last action of the user in any tab, and the start of this use: two numbers | `RuntimeGuardIdleTimeout(acrossTabs: true)` | The user clears the site data |
+| Web | One record in IndexedDB for each name: a random signing key. No script can read its private part | `deviceKey(name)` | `deleteDeviceKey(name)`, or the user clears the site data. Safari also deletes it after 7 days with no use of the site |
 
 - `updateTrustedTime()` and `setTrustedTime()` store the value also when `timeSpoofing` is not selected. The request of
   `updateTrustedTime()` is code of your app: the package makes none.

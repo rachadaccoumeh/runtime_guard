@@ -239,8 +239,8 @@ the configuration object of that system.
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `performance.now` | Web | The time since the page opened | The time check |
-| `document.baseURI` | Web | The address of the app, for the name of a saved value and for the test of `closeAddress` | The time check, `acrossTabs: true`, `closeAddress` |
-| `localStorage` | Web | The storage of the record and of the time of the last action | The time check, `acrossTabs: true` |
+| `document.baseURI` | Web | The address of the app, for the name of a saved value and for the test of `closeAddress` | The time check, `acrossTabs: true`, `closeAddress`, `deviceKey()` |
+| `localStorage` | Web | The storage of the record and of the time of the last action. `deviceKey()` only looks if the browser permits storage | The time check, `acrossTabs: true`, `deviceKey()` |
 | `document.activeElement` | Web | Tells if a frame of the page has the focus. It reads only the kind of the element | `RuntimeGuardScope(coverWhenInactive: true)` |
 | `location.origin` | Web | The address of the page | `appIntegrity` in `WebGuardConfig` |
 | `window.origin` | Web | The same, as the browser uses it for its own rules | `appIntegrity` in `WebGuardConfig` |
@@ -268,6 +268,8 @@ the configuration object of that system.
 | `document.createElement` | Web | Makes the harmless elements for the test of the policy | `systemFacts()` with a policy fact |
 | `document.head` | Web | The place for the test script | `systemFacts()` with a policy fact |
 | `Function` | Web | Tests if the policy stops code from a text. The text is empty | `systemFacts()` with a policy fact |
+| `crypto.subtle` | Web | Makes a signing key and signs with it | `deviceKey()` |
+| `indexedDB` | Web | The storage of this key | `deviceKey()`, `deleteDeviceKey()` |
 
 On desktop the time check also reads and writes one file in the data folder of the user, see
 [Privacy](privacy.md#what-stays-on-the-device). A test compares this table with the code.

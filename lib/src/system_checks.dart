@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'device_key.dart';
 import 'messages.g.dart';
 import 'system_fact.dart';
 
@@ -113,6 +114,12 @@ class SystemCalls {
 
   /// The [wanted] facts that this system has. Null for one that could not be read.
   FutureOr<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) => const {};
+
+  /// Null when the system cannot keep such a key. It throws when it cannot tell now.
+  Future<DeviceKey?> deviceKey(String name) async => null;
+
+  /// It throws when the key can still be there.
+  Future<void> deleteDeviceKey(String name) async {}
 
   /// Null when the system has no such information.
   FutureOr<InstallSourceMessage?> installSource() => null;
