@@ -1,6 +1,7 @@
 # runtime_guard
 
-Runtime application self-protection (RASP) checks for Flutter apps on Android and iOS.
+Runtime application self-protection (RASP) checks for Flutter apps on Android and iOS, with a part of them on web, Windows, macOS
+and Linux: see [What works where](#what-works-where).
 
 - **Nothing is on by default.** Each app selects its own checks.
 - **One action for each check:** report, block screen, or close.
@@ -41,7 +42,7 @@ Android Gradle plugin. It is built for 16 KB memory pages.
 
 ```yaml
 dependencies:
-  runtime_guard: ^0.3.0
+  runtime_guard: ^0.4.0
 ```
 
 ## Use

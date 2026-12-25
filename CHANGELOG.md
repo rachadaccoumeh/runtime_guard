@@ -1,4 +1,4 @@
-## Unreleased
+## 0.4.0
 
 **Read this first.** These changes can alter who is blocked. An action runs only with `enforce: true` and `blockScreen` or `close`. The full list with all details is below. Before you block, use `report` again for the checks that you use from this list, see `doc/rollout.md`.
 

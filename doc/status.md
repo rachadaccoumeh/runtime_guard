@@ -295,7 +295,7 @@ Limits of these runs:
 
 - **The code is older than the present code.** The Android files were built from commit `c139a69`, which is
   version 0.3.0. For the 32-bit file and for the iPhone files, the record names no commit. All
-  points under "Unreleased" in the [changelog](../CHANGELOG.md) came later. So these runs say nothing about
+  points under 0.4.0 in the [changelog](../CHANGELOG.md) came later. So these runs say nothing about
   the 3 signs of the library list, `app_file_in_data_folder`, `private_dns_server`, `service_not_listed`,
   `trustedBootKeys` or the changed checks.
 - Each device ran the app one or two times. This gives no rate of false alarms.

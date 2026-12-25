@@ -1,7 +1,7 @@
 # Privacy
 
 **This page is information, not legal advice.** You are responsible for the store forms and the privacy text of
-your app. Compared with the code on 2026-12-25 (after version 0.3.0).
+your app. Compared with the code on 2026-12-25 (version 0.4.0).
 
 - The code of this package makes no network call. It has no analytics, no ads and no tracking. On a company computer,
   Windows itself can ask a domain controller for the key that encrypts the file of the time check.

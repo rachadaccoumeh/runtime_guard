@@ -1,6 +1,6 @@
 Pod::Spec.new do |s|
   s.name             = 'runtime_guard'
-  s.version          = '0.3.0'
+  s.version          = '0.4.0'
   s.summary          = 'Runtime application self-protection checks for Flutter apps.'
   s.description      = 'Runtime application self-protection checks for Flutter apps on Android and iOS.'
   s.homepage         = 'https://github.com/rachadaccoumeh/runtime_guard'
