@@ -243,8 +243,9 @@ Future<bool> closes(void Function(String name, Object? value) report, {required 
       macos: const MacosGuardConfig(closeApp: true),
       linux: const LinuxGuardConfig(closeApp: true),
       beforeClose: (_) async {
-        // The process ends in each case after 2 or 3 seconds, so this is shorter.
-        Timer(Duration(milliseconds: isAsked ? 5000 : 1800), () => isTooLate.complete(false));
+        // The process ends in each case after 2 seconds, on Windows after 3, so this is shorter.
+        final limit = isAsked ? 5000 : (Platform.isWindows ? 2800 : 1800);
+        Timer(Duration(milliseconds: limit), () => isTooLate.complete(false));
         if (isAsked) {
           Timer(const Duration(milliseconds: 2500), passes);
         } else {

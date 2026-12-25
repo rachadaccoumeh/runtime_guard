@@ -315,7 +315,7 @@ jobs:
         name: Start
         timeout-minutes: 15
         run: |
-          for case in '' new raw protect clipboard close close_refused soak; do
+          for case in '' new raw protect clipboard close close close close close close_refused soak; do
             echo "case: ${case:-not set}"
             START_APP_CASE=$case $APP | tee start.log
             grep -q START_APP_OK start.log

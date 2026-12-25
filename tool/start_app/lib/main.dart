@@ -28,7 +28,7 @@ import 'tools.dart';
 /// - `protect`: `hardenProcess()`, `protectFile()`, the capture block and the
 ///   protected keyboard.
 /// - `clipboard`: `copySensitive()`. **It replaces the content of your clipboard.**
-/// - `close`: `ThreatAction.close` ends the app in less than 1.8 seconds.
+/// - `close`: `ThreatAction.close` ends the app in less than 1.8 seconds, on Windows 2.8.
 /// - `close_refused`: the same with an app that refuses to close. On Windows it ends
 ///   after 3 seconds, on macOS and Linux nobody asks it.
 /// - `own_copy`: who signed this copy and where it is from. The scripts `own_copy_*` in
