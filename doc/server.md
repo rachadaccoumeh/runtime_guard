@@ -58,6 +58,8 @@ the device proof: use the service of Google or a library for that, and do it fir
 4. **Compare `platform` with the system of the proof.** Play Integrity is from Android, and App Attest here is from
    your iOS app. When they differ, refuse: a changed Android app could say `windows`, where fewer checks answer. The
    sample knows no such proof for desktop and web. There it never answers `ok`, it asks for one more step.
+   **`clean` from a page proves less than from a phone:** the visitor can change each answer, and a script with no
+   browser can send the same text. See [Web](web.md).
 5. **List the checks that must answer,** one list for each system. `notSupported` is right only from a system that does
    not have the check, see [What works where](../README.md#what-works-where). So do not put such a check in the list of
    that system. A missing check is no good report. Leave out

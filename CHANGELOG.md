@@ -37,7 +37,7 @@ Changes for nobody: the new fields `windows`, `macos`, `linux` and `web`. Withou
 All changes:
 
 - **Fix:** `timeSpoofing` on desktop: one failed read of the identifier of the computer reduced the saved trusted time for good, and the check then stayed `unknown` until the next `setTrustedTime`. Now the same boot identifier is enough.
-- **New checks on web**, only with `WebGuardConfig(checks: {...})`. All reasons are weak and start with `web_`. `appIntegrity` compares the address of the page with `allowedOrigins`, and the site that shows it in a frame with `allowedFrameOrigins`. `automation` reports `web_driver` and `web_headless`. `debug` reports a debug or profile build, and `obfuscationIssues` a build with the real names of your classes: these three are never `clean`.
+- **New checks on web**, only with `WebGuardConfig(checks: {...})`. All reasons are weak and start with `web_`. `appIntegrity` compares the address of the page with `allowedOrigins`, and the site that shows it in a frame with `allowedFrameOrigins`. `automation` reports `web_driver` and `web_headless`. `debug` reports a debug or profile build, and `obfuscationIssues` a build with the real names of your classes: these three are never `clean`. See [Web](doc/web.md), also for a tested header template.
 - `ThreatAction.close` now works on web with `WebGuardConfig.closeAddress`: after `beforeClose` the page goes to this address. Without it, the block screen stays, as before.
 - `RuntimeGuardIdleTimeout(acrossTabs: true)` also counts the actions in the other tabs of a web app. It saves the time of the last action in `localStorage`.
 - `setPrintHidden(true)` hides a web app on a printed page and in a PDF. On each other system it returns `false`.

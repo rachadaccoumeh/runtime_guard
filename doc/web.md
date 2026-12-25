@@ -1,0 +1,228 @@
+# Web
+
+**The visitor owns the browser and can change each check in it.** What protects a web app is on your server: its
+headers, its sign-in and its own rules for each request. The checks here find a simple copy of your site, a foreign
+frame and a mistake in your release. [Status](status.md#web) tells which browsers ran this code.
+
+## Before you publish
+
+1. Build with `flutter build web --release --no-web-resources-cdn`. Then the files of the engine come from your own
+   server, and the policy below needs no other address for them.
+2. Run `dart run runtime_guard:check_build build/web`. It finds public source maps, a debug build and files with keys.
+   Never upload a source map: it shows your code. See [Check a finished build](build-check.md).
+3. Send the [headers](#headers-for-your-server), first only as a report.
+4. Keep the session in a cookie with `HttpOnly`, `Secure` and `SameSite`, which your server sets. A value in
+   `localStorage` or in Dart code can be read by each script of the page.
+5. Offer passkeys for the sign-in. A passkey works only on your real address, so a copy of your site cannot use it.
+6. Do not use `RuntimeGuardSecrets` on web. Each visitor downloads the hidden values and their key, see
+   [Hidden values](hidden-values.md).
+
+## The checks
+
+```dart
+await RuntimeGuard.instance.start(
+  const RuntimeGuardConfig(
+    enforce: false,
+    checks: {
+      Threat.appIntegrity: ThreatAction.report,
+      Threat.automation: ThreatAction.report,
+      Threat.debug: ThreatAction.report,
+      Threat.obfuscationIssues: ThreatAction.report,
+    },
+    web: WebGuardConfig(
+      checks: {Threat.appIntegrity, Threat.automation, Threat.debug, Threat.obfuscationIssues},
+      allowedOrigins: ['https://app.example.com', 'https://www.app.example.com'],
+      allowedFrameOrigins: [],
+    ),
+  ),
+);
+```
+
+Each reason starts with `web_` and is weak: it reports, and it blocks nobody before you raise its key, see
+[Limits](limits.md#checks-for-desktop-and-web).
+
+| Check | What it finds | What it cannot do |
+|---|---|---|
+| `appIntegrity` with `allowedOrigins` | The page runs under an address that is not in your list, for example on a simple copy of your site | An attacker who looks at the code can remove it from the copy. A page of Google Translate and the proxy of a company have their own reason, because their users are honest |
+| `appIntegrity` with `allowedFrameOrigins` | Another site shows your app in a frame. The empty list permits only your own site, and `null` turns the check off | The header `frame-ancestors` is stronger: the browser then does not show the app at all |
+| `automation` | The browser says that software controls it, or that it has no window | It is never `clean`: a tool can hide both. Your own tests, a monitor of your site and a search engine also give it |
+| `debug` | You published a debug or profile build | It cannot see the developer tools of a browser. No page can do that in an honest way |
+| `obfuscationIssues` | You published a build with the real names of your classes | Short names are not obfuscation, so a good build gives `notSupported` and never `clean` |
+
+- **Name each address** in `allowedOrigins`: with and without `www`, the test hosts, and `http://localhost:5000` for
+  your own computer. The scheme, the host and the port must be equal.
+- **A frame with the `sandbox` attribute** hides the address, so the result is `unknown` (`web_address_hidden`). In
+  Chromium 159, an app with the normal `flutter_bootstrap.js` of Flutter 3.50.3 did not start in such a frame at all:
+  the loader of Flutter asks for the service worker, and the browser refuses that.
+- **WebAssembly:** with Flutter 3.50.3, `--no-minify-wasm` and `--profile` have no effect on the names, so
+  `obfuscationIssues` finds nothing there. With `--optimization-level=1` also, it does.
+
+## Leave the page
+
+A page cannot end itself. For `ThreatAction.close` you give an address, and the page goes there after `beforeClose`:
+
+```dart
+web: WebGuardConfig(
+  checks: {Threat.appIntegrity},
+  allowedOrigins: ['https://app.example.com'],
+  closeAddress: 'https://www.example.com/closed',
+),
+```
+
+- The address must have `https` and must be outside the app, or the app would start again without end. An app in the
+  root folder of its host needs another host. An address inside the app is ignored, and the block screen stays.
+- The visitor can open the app again. The back button does not go back to the page that was closed.
+- Without `closeAddress`, `close` shows the block screen as before.
+
+## Idle time and printed pages
+
+- **`RuntimeGuardIdleTimeout(acrossTabs: true)`** also counts the actions in the other tabs of the app. Each tab calls
+  `onTimeout` itself. The tabs share one time in `localStorage`, and any script of the site can change it. So your
+  server must end the session too.
+- **`setPrintHidden(true)`** hides the page when the visitor prints it or saves it as a PDF. It stops no screenshot,
+  and a visitor can remove it with the developer tools. It returns `false` in a browser with no
+  `adoptedStyleSheets`, for example Safari before 16.4.
+
+## Facts about the page
+
+`systemFacts` reads only the facts that you name. A fact is information and never a threat, and null means that the
+browser did not answer:
+
+```dart
+final facts = await RuntimeGuard.instance.systemFacts({SystemFact.passkeyDevice, SystemFact.secureContext});
+if (facts[SystemFact.passkeyDevice] == true) {
+  // Offer a passkey.
+}
+```
+
+- **Three facts test your policy:** `inlineScriptBlocked`, `evalBlocked` and `trustedTypesRequired`. When the policy
+  works, each one writes a line in the console and sends one report to your report address. So ask for them in a test
+  after a release, and not for each visitor.
+- `contactedHosts` has the addresses of the servers and never the path. A server that you do not know can be a script
+  that somebody added. A browser extension can also cause it.
+- Do not send many facts together. Together they can recognise a visitor, see [Privacy](privacy.md).
+
+## Headers for your server
+
+Change `https://api.example.com` to the addresses that your app calls, or remove it:
+
+<!-- tested by tool/start_web -->
+```
+Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' https://fonts.gstatic.com; connect-src 'self' https://fonts.gstatic.com https://api.example.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: camera=(), microphone=(), geolocation=()
+Cross-Origin-Opener-Policy: same-origin-allow-popups
+Cross-Origin-Resource-Policy: same-origin
+Strict-Transport-Security: max-age=300
+```
+
+This template ran without a violation, as JavaScript and as WebAssembly, with a small app that was built with
+`--no-web-resources-cdn`. [Status](status.md#web) names the browser. Your app can need more:
+
+- **First send the policy as `Content-Security-Policy-Report-Only`.** The browser then stops nothing and only tells what
+  it would stop. Use each part of the app: sign-in, payment, maps, video. Then change the name of the header. You get the
+  reports of other visitors only with a `report-to` address.
+- **`frame-ancestors` does not work in a `<meta>` tag**, it must be a header. When another site of yours shows the app in
+  a frame, name it there in place of `'none'`, and in `allowedFrameOrigins`.
+- **`'wasm-unsafe-eval'`** is necessary for both builds, because the drawing engine is WebAssembly. It does not permit
+  `eval` of JavaScript.
+- **`fonts.gstatic.com`** is for the fonts that Flutter loads for letters that your fonts do not have. Without
+  `--no-web-resources-cdn` you also need `https://www.gstatic.com` in `script-src` and `connect-src`.
+- **`Permissions-Policy`:** remove a word when your app uses the camera, the microphone or the location.
+- **`Strict-Transport-Security`:** 300 seconds is for the first test. When all works with `https`, use `31536000`. A
+  browser keeps it for that time, also when you remove the header.
+- **Trusted Types** (`require-trusted-types-for 'script'`) are not in the template: they stopped a WebAssembly build with
+  threads.
+- **Do not copy the isolation headers into a shop.** `Cross-Origin-Embedder-Policy` together with
+  `Cross-Origin-Opener-Policy: same-origin` makes WebAssembly threads possible, but it stops payment frames, sign-in
+  windows and pictures of other sites that do not permit it.
+- **An old version in the cache:** send `Cache-Control: no-cache` for `index.html`, `flutter_bootstrap.js`,
+  `main.dart.js`, `main.dart.mjs` and `main.dart.wasm`. Their names stay the same in each release.
+
+Put each header in the settings of your server. The examples show two of the lines, `<policy>` is the long value:
+
+nginx. A `location` with an `add_header` of its own loses the lines from outside, so repeat them there:
+
+```nginx
+add_header Content-Security-Policy "<policy>" always;
+add_header X-Content-Type-Options "nosniff" always;
+```
+
+Caddy:
+
+```
+header {
+  Content-Security-Policy "<policy>"
+  X-Content-Type-Options "nosniff"
+}
+```
+
+Firebase Hosting, in `firebase.json`:
+
+```json
+{
+  "hosting": {
+    "public": "build/web",
+    "headers": [
+      {
+        "source": "**",
+        "headers": [
+          { "key": "Content-Security-Policy", "value": "<policy>" },
+          { "key": "X-Content-Type-Options", "value": "nosniff" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Cloudflare Pages, in the file `web/_headers` of your app:
+
+```
+/*
+  Content-Security-Policy: <policy>
+  X-Content-Type-Options: nosniff
+```
+
+We did not run these four servers. Look at the headers that really arrive:
+
+```sh
+curl -sI https://app.example.com/ | grep -i -E 'content-security|strict-transport|x-content|referrer|permissions|cross-origin'
+```
+
+## Compare the live files with your build
+
+A page cannot check its own files: a server can send a changed file to the page and the original to the check. So this
+package has no such check on web. Compare from outside, in CI after each release and on a timer. Make the list after the
+build and keep it away from the web server:
+
+```sh
+(cd build/web && find . -type f ! -name '.*' -exec shasum -a 256 {} +) > release.sha256
+```
+
+```sh
+#!/bin/sh
+# live.sh <list> <address>: 0 = equal, 1 = different, 2 = could not read
+[ -s "$1" ] && d=$(mktemp "${TMPDIR:-/tmp}/live.XXXXXX") || { echo "no list"; exit 2; }
+bad=0; no=0
+while read -r want path; do
+  url="$2/$(printf %s "${path#./}" | sed 's/ /%20/g')"
+  if curl -fsS --compressed --max-time 60 -o "$d" "$url"; then
+    [ "$(shasum -a 256 < "$d" | cut -d' ' -f1)" = "$want" ] || { echo "different: $path"; bad=1; }
+  else echo "not read: $path"; no=1; fi
+done < "$1"
+rm -f "$d"; [ $bad = 1 ] && exit 1; [ $no = 1 ] && exit 2; exit 0
+```
+
+It finds a changed server or a changed copy in a content network. It does not find a server that sends other files only
+to some visitors, or a change in the browser of a visitor. A content network that makes the files smaller also gives a
+difference.
+
+## What a page cannot do
+
+- **See the developer tools, a changed function or an extension.** Such tests give false alarms, and a visitor removes
+  them in minutes. This package has none.
+- **Stop a screenshot or a copy of the text.**
+- **Prove to your server that it is the real app.** A script with no browser can send the same report, see
+  [Server report](server.md).

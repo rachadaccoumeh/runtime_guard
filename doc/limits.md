@@ -16,7 +16,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except these checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). With `WebGuardConfig`, web has 4 more checks. The fields `windows`, `macos` and `linux` have no check in this version, see [Checks for desktop and web](#checks-for-desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except these checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). With `WebGuardConfig`, web has 4 more checks: see [Web](web.md). The fields `windows`, `macos` and `linux` have no check in this version, see [Checks for desktop and web](#checks-for-desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
 
 ## What an attacker can change
 
@@ -420,7 +420,7 @@ Android and iOS it is always empty in this version.
 ## Checks for desktop and web
 
 The rules for the checks of `WindowsGuardConfig`, `MacosGuardConfig`, `LinuxGuardConfig` and `WebGuardConfig`. This
-version has such checks for web only.
+version has such checks for web only. [Web](web.md) tells what each one finds.
 
 - **Nothing blocks before you raise a key.** Each reason that starts with `win_`, `mac_`, `linux_` or `web_` is
   weak, `strictThreats` does not count for it, and an `unknown` result does not block.

@@ -57,15 +57,15 @@ while the app is in the background.
 
 ## Desktop and web
 
-**This version has no system check for Windows, macOS, Linux or web.** It has only the configuration classes, the
-rules, the time check, the [protections](#protections-on-desktop-and-web), and the native base for the later checks.
+**This version has no system check for Windows, macOS or Linux.** [Web](#web) has 4. The desktop has only the configuration classes,
+the rules, the time check, the [protections](#protections-on-desktop-and-web), and the native base for the later checks.
 "The GitHub runners" are `macos-26`, `windows-2025` (x64), `windows-11-arm` and `ubuntu-24.04`. All jobs passed there on
 2026-12-24 at commit `2d09f5a`, **which is older than the protections**. A runner is no normal computer: it has an
 administrator and no person at its screen.
 
 | Part | Tested | Not tested |
 |---|---|---|
-| Rules: no block with the strictest configuration for phones, with and without a system configuration, and a block after one raised key | Unit tests with false checks for each system, in the Dart VM and in a Chromium browser as JavaScript and as WebAssembly | With a real system check, because none exists |
+| Rules: no block with the strictest configuration for phones, with and without a system configuration, and a block after one raised key | Unit tests with false checks for each system, in the Dart VM and in a Chromium browser as JavaScript and as WebAssembly | A real check with a raised key ran only in one Chromium browser, see [Web](#web) |
 | Start of a real app, 4 cases (`tool/start_app`) | macOS 27.3 on one Mac with Apple silicon: release build with the App Sandbox and without it. Nothing blocked, and 1,000 scans gave the same answers. `start()` with all checks took 12 to 152 ms and one scan 1 to 11 ms, the long times on a busy Mac. The same 4 cases passed on the GitHub runners, also with the x64 app on Windows Arm64 | A normal computer with Windows or Linux |
 | Code of a check that the app does not configure | Release builds for macOS and for web (JavaScript and WebAssembly) with a planted name in each check class: the name of the own system was in the file with the four configurations, and not without them. The names of the other systems were never in it | The same search in a Windows and a Linux build |
 | Native base for macOS (memory, texts, values, frameworks) | Unit tests on the same Mac | An Intel Mac, macOS 26 and earlier. The memory tools below saw only the parts that the time check uses |
@@ -81,6 +81,29 @@ administrator and no person at its screen.
 | Line of `start()` with the checks of this system | A debug build for macOS on the same Mac printed it. A release build did not, and its files do not have the text | A look at a build for each other system. The CI job looks at the output of the release builds, but it did not run with this code |
 | [What works where](../README.md#what-works-where) | A test compares it with the code. It reads the code and does not run it on each system | - |
 | Block texts for desktop and web | Unit tests | A look at a real screen |
+
+### Web
+
+State on 2026-12-25. `tool/start_web` is a small app in a release build, and its driver opens it in a browser and
+compares each answer. **It ran in one browser only: a Chromium 159 browser (Brave) with no window on one Mac,** as
+JavaScript and as WebAssembly, with Flutter 3.50.3. **It did not run in Chrome, Edge, Firefox or Safari.** The CI jobs
+have these browsers, but they did not run with this code.
+
+| Part | Tested | Not tested |
+|---|---|---|
+| `appIntegrity`, address | An address of the list is `clean`, another port gives `web_other_address`. The names of Google Translate and of the company proxy: unit tests | A real translated page, a real company proxy |
+| `appIntegrity`, frame | A frame of another port gives `web_framed` and is `clean` when it is in the list. A frame of the own site is `clean`. A `sandbox` frame gives `web_address_hidden`, and the facts there throw no error. The normal start file of Flutter did not start in that frame, so the test removes the service worker from it | A browser with no list of the parent pages: unit tests only |
+| `automation` | `web_driver` with ChromeDriver. `web_headless` with and without a driver. With no driver the browser gave no `web_driver` | `navigator.webdriver` in a normal browser of a person |
+| `debug`, `obfuscationIssues` | Release: no sign. `--no-minify-js`: `web_names_readable`. `--profile` as JavaScript: both signs. `--profile` as WebAssembly: only `web_debug_build`. WebAssembly gives `web_names_readable` only with `--no-minify-wasm` and `--optimization-level=1` | The lowest Flutter: the CI job has it |
+| `closeAddress` | A raised key in a release build: `beforeClose` ran one time and the browser opened the address. With no address, and with an address that is not permitted, the page stays | A server with a certificate at that address, the back button |
+| `acrossTabs` | Widget tests with the real `localStorage` of a Chromium browser, a false clock and a storage that throws | Two real tabs, private windows, Safari |
+| `setPrintHidden` | The browser shows the page on the screen and hides it for the medium `print` | A real print window, a PDF file, Safari and Firefox |
+| `systemFacts` | All 11 facts gave an answer. The 3 policy facts were right with no policy, with a strict policy, with Trusted Types and with a policy that only reports | An installed web app, a real service worker, a passkey |
+| Header template of [Web](web.md) | The first frame came, with 0 violations, and a planted violation was found | An app with payment, maps or fonts of Google. A page with `https`. nginx, Caddy, Firebase and Cloudflare |
+| Code of a check that the app does not configure | A JavaScript release build with no `WebGuardConfig` has none of the names `web_other_address`, `web_framed`, `web_driver`, `web_names_readable`, and no code for print, facts and `closeAddress` | The same search in a WebAssembly build |
+| `live.sh` of [Web](web.md#compare-the-live-files-with-your-build) | A local server on this Mac: 0 for equal files, 1 for a changed file, 2 for a missing file and 2 for an empty list | A real content network |
+
+Safari on an iPhone has no automatic test.
 
 ### Protections on desktop and web
 

@@ -79,7 +79,7 @@ fails: the checks then report `unknown`. On web, desktop and each other system t
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
 `notSupported`. These checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
 web), `timeSpoofing` works on Linux, macOS, Windows and web after the first trusted time, see
-[Changed clock](doc/limits.md#desktop-and-web), and a web app can turn on 4 checks for its page.
+[Changed clock](doc/limits.md#desktop-and-web), and a web app can turn on 4 [checks for its page](doc/web.md).
 [What works where](#what-works-where) has the full table for the six systems. For the rules of the other checks, see
 [Desktop and web](#desktop-and-web).
 
@@ -181,6 +181,7 @@ RuntimeGuardConfig(
 - An app that does not create such a configuration does not have the code of the system checks in its release
   file.
 - `timeSpoofing` needs no entry, and on a desktop `obfuscationIssues` neither. They work as before.
+- [Web](doc/web.md) has the checks of a browser page, the headers for your server and what a page cannot do.
 
 ### Block screen
 
@@ -270,7 +271,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | `hardenProcess()` | Windows and Linux: limits the process of your app, for the rest of its life. Windows then takes a library that has only a name from the folder of the app or from the system folder, and keeps the heap out of crash reports. Linux is asked to keep no memory image after a crash. Call it as the first line of `main()`, and test each plugin with it: see [Platform setup](doc/platform-setup.md#limit-the-process). |
 | `protectFile(path)` | Linux and macOS: closes a file or a folder for the other users of the computer. It does not encrypt. |
 | `setPrintHidden(bool)` | Web: a printed page or a PDF does not show the app. It does not stop a screenshot. |
-| `systemFacts(wanted)` | Web: reads the facts that you name, for example if a passkey is possible or if your `Content-Security-Policy` works. Information only, never a threat. |
+| `systemFacts(wanted)` | Web: reads the facts that you name, for example if a passkey is possible or if your `Content-Security-Policy` works. Information only, never a threat. See [Web](doc/web.md#facts-about-the-page). |
 
 Each protection call returns `false` when the device has no such protection. Only `copySensitive` on Android 12 and earlier copies the text and returns `true`: these versions do not use the mark.
 
@@ -413,7 +414,7 @@ example with `false`. A test compares this table with the code. It does not say 
 - **Desktop and web:** `timeSpoofing` starts after the first trusted time. The web never finds a clock that is ahead.
   There, `trustedNow()` gives only the earliest time.
 - **Web:** the 4 other checks need `WebGuardConfig`. Only `appIntegrity` can be `clean`: the others tell what they see
-  and never say that all is good.
+  and never say that all is good. See [Web](doc/web.md).
 - Each other call works on each system, for example `scan()`, `serverReport()`, the block screen and the idle timeout.
   For the hidden values, see [their page](doc/hidden-values.md).
 - **In a debug build, `start()` prints one line** with your checks that this version has on the system, and the ones
@@ -483,6 +484,7 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 - [Reasons](doc/reasons.md): each reason, with its platform, its strength and what it means.
 - [Rollout](doc/rollout.md): from `report` to a block, step by step.
 - [Server report](doc/server.md): a fresh report for one sensitive action, and a tested sample for the server.
+- [Web](doc/web.md): the checks of a browser page, a tested header template, and what only your server can do.
 - [False alarms](doc/false-alarms.md): each system call on desktop and web, and what to do when an antivirus product
   gives an alarm.
 - [Check a finished build](doc/build-check.md): release mistakes in a web, macOS or Windows build, and how to sign it.
