@@ -411,6 +411,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `test_configuration` | iOS | detected | strong | The app was started with a test configuration of Xcode. |
 | `test_library` | iOS | detected | strong | A test library of Xcode is loaded in the app. |
 | `web_driver` | web | detected | weak | The browser says that software controls it (`navigator.webdriver`). A test tool can hide this. |
+| `web_driver_names` | web | detected | weak | The page has the names that the test tool ChromeDriver puts in each page. |
 | `web_headless` | web | detected | weak | The browser says that it is Chrome with no window. |
 | `web_automation_not_readable` | web | unknown |  | The browser gave no answer about its automation or its name. |
 | `web_automation_not_proved` | web | notSupported |  | The browser shows no sign. That proves nothing, so the result is not `clean`. |

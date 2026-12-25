@@ -109,16 +109,23 @@ Set<Threat> checksOn(String system) {
 }
 
 /// Prints one line with the [selected] checks that this version has on [system],
-/// and the other ones: they give [CheckState.notSupported], which is easy to miss.
+/// and the other ones: they give [CheckState.notSupported], which is easy to miss. The same
+/// is true for a check that is not in [turnedOn], the checks in the configuration of a
+/// desktop system or of a browser page. Null for a phone, which has no second switch.
 ///
 /// Call it only in an `assert`, as [debugCheckReasonKeys].
-bool debugPrintChecks(Iterable<Threat> selected, String system) {
+bool debugPrintChecks(Iterable<Threat> selected, String system, {Set<Threat>? turnedOn}) {
   final here = checksOn(system);
-  String names(bool isHere) =>
-      selected.where((threat) => here.contains(threat) == isHere).map((threat) => threat.name).join(', ');
-  final (available, missing) = (names(true), names(false));
+  final needsSwitch = {
+    if (turnedOn != null) ...here.difference({Threat.timeSpoofing, if (system != 'web') Threat.obfuscationIssues, ...turnedOn}),
+  };
+  String names(bool Function(Threat threat) test) => selected.where(test).map((threat) => threat.name).join(', ');
+  final available = names((threat) => here.contains(threat) && !needsSwitch.contains(threat));
+  final off = names(needsSwitch.contains);
+  final missing = names((threat) => !here.contains(threat));
   debugPrint(
     'runtime_guard: your checks on $system: ${available.isEmpty ? 'none' : available}. '
+    '${off.isEmpty ? '' : 'Not turned on in the `checks` of the configuration for $system: $off. '}'
     '${missing.isEmpty ? '' : 'Not available here: $missing. '}'
     'What each one needs: "What works where" in the README. Only a debug build prints this.',
   );
@@ -460,6 +467,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.automation, 'test_configuration', _ios, _detected, 'The app was started with a test configuration of Xcode.'),
   ReasonInfo(Threat.automation, 'test_library', _ios, _detected, 'A test library of Xcode is loaded in the app.'),
   ReasonInfo(Threat.automation, 'web_driver', _web, _detected, 'The browser says that software controls it (`navigator.webdriver`). A test tool can hide this.'),
+  ReasonInfo(Threat.automation, 'web_driver_names', _web, _detected, 'The page has the names that the test tool ChromeDriver puts in each page.'),
   ReasonInfo(Threat.automation, 'web_headless', _web, _detected, 'The browser says that it is Chrome with no window.'),
   ReasonInfo(Threat.automation, 'web_automation_not_readable', _web, _unknown, 'The browser gave no answer about its automation or its name.'),
   ReasonInfo(Threat.automation, 'web_automation_not_proved', _web, _notSupported, 'The browser shows no sign. That proves nothing, so the result is not `clean`.'),

@@ -10,6 +10,7 @@ Can block more users, with your present configuration:
 - `ongoingCall` on Android 13 and later: a call whose sound goes to another device counts too.
 - `simulator` on Android: the virtual device Cuttlefish is found.
 - `ThreatAction.close` can end the app earlier, because it does not wait for the slowest check.
+- `ThreatAction.blockScreen`, on each system: an `unknown` result after a detected threat no longer removes the block screen. Only a `clean` or `notSupported` result, `dismiss()`, `stop()` or a restart of the app does.
 
 Can block more users, only when the check is in `strictThreats` (new weak reasons):
 
@@ -129,6 +130,8 @@ All changes:
 - `hooks` on iOS: new weak reason `security_function_replaced:<name>`, a call of a security function (Keychain, certificate check, Face ID and others) that goes to code outside the system. Release builds only.
 - New call `RuntimeGuard.updateTrustedTime(fetch)`: runs the request of your app for the server time and gives the answer to `timeSpoofing` only when it is fresh. It returns false when the request took more than 10 seconds, also when the system stopped the app in that time. When it returns false, the time check does not run with that answer. An error of `fetch` goes to your app. On desktop and web the saved error is half of the request time plus 2 seconds, not one minute, so the check finds smaller changes there. It replaces the long example in `doc/network-and-storage.md`. `setTrustedTime` stays as it is.
 - New call `RuntimeGuard.trustedNow()` with the new class `TrustedTimeRange`: the earliest and the latest possible real time, never from the device clock, for an expiry or an unlock date. Linux, macOS and Windows give both ends until the device starts again, then only the earliest one. Web gives only the earliest one. **On Android and iOS the answer is always empty in this version.** `FakeRuntimeGuard` has `trustedRange` and `acceptsTrustedTime` for your tests. A class of your app that implements `RuntimeGuard` must add both calls.
+- **Fix:** a block screen went away when the next scan gave `unknown`, for example after a time limit. `unknown` does not say that the threat went away, so the screen now stays until the check gives another answer.
+- **Fix:** on macOS, `protectFile()` gave `true` for a file that got an access control list from its folder, and other users could still read it. Now it removes this list.
 - **Fix:** on web, a saved trusted time with a very long number gave an error in the time check. Now it counts as a lost trusted time (`no_trusted_time`).
 - New call `RuntimeGuard.serverReport(challenge)`: runs a new scan and gives one JSON text for your server, with the challenge, the name of the system (`platform`), the time of the device, and the state, `isThreat` and reason keys of each check. `platform` is what the app says, not a proof. The text has no name of another app and no device id. It throws when the guard is not started, or stops before the report is ready. It is a report, not a proof. New page `doc/server.md`, with a tested server sample in Python (`doc/server_report.py`).
 - Documents: new page `doc/privacy.md`: what each check reads, what it stores, and what to declare in the stores. A test proves that each check has a row, and another one that the package code uses no network client. **Correction:** `doc/device-id.md` said that an app without `deviceId()` stores no identifier. On iOS `appReinstalled` stores a copy of the vendor identifier. The README example no longer sends `deviceId()` together with a signed-in user, because that can break a Google Play policy.
@@ -156,6 +159,8 @@ All changes:
 - New option `RuntimeGuardIdleTimeout(lockWithSystem: true)`: on Windows it also calls `onTimeout` when the user locks the computer. Off by default. Not tested with a real lock yet.
 - Documents: new table "What works where" in the README: each check and each call on Android, iOS, Windows, macOS, Linux and web. A test compares it with the code.
 - In a debug build, `RuntimeGuard.start()` prints one line with your checks that this version has on the system, and the ones that it does not have there. A release build does not have this text.
+- **Add:** `automation` on web gives `web_driver_names` when the page has the names of ChromeDriver, also in a browser that a person started. `doc/web.md` has a part about bots.
+- **Change:** in a debug build, the line of `start()` also names the checks that you selected but did not turn on in the configuration of the desktop system or of the web page.
 
 ## 0.3.0
 

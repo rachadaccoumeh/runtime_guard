@@ -37,7 +37,9 @@ import 'runtime_guard.dart';
 /// starts again with the next action.
 ///
 /// Text from the keyboard on the screen is not such an action. Call
-/// [reset] for it, for example in `TextField.onChanged`.
+/// [reset] for it, for example in `TextField.onChanged`. The same is true on web for
+/// a frame of another page (iframe), for example a payment form: the browser gives its
+/// actions only to the frame.
 class RuntimeGuardIdleTimeout extends StatefulWidget {
   /// Creates the idle timeout.
   const RuntimeGuardIdleTimeout({

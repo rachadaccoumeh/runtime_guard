@@ -54,17 +54,19 @@ SystemAnswer checkFrames(List<String> allowed, {required String? own, required P
         : _unknown('web_frame_not_readable');
   }
   final permitted = {own, ...allowed.map(originOf)};
-  // A parent that hides its address gives the text `null`. An attacker would do that.
-  final foreign = {...?parents}.difference(permitted);
+  // A parent that hides its address gives the text `null`. An attacker would do that. But a
+  // page that can read the address of its top window has no foreign parent there.
+  final foreign = {...?parents}.difference({...permitted, if (frame.isOwnTop) 'null'});
   if (foreign.isEmpty) return (state: CheckState.clean, reasons: const []);
   if (permitted.contains(null)) return _unknown('web_bad_address_configuration');
   return (state: CheckState.detected, reasons: [for (final parent in foreign) 'web_framed:$parent']);
 }
 
 /// Looks at what the browser says about itself. Never clean: a tool can hide.
-SystemAnswer checkAutomation({required bool? driver, required String? userAgent}) {
+SystemAnswer checkAutomation({required bool? driver, required String? userAgent, bool hasDriverNames = false}) {
   final reasons = [
     if (driver ?? false) 'web_driver',
+    if (hasDriverNames) 'web_driver_names',
     if (userAgent?.contains('HeadlessChrome/') ?? false) 'web_headless',
   ];
   if (reasons.isNotEmpty) return (state: CheckState.detected, reasons: reasons);

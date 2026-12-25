@@ -65,7 +65,7 @@ void main() {
     var hasOldCode = false;
     server.listen((request) {
       final response = request.response;
-      final isKnown = const {'/', '/flutter_bootstrap.js', '/main.dart.js', '/login'}.contains(request.uri.path);
+      final isKnown = const {'/', '/flutter_bootstrap.js', '/main.dart.js', '/canvaskit/canvaskit.wasm', '/login'}.contains(request.uri.path);
       if (isGood) {
         response.headers
           ..set('Content-Security-Policy', "default-src 'self'")
@@ -99,7 +99,7 @@ void main() {
       "content-security-policy: default-src 'self'",
       'strict-transport-security: max-age=300',
       'x-content-type-options: nosniff',
-      for (var i = 0; i < 3; i++) 'cache-control: no-cache',
+      for (var i = 0; i < 4; i++) 'cache-control: no-cache',
       '404',
       'set-cookie: id=1; httponly; secure; samesite=lax',
     ]));

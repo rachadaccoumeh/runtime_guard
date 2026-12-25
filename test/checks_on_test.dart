@@ -33,11 +33,14 @@ void main() {
     debugPrintChecks([Threat.adbEnabled, Threat.timeSpoofing, Threat.obfuscationIssues], 'windows');
     debugPrintChecks([Threat.adbEnabled], 'web');
     debugPrintChecks([Threat.adbEnabled], 'android');
+    debugPrintChecks([Threat.timeSpoofing, Threat.debug, Threat.hooks], 'linux', turnedOn: {Threat.hooks});
 
     expect(messages, [
       startsWith('runtime_guard: your checks on windows: timeSpoofing, obfuscationIssues. Not available here: adbEnabled. '),
       startsWith('runtime_guard: your checks on web: none. Not available here: adbEnabled. '),
       startsWith('runtime_guard: your checks on android: adbEnabled. What '),
+      startsWith('runtime_guard: your checks on linux: timeSpoofing, hooks. '
+          'Not turned on in the `checks` of the configuration for linux: debug. What '),
     ]);
   });
 

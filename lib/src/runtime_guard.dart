@@ -663,7 +663,18 @@ class RuntimeGuard with WidgetsBindingObserver {
     );
     assert(debugCheckReasonKeys([...config.reasonStrengths.keys, ...config.ignoredReasons]));
     // Not for the guard of a test.
-    assert(!identical(this, instance) || debugPrintChecks(config.checks.keys, systemName));
+    assert(!identical(this, instance) || debugPrintChecks(
+        config.checks.keys,
+        systemName,
+        turnedOn: switch (defaultTargetPlatform) {
+          _ when kIsWeb => {...?config.web?.checks},
+          TargetPlatform.windows => {...?config.windows?.checks},
+          TargetPlatform.macOS => {...?config.macos?.checks},
+          TargetPlatform.linux => {...?config.linux?.checks},
+          _ => null,
+        },
+      ),
+    );
     _config = config;
     WidgetsFlutterBinding.ensureInitialized().addObserver(this);
     RuntimeGuardFlutterApi.setUp(_ResultReceiver(_handle));
@@ -806,7 +817,8 @@ class RuntimeGuard with WidgetsBindingObserver {
       CheckResultMessage(threat: threat, state: CheckState.unknown, reasons: [reason]);
 
   /// Each check is a call of its own with its own time limit: a slow
-  /// check loses only its own result, not the results of the others.
+  /// check loses only its own result, not the results of the others. On a
+  /// desktop the reads wait for each other, see `SlowReads`.
   Future<List<ThreatResult>> _scan(RuntimeGuardConfig config) async {
     if (_host case final UnsupportedHost host) unawaited(host.renewCaptureBlock());
     final run = _run;
@@ -919,11 +931,11 @@ class RuntimeGuard with WidgetsBindingObserver {
     final acts = config.enforce && result.isThreat;
     // The close action also blocks: the app stays covered until the process ends.
     final blocks = acts && result.action != ThreatAction.report;
-    _setBlocking(result.threat, blocks ? result : null);
+    // "Unknown" does not say that the threat went away.
+    if (blocks || result.state != CheckState.unknown) _setBlocking(result.threat, blocks ? result : null);
     if (acts && result.action == ThreatAction.close) {
       unawaited(_close(result, config));
     } else if (result.state != CheckState.unknown) {
-      // "Unknown" does not say that the threat went away.
       _forgetClose(result.threat);
     }
   }

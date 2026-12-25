@@ -97,7 +97,7 @@ MaterialApp(
 | Action | Effect |
 |---|---|
 | `ThreatAction.report` | The result goes to `results`. The app decides. |
-| `ThreatAction.blockScreen` | Also covers the app with a block screen while the threat is present, when the app uses `RuntimeGuardScope`. |
+| `ThreatAction.blockScreen` | Also covers the app with a block screen while the threat is present, when the app uses `RuntimeGuardScope`. An `unknown` result after it does not remove the block screen, a `clean` one does. |
 | `ThreatAction.close` | Also shows that block screen, calls `beforeClose` (max 3 s), then ends the app process. |
 
 `enforce: false` makes each action behave as `report`.
@@ -227,6 +227,8 @@ MaterialApp(
   up to 15 seconds late.
 - Text from the keyboard on the screen is not such an action. Call
   `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
+- On web, an action inside a frame of the page (iframe), for example a payment form, does not count: see
+  [Web](doc/web.md#idle-time-and-printed-pages).
 - It works alone: `RuntimeGuard.start` is not necessary for it.
 - `lockWithSystem: true` also calls `onTimeout` a few seconds after the user locks a Windows computer. macOS and Linux do
   nothing with it.

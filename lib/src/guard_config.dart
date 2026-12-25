@@ -12,7 +12,8 @@ enum ThreatAction {
   report,
 
   /// Sends the result and covers the app with a block screen while the
-  /// threat is present.
+  /// threat is present. An `unknown` result after it does not remove the block
+  /// screen, a `clean` one does.
   blockScreen,
 
   /// Sends the result, covers the app with the block screen, calls
@@ -254,8 +255,9 @@ class IosGuardConfig {
 /// sign-in, then call [RuntimeGuard.resetDeviceBinding].
 ///
 /// [Threat.debug] asks Windows if a debugger is attached now. A debugger can change this
-/// answer. [Threat.hooks] looks for the file names of Frida in the libraries of the app:
-/// clean means only that no known name was found.
+/// answer. [Threat.hooks] looks for the file names of Frida, and for a library in the memory
+/// of the app that Windows did not load. A security program or a copy protection can be the
+/// honest cause of the second sign. Clean means only that no known sign was found.
 ///
 /// A person who changes the app can also remove the checks. An MSIX package or a folder
 /// that the user cannot write protects the files more, see `doc/platform-setup.md`.
@@ -309,7 +311,10 @@ class WindowsGuardConfig {
   /// does not cover the Dart code (`app.so`), the libraries and the assets**, and a clean
   /// result tells it with `win_only_exe_checked`. For an MSIX package, only the family
   /// name is compared. A changed copy that somebody starts in the developer mode of
-  /// Windows can keep it: [allowedSources] finds that one.
+  /// Windows can keep it: [allowedSources] finds that one. A changed package that
+  /// somebody signs again with a certificate of the same subject also keeps it, on a
+  /// computer that trusts this certificate. [allowedSources] finds it only when
+  /// [InstallSourceKind.packageFile] is not permitted.
   final List<String> signers;
 
   /// File names of programs that the app wants to know about, for example remote
@@ -318,7 +323,8 @@ class WindowsGuardConfig {
   /// this list.
   ///
   /// It finds only a program that runs at the moment of the scan, and not one that the
-  /// user renamed. In an AppContainer, as some MSIX apps have it, Windows does not show the
+  /// user renamed. A service counts too, and a program of another person who uses the
+  /// computer at the same time does not. In an AppContainer, as some MSIX apps have it, Windows does not show the
   /// other programs and the answer is [CheckState.notSupported].
   ///
   /// A list of program names inside an app can raise the score of an antivirus

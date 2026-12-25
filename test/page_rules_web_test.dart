@@ -80,6 +80,13 @@ void main() {
       );
     });
 
+    test('a hidden address counts only when a foreign page can be there', () {
+      expect(check([], ['null'], isOwnTop: true), _is(CheckState.clean));
+      expect(check([], ['null']), _is(CheckState.detected, ['web_framed:null']));
+      expect(check([], ['null', 'https://a.example'], isOwnTop: true),
+          _is(CheckState.detected, ['web_framed:https://a.example']));
+    });
+
     test('a browser with no list of parents only tells if there is a foreign one', () {
       expect(check([], null, isOwnTop: true), _is(CheckState.clean));
       expect(check([], null), _is(CheckState.detected, ['web_framed']));
@@ -123,6 +130,8 @@ void main() {
     ]) {
       expect(checkAutomation(driver: driver, userAgent: agent), _is(state, reasons));
     }
+    expect(checkAutomation(driver: false, userAgent: chrome, hasDriverNames: true),
+        _is(CheckState.detected, ['web_driver_names']));
   });
 
   test('a release mistake is detected, and a good build is not called clean', () {

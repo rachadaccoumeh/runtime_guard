@@ -89,6 +89,10 @@ void main() {
       await guard.start(config({Threat.systemVPN: ThreatAction.blockScreen}));
       expect(guard.blockingThreats.value.single.threat, Threat.systemVPN);
 
+      host.states[Threat.systemVPN] = CheckState.unknown;
+      await guard.scan();
+      expect(guard.blockingThreats.value, hasLength(1), reason: 'unknown does not say that the threat went away');
+
       host.states[Threat.systemVPN] = CheckState.clean;
       await guard.scan();
       expect(guard.blockingThreats.value, isEmpty);

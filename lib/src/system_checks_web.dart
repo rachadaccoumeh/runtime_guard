@@ -36,8 +36,11 @@ class WebChecks extends SystemChecks {
   @override
   SystemAnswer? check(Threat threat, {required Duration limit}) => switch (threat) {
         Threat.appIntegrity => _checkPage(),
-        Threat.automation =>
-          checkAutomation(driver: orNull<bool?>(() => _driver), userAgent: orNull(() => _userAgent)),
+        Threat.automation => checkAutomation(
+            driver: orNull<bool?>(() => _driver),
+            userAgent: orNull(() => _userAgent),
+            hasDriverNames: orNull(() => _driverArray) != null,
+          ),
         Threat.debug => checkDebugBuild(isRelease: kReleaseMode),
         Threat.obfuscationIssues => checkNames(canaryName),
         _ => null,
@@ -112,6 +115,11 @@ external bool _isSame(JSAny? a, JSAny? b);
 
 @JS('navigator.webdriver')
 external bool? get _driver;
+
+/// ChromeDriver keeps its copy of `Array` here in each page, also in a browser that a
+/// person started.
+@JS('cdc_adoQpoasnfa76pfcZLmcfl_Array')
+external JSAny? get _driverArray;
 
 @JS('navigator.userAgent')
 external String get _userAgent;

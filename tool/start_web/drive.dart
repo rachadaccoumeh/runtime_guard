@@ -104,6 +104,9 @@ class _Cases {
     final sign = browser.hasDriver ? 'web_driver' : 'web_headless';
     final automation = _answer(result, 'automation');
     _expect('listed, automation has $sign', automation.contains(sign), automation);
+    if (browser.isChromeDriver) {
+      _expect('listed, automation has web_driver_names', automation.contains('web_driver_names'), automation);
+    }
     _expectBlocking('listed', result, []);
   }
 
@@ -396,6 +399,7 @@ class _Browser {
   Process? _alone;
 
   bool get hasDriver => _driver != null;
+  bool get isChromeDriver => _name == 'chrome';
   bool get canPreviewPrint => _name == 'chrome' || _name == 'edge';
 
   Future<_Browser> _start(Map<String, Object?> options) async {

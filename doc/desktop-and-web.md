@@ -203,8 +203,8 @@ Run this after each release, with your address and your sign-in address:
 ```sh
 # Each header that you configured must be here.
 curl -sI https://app.example.com/ | grep -i -E 'content-security-policy|strict-transport|x-content-type'
-# Three times "no-cache", so that a visitor gets the new version. With WebAssembly, add main.dart.mjs and main.dart.wasm.
-for file in '' flutter_bootstrap.js main.dart.js; do
+# Four times "no-cache", so that a visitor gets the new version. With WebAssembly, add main.dart.mjs and main.dart.wasm.
+for file in '' flutter_bootstrap.js main.dart.js canvaskit/canvaskit.wasm; do
   curl -sI "https://app.example.com/$file" | grep -i '^cache-control'
 done
 # 404. With 200, the server sends the start page for a missing file, and a broken release looks complete.
