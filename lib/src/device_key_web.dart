@@ -14,7 +14,9 @@ Future<DeviceKey?> openPageKey(String name) => _guarded(() async {
       if (pair == null) {
         // Before the transaction: it ends when it waits for something else.
         final made = await _subtle!.generateKey(_algorithm, false, ['sign'.toJS, 'verify'.toJS].toJS).toDart;
-        isNew = await _add(name, made);
+        final added = await _add(name, made);
+        if (added == null) return null;
+        isNew = added;
         // Another tab was faster, or the record is there and not readable.
         pair = isNew ? made : await _read(name) ?? (throw StateError('the record is not readable'));
       }
@@ -71,8 +73,8 @@ Future<T?> _guarded<T>(Future<T?> Function() action) async {
   try {
     return await action();
   } on Object catch (error) {
-    // SecurityError: no storage for this page. DataCloneError: no storage for a key.
-    if (_hasName(error, 'SecurityError') || _hasName(error, 'DataCloneError')) return null;
+    // No storage for this page.
+    if (_hasName(error, 'SecurityError')) return null;
     throw error is PlatformException ? error : _failure(error);
   }
 }
@@ -90,13 +92,15 @@ Future<Map<String, String>> _publicJwk(JSObject key) async {
 
 Future<_KeyPair?> _read(String name) async => await _use('readonly', (store) => store.get(name)) as _KeyPair?;
 
-/// False when the name already has a record. `put` would replace it.
-Future<bool> _add(String name, _KeyPair pair) async {
+/// False when the name already has a record. `put` would replace it. Null when the browser
+/// cannot keep such a key. The same error from a read is about a key that is there.
+Future<bool?> _add(String name, _KeyPair pair) async {
   try {
     await _use('readwrite', (store) => store.add(pair, name));
     return true;
   } on Object catch (error) {
     if (_hasName(error, 'ConstraintError')) return false;
+    if (_hasName(error, 'DataCloneError')) return null;
     rethrow;
   }
 }

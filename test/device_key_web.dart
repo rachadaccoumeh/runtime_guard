@@ -147,6 +147,14 @@ void main() {
     expect((await open()).isNew, isFalse);
   });
 
+  test('a saved key that the browser cannot read back is an error and stays', () async {
+    final first = await open();
+    _replace('IDBObjectStore.prototype', 'get', "return () => { throw new DOMException('no', 'DataCloneError'); };");
+    await expectLater(guard.deviceKey('session'), _throwsKeyError);
+    _run('window.undoReplace()');
+    expect((await open()).publicJwk, first.publicJwk);
+  });
+
   test('a full storage is an error and leaves no key', () async {
     _replace('IDBObjectStore.prototype', 'add',
         "return function() { this.transaction.abort(); return {}; };");

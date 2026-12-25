@@ -624,9 +624,10 @@ class RuntimeGuard with WidgetsBindingObserver {
   }
 
   /// Web: deletes the key with this [name], also a damaged one. Call it at the sign-out.
-  /// It does nothing when there is no such key, and on each other system.
+  /// It does nothing when there is no such key, and on each other system. With the storage
+  /// of the browser turned off it can do nothing: an old key can come back with the storage.
   ///
-  /// It throws a [PlatformException] when the key can still be there. A [DeviceKey] that
+  /// Else it throws a [PlatformException] when the key can still be there. A [DeviceKey] that
   /// is open, also in another tab, can sign until its page closes. So end the session on
   /// your server first.
   Future<void> deleteDeviceKey(String name) async {
