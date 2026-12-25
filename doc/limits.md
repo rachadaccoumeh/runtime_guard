@@ -441,6 +441,9 @@ ones of a page, see [Web](web.md).
   (`data\app.so`), the libraries and the assets have no such seal: a clean result says it with `win_only_exe_checked`. It
   compares the name in the certificate and not the certificate. It asks no server, so a certificate that was withdrawn
   is not found. A computer that does not trust the certificate gives `unknown` for your own name.
+- **`appIntegrity` on Windows, for an MSIX package,** compares only the package family name. In the developer mode of
+  Windows, a person can start a changed copy from a folder with your manifest: it has your family name and no signature, and
+  the check is clean. `installSource()` gives `development` for it, so `allowedSources` finds it.
 - **`unofficialStore` on Windows** reports each copy that is not an MSIX package (`win_source_not_allowed:no_package`),
   because you gave a list of sources.
 - **`appIntegrity` on macOS** compares the certificate of the running program. It asks no server. `developerId` as the

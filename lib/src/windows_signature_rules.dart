@@ -10,7 +10,8 @@ SystemAnswer _unknown(String reason) => (state: CheckState.unknown, reasons: [re
 SystemAnswer _detected(String reason) => (state: CheckState.detected, reasons: [reason]);
 
 /// Who made the running program. [signature] is null when it is a file of [package]:
-/// Windows checked that signature at the installation.
+/// Windows checked the signature of the package at the installation. It did not for a
+/// folder that somebody registered in the developer mode, see [windowsInstallSource].
 typedef WindowsCopy = ({WindowsPackage? package, WindowsSignature? signature});
 
 /// Reads the copy with the main program [program].
@@ -37,10 +38,11 @@ SystemAnswer checkWindowsSigner(WindowsCopy copy, List<String> signers) {
   final (:status, :signer) = signature;
   final isPermitted = signers.contains(signer);
   return switch (status) {
-    // Perhaps Windows gave the folder of the package in another form.
-    null when package != null => _unknown('win_signer_unreadable'),
-    null => _detected('win_not_signed'),
     0 when isPermitted => (state: CheckState.clean, reasons: const ['win_only_exe_checked']),
+    // Perhaps Windows gave the folder of the package in another form. Then the package
+    // names the owner, and not the program.
+    null || 0 || _noRoot || _noChain when package != null && !isPermitted => _unknown('win_signer_unreadable'),
+    null => _detected('win_not_signed'),
     0 when signer != null => _detected('win_other_signer'),
     _badHash => _detected('win_signature_broken'),
     // A computer that does not trust the certificate cannot prove the permitted name.

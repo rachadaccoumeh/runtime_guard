@@ -242,7 +242,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.appIntegrity, 'win_only_exe_checked', _windows, null, 'Information in a `clean` result: only the `.exe` was checked. The signature does not cover your Dart code (`data\\app.so`), the libraries and the assets.'),
   ReasonInfo(Threat.appIntegrity, 'win_not_configured', _windows, _notSupported, '`signers` is empty, so there is nothing to compare.'),
   ReasonInfo(Threat.appIntegrity, 'win_root_missing', _windows, _unknown, 'This computer does not trust the certificate, so the name in it proves nothing. The name is a permitted one, or could not be read.'),
-  ReasonInfo(Threat.appIntegrity, 'win_signer_unreadable', _windows, _unknown, 'Windows gave another status, for example for a certificate that ended and has no time stamp.'),
+  ReasonInfo(Threat.appIntegrity, 'win_signer_unreadable', _windows, _unknown, 'Windows gave another status, for example for a certificate that ended and has no time stamp. Or the app is an MSIX package, and its program is not in the folder of the package.'),
   ReasonInfo(Threat.appIntegrity, 'linux_other_package', _linux, _detected, 'The name of the Flatpak or of the Snap is not in `packageNames`.'),
   ReasonInfo(Threat.appIntegrity, 'linux_not_configured', _linux, _notSupported, '`packageNames` is empty, or the app is not a Flatpak or a Snap.'),
   ReasonInfo(Threat.appIntegrity, 'linux_package_unreadable', _linux, _unknown, 'The app is a Flatpak or a Snap, but its name could not be read.'),

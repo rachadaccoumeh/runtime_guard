@@ -133,7 +133,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `win_only_exe_checked` | Windows | each | weak | Information in a `clean` result: only the `.exe` was checked. The signature does not cover your Dart code (`data\app.so`), the libraries and the assets. |
 | `win_not_configured` | Windows | notSupported |  | `signers` is empty, so there is nothing to compare. |
 | `win_root_missing` | Windows | unknown |  | This computer does not trust the certificate, so the name in it proves nothing. The name is a permitted one, or could not be read. |
-| `win_signer_unreadable` | Windows | unknown |  | Windows gave another status, for example for a certificate that ended and has no time stamp. |
+| `win_signer_unreadable` | Windows | unknown |  | Windows gave another status, for example for a certificate that ended and has no time stamp. Or the app is an MSIX package, and its program is not in the folder of the package. |
 | `linux_other_package` | Linux | detected | weak | The name of the Flatpak or of the Snap is not in `packageNames`. |
 | `linux_not_configured` | Linux | notSupported |  | `packageNames` is empty, or the app is not a Flatpak or a Snap. |
 | `linux_package_unreadable` | Linux | unknown |  | The app is a Flatpak or a Snap, but its name could not be read. |

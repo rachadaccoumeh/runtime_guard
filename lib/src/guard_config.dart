@@ -292,7 +292,9 @@ class WindowsGuardConfig {
   ///
   /// For an app that is not an MSIX package, only the `.exe` is checked. **The signature
   /// does not cover the Dart code (`app.so`), the libraries and the assets**, and a clean
-  /// result tells it with `win_only_exe_checked`.
+  /// result tells it with `win_only_exe_checked`. For an MSIX package, only the family
+  /// name is compared. A changed copy that somebody starts in the developer mode of
+  /// Windows can keep it: [allowedSources] finds that one.
   final List<String> signers;
 
   /// File names of programs that the app wants to know about, for example remote

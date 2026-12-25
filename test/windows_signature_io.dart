@@ -53,9 +53,13 @@ void main() {
       );
     });
 
-    test('that is missing in a program with a package around it is not a threat', () {
+    test('of a program that is not in the folder of its package is a threat only when the program is changed', () {
       expect(check(_signed(null, null, _package)), 'unknown win_signer_unreadable');
       expect(check(_signed(0, _name, _package)), 'clean win_only_exe_checked');
+      for (final status in [0, 0x800B0109, 0x800B010A]) {
+        expect(check(_signed(status, 'CN=Other', _package)), 'unknown win_signer_unreadable', reason: '$status');
+      }
+      expect(check(_signed(0x80096010, 'CN=Other', _package)), 'detected win_signature_broken');
     });
 
     test('is a value for the app only when Windows trusts it', () {
