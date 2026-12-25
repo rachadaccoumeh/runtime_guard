@@ -14,6 +14,8 @@ Can block more users, with your present configuration:
 - The block screen of a threat that was found stays when the next scan gives no answer (`scan_timeout`, `platform_error`, `native_side_missing`, `error`). Before, the app opened.
 - `ongoingCall` on Android 13 and later: a call whose sound goes to another device counts too.
 - `simulator` on Android: the virtual device Cuttlefish is found.
+- `riskyAccessibilityService` on Android 11 and later: a service that can only take pictures of the screen gives the strong `service`.
+- `adbEnabled` and `devMode` on Android: a setting with a value other than 0 and 1, which only a shell writes, counts as "on", in the same way as in the system.
 - `ThreatAction.close` can end the app earlier, because it does not wait for the slowest check.
 
 Can block more users, only when the check is in `strictThreats` (new weak reasons):
@@ -24,15 +26,20 @@ Can block more users, only when the check is in `strictThreats` (new weak reason
 - `privilegedAccess` on Android: `system_certificates_replaced`.
 - `bootloader` on Android: `boot_hash_mismatch`, `boot_hash_of_nothing`.
 - `proxy` on Android: `private_dns_server`. Many honest users have a private DNS server.
-- `riskyAccessibilityService` on Android: `service_not_listed`.
+- `riskyAccessibilityService` on Android: `service_not_listed`, `input_service`.
 - `multiInstance` on iOS: `data_folder_inside_other_app`, `main_program_is_library`. This check did not run on iOS before.
 
 Can block more users, only when the check is in `unknownIsThreat` (`unknown` in place of `clean` or `notSupported`):
 
+- `malware` on Android when the system gives no app list or cuts it (`app_list_unreadable`, `app_list_incomplete`), and `locationSpoofing` on Android 13 and earlier when it cuts the list (`mock_app_setting_unreadable`).
 - `hooks` on Android with no native library, `unsecureWifi` and `riskyAccessibilityService` on Android when the system gives no answer, `multiInstance` on iOS, and `timeSpoofing` on web and desktop after the first `setTrustedTime`.
 
 Blocks fewer users:
 
+- `obfuscationIssues` on Android: an obfuscated build with the R8 rule `-adaptclassstrings` is no longer reported as not obfuscated.
+- `stop()` or a new `start()` while `beforeClose` runs cancels the close. So do not call `stop()` in `beforeClose`, for example through the sign-out of your app.
+- A return to the app, "Check again" and a scan after `resetDeviceBinding()` read the state of now. Before, they could give the result of a scan that started before the change.
+- `screenshot` on Android with no activity gives no `no_activity` any more, and a live result that comes after `stop()` does not go to the next `start()`.
 - `multiInstance` on Android: the copy of its library that Flutter itself makes on some phones is no sign (`app_code_inside_other_app`).
 - `secureHardwareNotAvailable` on Android: a key level that the system calls "unknown, but secure" is hardware, and "unknown" gives `unknown` (`key_storage_level_unknown`). Before, both gave `software_key_storage`.
 - `unsecureWifi` on Android 12 and later: a second Wi-Fi connection with no internet, for example to a camera, does not count.
@@ -43,6 +50,14 @@ Blocks fewer users:
 
 All changes:
 
+- **Change:** `rescanOnResume`: when the app only lost the focus (a permission question, a fingerprint prompt, the quick settings), the checks run only when the app is blocked or when the last scan started 30 seconds ago or earlier. Before, a sign-in with some prompts ran several full scans.
+- **Change:** default texts for `ongoingCall` and `appReinstalled`: they no longer say as a fact that there is a call, or that the user removed the app.
+- **Change:** `riskyAccessibilityService`: new weak reason `input_service` for a service that only gets the pressed keys or the typed text.
+- **Fix:** Android: one app list that the system does not give no longer hides the mock mark of `locationSpoofing` or the blocked names of `malware`. On Android 13 and earlier, apps that the system cut from the list are read alone.
+- **Fix:** Android: `hooks` also searches the copies of old libraries on phones with 16 KB pages, and `system_code_changed` also finds other executable memory in the place of system code.
+- **Fix:** a native app with a Flutter page: a call with `false` also removes a window protection after the page is gone, and the end of the Flutter engine removes what the package added. On iOS it also removes the cover for the app switcher and stops the listeners.
+- **Fix:** Android: the package adds no library for 32-bit x86, which Flutter does not support.
+- **Performance:** a file of the app is searched one time and not in each scan (`hooks`), `setTrustedTime` after each server response does not write to the storage each time on Android and iOS, the lists of unsafe apps go only to the malware check, that check asks for the installer only when it needs it, and iOS asks only for the URL schemes that the app declares.
 - **Change:** `timeSpoofing` on Android saves the trusted time, so it still counts after a restart of the app. A changed clock then gives the strong `clock_skew`, which can block. Before, the result was `unknown` (`no_trusted_time`). A wrong server time now also stays, until the next `setTrustedTime`. The file also holds a salted hash of the `ANDROID_ID`, so the check now reads this identifier after `setTrustedTime`.
 - **Change:** `timeSpoofing` on Android after a restart of the device: a clock before the earliest possible time gives the new weak reason `clock_behind`. With no trusted time, a clock before the build date of the system gives the new weak reason `clock_before_build`. An app with `Threat.timeSpoofing` in `strictThreats` can now block for them, also for a user with an empty battery. Other new reasons, all `unknown`: `not_verified_since_reboot`, `same_boot_not_proved`, `state_not_readable`, `clock_not_readable`.
 - **Change:** `timeSpoofing` on Android: the limit is `timeTolerance` plus one minute for the answer of the server and plus 100 parts in a million for the device timer. So the default limit is 6 minutes, not 5.

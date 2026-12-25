@@ -35,12 +35,35 @@ internal object IntegrityCheck {
 
     fun check(context: Context, config: NativeConfigMessage): CheckResultMessage {
         val expectedHashes = config.androidSigningCertificateHashes.map(::normalizeHash).toSet()
-        val expectedNames = config.androidPackageNames
         // These signs need no configuration.
         val ownSignals = pathSignals(context) +
             attestationSignals(BootAttestation.applicationId, context.packageName, expectedHashes) {
                 installedSigners(context)?.hashes
             }
+        return compare(
+            ownSignals = ownSignals,
+            packageName = context.packageName,
+            expectedNames = config.androidPackageNames,
+            expectedHashes = expectedHashes,
+            readInstalled = { installedSigners(context) },
+            readAppFile = { appFileSigners(context) },
+        )
+    }
+
+    /**
+     * Compares with the configuration. The certificates are read only when
+     * there is a correct hash to compare them with.
+     *
+     * @param expectedHashes hashes from [normalizeHash]
+     */
+    internal fun compare(
+        ownSignals: List<String>,
+        packageName: String,
+        expectedNames: List<String>,
+        expectedHashes: Set<String>,
+        readInstalled: () -> Signers?,
+        readAppFile: () -> Signers?,
+    ): CheckResultMessage {
         if (expectedHashes.isEmpty() && expectedNames.isEmpty()) {
             return withOwnSignals(ownSignals, "not_configured")
         }
@@ -48,13 +71,13 @@ internal object IntegrityCheck {
         if (!expectedHashes.all(::isSha256Hex)) {
             return withOwnSignals(ownSignals, "bad_hash_configuration")
         }
-        val installed = if (expectedHashes.isEmpty()) null else installedSigners(context)
-        val appFile = if (expectedHashes.isEmpty()) null else appFileSigners(context)
+        val installed = if (expectedHashes.isEmpty()) null else readInstalled()
+        val appFile = if (expectedHashes.isEmpty()) null else readAppFile()
         return verdict(
             Threat.APP_INTEGRITY,
             signals = buildList {
                 addAll(ownSignals)
-                if (expectedNames.isNotEmpty() && context.packageName !in expectedNames) add("package_name")
+                if (expectedNames.isNotEmpty() && packageName !in expectedNames) add("package_name")
                 if (installed != null && !isExpected(installed, expectedHashes)) add("signing_certificate")
                 if (appFile != null && !isExpected(appFile, expectedHashes)) add("app_file_certificate")
             },

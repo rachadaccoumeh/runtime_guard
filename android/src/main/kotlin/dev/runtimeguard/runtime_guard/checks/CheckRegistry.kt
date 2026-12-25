@@ -40,17 +40,17 @@ internal object CheckRegistry {
         Threat.ONGOING_CALL to "live_event_only",
     )
 
-    /**
-     * Runs one check. A check that throws gives "unknown": an error is
-     * never reported as "clean".
-     */
+    /** Runs one check. */
     fun run(threat: Threat, context: Context, config: NativeConfigMessage): CheckResultMessage {
         val check = checks[threat]
             ?: return result(threat, CheckState.NOT_SUPPORTED, unsupportedReasons[threat] ?: "not_available")
-        return try {
-            check(context, config)
-        } catch (error: Throwable) {
-            result(threat, CheckState.UNKNOWN, "error:${error.javaClass.simpleName}")
-        }
+        return guarded(threat) { check(context, config) }
+    }
+
+    /** A check that throws gives "unknown": an error is never reported as "clean", and never stops the app. */
+    internal fun guarded(threat: Threat, check: () -> CheckResultMessage): CheckResultMessage = try {
+        check()
+    } catch (error: Throwable) {
+        result(threat, CheckState.UNKNOWN, "error:${error.javaClass.simpleName}")
     }
 }

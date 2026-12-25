@@ -92,8 +92,7 @@ class RuntimeGuardScope extends StatelessWidget {
   static Future<void> _checkAgain(RuntimeGuard guard) async {
     // A screenshot is an event with no end, and no scan reads it.
     guard.dismiss(Threat.screenshot);
-    // start() can replace the configuration at this moment. It scans itself.
-    if (guard.isStarted) await guard.scan();
+    await guard.scanAgain();
   }
 }
 

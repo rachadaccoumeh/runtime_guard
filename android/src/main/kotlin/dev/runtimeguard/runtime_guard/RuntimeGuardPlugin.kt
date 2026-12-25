@@ -39,7 +39,10 @@ class RuntimeGuardPlugin :
     private var activity: Activity? = null
     private var scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var lastConfig: NativeConfigMessage? = null
-    private val wantedProtections = WantedProtections()
+    private val protector = WindowProtector()
+
+    /** Goes up at each stop. A live check that started before it must not send its result to a new configuration. */
+    private var monitorRun = 0
     private val liveMonitor = LiveMonitor(
         emit = { threat, state, reason -> send(CheckResultMessage(threat, state, listOfNotNull(reason.ifEmpty { null }))) },
         onClockChanged = ::recheckTime,
@@ -57,18 +60,19 @@ class RuntimeGuardPlugin :
         RuntimeGuardHostApi.setUp(binding.binaryMessenger, null)
         liveMonitor.stop()
         flutterApi = null
-        wantedProtections.clear()
+        protector.release()
         scope.cancel()
     }
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding.activity
-        wantedProtections.restore { it.apply(binding.activity, true) }
+        protector.attach(binding.activity)
         liveMonitor.attach(binding.activity, (binding.lifecycle as HiddenLifecycleReference).lifecycle)
     }
 
     override fun onDetachedFromActivity() {
         liveMonitor.detach()
+        protector.detach()
         activity = null
     }
 
@@ -94,13 +98,17 @@ class RuntimeGuardPlugin :
             val unsupported = liveMonitor.unsupportedReason(threat)
             when {
                 unsupported != null -> send(CheckResultMessage(threat, CheckState.NOT_SUPPORTED, listOf(unsupported)))
-                // The listeners need a visible activity. Without one, nothing is watched.
-                activity == null -> send(CheckResultMessage(threat, CheckState.UNKNOWN, listOf("no_activity")))
+                // The listeners need a visible activity. Without one, nothing is watched. Each listener tells
+                // its state when the activity comes, but the screenshot listener has no state: it sends events.
+                activity == null && threat != Threat.SCREENSHOT -> send(CheckResultMessage(threat, CheckState.UNKNOWN, listOf("no_activity")))
             }
         }
     }
 
-    override fun stopMonitoring() = liveMonitor.stop()
+    override fun stopMonitoring() {
+        monitorRun++
+        liveMonitor.stop()
+    }
 
     /**
      * Takes the time at once, and writes the file off the main thread. The
@@ -112,13 +120,13 @@ class RuntimeGuardPlugin :
     }
 
     override fun setScreenCaptureBlocked(blocked: Boolean): Boolean =
-        protect(WindowProtection.SCREEN_CAPTURE, blocked)
+        protector.set(WindowProtection.SCREEN_CAPTURE, blocked)
 
     override fun setOverlayWindowsBlocked(blocked: Boolean): Boolean =
-        protect(WindowProtection.OVERLAY_WINDOWS, blocked)
+        protector.set(WindowProtection.OVERLAY_WINDOWS, blocked)
 
     override fun setScreenControlBlocked(blocked: Boolean): Boolean =
-        protect(WindowProtection.SCREEN_CONTROL, blocked)
+        protector.set(WindowProtection.SCREEN_CONTROL, blocked)
 
     /** Android: setScreenCaptureBlocked also hides the app in the recent-apps view. */
     override fun setAppSwitcherCovered(covered: Boolean): Boolean = false
@@ -154,18 +162,13 @@ class RuntimeGuardPlugin :
         exitProcess(0)
     }
 
-    private fun protect(protection: WindowProtection, blocked: Boolean): Boolean {
-        wantedProtections.set(protection, blocked)
-        return activity?.let { protection.apply(it, blocked) } ?: false
-    }
-
     private fun startCheck(threat: Threat, config: NativeConfigMessage) =
         CheckRunner.start(threat, config) { CheckRegistry.run(threat, applicationContext, config) }
 
     /** The check reads and writes a file, so it runs off the main thread. */
     private fun recheckTime() {
         val config = lastConfig ?: return
-        scope.launch { send(startCheck(Threat.TIME_SPOOFING, config).await()) }
+        sendLive { startCheck(Threat.TIME_SPOOFING, config).await() }
     }
 
     /**
@@ -174,19 +177,18 @@ class RuntimeGuardPlugin :
      * never stop the app.
      */
     private fun recheckLocation(location: Location) {
-        scope.launch {
-            val result = withContext(CheckRunner.dispatcher) {
-                try {
-                    LocationCheck.check(applicationContext, location)
-                } catch (error: Throwable) {
-                    CheckResultMessage(
-                        Threat.LOCATION_SPOOFING,
-                        CheckState.UNKNOWN,
-                        listOf("error:${error.javaClass.simpleName}"),
-                    )
-                }
+        sendLive {
+            withContext(CheckRunner.dispatcher) {
+                CheckRegistry.guarded(Threat.LOCATION_SPOOFING) { LocationCheck.check(applicationContext, location) }
             }
-            send(result)
+        }
+    }
+
+    private fun sendLive(check: suspend () -> CheckResultMessage) {
+        val run = monitorRun
+        scope.launch {
+            val result = check()
+            if (run == monitorRun) send(result)
         }
     }
 

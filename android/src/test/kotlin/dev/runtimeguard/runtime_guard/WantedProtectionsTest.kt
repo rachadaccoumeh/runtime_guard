@@ -20,6 +20,8 @@ class WantedProtectionsTest {
         wanted.set(WindowProtection.SCREEN_CONTROL, true)
 
         assertEquals(listOf(WindowProtection.SCREEN_CAPTURE, WindowProtection.SCREEN_CONTROL), wanted.restored())
+        assertEquals(true, WindowProtection.SCREEN_CAPTURE in wanted)
+        assertEquals(false, WindowProtection.OVERLAY_WINDOWS in wanted)
 
         wanted.clear()
         assertEquals(emptyList(), wanted.restored())

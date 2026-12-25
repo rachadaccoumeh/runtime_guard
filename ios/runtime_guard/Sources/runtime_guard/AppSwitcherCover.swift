@@ -10,16 +10,23 @@ import UIKit
 final class AppSwitcherCover {
   static let shared = AppSwitcherCover()
 
-  private var isEnabled = false
+  /// Who asked for the cover. An app can have more than one Flutter engine,
+  /// and the end of one must not remove the cover that another one asked for.
+  private var owners: Set<ObjectIdentifier> = []
   private var isObserving = false
   private var getsSceneNotices = false
   /// Weak, so that a window that the user closes takes its cover with it.
   private let covers = NSHashTable<UIView>.weakObjects()
 
   /// Called on the main thread, like each host call.
-  func setEnabled(_ enabled: Bool) {
-    isEnabled = enabled
-    if enabled { observe() } else { removeCovers { _ in true } }
+  func setEnabled(_ enabled: Bool, for owner: AnyObject) {
+    if enabled {
+      owners.insert(ObjectIdentifier(owner))
+      observe()
+    } else {
+      owners.remove(ObjectIdentifier(owner))
+      if owners.isEmpty { removeCovers { _ in true } }
+    }
   }
 
   private func observe() {
@@ -38,7 +45,7 @@ final class AppSwitcherCover {
 
   @objc private func show(_ notice: Notification) {
     let windows = windows(of: notice)
-    guard isEnabled else { return }
+    guard !owners.isEmpty else { return }
     for window in windows where !covers.allObjects.contains(where: { $0.superview === window }) {
       let cover = UIVisualEffectView(effect: UIBlurEffect(style: .systemThickMaterial))
       cover.frame = window.bounds

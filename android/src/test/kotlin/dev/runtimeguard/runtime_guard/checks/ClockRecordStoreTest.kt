@@ -66,6 +66,31 @@ class ClockRecordStoreTest {
     }
 
     @Test
+    fun `a trusted time after each server response does not write the file each time`() {
+        val app = process()
+        app.setTrustedTime(T)
+        assertEquals(clean, app.answer())
+        val first = file.readText()
+        repeat(20) {
+            pass(2_000)
+            app.setTrustedTime(wall.get() + 500)
+            app.save(device)
+            assertEquals(clean, app.answer())
+        }
+        assertEquals(first, file.readText())
+
+        pass(MINUTE)
+        assertEquals(clean, app.answer())
+        assertEquals(tick.get(), savedRecord().lastTick)
+        app.setTrustedTime(wall.get() + 500)
+        app.save(device)
+        assertEquals(wall.get() + 500, savedRecord().trusted, "a time after one minute counts")
+        app.setTrustedTime(wall.get() + 5_000)
+        app.save(device)
+        assertEquals(wall.get() + 5_000, savedRecord().trusted, "a time that is different counts at once")
+    }
+
+    @Test
     fun `the next process finds a clock change from the time when no process ran`() {
         process().apply { setTrustedTime(T); save(device) }
 
@@ -193,7 +218,7 @@ class ClockRecordStoreTest {
         app.setTrustedTime(T)
         app.save(device)
         val first = savedRecord()
-        app.setTrustedTime(T)
+        app.setTrustedTime(T + HOUR)
         app.save(device)
 
         assertFalse(file.readText().contains(BOOT_ID))

@@ -22,7 +22,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `not_available` | Android, iOS | notSupported |  | The package has no such check on this platform. |
 | `live_event_only` | Android, iOS | notSupported |  | A scan cannot read this threat. Only a live listener reports it. |
 | `no_live_listener` | Android | notSupported |  | The package has no live listener for this threat. |
-| `no_activity` | Android | unknown |  | The app has no screen now, so the live listener watches nothing. |
+| `no_activity` | Android | unknown |  | The app has no screen now, so the live listener watches nothing. A screenshot never gives this reason. |
 
 ## `privilegedAccess`
 
@@ -280,7 +280,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `satellite_provider_replaced` | Android | detected | strong | The satellite location provider is not the one of the device. |
 | `location_service_replaced` | Android | detected | strong | The connection to the location service of the system is replaced in the app. |
 | `passive_provider_missing` | Android | detected | strong | The list of location providers misses one that each device has. |
-| `mock_app_setting_unreadable` | Android | unknown |  | The setting of the mock location app could not be read. |
+| `mock_app_setting_unreadable` | Android | unknown |  | The setting of the mock location app, or the full list of the apps, could not be read. |
 | `location_service_unreadable` | Android | unknown |  | The connection to the location service could not be read. |
 | `simulated_location` | iOS | detected | strong | The system marks the location as made by software. |
 | `simulated_values` | iOS | detected | strong | The location has the fixed values of a simulated location. |
@@ -302,7 +302,8 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 
 | Key | Platform | State | Strength | Meaning |
 |---|---|---|---|---|
-| `service` | Android | detected | strong | A service that is not an assistive tool can read or control the screen. The part after `:` is its name. |
+| `service` | Android | detected | strong | A service that is not an assistive tool can read, picture or control the screen. The part after `:` is its name. |
+| `input_service` | Android | detected | weak | A service that is not an assistive tool gets the pressed keys or the typed text. The part after `:` is its name. |
 | `service_not_listed` | Android | detected | weak | A service is on in the settings, but the system leaves it out of its list. The part after `:` is its name. |
 | `no_accessibility_manager` | Android | unknown |  | The device has no accessibility manager. |
 | `service_setting_unreadable` | Android | unknown |  | The setting with the active services could not be read. |
@@ -381,3 +382,5 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `bad_hash_configuration` | Android | unknown |  | A hash of `blockedSigningCertificateHashes` or `acceptedApps` is not a SHA-256 hash. |
 | `accepted_app_certificate_unreadable` | Android | unknown |  | The certificate of an app of `acceptedApps` could not be read. |
 | `no_visible_apps` | Android | unknown |  | The system shows no other app to your app. |
+| `app_list_unreadable` | Android | unknown |  | The list of the installed apps could not be read. |
+| `app_list_incomplete` | Android | unknown |  | The system did not give all apps of the list. |

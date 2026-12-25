@@ -45,6 +45,20 @@ internal class SystemCodeTest {
     }
 
     @Test
+    fun `other executable memory in the place of a part of the code is found`() {
+        fun around(middle: MemoryScan.Mapping) =
+            changed(listOf(code(4096, 8192), middle, code(12_288, 700_000)), memory(content))
+
+        assertEquals(listOf("libart.so"), around(code(8192, 12_288, path = "")))
+        assertEquals(listOf("libart.so"), around(code(8192, 12_288, path = "", permissions = "--xp")))
+        assertEquals(emptyList(), around(code(8192, 12_288, path = "", permissions = "r--p")))
+        // Android 10 and some phone makers map code with no read permission.
+        assertEquals(emptyList(), around(code(8192, 12_288, permissions = "--xp")))
+        // Not in the place of the missing part, so it can be normal code that is only near.
+        assertEquals(emptyList(), around(code(8192, 10_000, path = "")))
+    }
+
+    @Test
     fun `memory or a file that cannot be read is no sign`() {
         assertEquals(emptyList(), changed(listOf(code(0, 700_000)), { _, _, _, _ -> -1 }))
         // The memory map goes past the end of the file.

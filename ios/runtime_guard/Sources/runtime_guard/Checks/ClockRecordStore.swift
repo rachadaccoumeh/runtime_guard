@@ -15,6 +15,9 @@ final class ClockRecordStore {
   /// The app does not tell how long its request took.
   static let trustedTimeError: Int64 = 60_000
 
+  /// A Keychain write has a cost for the device, so a record with only a slightly newer tick waits.
+  private static let writeInterval: Int64 = 60_000
+  private static let sameTimeDifference: Int64 = 2_000
   private static let maximumReads = 3
   private static let maximumReadMilliseconds: Int64 = 1_000
   /// The last date that Dart can hold. Swift stops the app when a sum is too large.
@@ -29,6 +32,8 @@ final class ClockRecordStore {
   /// Apart from `storageLock`: the main thread must not wait for the Keychain.
   private let arrivalLock = NSLock()
   private var arrived: ClockRecord?
+  /// The last trusted time that counted. It stays after a check took it.
+  private var newest: ClockRecord?
 
   private let storageLock = NSLock()
   /// The record of the trusted time that this process got.
@@ -48,14 +53,21 @@ final class ClockRecordStore {
   }
 
   /// Does not use the Keychain, so it can run on the main thread. The next
-  /// check sees the new time.
+  /// check sees the new time. An app can call this after each server response,
+  /// so a time that says the same as a very new one changes nothing.
   func setTrustedTime(_ milliseconds: Int64) {
     arrivalLock.lock()
     defer { arrivalLock.unlock() }
     let tickNow = tick()
-    arrived = ClockRecord(
+    if let known = newest {
+      let passed = tickNow - known.trustedTick
+      let difference = abs(milliseconds - known.trusted - passed)
+      if (0..<Self.writeInterval).contains(passed), difference <= Self.sameTimeDifference { return }
+    }
+    newest = ClockRecord(
       trusted: milliseconds, error: Self.trustedTimeError, trustedTick: tickNow,
       lastTick: tickNow, lastAwake: awake(), isExact: true)
+    arrived = newest
   }
 
   /// Writes the latest trusted time, when no check did it before.
@@ -92,14 +104,22 @@ final class ClockRecordStore {
   private func takeArrived() {
     arrivalLock.lock()
     defer { arrivalLock.unlock() }
-    guard let newest = arrived else { return }
-    own = newest
+    guard let record = arrived else { return }
+    own = record
     arrived = nil
   }
 
   private func store(_ record: ClockRecord) {
-    guard record != saved, let text = Self.encode(record), write(text) else { return }
+    guard isWorthWriting(record), let text = Self.encode(record), write(text) else { return }
     saved = record
+  }
+
+  private func isWorthWriting(_ record: ClockRecord) -> Bool {
+    guard var same = saved else { return true }
+    let passed = record.lastTick - same.lastTick
+    same.lastTick = record.lastTick
+    same.lastAwake = record.lastAwake
+    return same != record || passed >= Self.writeInterval
   }
 
   /// The system can stop the process between two reads, so the tick is

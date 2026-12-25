@@ -292,7 +292,10 @@ class RuntimeGuardConfig {
   /// Expected values for the iOS checks.
   final IosGuardConfig ios;
 
-  /// Runs the checks again each time the app returns to the foreground.
+  /// Runs the checks again each time the app returns to the foreground. When
+  /// the app only lost the focus, for example during a permission question or
+  /// a fingerprint prompt, they run when the app is blocked or when the last
+  /// scan started 30 seconds ago or earlier.
   final bool rescanOnResume;
 
   /// Runs the checks again on this interval while the app is in the
@@ -321,6 +324,10 @@ class RuntimeGuardConfig {
   /// seconds, whichever is first. The block screen covers the app while
   /// it waits. Store the result first: a slow network can use all 3
   /// seconds.
+  ///
+  /// [RuntimeGuard.stop] or a new [RuntimeGuard.start] while this runs
+  /// cancels the close. So do not call them in here, for example through the
+  /// sign-out of your app.
   ///
   /// When the app cannot end, it stays covered and the next scans do not
   /// call this again for the same threat. It runs again when that threat

@@ -28,21 +28,42 @@ enum DeviceBindingCheck {
     let recorded = hasMarker ? try? String(contentsOf: markerFile, encoding: .utf8) : nil
     if hasMarker && recorded == nil { return unknown("marker_unreadable") }
 
-    switch (recorded, keychainItem.read()) {
-    case (_, .unavailable):
-      return unknown("device_key_unavailable")
-    case (nil, .missing):
+    switch decide(marker: recorded, key: keychainItem.read()) {
+    case .report(let answer):
+      return answer
+    case .recordNewKey:
       let value = UUID().uuidString
       // The Keychain item first: a stop between the two writes then looks
       // like a new install, not like moved data.
       guard keychainItem.write(value) else { return unknown("device_key_unavailable") }
       return write(value, to: markerFile) ? result(.deviceBinding, .clean) : unknown("marker_not_written")
-    case (nil, .value(let value, _)):
+    case .recordMarker(let value):
       return write(value, to: markerFile) ? result(.deviceBinding, .clean) : unknown("marker_not_written")
+    }
+  }
+
+  enum Decision: Equatable {
+    case report(CheckResultMessage)
+    /// The first run on this device.
+    case recordNewKey
+    /// A new install on a device that already has a key.
+    case recordMarker(String)
+  }
+
+  /// A Keychain that gives no answer, for example before the first unlock, is
+  /// never a threat.
+  static func decide(marker: String?, key: DeviceOnlyKeychainItem.ReadResult) -> Decision {
+    switch (marker, key) {
+    case (_, .unavailable):
+      return .report(unknown("device_key_unavailable"))
+    case (nil, .missing):
+      return .recordNewKey
+    case (nil, .value(let value, _)):
+      return .recordMarker(value)
     case (.some, .missing):
-      return result(.deviceBinding, .detected, ["device_key_missing"])
+      return .report(result(.deviceBinding, .detected, ["device_key_missing"]))
     case (.some(let recorded), .value(let value, _)):
-      return verdict(.deviceBinding, signals: recorded == value ? [] : ["device_key_changed"])
+      return .report(verdict(.deviceBinding, signals: recorded == value ? [] : ["device_key_changed"]))
     }
   }
 

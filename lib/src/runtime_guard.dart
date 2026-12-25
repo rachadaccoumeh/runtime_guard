@@ -33,11 +33,12 @@ import 'unsupported_host.dart';
 /// );
 /// ```
 class RuntimeGuard with WidgetsBindingObserver {
-  RuntimeGuard._(this._host);
+  RuntimeGuard._(this._host, [this._focusScanInterval = const Duration(seconds: 30)]);
 
   /// Creates a guard that talks to [host]. For tests only.
   @visibleForTesting
-  RuntimeGuard.withHost(RuntimeGuardHostApi host) : this._(host);
+  RuntimeGuard.withHost(RuntimeGuardHostApi host, {Duration focusScanInterval = const Duration(seconds: 30)})
+      : this._(host, focusScanInterval);
 
   /// The guard of the app.
   static final RuntimeGuard instance = RuntimeGuard._(platformHost());
@@ -63,6 +64,10 @@ class RuntimeGuard with WidgetsBindingObserver {
   static const String _errorReason = 'platform_error';
 
   final RuntimeGuardHostApi _host;
+
+  /// The shortest time between two scans when the app only lost the focus,
+  /// for example during a permission question or a fingerprint prompt.
+  final Duration _focusScanInterval;
   final StreamController<ThreatResult> _results =
       StreamController<ThreatResult>.broadcast();
   final ValueNotifier<List<ThreatResult>> _blockingThreats =
@@ -80,6 +85,16 @@ class RuntimeGuard with WidgetsBindingObserver {
   RuntimeGuardConfig? _config;
   Timer? _rescanTimer;
   Future<List<ThreatResult>>? _runningScan;
+
+  /// The checks of a scan that did not end yet.
+  final Map<Threat, Future<ThreatResult?>> _openChecks = {};
+
+  /// The checks that wait for the open one of the same threat.
+  final Map<Threat, Future<ThreatResult?>> _nextChecks = {};
+
+  /// Runs from the start of the last scan.
+  final Stopwatch _sinceScan = Stopwatch();
+  bool _wasInBackground = false;
 
   /// The last start() or stop(), or null when none runs. A completed future
   /// must not stay here: it belongs to the zone that made it, so a widget
@@ -149,9 +164,21 @@ class RuntimeGuard with WidgetsBindingObserver {
     if (config == null) {
       throw StateError('RuntimeGuard.start() must complete before scan() or serverReport().');
     }
-    final running = _runningScan;
-    if (running != null) return running;
-    final scan = _scan(config);
+    return _runningScan ?? _startScan(config);
+  }
+
+  /// Reads the state of now, for example after the user changed a setting. A
+  /// scan that already runs can have results from before the change, so each
+  /// check runs again. A check that is still open runs again after it ended:
+  /// two runs of one check never go on at the same time.
+  @internal
+  Future<List<ThreatResult>> scanAgain() {
+    final config = _config;
+    return config == null ? Future.value(const []) : _startScan(config, again: true);
+  }
+
+  Future<List<ThreatResult>> _startScan(RuntimeGuardConfig config, {bool again = false}) {
+    final scan = _scan(config, again: again);
     _runningScan = scan;
     return scan.whenComplete(() {
       if (identical(_runningScan, scan)) _runningScan = null;
@@ -185,8 +212,8 @@ class RuntimeGuard with WidgetsBindingObserver {
       throw ArgumentError('must have 16 to 256 characters, only letters, digits and -_.+/=', 'challenge');
     }
     final run = _run;
-    while (_runningScan != null) {
-      await _runningScan;
+    while (_runningScan != null || _openChecks.isNotEmpty) {
+      await (_runningScan ?? Future.wait(_openChecks.values.toList()));
     }
     final results = await scan();
     // An empty list from a scan that stopped must not look like a good report.
@@ -209,9 +236,10 @@ class RuntimeGuard with WidgetsBindingObserver {
     });
   }
 
-  /// Gives the time check a trusted time from your server. Call it after
-  /// each response that carries the server time, at once: a time that waits
-  /// makes a right clock look ahead.
+  /// Gives the time check a trusted time from your server. One call after each
+  /// start of the app and each return to it is sufficient. You can also call
+  /// it after each response that carries the server time. Call it at once: a
+  /// time that waits makes a right clock look ahead.
   ///
   /// The package saves it on the device, so it also counts after a restart
   /// of the app, until the next trusted time. So a wrong time also stays.
@@ -236,7 +264,14 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// The next scan records this device and removes a block, so call [scan]
   /// after it. Throws a [PlatformException] when
   /// the record of the old device cannot be deleted.
-  Future<void> resetDeviceBinding() => _host.resetDeviceBinding();
+  Future<void> resetDeviceBinding() async {
+    await _host.resetDeviceBinding();
+    // A check that is still open can have read the old record.
+    _runningScan = null;
+    _openChecks
+      ..remove(Threat.deviceBinding)
+      ..remove(Threat.appReinstalled);
+  }
 
   /// Reads how the app came to the device: a store, a test channel, a
   /// package file or a developer tool. The guard does not need to be
@@ -320,7 +355,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [results]. For [RuntimeGuardSecrets].
   @internal
   Future<ThreatResult> checkOnce(Threat threat, RuntimeGuardConfig config) async {
-    final message = await _runCheck(threat, _nativeConfig(config), config.scanTimeout);
+    final message = await _runCheck(threat, _nativeConfig(config, threat), config.scanTimeout);
     return judgeResult(message, config, ThreatAction.report);
   }
 
@@ -393,8 +428,16 @@ class RuntimeGuard with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final config = _config;
     if (config == null) return;
-    if (state == AppLifecycleState.resumed && config.rescanOnResume) {
-      unawaited(scan());
+    if (_isBackground(state)) _wasInBackground = true;
+    if (state == AppLifecycleState.resumed) {
+      final isReturn = _wasInBackground;
+      _wasInBackground = false;
+      // A permission question only takes the focus for a moment. But the user
+      // can also change a setting there, for example turn off a VPN that blocks the app.
+      if (config.rescanOnResume &&
+          (isReturn || _blockingThreats.value.isNotEmpty || _sinceScan.elapsed >= _focusScanInterval)) {
+        unawaited(scanAgain());
+      }
     }
     // The time check saves how long the device was on. Flutter gives "paused"
     // one time on the way to the background, and "hidden" also on the way back.
@@ -407,7 +450,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// published again.
   void _recheckTime(RuntimeGuardConfig config, Duration? timeout) {
     if (!config.checks.containsKey(Threat.timeSpoofing)) return;
-    unawaited(_checkAndHandle(Threat.timeSpoofing, _nativeConfig(config), timeout, onlyChange: true));
+    unawaited(_checkAndHandle(Threat.timeSpoofing, _nativeConfig(config, Threat.timeSpoofing), timeout, onlyChange: true));
   }
 
   /// Runs [action] after each earlier start() and stop() completed, so
@@ -445,6 +488,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   Future<void> _setUp(RuntimeGuardConfig config) async {
     _config = config;
     WidgetsFlutterBinding.ensureInitialized().addObserver(this);
+    _wasInBackground = _isInBackground;
     RuntimeGuardFlutterApi.setUp(_ResultReceiver(_handle));
 
     final liveThreats = config.checks.keys.where(_liveThreats.contains).toList();
@@ -454,7 +498,9 @@ class RuntimeGuard with WidgetsBindingObserver {
         if (_host is UnsupportedHost) {
           // A scan does not read these threats, so it cannot report them.
           final liveOnly = liveThreats.where(_liveOnlyThreats.contains).toList();
-          (await _host.runChecks(liveOnly, _nativeConfig(config))).forEach(_handle);
+          for (final threat in liveOnly) {
+            (await _host.runChecks([threat], _nativeConfig(config, threat))).forEach(_handle);
+          }
         }
       } on Exception catch (error) {
         for (final threat in liveThreats.where(_liveOnlyThreats.contains)) {
@@ -471,7 +517,9 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
-  static bool get _isInBackground => switch (WidgetsBinding.instance.lifecycleState) {
+  static bool get _isInBackground => _isBackground(WidgetsBinding.instance.lifecycleState);
+
+  static bool _isBackground(AppLifecycleState? state) => switch (state) {
         AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => true,
         // Null: the system did not report a state yet.
         AppLifecycleState.resumed || AppLifecycleState.inactive || null => false,
@@ -485,10 +533,14 @@ class RuntimeGuard with WidgetsBindingObserver {
     _config = null;
     _run++;
     _runningScan = null;
+    _openChecks.clear();
+    _nextChecks.clear();
     _rescanTimer?.cancel();
     _rescanTimer = null;
     WidgetsBinding.instance.removeObserver(this);
-    RuntimeGuardFlutterApi.setUp(null);
+    // With no receiver, Flutter keeps the last result and gives it to the next
+    // start(). That is right only when the guard starts again at once.
+    RuntimeGuardFlutterApi.setUp(next == null ? _ResultReceiver((_) {}) : null);
     _latest.clear();
     _latestOrder.clear();
     _closeReported.clear();
@@ -528,6 +580,7 @@ class RuntimeGuard with WidgetsBindingObserver {
       if (!_closeReported.contains(result.threat)) _closeWaiting[result.threat] = result;
       return;
     }
+    final run = _run;
     final isNew = _closeReported.add(result.threat);
     _closing = isNew;
     final beforeClose = config.beforeClose;
@@ -539,7 +592,8 @@ class RuntimeGuard with WidgetsBindingObserver {
       }
     }
     try {
-      await _ask(_host.closeApp);
+      // stop() or a new configuration can come while the hook runs.
+      if (run == _run) await _ask(_host.closeApp);
     } on Exception {
       // The result of the check is already published to the app.
     } finally {
@@ -582,12 +636,18 @@ class RuntimeGuard with WidgetsBindingObserver {
 
   /// Each check is a call of its own with its own time limit: a slow
   /// check loses only its own result, not the results of the others.
-  Future<List<ThreatResult>> _scan(RuntimeGuardConfig config) async {
+  Future<List<ThreatResult>> _scan(RuntimeGuardConfig config, {required bool again}) async {
     final run = _run;
     final threats = config.checks.keys.where((t) => !_liveOnlyThreats.contains(t));
-    final nativeConfig = _nativeConfig(config);
+    _sinceScan
+      ..reset()
+      ..start();
     final results = await Future.wait([
-      for (final threat in threats) _checkAndHandle(threat, nativeConfig, config.scanTimeout),
+      for (final threat in threats)
+        switch (_openChecks[threat]) {
+          null => _openCheck(threat, config),
+          final open => again ? _checkAfter(open, threat, config) : open,
+        },
     ]);
     // The guard can stop or start again while the native scan runs.
     if (run != _run) return const [];
@@ -595,6 +655,25 @@ class RuntimeGuard with WidgetsBindingObserver {
       for (final result in results)
         if (result != null) result,
     ];
+  }
+
+  Future<ThreatResult?> _openCheck(Threat threat, RuntimeGuardConfig config) {
+    final check = _checkAndHandle(threat, _nativeConfig(config, threat), config.scanTimeout);
+    _openChecks[threat] = check;
+    return check.whenComplete(() {
+      if (identical(_openChecks[threat], check)) _openChecks.remove(threat);
+    });
+  }
+
+  /// Runs one more check after [open]. All scans that wait for [open] share it.
+  Future<ThreatResult?> _checkAfter(Future<ThreatResult?> open, Threat threat, RuntimeGuardConfig config) {
+    final run = _run;
+    return _nextChecks[threat] ??= open.then((_) {
+      if (run != _run) return null;
+      // Not at its end: a later request must not get the answer of a check that runs.
+      unawaited(_nextChecks.remove(threat));
+      return _openCheck(threat, config);
+    });
   }
 
   /// Runs one check and handles its result at once. A newer result of the
@@ -635,29 +714,34 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
-  NativeConfigMessage _nativeConfig(RuntimeGuardConfig config) => NativeConfigMessage(
-        androidSigningCertificateHashes: config.android.signingCertificateHashes,
-        androidPackageNames: config.android.packageNames,
-        androidAllowedInstallers: config.android.allowedInstallers,
-        androidBlockedPackageNames: config.android.blockedPackageNames,
-        androidWatchedPackageNames: config.android.watchedPackageNames,
-        androidBlockedSigningCertificateHashes: config.android.blockedSigningCertificateHashes,
-        androidRiskyPermissionSets: config.android.riskyPermissionSets,
-        androidTrustedAppSources: config.android.trustedAppSources,
-        androidAcceptedApps: [
-          for (final app in config.android.acceptedApps)
-            AcceptedAppMessage(packageName: app.packageName, certificateHash: app.certificateHash),
-        ],
-        androidTrustedBootKeys: config.android.trustedBootKeys,
-        iosBundleIds: config.ios.bundleIds,
-        iosTeamIds: config.ios.teamIds,
-        iosAllowedMarketplaces: config.ios.allowedMarketplaces,
-        iosAccessoryLocationIsThreat: config.ios.accessoryLocationIsThreat,
-        // A development build must stay open for the debugger.
-        iosDenyDebugger: config.ios.denyDebugger && kReleaseMode,
-        // With zero, each clock is wrong.
-        timeToleranceSeconds: max(1, config.timeTolerance.inSeconds),
-      );
+  /// The lists of unsafe apps can be long, and only the malware check reads
+  /// them. So the message of each other [threat] has empty lists.
+  NativeConfigMessage _nativeConfig(RuntimeGuardConfig config, Threat threat) {
+    final isMalware = threat == Threat.malware;
+    return NativeConfigMessage(
+      androidSigningCertificateHashes: config.android.signingCertificateHashes,
+      androidPackageNames: config.android.packageNames,
+      androidAllowedInstallers: config.android.allowedInstallers,
+      androidBlockedPackageNames: isMalware ? config.android.blockedPackageNames : const [],
+      androidWatchedPackageNames: isMalware ? config.android.watchedPackageNames : const [],
+      androidBlockedSigningCertificateHashes: isMalware ? config.android.blockedSigningCertificateHashes : const [],
+      androidRiskyPermissionSets: isMalware ? config.android.riskyPermissionSets : const [],
+      androidTrustedAppSources: isMalware ? config.android.trustedAppSources : const [],
+      androidAcceptedApps: [
+        for (final app in config.android.acceptedApps)
+          AcceptedAppMessage(packageName: app.packageName, certificateHash: app.certificateHash),
+      ],
+      androidTrustedBootKeys: config.android.trustedBootKeys,
+      iosBundleIds: config.ios.bundleIds,
+      iosTeamIds: config.ios.teamIds,
+      iosAllowedMarketplaces: config.ios.allowedMarketplaces,
+      iosAccessoryLocationIsThreat: config.ios.accessoryLocationIsThreat,
+      // A development build must stay open for the debugger.
+      iosDenyDebugger: config.ios.denyDebugger && kReleaseMode,
+      // With zero, each clock is wrong.
+      timeToleranceSeconds: max(1, config.timeTolerance.inSeconds),
+    );
+  }
 
   /// Publishes one native result and applies its action. Returns null for
   /// a threat that the configuration does not select. A live result has no

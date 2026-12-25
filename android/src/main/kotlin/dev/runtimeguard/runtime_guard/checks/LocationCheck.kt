@@ -4,7 +4,6 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.AppOpsManager
 import android.content.Context
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
@@ -186,16 +185,18 @@ internal object LocationCheck {
     private fun mockAppSetting(context: Context): MockAppSetting {
         val appOps = context.getSystemService(AppOpsManager::class.java)
             ?: return MockAppSetting(emptyList(), isUnreadable = true)
-        val answers = context.packageManager.packagesWithMockPermission()
-            .filter { it.packageName != context.packageName }
+        // A list that cannot be read must not hide the other signs of this check.
+        val list = AppList.read(context.packageManager, PackageManager.GET_PERMISSIONS)
+        val answers = list?.apps.orEmpty()
+            .filter { it.packageName != context.packageName && it.requestedPermissions?.contains(MOCK_PERMISSION) == true }
             .associate { info -> info.packageName to info.applicationInfo?.uid?.let { isMockPermitted(appOps, it, info.packageName) } }
         return MockAppSetting(
             selected = answers.filterValues { it == true }.keys.toList(),
-            isUnreadable = answers.values.any { it == null },
+            isUnreadable = list?.isComplete != true || answers.values.any { it == null },
         )
     }
 
-    /** [isUnreadable] is true when the system did not let the app read the setting of an app. */
+    /** [isUnreadable] is true when the system did not give all apps, or the setting of one of them. */
     private class MockAppSetting(val selected: List<String>, val isUnreadable: Boolean)
 
     /** Null when the system does not let the app read the setting. */
@@ -208,16 +209,6 @@ internal object LocationCheck {
         }
         mode == AppOpsManager.MODE_ALLOWED
     }.getOrNull()
-
-    private fun PackageManager.packagesWithMockPermission(): List<PackageInfo> {
-        val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            getInstalledPackages(PackageManager.PackageInfoFlags.of(PackageManager.GET_PERMISSIONS.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            getInstalledPackages(PackageManager.GET_PERMISSIONS)
-        }
-        return installed.filter { it.requestedPermissions?.contains(MOCK_PERMISSION) == true }
-    }
 
     private fun hasLocationPermission(context: Context): Boolean = LOCATION_PERMISSIONS.any {
         context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED

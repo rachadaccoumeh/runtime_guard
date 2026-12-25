@@ -7,7 +7,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/fake_host.dart';
-import 'package:runtime_guard/src/messages.g.dart' show CheckResultMessage, DeviceIdMessage, InstallSourceMessage, InstalledAppMessage;
+import 'package:runtime_guard/src/messages.g.dart'
+    show CheckResultMessage, DeviceIdMessage, InstallSourceMessage, InstalledAppMessage, RuntimeGuardFlutterApi;
 
 import 'raw_host.dart';
 
@@ -682,6 +683,226 @@ void main() {
     await tester.pump(const Duration(seconds: 10));
     expect(host.scans, hasLength(2));
     await guard.stop();
+  });
+
+  group('scan again', () {
+    const both = RuntimeGuardConfig(
+      checks: {Threat.systemVPN: ThreatAction.blockScreen, Threat.bootloader: ThreatAction.report},
+      enforce: true,
+    );
+
+    testWidgets('a return to the app reads an ended check at once, and an open one again after it ended', (tester) async {
+      final guard = RuntimeGuard.withHost(host);
+      host
+        ..states[Threat.systemVPN] = CheckState.detected
+        ..slowThreats.add(Threat.bootloader)
+        ..scanDelay = const Duration(seconds: 5);
+      final first = guard.start(both);
+      await tester.pump();
+      expect(guard.blockingThreats.value.single.threat, Threat.systemVPN);
+
+      host.states[Threat.systemVPN] = CheckState.clean;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(guard.blockingThreats.value, isEmpty);
+      expect(host.scannedThreats, [Threat.systemVPN, Threat.bootloader, Threat.systemVPN]);
+
+      host.states[Threat.bootloader] = CheckState.detected;
+      // A second return waits for the same new run.
+      unawaited(guard.scanAgain());
+      await tester.pump();
+      expect(host.scannedThreats.where((t) => t == Threat.bootloader), hasLength(1));
+
+      await tester.pump(const Duration(seconds: 5));
+      expect((await first).map((r) => r.threat), both.checks.keys);
+      expect(host.scannedThreats.where((t) => t == Threat.bootloader), hasLength(2));
+      host.scans.clear();
+      await tester.pump(const Duration(seconds: 5));
+      expect(host.scans, isEmpty);
+
+      host.scanDelay = Duration.zero;
+      expect(await guard.scan(), hasLength(2));
+      expect(host.scans, hasLength(2), reason: 'nothing is open, so each check runs');
+      await guard.stop();
+    });
+
+    testWidgets('a check that waits for an open one does not run after stop', (tester) async {
+      final guard = RuntimeGuard.withHost(host);
+      host.scanDelay = const Duration(seconds: 5);
+      unawaited(guard.start(both));
+      await tester.pump();
+      final again = guard.scanAgain();
+      await tester.pump();
+      await guard.stop();
+      await tester.pump(const Duration(seconds: 10));
+
+      expect(await again, isEmpty);
+      expect(host.scans, hasLength(2));
+    });
+
+    test('a reset of the device binding makes the next scan read it again', () async {
+      host
+        ..scanDelay = const Duration(milliseconds: 20)
+        ..states[Threat.deviceBinding] = CheckState.detected;
+      unawaited(guard.start(config({Threat.deviceBinding: ThreatAction.blockScreen, Threat.debug: ThreatAction.report})));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await guard.resetDeviceBinding();
+      final scan = guard.scan();
+      host.states[Threat.deviceBinding] = CheckState.clean;
+      await scan;
+
+      expect(host.scannedThreats, [Threat.deviceBinding, Threat.debug, Threat.deviceBinding]);
+      expect(guard.blockingThreats.value, isEmpty);
+    });
+
+    testWidgets('a lost focus alone does not scan, only when the app is blocked or after some time', (tester) async {
+      void loseFocus() {
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+        tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      }
+
+      final guard = RuntimeGuard.withHost(host);
+      await guard.start(both);
+      host.scans.clear();
+      loseFocus();
+      expect(host.scans, isEmpty);
+
+      host.states[Threat.systemVPN] = CheckState.detected;
+      await guard.scan();
+      host
+        ..scans.clear()
+        ..states.clear();
+      loseFocus();
+      await tester.pump();
+      expect(host.scans, hasLength(2));
+      expect(guard.blockingThreats.value, isEmpty);
+      await guard.stop();
+
+      final later = RuntimeGuard.withHost(host, focusScanInterval: Duration.zero);
+      await later.start(both);
+      host.scans.clear();
+      loseFocus();
+      expect(host.scans, hasLength(2));
+      await tester.pump();
+      await later.stop();
+    });
+  });
+
+  group('a new configuration while beforeClose runs', () {
+    late Completer<void> hook;
+
+    Future<void> startClosing() async {
+      hook = Completer();
+      host.states[Threat.hooks] = CheckState.detected;
+      await guard.start(RuntimeGuardConfig(
+        checks: const {Threat.hooks: ThreatAction.close},
+        enforce: true,
+        beforeClose: (_) => hook.future,
+      ));
+    }
+
+    Future<void> endHook() async {
+      hook.complete();
+      await pumpEventQueue();
+    }
+
+    test('stop cancels the close', () async {
+      await startClosing();
+      await guard.stop();
+      await endHook();
+      expect(host.closeCalls, 0);
+    });
+
+    test('a configuration that only reports cancels the close', () async {
+      await startClosing();
+      await guard.start(config({Threat.hooks: ThreatAction.close}, enforce: false));
+      await endHook();
+      expect(host.closeCalls, 0);
+    });
+
+    test('a configuration that also closes still closes the app', () async {
+      await startClosing();
+      await guard.start(config({Threat.hooks: ThreatAction.close}));
+      await endHook();
+      expect(host.closeCalls, 1);
+    });
+  });
+
+  test('a live result that comes after stop does not go to the next start', () async {
+    await guard.start(config({Threat.timeSpoofing: ThreatAction.close}));
+    await guard.stop();
+    final late = CheckResultMessage(threat: Threat.timeSpoofing, state: CheckState.detected, reasons: ['clock_skew']);
+    unawaited(TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.handlePlatformMessage(
+      'dev.flutter.pigeon.runtime_guard.RuntimeGuardFlutterApi.onResult',
+      RuntimeGuardFlutterApi.pigeonChannelCodec.encodeMessage([late]),
+      (_) {},
+    ));
+    await pumpEventQueue();
+    await guard.start(config({Threat.timeSpoofing: ThreatAction.close}));
+    await pumpEventQueue();
+
+    expect(guard.latestResults[Threat.timeSpoofing]?.state, CheckState.clean);
+    expect(host.closeCalls, 0);
+  });
+
+  test('each list of the configuration goes to its own field, the lists of unsafe apps only to the malware check', () async {
+    final hashes = [for (final c in ['a', 'b', 'c', 'd']) c * 64];
+    final full = RuntimeGuardConfig(
+      checks: const {Threat.malware: ThreatAction.report},
+      enforce: false,
+      timeTolerance: const Duration(seconds: 77),
+      android: AndroidGuardConfig(
+        signingCertificateHashes: [hashes[0]],
+        packageNames: const ['own.name'],
+        allowedInstallers: const ['allowed.installer'],
+        blockedPackageNames: const ['blocked.name'],
+        watchedPackageNames: const ['watched.name'],
+        blockedSigningCertificateHashes: [hashes[1]],
+        riskyPermissionSets: const [
+          ['PERMISSION'],
+        ],
+        trustedAppSources: const ['trusted.source'],
+        acceptedApps: [AcceptedApp('accepted.name', certificateHash: hashes[2])],
+        trustedBootKeys: [hashes[3]],
+      ),
+      ios: const IosGuardConfig(
+        bundleIds: ['own.bundle'],
+        teamIds: ['TEAMTEAM12'],
+        allowedMarketplaces: ['market.place'],
+        accessoryLocationIsThreat: true,
+      ),
+    );
+    await guard.start(full);
+    final malware = host.lastConfig!;
+    await guard.checkOnce(Threat.appIntegrity, full);
+    final other = host.lastConfig!;
+
+    expect(malware.androidBlockedPackageNames, ['blocked.name']);
+    expect(malware.androidWatchedPackageNames, ['watched.name']);
+    expect(malware.androidBlockedSigningCertificateHashes, [hashes[1]]);
+    expect(malware.androidRiskyPermissionSets, [
+      ['PERMISSION'],
+    ]);
+    expect(malware.androidTrustedAppSources, ['trusted.source']);
+    expect(other.androidBlockedPackageNames, isEmpty);
+    expect(other.androidWatchedPackageNames, isEmpty);
+    expect(other.androidBlockedSigningCertificateHashes, isEmpty);
+    expect(other.androidRiskyPermissionSets, isEmpty);
+    expect(other.androidTrustedAppSources, isEmpty);
+    for (final message in [malware, other]) {
+      expect(message.androidSigningCertificateHashes, [hashes[0]]);
+      expect(message.androidPackageNames, ['own.name']);
+      expect(message.androidAllowedInstallers, ['allowed.installer']);
+      expect(message.androidAcceptedApps.single.packageName, 'accepted.name');
+      expect(message.androidAcceptedApps.single.certificateHash, hashes[2]);
+      expect(message.androidTrustedBootKeys, [hashes[3]]);
+      expect(message.iosBundleIds, ['own.bundle']);
+      expect(message.iosTeamIds, ['TEAMTEAM12']);
+      expect(message.iosAllowedMarketplaces, ['market.place']);
+      expect(message.iosAccessoryLocationIsThreat, isTrue);
+      expect(message.timeToleranceSeconds, 77);
+    }
   });
 
   group('time check in the background', () {
@@ -1459,7 +1680,9 @@ void main() {
           reasons: [reason],
         );
 
-    expect(guard.debugHandleNativeResult(service('service_not_listed:com.a/.S'))!.isThreat, isFalse);
+    for (final weak in ['service_not_listed:com.a/.S', 'input_service:com.a/.S']) {
+      expect(guard.debugHandleNativeResult(service(weak))!.isThreat, isFalse, reason: weak);
+    }
     expect(guard.debugHandleNativeResult(service('service:com.a/.S'))!.isThreat, isTrue);
   });
 

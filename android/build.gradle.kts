@@ -45,6 +45,11 @@ android {
     defaultConfig {
         minSdk = 24
         consumerProguardFiles("consumer-rules.pro")
+        // The CPU types of Flutter. A library for 32-bit x86 would make a native host app, which has no
+        // Flutter library for it, look like an app for such a device.
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
+        }
     }
 
     testOptions {

@@ -28,8 +28,9 @@ const Map<Threat, Set<String>> weakReasonKeys = {
   // An app that only requests permissions does not have all of them. A
   // watched app is one that the app wants to know about, not to block.
   Threat.malware: {'risky_permissions', 'watched_app'},
-  // The system setting can keep the name of a service that was removed.
-  Threat.riskyAccessibilityService: {'service_not_listed'},
+  // The system setting can keep the name of a service that was removed. An
+  // honest app that gives keys a new function also gets the pressed keys.
+  Threat.riskyAccessibilityService: {'service_not_listed', 'input_service'},
   // A company device and some filter apps also add a certificate or set a
   // private DNS server.
   Threat.proxy: {'user_certificate', 'private_dns_server'},

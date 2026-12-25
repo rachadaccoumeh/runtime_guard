@@ -52,14 +52,14 @@ class RuntimeGuardMessages {
         Threat.adbEnabled => 'Please turn off USB debugging and wireless debugging in Settings to continue.',
         Threat.screenshot => 'Screenshots are not permitted in this app.',
         Threat.screenRecording => 'Please stop the screen recording or screen sharing to continue.',
-        Threat.ongoingCall => 'Please end your call to continue.',
+        Threat.ongoingCall => 'A call is active, or another app uses the call mode of this device. Please end the call to continue.',
         Threat.timeSpoofing =>
           'The date and time of this device are not correct. Please set them to automatic in Settings.',
         Threat.locationSpoofing => 
           'This device uses a fake location, or an app for it is selected. Please turn it off to continue.',
         Threat.automation => 'An automation tool controls this device.',
         Threat.riskyAccessibilityService =>
-          'An app with accessibility access can read or control the screen of this device. This app cannot continue while that access is on.',
+          'An app with accessibility access may be able to see or control what you do on this device. This app cannot continue while that access is on.',
         Threat.passcode =>
           'This device has no screen lock. Please set a PIN, password or fingerprint in Settings to continue.',
         Threat.multiInstance => 'This is a copy of the app. Please open the original app to continue.',
@@ -67,6 +67,6 @@ class RuntimeGuardMessages {
           'The system software of this device is unlocked or changed. To keep your data safe, the app cannot run on it.',
         Threat.malware => 'An app on this device is not safe. Please remove it to continue.',
         Threat.appReinstalled => 
-          'This app was removed and installed again. Please contact the support of the app to continue.',
+          'This app was installed again, or this device was restored. Please contact the support of the app to continue.',
       };
 }

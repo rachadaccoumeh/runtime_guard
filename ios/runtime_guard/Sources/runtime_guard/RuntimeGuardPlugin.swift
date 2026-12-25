@@ -5,6 +5,9 @@ import UIKit
 public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
   private let flutterApi: RuntimeGuardFlutterApi
   private var lastConfig: NativeConfigMessage?
+  /// Goes up at each stop. A live check that started before it must not send
+  /// its result to a new configuration. Only the main thread uses it.
+  private var monitorRun = 0
   /// The time check uses the Keychain, so it runs off the main thread. One
   /// at a time: an older result must not come after a newer one.
   private let timeQueue = DispatchQueue(label: "dev.runtimeguard.time", qos: .userInitiated)
@@ -19,6 +22,17 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
   public static func register(with registrar: FlutterPluginRegistrar) {
     let instance = RuntimeGuardPlugin(messenger: registrar.messenger())
     RuntimeGuardHostApiSetup.setUp(binaryMessenger: registrar.messenger(), api: instance)
+    // Without this, detachFromEngine does not run.
+    registrar.publish(instance)
+  }
+
+  /// A native app can go on after its Flutter engine ends. Then nothing can
+  /// remove the cover or stop the listeners any more.
+  public func detachFromEngine(for registrar: FlutterPluginRegistrar) {
+    RuntimeGuardHostApiSetup.setUp(binaryMessenger: registrar.messenger(), api: nil)
+    monitorRun += 1
+    liveMonitor.stop()
+    AppSwitcherCover.shared.setEnabled(false, for: self)
   }
 
   /// On the main actor, because the clock listener reads `lastConfig` there.
@@ -43,6 +57,7 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
   }
 
   func stopMonitoring() throws {
+    monitorRun += 1
     liveMonitor.stop()
   }
 
@@ -61,7 +76,7 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
   func setScreenControlBlocked(blocked: Bool) throws -> Bool { false }
 
   func setAppSwitcherCovered(covered: Bool) throws -> Bool {
-    AppSwitcherCover.shared.setEnabled(covered)
+    AppSwitcherCover.shared.setEnabled(covered, for: self)
     return true
   }
 
@@ -105,7 +120,14 @@ public class RuntimeGuardPlugin: NSObject, FlutterPlugin, RuntimeGuardHostApi {
 
   private func recheckTime() {
     guard let config = lastConfig else { return }
-    timeQueue.async { [weak self] in self?.send(TimeCheck.check(config: config)) }
+    let run = monitorRun
+    timeQueue.async { [weak self] in
+      let result = TimeCheck.check(config: config)
+      DispatchQueue.main.async {
+        guard let self, self.monitorRun == run else { return }
+        self.send(result)
+      }
+    }
   }
 
   private func send(_ result: CheckResultMessage) {

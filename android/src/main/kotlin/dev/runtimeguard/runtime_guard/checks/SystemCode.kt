@@ -7,7 +7,8 @@ import java.io.RandomAccessFile
  * the library file on disk. The system never writes to this code, so both
  * are equal in a clean process. A hook engine that replaces methods or
  * functions writes its jumps into it. The sign does not depend on the name
- * of a tool.
+ * of a tool. Other executable memory between two parts of the code of one
+ * file is also a sign: an engine can put its changed page there.
  *
  * Limits: a hook that changes only data, for example a table of function
  * addresses, is not found. Android 10 can map this code with no read
@@ -31,12 +32,36 @@ internal object SystemCode {
         mappings: List<MemoryScan.Mapping>,
         reader: MemoryScan.Reader,
         openFile: (String) -> RandomAccessFile = { RandomAccessFile(it, "r") },
-    ): List<String> = mappings.filter(::isSystemCode).groupBy { it.path }
+    ): List<String> = (changedFiles(mappings, reader, openFile) + filesWithForeignCode(mappings))
+        .map(::fileName).distinct()
+
+    /** The files whose code in the memory is not the code on the disk. */
+    private fun changedFiles(
+        mappings: List<MemoryScan.Mapping>,
+        reader: MemoryScan.Reader,
+        openFile: (String) -> RandomAccessFile,
+    ): Set<String> = mappings.filter(::isSystemCode).groupBy { it.path }
         .filter { (path, parts) ->
             // A file that cannot be read gives no answer, and no answer is not a sign.
             runCatching { openFile(path).use { file -> parts.any { isChanged(it, reader, file) } } }.getOrDefault(false)
         }
-        .keys.map(::fileName).distinct()
+        .keys
+
+    /**
+     * The files with executable memory of another source between two parts
+     * of their code, in the place of the missing part. A hole, a part that is
+     * not executable, or a part of the same file that is not readable is no
+     * sign: a system can have them.
+     */
+    private fun filesWithForeignCode(mappings: List<MemoryScan.Mapping>): List<String> =
+        mappings.sortedBy { it.start }.windowed(3).mapNotNull { (before, middle, after) ->
+            before.path.takeIf {
+                isSystemCode(before) && isSystemCode(after) && after.path == before.path &&
+                    middle.path != before.path && middle.permissions.getOrNull(2) == 'x' &&
+                    before.end == middle.start && middle.end == after.start &&
+                    after.offset - before.offset == after.start - before.start
+            }
+        }
 
     /** A hook engine can leave the changed code writable, so only "readable" and "executable" count. */
     internal fun isSystemCode(mapping: MemoryScan.Mapping): Boolean =

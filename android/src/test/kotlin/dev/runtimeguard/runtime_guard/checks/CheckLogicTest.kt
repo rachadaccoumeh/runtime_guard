@@ -332,16 +332,15 @@ class CheckLogicTest {
     private fun installedApp(
         name: String,
         permissions: Set<String> = emptySet(),
-        installer: String? = null,
         isSystemApp: Boolean = false,
         granted: Set<String> = emptySet(),
         signers: Set<String> = emptySet(),
-    ) = SuspiciousAppCheck.InstalledApp(name, isSystemApp, installer, permissions, granted, signers)
+    ) = SuspiciousAppCheck.InstalledApp(name, isSystemApp, permissions, granted, signers)
 
     @Test
     fun `a blocked signer is reported for any package name and any source`() {
         val apps = listOf(
-            installedApp("com.new.name", signers = setOf("aa", "bb"), installer = "com.android.vending", isSystemApp = true),
+            installedApp("com.new.name", signers = setOf("aa", "bb"), isSystemApp = true),
             installedApp("com.other", signers = setOf("cc")),
         )
 
@@ -366,7 +365,7 @@ class CheckLogicTest {
 
     @Test
     fun `a blocked app is reported from any source`() {
-        val apps = listOf(installedApp("com.bad.tool", installer = "com.android.vending", isSystemApp = true))
+        val apps = listOf(installedApp("com.bad.tool", isSystemApp = true))
 
         val signals = SuspiciousAppCheck.signals(apps, setOf("com.bad.tool"), emptyList(), setOf("com.android.vending"))
 
@@ -391,13 +390,92 @@ class CheckLogicTest {
         val riskySets = listOf(setOf("READ_SMS"))
         val apps = listOf(
             installedApp("com.system", permissions = setOf("READ_SMS"), isSystemApp = true),
-            installedApp("com.from.store", permissions = setOf("READ_SMS"), installer = "com.android.vending"),
+            installedApp("com.from.store", permissions = setOf("READ_SMS")),
             installedApp("com.sideloaded", permissions = setOf("READ_SMS")),
+            installedApp("com.harmless"),
         )
+        val asked = mutableListOf<String>()
 
-        val signals = SuspiciousAppCheck.signals(apps, emptySet(), riskySets, setOf("com.android.vending"))
+        val signals = SuspiciousAppCheck.signals(apps, emptySet(), riskySets, setOf("com.android.vending")) { name ->
+            asked += name
+            "com.android.vending".takeIf { name == "com.from.store" }
+        }
 
         assertEquals(listOf("risky_permissions:com.sideloaded"), signals)
+        // Each question is a call to the system, so only an app that matches a set needs it.
+        assertEquals(listOf("com.from.store", "com.sideloaded"), asked)
+    }
+
+    @Test
+    fun `an app list that is missing, empty or cut is never a clean answer`() {
+        assertEquals("app_list_unreadable", SuspiciousAppCheck.listProblem(isComplete = null, hasUserApp = false))
+        assertEquals("no_visible_apps", SuspiciousAppCheck.listProblem(isComplete = true, hasUserApp = false))
+        assertEquals("app_list_incomplete", SuspiciousAppCheck.listProblem(isComplete = false, hasUserApp = true))
+        assertNull(SuspiciousAppCheck.listProblem(isComplete = true, hasUserApp = true))
+    }
+
+    @Test
+    fun `an app that the system cut from the list is read alone`() {
+        fun list(names: List<String>?, readOne: (String) -> String?) =
+            AppList.complete(listOf("a", "b"), names, { it }, readOne).let { it.apps to it.isComplete }
+
+        assertEquals(listOf("a", "b", "c") to true, list(listOf("a", "b", "c")) { it })
+        assertEquals(listOf("a", "b") to true, list(listOf("b", "a")) { error("nothing is missing") })
+        // The app was removed between the two calls.
+        assertEquals(listOf("a", "b") to true, list(listOf("a", "b", "c")) { null })
+        assertEquals(listOf("a", "b") to false, list(listOf("a", "b", "c")) { error("no answer") })
+        assertEquals(listOf("a", "b") to false, list(null) { it })
+    }
+
+    @Test
+    fun `a check that throws is unknown with the name of the error`() {
+        val answer = CheckRegistry.guarded(Threat.HOOKS) { throw SecurityException() }
+
+        assertEquals(CheckState.UNKNOWN, answer.state)
+        assertEquals(listOf("error:SecurityException"), answer.reasons)
+        assertEquals(CheckState.CLEAN, CheckRegistry.guarded(Threat.HOOKS) { verdict(Threat.HOOKS, emptyList()) }.state)
+    }
+
+    private fun integrity(
+        hashes: Set<String> = emptySet(),
+        names: List<String> = emptyList(),
+        ownSignals: List<String> = emptyList(),
+        read: () -> IntegrityCheck.Signers? = { error("must not read") },
+    ) = IntegrityCheck.compare(ownSignals, "com.example.app", names, hashes, read, read).let { it.state to it.reasons }
+
+    @Test
+    fun `a wrong hash or no configuration is unknown and reads no certificate`() {
+        assertEquals(CheckState.UNKNOWN to listOf("not_configured"), integrity())
+        assertEquals(CheckState.UNKNOWN to listOf("bad_hash_configuration"), integrity(setOf("aa".repeat(20))))
+        val own = listOf("app_file_in_data_folder")
+        assertEquals(CheckState.DETECTED to own, integrity(setOf("aa".repeat(20)), ownSignals = own))
+        assertEquals(CheckState.DETECTED to listOf("package_name"), integrity(names = listOf("com.other")))
+    }
+
+    @Test
+    fun `the certificate of the app is compared in both reads`() {
+        val right = IntegrityCheck.Signers(listOf(hashA), mustAllMatch = false)
+        assertEquals(CheckState.CLEAN to emptyList(), integrity(setOf(hashA)) { right })
+        assertEquals(
+            CheckState.DETECTED to listOf("signing_certificate", "app_file_certificate"),
+            integrity(setOf(hashB)) { right },
+        )
+        assertEquals(
+            CheckState.UNKNOWN to listOf("signing_certificate_unreadable", "app_file_certificate_unreadable"),
+            integrity(setOf(hashA)) { null },
+        )
+    }
+
+    @Test
+    fun `a service that takes pictures of the screen is as risky as one that reads it`() {
+        // The values of AccessibilityServiceInfo: 1 content, 8 keys, 32 gestures, 128 screenshot (Android 11).
+        for (capability in listOf(1, 32, 128)) assertTrue(AccessibilityCheck.canUseScreen(capability, 34))
+        assertFalse(AccessibilityCheck.canUseScreen(128, 29))
+        assertFalse(AccessibilityCheck.canUseScreen(8, 34))
+        assertTrue(AccessibilityCheck.canReadInput(capabilities = 8, eventTypes = 0))
+        // 16 is the event of a changed text, 1 the event of a click.
+        assertTrue(AccessibilityCheck.canReadInput(capabilities = 0, eventTypes = 16 or 1))
+        assertFalse(AccessibilityCheck.canReadInput(capabilities = 0, eventTypes = 1))
     }
 
     private val hashA = "aa".repeat(32)
@@ -771,8 +849,8 @@ class CheckLogicTest {
         val withPath = MemoryScan.parseMapping("7f8a1000-7f8a3000 r-xp 00000000 fd:05 1234   /memfd:jit-cache (deleted)")
         val anonymous = MemoryScan.parseMapping("7f8a3000-7f8a4000 r--p 00000000 00:00 0")
 
-        assertEquals(MemoryScan.Mapping(0x7f8a1000, 0x7f8a3000, "r-xp", "/memfd:jit-cache (deleted)"), withPath)
-        assertEquals(MemoryScan.Mapping(0x7f8a3000, 0x7f8a4000, "r--p", ""), anonymous)
+        assertEquals(MemoryScan.Mapping(0x7f8a1000, 0x7f8a3000, "r-xp", "/memfd:jit-cache (deleted)", file = "fd:05 1234"), withPath)
+        assertEquals(MemoryScan.Mapping(0x7f8a3000, 0x7f8a4000, "r--p", "", file = "00:00 0"), anonymous)
         assertEquals(0x28b000L, MemoryScan.parseMapping("7000-8000 r-xp 0028b000 fe:20 49 /a/libart.so")?.offset)
         assertNull(MemoryScan.parseMapping("not a mapping"))
         assertNull(MemoryScan.parseMapping("ffffffffff600000-ffffffffff601000 --xp 00000000 00:00 0 [vsyscall]"))
@@ -793,6 +871,9 @@ class CheckLogicTest {
         assertFalse(MemoryScan.isCandidate(mapping("r--p", "", size = 128L * 1024 * 1024)))
         val appFolder = "/data/app/~~a/com.example.app-b"
         assertTrue(MemoryScan.isCandidate(mapping("r--p", "$appFolder/base.apk"), appFolder))
+        // The copy of a library on a device with 16 KB pages.
+        assertTrue(MemoryScan.isCandidate(mapping("r-xp", "[anon:16k:pp-b/lib/arm64/libhelper.so]")))
+        assertTrue(MemoryScan.isCandidate(mapping("r-xp", "[anon:/data/app/a/libhelper.so (compat loaded)]")))
         assertTrue(MemoryScan.isCandidate(mapping("r-xp", "$appFolder/lib/arm64/libhelper.so"), appFolder))
         assertFalse(MemoryScan.isCandidate(mapping("rw-p", "$appFolder/base.apk"), appFolder))
         assertFalse(MemoryScan.isCandidate(mapping("r--p", "/data/app/~~c/com.google.android.webview-d/base.apk"), appFolder))
@@ -851,6 +932,24 @@ class CheckLogicTest {
         assertEquals(MemoryScan.Outcome.FOUND_IN_APP_FILE, MemoryScan.scan(appFile, withMarker, appFolder))
         assertEquals(MemoryScan.Outcome.FOUND, MemoryScan.scan(appFile + map, withMarker, appFolder))
         assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(appFile, withMarker))
+    }
+
+    @Test
+    fun `memory scan reads a clean app file one time, and memory with no file in each scan`() {
+        val folder = "/data/app/~~a/com.example.app-b"
+        val file = "1000-2000 r--p 00000000 fd:05 7 $folder/base.apk"
+        val unnamed = "5000-6000 r--p 00000000 00:00 0"
+        val clean = mutableSetOf<MemoryScan.Mapping>()
+        fun readStarts(map: List<String>, answer: (Int) -> Int = { it }): List<Long> = buildList {
+            val reader = MemoryScan.Reader { address, _, _, length -> add(address); answer(length) }
+            assertEquals(MemoryScan.Outcome.NOT_FOUND, MemoryScan.scan(map, reader, folder, clean))
+        }
+
+        assertEquals(listOf(0x5000L, 0x1000L), readStarts(listOf(file, unnamed)) { -1 })
+        assertEquals(listOf(0x5000L, 0x1000L), readStarts(listOf(file, unnamed)), "a read that failed does not count")
+        assertEquals(listOf(0x5000L), readStarts(listOf(file, unnamed)))
+        assertEquals(listOf(0x1000L), readStarts(listOf(file.replace("fd:05 7", "fd:05 8"))), "another file")
+        assertEquals(listOf(0x1000L), readStarts(listOf(file)), "the first file went away and came back")
     }
 
     private fun mount(line: String) = MountTraces.parse(line)!!
@@ -1001,6 +1100,9 @@ class CheckLogicTest {
         assertEquals(false, DeveloperSettingsCheck.answer(value = 0, androidVersion = 36))
         assertNull(DeveloperSettingsCheck.answer(value = 0, androidVersion = 37))
         assertNull(DeveloperSettingsCheck.answer(value = null, androidVersion = 34))
+        for (version in listOf(34, 37)) assertEquals(true, DeveloperSettingsCheck.answer(value = 2, version))
+        assertEquals(false, DeveloperSettingsCheck.answer(value = -1, androidVersion = 34))
+        assertEquals(true, DeveloperSettingsCheck.answer(value = -1, androidVersion = 34, isNegativeOn = true))
     }
 
     @Test

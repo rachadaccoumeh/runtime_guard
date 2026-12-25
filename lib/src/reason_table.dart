@@ -98,7 +98,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(null, 'not_available', _both, _notSupported, 'The package has no such check on this platform.'),
   ReasonInfo(null, 'live_event_only', _both, _notSupported, 'A scan cannot read this threat. Only a live listener reports it.'),
   ReasonInfo(null, 'no_live_listener', _android, _notSupported, 'The package has no live listener for this threat.'),
-  ReasonInfo(null, 'no_activity', _android, _unknown, 'The app has no screen now, so the live listener watches nothing.'),
+  ReasonInfo(null, 'no_activity', _android, _unknown, 'The app has no screen now, so the live listener watches nothing. A screenshot never gives this reason.'),
 
   ReasonInfo(Threat.privilegedAccess, 'su_binary', _android, _detected, 'The program `su`, which gives root access, is in a usual folder.'),
   ReasonInfo(Threat.privilegedAccess, 'magisk_binary', _android, _detected, 'The program `magisk` is in a usual folder.'),
@@ -281,7 +281,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.locationSpoofing, 'satellite_provider_replaced', _android, _detected, 'The satellite location provider is not the one of the device.'),
   ReasonInfo(Threat.locationSpoofing, 'location_service_replaced', _android, _detected, 'The connection to the location service of the system is replaced in the app.'),
   ReasonInfo(Threat.locationSpoofing, 'passive_provider_missing', _android, _detected, 'The list of location providers misses one that each device has.'),
-  ReasonInfo(Threat.locationSpoofing, 'mock_app_setting_unreadable', _android, _unknown, 'The setting of the mock location app could not be read.'),
+  ReasonInfo(Threat.locationSpoofing, 'mock_app_setting_unreadable', _android, _unknown, 'The setting of the mock location app, or the full list of the apps, could not be read.'),
   ReasonInfo(Threat.locationSpoofing, 'location_service_unreadable', _android, _unknown, 'The connection to the location service could not be read.'),
   ReasonInfo(Threat.locationSpoofing, 'simulated_location', _ios, _detected, 'The system marks the location as made by software.'),
   ReasonInfo(Threat.locationSpoofing, 'simulated_values', _ios, _detected, 'The location has the fixed values of a simulated location.'),
@@ -295,7 +295,8 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.automation, 'test_configuration', _ios, _detected, 'The app was started with a test configuration of Xcode.'),
   ReasonInfo(Threat.automation, 'test_library', _ios, _detected, 'A test library of Xcode is loaded in the app.'),
 
-  ReasonInfo(Threat.riskyAccessibilityService, 'service', _android, _detected, 'A service that is not an assistive tool can read or control the screen. The part after `:` is its name.'),
+  ReasonInfo(Threat.riskyAccessibilityService, 'service', _android, _detected, 'A service that is not an assistive tool can read, picture or control the screen. The part after `:` is its name.'),
+  ReasonInfo(Threat.riskyAccessibilityService, 'input_service', _android, _detected, 'A service that is not an assistive tool gets the pressed keys or the typed text. The part after `:` is its name.'),
   ReasonInfo(Threat.riskyAccessibilityService, 'service_not_listed', _android, _detected, 'A service is on in the settings, but the system leaves it out of its list. The part after `:` is its name.'),
   ReasonInfo(Threat.riskyAccessibilityService, 'no_accessibility_manager', _android, _unknown, 'The device has no accessibility manager.'),
   ReasonInfo(Threat.riskyAccessibilityService, 'service_setting_unreadable', _android, _unknown, 'The setting with the active services could not be read.'),
@@ -354,4 +355,6 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.malware, 'bad_hash_configuration', _android, _unknown, 'A hash of `blockedSigningCertificateHashes` or `acceptedApps` is not a SHA-256 hash.'),
   ReasonInfo(Threat.malware, 'accepted_app_certificate_unreadable', _android, _unknown, 'The certificate of an app of `acceptedApps` could not be read.'),
   ReasonInfo(Threat.malware, 'no_visible_apps', _android, _unknown, 'The system shows no other app to your app.'),
+  ReasonInfo(Threat.malware, 'app_list_unreadable', _android, _unknown, 'The list of the installed apps could not be read.'),
+  ReasonInfo(Threat.malware, 'app_list_incomplete', _android, _unknown, 'The system did not give all apps of the list.'),
 ];

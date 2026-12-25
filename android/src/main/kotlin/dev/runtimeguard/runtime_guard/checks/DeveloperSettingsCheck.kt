@@ -47,12 +47,17 @@ internal object DeveloperSettingsCheck {
     private fun isOn(context: Context, key: String): Boolean? = answer(
         value = runCatching { Settings.Global.getInt(context.contentResolver, key, 0) }.getOrNull(),
         androidVersion = Build.VERSION.SDK_INT,
+        isNegativeOn = key == Settings.Global.DEVELOPMENT_SETTINGS_ENABLED,
     )
 
-    /** The meaning of a setting [value]. Null means that the value is no answer. */
-    internal fun answer(value: Int?, androidVersion: Int): Boolean? = when {
+    /**
+     * The meaning of a setting [value], in the same way as the system reads
+     * it: a shell can write other values than 0 and 1. A negative value is
+     * "on" for the developer options and "off" for debugging. Null means that the value is no answer.
+     */
+    internal fun answer(value: Int?, androidVersion: Int, isNegativeOn: Boolean = false): Boolean? = when {
         value == null -> null
-        value == 1 -> true
+        value > 0 || (isNegativeOn && value < 0) -> true
         androidVersion >= FIRST_VERSION_THAT_HIDES_VALUES -> null
         else -> false
     }

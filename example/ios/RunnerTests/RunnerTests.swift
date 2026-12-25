@@ -922,6 +922,30 @@ struct ClockRecordStoreTests {
     #expect(device.record?.trusted == trustedTime)
   }
 
+  @Test func aTrustedTimeAfterEachServerResponseDoesNotWriteEachTime() {
+    let app = device.startApp()
+    app.setTrustedTime(trustedTime)
+    #expect(answer(app) == "clean")
+    let writes = device.writes
+    for _ in 0..<20 {
+      device.pass(2_000)
+      app.setTrustedTime(device.wall + 500)
+      app.save()
+      #expect(answer(app) == "clean")
+    }
+    #expect(device.writes == writes)
+
+    device.pass(60_000)
+    #expect(answer(app) == "clean")
+    #expect(device.record?.lastTick == device.tick)
+    app.setTrustedTime(device.wall + 500)
+    app.save()
+    #expect(device.record?.trusted == device.wall + 500, "a time after one minute counts")
+    app.setTrustedTime(device.wall + 5_000)
+    app.save()
+    #expect(device.record?.trusted == device.wall + 5_000, "a time that is different counts at once")
+  }
+
   @Test func theNextProcessFindsAClockChangeFromTheTimeWhenNoProcessRan() {
     saveTrustedTime()
 
@@ -1231,25 +1255,37 @@ struct ClockRecordStoreTests {
   }
 
   @Test func theCoverShowsOnlyWhileTheAppIsNotActive() {
-    defer { cover.setEnabled(false) }
+    defer { cover.setEnabled(false, for: cover) }
 
-    cover.setEnabled(true)
+    cover.setEnabled(true, for: cover)
     post(UIApplication.willResignActiveNotification)
     #expect(cover.coverCount > 0)
 
     post(UIApplication.didBecomeActiveNotification)
     #expect(cover.coverCount == 0)
 
-    cover.setEnabled(false)
+    cover.setEnabled(false, for: cover)
     post(UIApplication.willResignActiveNotification)
     #expect(cover.coverCount == 0)
   }
 
+  @Test func theCoverStaysWhileOneOfTwoEnginesWantsIt() {
+    let first = NSObject()
+    let second = NSObject()
+    cover.setEnabled(true, for: first)
+    cover.setEnabled(false, for: second)
+    post(UIApplication.willResignActiveNotification)
+    #expect(cover.coverCount > 0)
+
+    cover.setEnabled(false, for: first)
+    #expect(cover.coverCount == 0)
+  }
+
   @Test func aWindowStaysCoveredWhenAnotherWindowMakesTheAppActive() throws {
-    defer { cover.setEnabled(false) }
+    defer { cover.setEnabled(false, for: cover) }
     let scene = try #require(windowScenes.first)
 
-    cover.setEnabled(true)
+    cover.setEnabled(true, for: cover)
     post(UIScene.willDeactivateNotification, scene)
     post(UIApplication.willResignActiveNotification)
     #expect(cover.coverCount == scene.windows.count)
@@ -1262,12 +1298,12 @@ struct ClockRecordStoreTests {
   }
 
   @Test func aWindowThatTheAppTookOutOfItsSceneLosesItsCover() throws {
-    defer { cover.setEnabled(false) }
+    defer { cover.setEnabled(false, for: cover) }
     let scene = try #require(windowScenes.first)
     let window = UIWindow(windowScene: scene)
     window.isHidden = false
 
-    cover.setEnabled(true)
+    cover.setEnabled(true, for: cover)
     post(UIScene.willDeactivateNotification, scene)
     #expect(!window.subviews.filter { $0 is UIVisualEffectView }.isEmpty)
 
@@ -1282,8 +1318,8 @@ struct ClockRecordStoreTests {
   @Test(.enabled { await MainActor.run { UIApplication.shared.supportsMultipleScenes } })
   func onlyTheWindowThatIsNotActiveIsCovered() async throws {
     let first = try #require(windowScenes.first)
-    cover.setEnabled(true)
-    defer { cover.setEnabled(false) }
+    cover.setEnabled(true, for: cover)
+    defer { cover.setEnabled(false, for: cover) }
 
     UIApplication.shared.requestSceneSessionActivation(nil, userActivity: nil, options: nil, errorHandler: nil)
     var second: UIWindowScene?
@@ -1344,4 +1380,40 @@ private final class NoMessenger: NSObject, FlutterBinaryMessenger {
     _ channel: String, binaryMessageHandler handler: FlutterBinaryMessageHandler?
   ) -> FlutterBinaryMessengerConnection { 0 }
   func cleanUpConnection(_ connection: FlutterBinaryMessengerConnection) {}
+}
+
+struct DeviceDecisionTests {
+  private let value = DeviceOnlyKeychainItem.ReadResult.value("A", accessGroup: nil)
+
+  @Test func aKeychainWithNoAnswerIsNeverAThreat() {
+    let unknown = DeviceBindingCheck.Decision.report(
+      result(.deviceBinding, .unknown, ["device_key_unavailable"]))
+    #expect(DeviceBindingCheck.decide(marker: "A", key: .unavailable) == unknown)
+    #expect(DeviceBindingCheck.decide(marker: nil, key: .unavailable) == unknown)
+    #expect(DeviceIdCheck.decide(current: "A", stored: .unavailable)?.state == .unknown)
+  }
+
+  @Test func onlyAMarkerWithNoKeyOrAnotherKeyIsMovedData() {
+    #expect(DeviceBindingCheck.decide(marker: nil, key: .missing) == .recordNewKey)
+    #expect(DeviceBindingCheck.decide(marker: nil, key: value) == .recordMarker("A"))
+    #expect(DeviceBindingCheck.decide(marker: "A", key: value) == .report(result(.deviceBinding, .clean)))
+    #expect(
+      DeviceBindingCheck.decide(marker: "A", key: .missing)
+        == .report(result(.deviceBinding, .detected, ["device_key_missing"])))
+    #expect(
+      DeviceBindingCheck.decide(marker: "B", key: value)
+        == .report(result(.deviceBinding, .detected, ["device_key_changed"])))
+  }
+
+  @Test func onlyADifferentVendorIdentifierIsAReinstall() {
+    #expect(DeviceIdCheck.decide(current: "A", stored: .missing) == nil)
+    #expect(DeviceIdCheck.decide(current: "A", stored: value)?.state == .clean)
+    #expect(DeviceIdCheck.decide(current: "B", stored: value)?.reasons == ["vendor_identifier_changed"])
+  }
+
+  @Test func onlyDeclaredUrlSchemesAreAsked() {
+    #expect(JailbreakCheck.declaredSchemes(nil).isEmpty)
+    #expect(JailbreakCheck.declaredSchemes("cydia").isEmpty)
+    #expect(JailbreakCheck.declaredSchemes(["Cydia", "sileo", "https"]) == ["cydia", "sileo"])
+  }
 }

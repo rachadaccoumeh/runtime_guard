@@ -4,6 +4,7 @@ import dev.runtimeguard.runtime_guard.CheckState
 import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
+import kotlin.math.abs
 
 /**
  * What the check needs from the device. The identifiers are read only when there is a trusted time.
@@ -33,9 +34,20 @@ internal class ClockRecordStore(private val tick: () -> Long, private val wall: 
     /** The value of [latest] that is in the file. The lock of this object protects it. */
     private var saved: TrustedTime? = null
 
-    /** Does not use the file, so it can run on the main thread. The next [check] sees the new time. */
+    /**
+     * Does not use the file, so it can run on the main thread. The next
+     * [check] sees the new time. An app can call this after each server
+     * response, so a time that says the same as a very new one changes nothing.
+     */
     fun setTrustedTime(milliseconds: Long) {
-        latest = TrustedTime(milliseconds, tick())
+        val next = TrustedTime(milliseconds, tick())
+        if (latest?.let { isSame(it, next) } != true) latest = next
+    }
+
+    private fun isSame(known: TrustedTime, next: TrustedTime): Boolean {
+        val passed = next.tick - known.tick
+        return passed in 0 until WRITE_INTERVAL &&
+            abs(known.milliseconds + passed - next.milliseconds) <= SAME_TIME_DIFFERENCE
     }
 
     /** Writes the latest trusted time, when no check did it before. */
@@ -85,9 +97,14 @@ internal class ClockRecordStore(private val tick: () -> Long, private val wall: 
                 record.trusted == own.milliseconds && record.trustedTick == own.tick,
         )
         val answer = ClockRule.assess(record, now, tolerance, buildTime)
-        if (isReadable && answer.record != null && answer.record != loaded) write(own, device, answer.record)
+        if (isReadable && answer.record != null && isWorthWriting(answer.record, loaded)) write(own, device, answer.record)
         return answer
     }
+
+    /** A file write has a cost for the device, so a record with only a slightly newer tick waits. */
+    private fun isWorthWriting(record: ClockRecord, inFile: ClockRecord?): Boolean =
+        inFile == null || record.copy(lastTick = inFile.lastTick) != inFile ||
+            record.lastTick - inFile.lastTick >= WRITE_INTERVAL
 
     /** The system can stop the process between two reads, so the tick is read before and after the clock. */
     private fun readClocks(): Pair<Long, Long>? {
@@ -120,6 +137,8 @@ internal class ClockRecordStore(private val tick: () -> Long, private val wall: 
     internal companion object {
         /** The app does not tell how long its request took. */
         const val TRUSTED_TIME_ERROR = 60_000L
+        private const val WRITE_INTERVAL = 60_000L
+        private const val SAME_TIME_DIFFERENCE = 2_000L
         private const val MAX_READS = 3
         private const val MAX_READ_MILLISECONDS = 1_000L
         private const val SALT_BYTES = 16

@@ -38,6 +38,25 @@ void main() {
     expect(File('doc/privacy.md').readAsStringSync(), contains('$rootApps names of root apps'));
   });
 
+  test('the manifest makes each app visible that a check looks for', () {
+    // Android hides an app that is not in the manifest, and the check then says that it is not installed.
+    final manifest = File('android/src/main/AndroidManifest.xml').readAsStringSync();
+    const lists = {
+      'RootCheck.kt': 'ROOT_MANAGER_PACKAGES',
+      'AutomationCheck.kt': 'AUTOMATION_PACKAGES',
+      'EmulatorCheck.kt': 'EMULATOR_PACKAGES',
+    };
+    for (final MapEntry(key: file, value: list) in lists.entries) {
+      final code = File('android/src/main/kotlin/dev/runtimeguard/runtime_guard/checks/$file').readAsStringSync();
+      final body = RegExp('$list = listOf\\(([^)]*)\\)').firstMatch(code)?[1] ?? '';
+      final names = [for (final match in RegExp('"([^"]+)"').allMatches(body)) match[1]!];
+      expect(names, isNotEmpty, reason: '$file: $list');
+      for (final name in names) {
+        expect(manifest, contains('<package android:name="$name"'), reason: file);
+      }
+    }
+  });
+
   // doc/privacy.md promises that the package sends nothing.
   for (final folder in ['lib', 'bin', 'android/src/main', 'ios/runtime_guard/Sources']) {
     test('$folder has no network client', () {

@@ -46,7 +46,8 @@ enum JailbreakCheck {
     if hasRootHideLink() { signals.append("roothide_link") }
     signals += HookCheck.loadedHiderClasses().map { "hider_class:\($0)" }
     if canWriteOutsideSandbox() { signals.append("sandbox_write") }
-    signals += await openableSchemes().map { "url_scheme:\($0)" }
+    let schemes = declaredSchemes(Bundle.main.object(forInfoDictionaryKey: "LSApplicationQueriesSchemes"))
+    if !schemes.isEmpty { signals += await openable(schemes).map { "url_scheme:\($0)" } }
     // The link can stay after a jailbreak is removed.
     if pathExists(rootlessLink) { signals.append("rootless_link") }
     return verdict(.privilegedAccess, signals: signals)
@@ -82,9 +83,16 @@ enum JailbreakCheck {
     return true
   }
 
+  /// The schemes that the app declares. For another one the system always
+  /// answers "no", so the question only costs time on the main thread.
+  static func declaredSchemes(_ declaration: Any?) -> [String] {
+    let declared = Set((declaration as? [String] ?? []).map { $0.lowercased() })
+    return urlSchemes.filter(declared.contains)
+  }
+
   @MainActor
-  private static func openableSchemes() -> [String] {
-    urlSchemes.filter { scheme in
+  private static func openable(_ schemes: [String]) -> [String] {
+    schemes.filter { scheme in
       URL(string: "\(scheme)://").map(UIApplication.shared.canOpenURL) ?? false
     }
   }
