@@ -2,7 +2,7 @@ import 'dart:io';
 
 final RegExp _native = RegExp(r"(?:symbol: |lookupFunction<[^;]*?>\(\s*)'(\w+)'");
 final RegExp _browser = RegExp(r"@JS\('([\w.]+)'\)");
-final RegExp _file = RegExp(r"'(/(?:(?:proc|etc)/[^']+|\.flatpak-info))'");
+final RegExp _file = RegExp(r"'(/(?:(?:proc|etc|sys)/[^']+|\.flatpak-info))'");
 
 /// Each function and each file of a desktop system or of the browser that the
 /// Dart code names, with its system.

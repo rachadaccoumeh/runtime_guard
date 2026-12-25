@@ -47,6 +47,11 @@ const _notReasons = {
     'format', 'challenge', 'platform', 'time', 'results', //
     // The name of a parameter and of a saved value.
     'expiry', 'active', //
+    // The names of the virtual machines, behind the key.
+    'kvm', 'openstack', 'kubevirt', 'qemu', 'vmware', 'virtualbox', 'xen', 'bochs', 'parallels', 'bhyve', 'hyper_v', //
+    'apple', 'cloud', //
+    // Environment names.
+    'http_proxy', 'https_proxy', 'all_proxy', //
     // SecretsStatus.
     'runtime_guard', 'binding_off', 'not_release', 'tool_check_off', 'asset_missing', 'asset_unreadable', //
     // Signals of installSource() and deviceId().
@@ -59,17 +64,24 @@ const _notReasons = {
   },
   ReasonSource.windows: {
     // Signals of installSource().
-    'win_no_package', 'win_origin',
+    'win_no_package', 'win_origin', //
+    // The name of a virtual machine, behind the key.
+    'cloud',
   },
   ReasonSource.macos: {
     // System functions.
     'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctl', 'sysctlbyname', 'proc_pidinfo', 'notarized', //
+    'geteuid', 'csr_get_active_config', 'interface', 'security', 'code', 'runtime_guard', //
+    // The start arguments behind the key.
+    'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //
     // Signals of installSource().
     'mac_notarized', 'mac_quarantined', 'mac_translocated', 'mac_outside_applications', 'mac_rosetta',
   },
   ReasonSource.linux: {
     // System functions.
-    'getrlimit', 'setrlimit', 'access', //
+    'getrlimit', 'setrlimit', 'access', 'socket', 'connect', 'getsockname', 'close', //
+    // Names of files, and a word in the version of Linux.
+    'product_name', 'sys_vendor', 'board_vendor', 'bios_vendor', 'product_version', 'microsoft', //
     // Signals of installSource().
     'linux_snap_local', 'linux_no_package', //
     // The start of the revision of a local Snap, and of a namespace.

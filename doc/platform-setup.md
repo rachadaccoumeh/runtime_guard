@@ -202,6 +202,53 @@ RuntimeGuardConfig(
 - The package does not refuse a debugger on a desktop: `denyDebugger` is for iOS only.
 - What each check does not see is in [Limits](limits.md#checks-for-desktop-and-web).
 
+### The computer and its network
+
+These checks need only their name in the `checks` of the system. `malware` also needs your list:
+
+```dart
+RuntimeGuardConfig(
+  enforce: false,
+  checks: {
+    Threat.privilegedAccess: ThreatAction.report,
+    Threat.systemVPN: ThreatAction.report,
+    Threat.malware: ThreatAction.report,
+  },
+  windows: WindowsGuardConfig(
+    checks: {Threat.privilegedAccess, Threat.systemVPN, Threat.malware},
+    watchedPrograms: ['example-remote.exe'], // the file name, as the Task Manager shows it
+  ),
+  macos: MacosGuardConfig(
+    checks: {Threat.privilegedAccess, Threat.systemVPN, Threat.malware},
+    watchedPrograms: ['com.example.remote'], // the bundle identifier
+  ),
+  linux: LinuxGuardConfig(checks: {Threat.privilegedAccess, Threat.systemVPN}),
+)
+```
+
+| Check | Windows | macOS | Linux |
+|---|---|---|---|
+| `privilegedAccess` | The app has administrator rights | The app runs as root, or macOS started with an option against its signature tests | The app runs as root |
+| `simulator` | Name of the hardware, Windows Sandbox | The answer of macOS | Name of the hardware, WSL |
+| `bootloader` | Test signatures, kernel debugger, no signature test | - | - |
+| `passcode` | - | The account has no password | - |
+| `malware` | `watchedPrograms` | `watchedPrograms` | - |
+| `systemVPN` | The main route | The main interface | The main route |
+| `proxy` | Settings and environment | Settings | Environment |
+| `unsecureWifi` | - | Open network or WEP | - |
+
+- **They are for your reports.** Honest users have a virtual machine, a VPN or a proxy, and support staff use remote
+  control tools. Never block for one of these signs alone.
+- **macOS with the App Sandbox:** `unsecureWifi` needs the right `com.apple.security.network.client`, which an app with
+  internet has already. The other checks need no right.
+- **Keep `watchedPrograms` short, or empty.** A list of program names inside an app can raise the score of an antivirus
+  product. On Windows the check also asks for the list of the running programs, as some harmful programs do.
+- **Tell your users** when you use `watchedPrograms`: see [Privacy](privacy.md).
+- **System Integrity Protection** of macOS has no public function. For an app that you give only to your own computers, build
+  with `--dart-define=RUNTIME_GUARD_SIP=true`: `privilegedAccess` then also has `mac_sip_debug_off` and `mac_sip_partial`.
+  **Never do this in a build for the App Store**, because Apple refuses functions that are not public. A normal build does
+  not have the name of the function, and the CI of this package looks for it.
+
 ### Protect the files of the app
 
 A check inside the app cannot protect the files of the app: who can change them can also change the check. The system can.

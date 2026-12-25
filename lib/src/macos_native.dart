@@ -123,10 +123,15 @@ Pointer<Void> macValue(Pointer<Void> dictionary, String key) => _hasType(diction
       )
     : nullptr;
 
-/// The value of the system with this [name], at most 64 bytes. Throws a [StateError]
+/// The number of values in a `CFDictionary`. 0 also for another type.
+int macEntryCount(Pointer<Void> object) => _hasType(object, _dictionaryType)
+    ? systemCall('CFDictionaryGetCount', 0, () => _dictionaryCount(object))
+    : 0;
+
+/// The value of the system with this [name], at most [bytes] long. Throws a [StateError]
 /// when macOS does not have it.
-Uint8List macSystemValue(String name) {
-  final value = Uint8List(64);
+Uint8List macSystemValue(String name, {int bytes = 64}) {
+  final value = Uint8List(bytes);
   final size = Uint64List(1)..[0] = value.length;
   final key = Uint8List.fromList([...ascii.encode(name), 0]);
   final error = systemCall('sysctlbyname', -1, () => _sysctl(key.address, value.address, size.address, nullptr, 0));
@@ -140,6 +145,19 @@ Pointer<Void> macClass(String name) =>
 
 /// The Objective-C selector with this name.
 Pointer<Void> macSelector(String name) => withMacMemory((memory) => _selector(memory.cText(name)));
+
+/// Calls a function of an Objective-C object that gives an object. A null pointer for a
+/// failure or when [object] is one.
+Pointer<Void> macGet(Pointer<Void> object, Pointer<Void> selector) =>
+    object == nullptr ? nullptr : systemCall('objc_msgSend', nullptr, () => _getObject(object, selector));
+
+/// As [macGet], with an object as the argument.
+Pointer<Void> macSend(Pointer<Void> object, Pointer<Void> selector, Pointer<Void> value) =>
+    object == nullptr ? nullptr : systemCall('objc_msgSend', nullptr, () => _sendObject(object, selector, value));
+
+/// Calls a function of [object] that gives a number. [object] must not be a null pointer:
+/// Objective-C then gives 0, which looks like an answer.
+int macGetNumber(Pointer<Void> object, Pointer<Void> selector) => _getNumber(object, selector);
 
 /// Releases the objects that Objective-C made in [action] and gave to nobody.
 /// The pool belongs to the thread, so [action] must not be async.
@@ -200,11 +218,25 @@ external int _arrayCount(Pointer<Void> array);
 @Native<Pointer<Void> Function(Pointer<Void>, Pointer<Void>)>(symbol: 'CFDictionaryGetValue')
 external Pointer<Void> _dictionaryValue(Pointer<Void> dictionary, Pointer<Void> key);
 
+@Native<Long Function(Pointer<Void>)>(symbol: 'CFDictionaryGetCount')
+external int _dictionaryCount(Pointer<Void> dictionary);
+
 @Native<Pointer<Void> Function(Pointer<Uint8>)>(symbol: 'objc_getClass')
 external Pointer<Void> _class(Pointer<Uint8> name);
 
 @Native<Pointer<Void> Function(Pointer<Uint8>)>(symbol: 'sel_registerName')
 external Pointer<Void> _selector(Pointer<Uint8> name);
+
+// `objc_msgSend` has the types of the function that it calls, so each form is a binding of its own.
+
+@Native<Pointer<Void> Function(Pointer<Void>, Pointer<Void>)>(symbol: 'objc_msgSend')
+external Pointer<Void> _getObject(Pointer<Void> object, Pointer<Void> selector);
+
+@Native<Long Function(Pointer<Void>, Pointer<Void>)>(symbol: 'objc_msgSend')
+external int _getNumber(Pointer<Void> object, Pointer<Void> selector);
+
+@Native<Pointer<Void> Function(Pointer<Void>, Pointer<Void>, Pointer<Void>)>(symbol: 'objc_msgSend')
+external Pointer<Void> _sendObject(Pointer<Void> object, Pointer<Void> selector, Pointer<Void> value);
 
 @Native<Pointer<Void> Function()>(symbol: 'objc_autoreleasePoolPush')
 external Pointer<Void> _pushPool();

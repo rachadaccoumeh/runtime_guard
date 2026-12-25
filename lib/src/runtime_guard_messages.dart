@@ -40,6 +40,9 @@ class RuntimeGuardMessages {
         Threat.deviceBinding => 'The app data came from a different device. Please sign in again.',
         Threat.unsecureWifi => 'This Wi-Fi network is not secure. Please use a different network.',
         Threat.passcode => 'Your account on this computer has no password. Please set one to continue.',
+        Threat.bootloader => 'The system software of this computer has less protection than normal.',
+        // The list of the app names tools that are not harmful, for example for remote control.
+        Threat.malware => 'A program that must not run together with this app is open. Please close it to continue.',
         Threat.timeSpoofing =>
           'The date and time of this device are not correct. Please set them to automatic in the system settings.',
         _ => null,

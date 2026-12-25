@@ -31,7 +31,7 @@ LinuxTracer readLinuxTracer(
   String namespace = '/proc/self/ns/pid',
   String flatpakInfo = '/.flatpak-info',
 }) {
-  final text = _orNull(() => _read(status));
+  final text = readLinuxText(status);
   return (
     tracer: text == null ? null : linuxTracerOf(text),
     namespace: _orNull(Link(namespace).targetSync),
@@ -58,7 +58,7 @@ LinuxCode readLinuxCode({String maps = '/proc/self/maps', String threads = '/pro
         () => {
           for (final thread in Directory(threads).listSync())
             // A thread can end after the list.
-            ?_orNull(() => _read('${thread.path}/comm').trimRight()),
+            ?readLinuxText('${thread.path}/comm')?.trimRight(),
         },
       ),
     );
@@ -70,6 +70,9 @@ Set<String> linuxLibrariesOf(String maps) => {
         if (RegExp(r'^\S+ \S+ \S+ \S+ \d+ +(\S.*)$').firstMatch(line)?[1] case final path?)
           path.split('/').last.replaceFirst(RegExp(r' \(deleted\)$'), '').replaceFirst(RegExp('^memfd:'), ''),
     };
+
+/// The text of the file at [path], or null when it cannot be read.
+String? readLinuxText(String path) => _orNull(() => _read(path));
 
 /// A path can have bytes that are no UTF-8.
 String _read(String path) => utf8.decode(File(path).readAsBytesSync(), allowMalformed: true);

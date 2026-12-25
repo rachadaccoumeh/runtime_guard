@@ -25,7 +25,8 @@ const _withNoError = {
   'CloseClipboard', 'IsDebuggerPresent', 'GlobalUnlock', 'GlobalFree', 'WTSFreeMemory', //
   'free', 'CFRelease', 'objc_autoreleasePoolPush', 'objc_autoreleasePoolPop', 'pthread_main_np', 'sel_registerName', //
   'CFGetTypeID', 'CFStringGetTypeID', 'CFNumberGetTypeID', 'CFBooleanGetTypeID', 'CFArrayGetTypeID', //
-  'CFDictionaryGetTypeID', 'CFStringGetLength', 'CFBooleanGetValue', 'CFArrayGetCount',
+  'CFDictionaryGetTypeID', 'CFStringGetLength', 'CFBooleanGetValue', 'CFArrayGetCount', //
+  'CloseHandle', 'geteuid', 'close',
 };
 
 /// The reason for `unknown` at the next start of an honest user when one system call fails.

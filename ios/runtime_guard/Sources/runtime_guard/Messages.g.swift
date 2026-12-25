@@ -190,7 +190,8 @@ private func nilOrValue<T>(_ value: Any?) -> T? {
 
 /// A condition of the device, the app or the session that a check can find.
 enum Threat: Int, CaseIterable {
-  /// Root (Android) or jailbreak (iOS).
+  /// Root (Android) or jailbreak (iOS). Desktop: the app itself runs with
+  /// administrator rights or as root, on macOS also a start with less protection.
   case privilegedAccess = 0
   /// A hooking framework, for example Frida. A clean result means only that no
   /// known sign was found: a tool with another name passes.
@@ -198,7 +199,8 @@ enum Threat: Int, CaseIterable {
   /// A debugger is attached, or the app is debuggable. On desktop only the first
   /// one, and a clean result means only that no debugger is seen now.
   case debug = 2
-  /// The app runs on an emulator or a simulator.
+  /// The app runs on an emulator or a simulator. Desktop: in a virtual machine,
+  /// as many honest users do.
   case simulator = 3
   /// The signing certificate or the app identifier is not the expected one.
   case appIntegrity = 4
@@ -210,11 +212,13 @@ enum Threat: Int, CaseIterable {
   case deviceBinding = 7
   /// The device has no hardware-backed key storage.
   case secureHardwareNotAvailable = 8
-  /// A system VPN is active.
+  /// A system VPN is active. Desktop: only when the traffic to the internet goes
+  /// through it.
   case systemVPN = 9
-  /// A system HTTP proxy is set.
+  /// A system HTTP proxy is set. Linux: only in the environment of the app.
   case proxy = 10
-  /// The current Wi-Fi network has no encryption or uses WEP.
+  /// The current Wi-Fi network has no encryption or uses WEP. Not on Windows and
+  /// Linux.
   case unsecureWifi = 11
   /// Developer options are on.
   case devMode = 12
@@ -235,15 +239,17 @@ enum Threat: Int, CaseIterable {
   /// An accessibility service that is not an assistive tool can read or
   /// control the screen.
   case riskyAccessibilityService = 20
-  /// The bootloader is unlocked. Only a server can verify this.
+  /// The bootloader is unlocked. Only a server can verify this. Windows: the start
+  /// options permit test signatures or a kernel debugger.
   case bootloader = 21
-  /// The device has no screen lock.
+  /// The device has no screen lock. macOS: the account has no password.
   case passcode = 22
   /// The device identifier changed.
   case appReinstalled = 23
   /// The app runs in a clone or a second instance.
   case multiInstance = 24
-  /// A known harmful app is installed.
+  /// A known harmful app is installed. Windows and macOS: a program of the own list
+  /// `watchedPrograms` runs, which can be an honest one.
   case malware = 25
 }
 

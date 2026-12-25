@@ -203,7 +203,10 @@ class FlutterError (
 
 /** A condition of the device, the app or the session that a check can find. */
 enum class Threat(val raw: Int) {
-  /** Root (Android) or jailbreak (iOS). */
+  /**
+   * Root (Android) or jailbreak (iOS). Desktop: the app itself runs with
+   * administrator rights or as root, on macOS also a start with less protection.
+   */
   PRIVILEGED_ACCESS(0),
   /**
    * A hooking framework, for example Frida. A clean result means only that no
@@ -215,7 +218,10 @@ enum class Threat(val raw: Int) {
    * one, and a clean result means only that no debugger is seen now.
    */
   DEBUG(2),
-  /** The app runs on an emulator or a simulator. */
+  /**
+   * The app runs on an emulator or a simulator. Desktop: in a virtual machine,
+   * as many honest users do.
+   */
   SIMULATOR(3),
   /** The signing certificate or the app identifier is not the expected one. */
   APP_INTEGRITY(4),
@@ -227,11 +233,17 @@ enum class Threat(val raw: Int) {
   DEVICE_BINDING(7),
   /** The device has no hardware-backed key storage. */
   SECURE_HARDWARE_NOT_AVAILABLE(8),
-  /** A system VPN is active. */
+  /**
+   * A system VPN is active. Desktop: only when the traffic to the internet goes
+   * through it.
+   */
   SYSTEM_VPN(9),
-  /** A system HTTP proxy is set. */
+  /** A system HTTP proxy is set. Linux: only in the environment of the app. */
   PROXY(10),
-  /** The current Wi-Fi network has no encryption or uses WEP. */
+  /**
+   * The current Wi-Fi network has no encryption or uses WEP. Not on Windows and
+   * Linux.
+   */
   UNSECURE_WIFI(11),
   /** Developer options are on. */
   DEV_MODE(12),
@@ -254,15 +266,21 @@ enum class Threat(val raw: Int) {
    * control the screen.
    */
   RISKY_ACCESSIBILITY_SERVICE(20),
-  /** The bootloader is unlocked. Only a server can verify this. */
+  /**
+   * The bootloader is unlocked. Only a server can verify this. Windows: the start
+   * options permit test signatures or a kernel debugger.
+   */
   BOOTLOADER(21),
-  /** The device has no screen lock. */
+  /** The device has no screen lock. macOS: the account has no password. */
   PASSCODE(22),
   /** The device identifier changed. */
   APP_REINSTALLED(23),
   /** The app runs in a clone or a second instance. */
   MULTI_INSTANCE(24),
-  /** A known harmful app is installed. */
+  /**
+   * A known harmful app is installed. Windows and macOS: a program of the own list
+   * `watchedPrograms` runs, which can be an honest one.
+   */
   MALWARE(25);
 
   companion object {

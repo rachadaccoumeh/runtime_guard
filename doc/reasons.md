@@ -48,6 +48,16 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `rootless_link` | iOS | detected | weak | The link `/var/jb` exists. It can stay after a jailbreak is removed. |
 | `simulator` | iOS | notSupported |  | A simulator shows the files of the Mac, so the check does not run. |
 | `ios_app_on_mac` | iOS | notSupported |  | The app runs on a Mac, so the check does not run. |
+| `win_process_elevated` | Windows | detected | weak | The app runs with administrator rights. Somebody started it with "Run as administrator", or the account always gives these rights. |
+| `win_token_unreadable` | Windows | unknown |  | Windows did not tell the rights of the app. |
+| `mac_running_as_root` | macOS | detected | weak | The app runs as the root user. |
+| `mac_boot_argument` | macOS | detected | weak | macOS started with an argument that turns off a test of signatures. The part after `:` is its name. |
+| `mac_sip_debug_off` | macOS | detected | weak | Only in a build with `RUNTIME_GUARD_SIP`: System Integrity Protection permits a debugger in each program. |
+| `mac_sip_partial` | macOS | detected | weak | Only in a build with `RUNTIME_GUARD_SIP`: another part of System Integrity Protection is off. |
+| `mac_sip_not_checked` | macOS | each | weak | Information in a `clean` result: the package did not read if System Integrity Protection is on. Apple has no public function for it. |
+| `mac_boot_arguments_unreadable` | macOS | unknown |  | macOS did not tell its start arguments. |
+| `linux_runs_as_root` | Linux | detected | weak | The app runs as the root user of the computer, for example with `sudo`. |
+| `linux_status_unreadable` | Linux | unknown |  | The user of the app could not be read. |
 
 ## `hooks`
 
@@ -127,6 +137,16 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `generic_fingerprint` | Android | detected | strong | The build fingerprint starts with "generic". It does not decide alone. |
 | `test_keys` | Android | detected | strong | The system is signed with test keys. It does not decide alone. |
 | `simulator` | iOS | detected | strong | The app runs in the iOS simulator. |
+| `win_virtual_machine` | Windows | detected | weak | The hardware has the name of a virtual machine. The part after `:` tells which one, for example `hyper_v` or `cloud`. Many honest users have one: a cloud computer, or Windows on a Mac. |
+| `win_windows_sandbox` | Windows | detected | weak | The account has the name that only the Windows Sandbox uses. |
+| `win_hardware_name_unreadable` | Windows | unknown |  | Windows did not give the names of the maker and of the computer. |
+| `mac_virtual_machine` | macOS | detected | weak | macOS says that it runs in a virtual machine. |
+| `mac_vm_state_unavailable` | macOS | unknown |  | macOS did not tell if it runs in a virtual machine. |
+| `linux_virtual_machine` | Linux | detected | weak | The hardware has the name of a virtual machine. The part after `:` tells which one, for example `kvm` or `cloud`. |
+| `linux_wsl` | Linux | detected | weak | The app runs in the Linux of Windows (WSL). |
+| `linux_no_dmi` | Linux | notSupported |  | The computer has no names of its hardware, as many computers with an ARM processor. |
+| `linux_sandbox` | Linux | notSupported |  | The Snap has no right to read the names of the hardware. |
+| `linux_dmi_unreadable` | Linux | unknown |  | The names of the hardware could not be read. |
 
 ## `appIntegrity`
 
@@ -249,6 +269,15 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `network_details_unavailable` | Android | unknown |  | The system gave no details of the network. |
 | `tunnel_interface` | iOS | detected | strong | The network settings have a tunnel. Some system services that are not a VPN also add one. |
 | `proxy_settings_unavailable` | iOS | unknown |  | The system gave no network settings. |
+| `win_vpn_route` | Windows | detected | weak | The traffic to the internet goes through the adapter of a VPN. A PPPoE connection at home also gives it. |
+| `win_no_route` | Windows | unknown |  | The computer has no way to the internet. |
+| `win_route_unreadable` | Windows | unknown |  | Windows did not tell which adapter the traffic uses. |
+| `mac_vpn_route` | macOS | detected | weak | The main network interface is a tunnel. |
+| `mac_no_route` | macOS | unknown |  | The Mac has no main network interface, for example with no network. |
+| `mac_route_unreadable` | macOS | unknown |  | macOS did not tell the main network interface. |
+| `linux_vpn_route` | Linux | detected | weak | The traffic to the internet goes through WireGuard or a TUN interface. |
+| `linux_no_route` | Linux | unknown |  | The computer has no way to the internet, or Linux refused the question. |
+| `linux_route_unreadable` | Linux | unknown |  | The app could not find out which interface the traffic uses. |
 
 ## `proxy`
 
@@ -261,6 +290,16 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `http_proxy` | iOS | detected | strong | The network has an HTTP proxy. |
 | `automatic_proxy` | iOS | detected | strong | The network has a proxy configuration file. |
 | `proxy_settings_unavailable` | iOS | unknown |  | The system gave no proxy settings. |
+| `win_user_proxy` | Windows | detected | weak | The user has a proxy in the settings of Windows. The web client of `dart:io` does not use it. |
+| `win_automatic_proxy` | Windows | detected | weak | The settings of the user have the address of a proxy script. |
+| `win_machine_proxy` | Windows | detected | weak | The computer has a proxy for system services (`netsh winhttp`). |
+| `win_proxy_variable` | Windows | detected | weak | An environment variable such as `HTTPS_PROXY` has a proxy. The web client of `dart:io` can use it. |
+| `win_proxy_unreadable` | Windows | unknown |  | Windows did not give the proxy of the computer. |
+| `mac_http_proxy` | macOS | detected | weak | The network settings have a proxy for HTTP or HTTPS. |
+| `mac_socks_proxy` | macOS | detected | weak | The network settings have a SOCKS proxy. |
+| `mac_automatic_proxy` | macOS | detected | weak | The network settings have a proxy script or search for one. |
+| `mac_proxy_unreadable` | macOS | unknown |  | macOS gave no proxy settings. |
+| `linux_proxy_variable` | Linux | detected | weak | An environment variable such as `https_proxy` has a proxy. The proxy setting of the desktop is not read. |
 
 ## `unsecureWifi`
 
@@ -273,6 +312,9 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `needs_android_12` | Android | notSupported |  | The system tells the security of a network only from Android 12. |
 | `wifi_details_unavailable` | iOS | unknown |  | The app has no right to read the Wi-Fi details, or the system gave none. |
 | `needs_ios_15` | iOS | notSupported |  | The system tells the security of a network only from iOS 15. |
+| `mac_open_network` | macOS | detected | weak | The Wi-Fi network has no encryption. |
+| `mac_wep_network` | macOS | detected | weak | The Wi-Fi network uses WEP, which is broken. |
+| `mac_wifi_unavailable` | macOS | unknown |  | macOS shows no Wi-Fi interface or no network. In the App Sandbox it needs the right `com.apple.security.network.client`. |
 
 ## `devMode`
 
@@ -394,6 +436,10 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `boot_key_unreadable` | Android | unknown |  | The device gave no key attestation to compare with `trustedBootKeys`. |
 | `bad_hash_configuration` | Android | unknown |  | A value of `trustedBootKeys` is not a SHA-256 hash. |
 | `server_side_only` | iOS | notSupported |  | Only a server can verify this on iOS. |
+| `win_test_signing` | Windows | detected | weak | Windows permits drivers with a test signature. A developer of drivers needs it. |
+| `win_kernel_debugger` | Windows | detected | weak | Windows says that a kernel debugger is attached. |
+| `win_code_integrity_off` | Windows | detected | weak | Windows does not test the signatures of drivers. |
+| `win_boot_state_unreadable` | Windows | unknown |  | Windows did not tell how it tests signatures. |
 
 ## `passcode`
 
@@ -404,6 +450,8 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `no_secure_lock_screen_feature` | Android | notSupported |  | The device has no screen lock function, for example a TV. |
 | `no_passcode` | iOS | detected | strong | The device has no passcode. |
 | `passcode_state_unavailable` | iOS | unknown |  | The system did not tell if the device has a passcode. |
+| `mac_no_password` | macOS | detected | weak | The account of the user has no password. |
+| `mac_password_state_unavailable` | macOS | unknown |  | macOS did not tell if the account has a password. |
 
 ## `appReinstalled`
 
@@ -448,3 +496,10 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `bad_hash_configuration` | Android | unknown |  | A hash of `blockedSigningCertificateHashes` or `acceptedApps` is not a SHA-256 hash. |
 | `accepted_app_certificate_unreadable` | Android | unknown |  | The certificate of an app of `acceptedApps` could not be read. |
 | `no_visible_apps` | Android | unknown |  | The system shows no other app to your app. |
+| `win_watched_program` | Windows | detected | weak | A program of `watchedPrograms` runs. The part after `:` is the name in your list. |
+| `win_not_configured` | Windows | notSupported |  | `watchedPrograms` is empty, so there is nothing to look for. |
+| `win_app_container` | Windows | notSupported |  | The app runs in an AppContainer, where Windows does not show the other programs. |
+| `win_program_list_unreadable` | Windows | unknown |  | Windows did not give the full list of the programs. |
+| `mac_watched_program` | macOS | detected | weak | A program of `watchedPrograms` runs. The part after `:` is the identifier in your list. |
+| `mac_not_configured` | macOS | notSupported |  | `watchedPrograms` is empty, so there is nothing to look for. |
+| `mac_program_list_unreadable` | macOS | unknown |  | macOS did not tell which programs run. |

@@ -7,14 +7,17 @@ import 'guard_config.dart';
 import 'messages.g.dart';
 import 'slow_reads.dart';
 import 'system_checks.dart';
+import 'windows_computer.dart';
+import 'windows_computer_rules.dart';
+import 'windows_network.dart';
+import 'windows_network_rules.dart';
 import 'windows_process.dart';
 import 'windows_process_rules.dart';
 import 'windows_protections.dart';
 import 'windows_signature.dart';
 import 'windows_signature_rules.dart';
 
-/// The checks of Windows. The rules are in `windows_signature_rules.dart` and
-/// `windows_process_rules.dart`.
+/// The checks of Windows. The rules are in the files `windows_*_rules.dart`.
 class WindowsChecks extends SystemChecks {
   /// Creates the checks that the configuration selects.
   WindowsChecks(this._config) : super(_config.checks, closesApp: _config.closeApp);
@@ -27,6 +30,20 @@ class WindowsChecks extends SystemChecks {
         Threat.unofficialStore => await _checkSource(limit),
         Threat.debug => checkWindowsDebugger(isDebugged: hasWindowsDebugger()),
         Threat.hooks => await _checkHooks(limit),
+        Threat.privilegedAccess => checkWindowsElevation(isWindowsElevated()),
+        Threat.bootloader => checkWindowsBoot(readWindowsBoot()),
+        Threat.simulator => checkWindowsHardware(
+            await SlowReads.shared.run(readWindowsHardware, readWindowsHardware, limit: limit),
+            user: Platform.environment['USERNAME'],
+          ),
+        Threat.malware => await _checkPrograms(_config.watchedPrograms, limit),
+        Threat.systemVPN => checkWindowsRoutes(
+            await SlowReads.shared.run(readWindowsRoutes, readWindowsRoutes, limit: limit),
+          ),
+        Threat.proxy => checkWindowsProxy(
+            await SlowReads.shared.run(readWindowsProxy, readWindowsProxy, limit: limit),
+            Platform.environment,
+          ),
         _ => null,
       };
 
@@ -45,6 +62,14 @@ class WindowsChecks extends SystemChecks {
     final allowed = _config.allowedSources;
     return allowed.isEmpty ? _notConfigured : checkWindowsSource(await _readSource(limit), allowed);
   }
+
+  // Static, because the read goes to another isolate and must not take this object with it.
+  static Future<SystemAnswer> _checkPrograms(List<String> watched, Duration limit) async => checkWindowsPrograms(
+        watched,
+        watched.isEmpty
+            ? null
+            : await SlowReads.shared.run('programs $watched', () => readWindowsPrograms(watched), limit: limit),
+      );
 
   static const SystemAnswer _notConfigured = (state: CheckState.notSupported, reasons: ['win_not_configured']);
 

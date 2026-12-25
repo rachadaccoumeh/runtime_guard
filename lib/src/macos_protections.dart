@@ -19,19 +19,19 @@ class MacClipboard extends SensitiveClipboard {
   /// The `NSPasteboard`, or a null pointer. Only inside an autorelease pool.
   Pointer<Void> board(MacMemory memory) {
     final name = this.name;
-    if (name != null) return _send(_boardClass, macSelector('pasteboardWithName:'), memory.text(name));
-    return isMacMainThread() ? _get(_boardClass, macSelector('generalPasteboard')) : nullptr;
+    if (name != null) return macSend(_boardClass, macSelector('pasteboardWithName:'), memory.text(name));
+    return isMacMainThread() ? macGet(_boardClass, macSelector('generalPasteboard')) : nullptr;
   }
 
   @override
   int? write(String text) => withAutoreleasePool(
         () => withMacMemory((memory) {
           final board = this.board(memory);
-          final item = memory.own(_get(macClass('NSPasteboardItem'), macSelector('new')));
+          final item = memory.own(macGet(macClass('NSPasteboardItem'), macSelector('new')));
           if (board == nullptr || item == nullptr) return null;
           final isReady = _put(item, memory.text(text), memory.text('public.utf8-plain-text')) &&
               _put(item, memory.text(''), memory.text('org.nspasteboard.ConcealedType'));
-          final items = _send(macClass('NSArray'), macSelector('arrayWithObject:'), item);
+          final items = macSend(macClass('NSArray'), macSelector('arrayWithObject:'), item);
           if (!isReady || items == nullptr) return null;
           final number = systemCall(
             'objc_msgSend',
@@ -42,7 +42,7 @@ class MacClipboard extends SensitiveClipboard {
           final isWritten =
               systemCall('objc_msgSend', 0, () => _sendForBool(board, macSelector('writeObjects:'), items)) != 0;
           if (isWritten) return number;
-          _getNumber(board, macSelector('clearContents'));
+          macGetNumber(board, macSelector('clearContents'));
           return null;
         }),
       );
@@ -52,8 +52,8 @@ class MacClipboard extends SensitiveClipboard {
         () => withMacMemory((memory) {
           final board = this.board(memory);
           if (board == nullptr) return null;
-          if (systemCall('objc_msgSend', 0, () => _getNumber(board, macSelector('changeCount'))) != number) return false;
-          _getNumber(board, macSelector('clearContents'));
+          if (systemCall('objc_msgSend', 0, () => macGetNumber(board, macSelector('changeCount'))) != number) return false;
+          macGetNumber(board, macSelector('clearContents'));
           return true;
         }),
       );
@@ -94,22 +94,7 @@ Pointer<Void> _appKitClass(String name) {
   return macClass(name);
 }
 
-Pointer<Void> _get(Pointer<Void> object, Pointer<Void> selector) =>
-    object == nullptr ? nullptr : systemCall('objc_msgSend', nullptr, () => _getObject(object, selector));
-
-Pointer<Void> _send(Pointer<Void> object, Pointer<Void> selector, Pointer<Void> value) =>
-    object == nullptr ? nullptr : systemCall('objc_msgSend', nullptr, () => _sendObject(object, selector, value));
-
 // `objc_msgSend` has the types of the function that it calls, so each form is a binding of its own.
-
-@Native<Pointer<Void> Function(Pointer<Void>, Pointer<Void>)>(symbol: 'objc_msgSend')
-external Pointer<Void> _getObject(Pointer<Void> object, Pointer<Void> selector);
-
-@Native<Long Function(Pointer<Void>, Pointer<Void>)>(symbol: 'objc_msgSend')
-external int _getNumber(Pointer<Void> object, Pointer<Void> selector);
-
-@Native<Pointer<Void> Function(Pointer<Void>, Pointer<Void>, Pointer<Void>)>(symbol: 'objc_msgSend')
-external Pointer<Void> _sendObject(Pointer<Void> object, Pointer<Void> selector, Pointer<Void> value);
 
 @Native<Long Function(Pointer<Void>, Pointer<Void>, UnsignedLong)>(symbol: 'objc_msgSend')
 external int _sendNumber(Pointer<Void> object, Pointer<Void> selector, int value);

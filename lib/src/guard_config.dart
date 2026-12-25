@@ -239,8 +239,14 @@ class IosGuardConfig {
 /// Checks and expected values for Windows.
 ///
 /// It has [Threat.appIntegrity] (the signer of the app), [Threat.unofficialStore],
-/// [Threat.debug] and [Threat.hooks]. Each other threat in [checks] gives
-/// [CheckState.notSupported], and [watchedPrograms] has no effect in this version.
+/// [Threat.debug], [Threat.hooks], [Threat.privilegedAccess] (the app itself runs with
+/// administrator rights), [Threat.simulator] (the hardware has the name of a virtual
+/// machine), [Threat.bootloader] (test signatures), [Threat.malware] (your
+/// [watchedPrograms]), [Threat.systemVPN] and [Threat.proxy]. Each other threat in [checks]
+/// gives [CheckState.notSupported].
+///
+/// **Honest users have a virtual machine, a VPN, a proxy or administrator rights.** Report
+/// them, and never block for one of them alone.
 ///
 /// [Threat.debug] asks Windows if a debugger is attached now. A debugger can change this
 /// answer. [Threat.hooks] looks for the file names of Frida in the libraries of the app:
@@ -302,8 +308,13 @@ class WindowsGuardConfig {
   final List<String> signers;
 
   /// File names of programs that the app wants to know about, for example remote
-  /// control tools. Used by [Threat.malware]. The package has no list of its own
-  /// and never names a program that is not in this list.
+  /// control tools (`example.exe`, with no path). Used by [Threat.malware]. Empty means no
+  /// check. The package has no list of its own and never names a program that is not in
+  /// this list.
+  ///
+  /// It finds only a program that runs at the moment of the scan, and not one that the
+  /// user renamed. In an AppContainer, as some MSIX apps have it, Windows does not show the
+  /// other programs and the answer is [CheckState.notSupported].
   ///
   /// A list of program names inside an app can raise the score of an antivirus
   /// product. Give a short list, or none.
@@ -317,9 +328,14 @@ class WindowsGuardConfig {
 /// Checks and expected values for macOS.
 ///
 /// It has [Threat.appIntegrity] (the signer of the app, and its files with
-/// [checkFiles]), [Threat.unofficialStore], [Threat.debug] and [Threat.hooks]. Each other
-/// threat in [checks] gives [CheckState.notSupported], and [watchedPrograms] has no effect
-/// in this version.
+/// [checkFiles]), [Threat.unofficialStore], [Threat.debug], [Threat.hooks],
+/// [Threat.privilegedAccess] (the app itself runs as root, or macOS started with less
+/// protection), [Threat.simulator], [Threat.passcode] (the account has no password),
+/// [Threat.malware] (your [watchedPrograms]), [Threat.systemVPN], [Threat.proxy] and
+/// [Threat.unsecureWifi]. Each other threat in [checks] gives [CheckState.notSupported].
+///
+/// **Honest users have a virtual machine, a VPN or a proxy.** Report them, and never block
+/// for one of them alone.
 ///
 /// [Threat.debug] also finds a debugger that was attached before the scan, since the start
 /// of the app. [Threat.hooks] looks for libraries from outside the app, for the file names
@@ -381,8 +397,12 @@ class MacosGuardConfig {
   final List<String> bundleIds;
 
   /// Bundle identifiers of programs that the app wants to know about, for
-  /// example remote control tools. Used by [Threat.malware]. The package has no
-  /// list of its own and never names a program that is not in this list.
+  /// example remote control tools (`com.example.tool`). Used by [Threat.malware]. Empty
+  /// means no check. The package has no list of its own and never names a program that is
+  /// not in this list.
+  ///
+  /// It finds only an app that runs at the moment of the scan. A program with no window,
+  /// for example a service, can be missing, and so is one with another identifier.
   ///
   /// A list of program names inside an app can raise the score of an antivirus
   /// product. Give a short list, or none.
@@ -419,8 +439,13 @@ class MacosGuardConfig {
 /// Checks and expected values for Linux.
 ///
 /// It has [Threat.appIntegrity] (the name of the Flatpak or of the Snap),
-/// [Threat.unofficialStore], [Threat.debug] and [Threat.hooks]. Each other threat in
-/// [checks] gives [CheckState.notSupported].
+/// [Threat.unofficialStore], [Threat.debug], [Threat.hooks], [Threat.privilegedAccess] (the
+/// app itself runs as root), [Threat.simulator], [Threat.systemVPN] and [Threat.proxy] (only
+/// in the environment of the app). Each other threat in [checks] gives
+/// [CheckState.notSupported].
+///
+/// **Honest users have a virtual machine, a VPN or a proxy.** Report them, and never block
+/// for one of them alone.
 ///
 /// [Threat.debug] finds a process that traces the app now, for example a debugger. A
 /// Flatpak or a container hides it, and the answer there is [CheckState.notSupported].

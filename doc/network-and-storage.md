@@ -10,7 +10,11 @@ tested on a device by this package.
 |---|---|---|
 | `user_certificate` (Android) | The user added a certificate authority | That a tool can read this app. By default, `dart:io` on Android [reads only system folders](https://github.com/dart-lang/sdk/blob/3.13.7/runtime/bin/security_context_linux.cc), and native code of an app that targets Android 7 or later [trusts only system certificates](https://developer.android.com/privacy-and-security/security-config) |
 | `system_proxy` (Android), `http_proxy`, `automatic_proxy` (iOS) | A proxy setting on the device | That the Dart traffic uses it. By default, `HttpClient` of `dart:io` reads a proxy only from environment variables. A web view and many native plugins use the setting |
+| `win_user_proxy`, `win_automatic_proxy`, `win_machine_proxy`, `mac_http_proxy`, `mac_socks_proxy`, `mac_automatic_proxy` | A proxy in the settings of the computer | That the Dart traffic uses it: `HttpClient` of `dart:io` does not read these settings |
+| `win_proxy_variable`, `linux_proxy_variable` | A proxy in the environment of the app, for example `HTTPS_PROXY`. `HttpClient` can use it | That someone reads the traffic |
 | `vpn_transport`, `tunnel_interface` | A VPN. On iOS it is a guess | That someone reads the traffic |
+| `win_vpn_route`, `mac_vpn_route`, `linux_vpn_route` | The traffic to the internet goes through a VPN | That someone reads the traffic. A VPN that takes only a part of the traffic has no sign |
+| `mac_open_network`, `mac_wep_network` | The Wi-Fi of the Mac has no good encryption | That your traffic is open: `https` protects it there too |
 | `private_dns_server` (Android) | A private DNS server with a fixed name | That it gives false addresses |
 
 `user_certificate` matters when your app trusts user certificates in its network security configuration,

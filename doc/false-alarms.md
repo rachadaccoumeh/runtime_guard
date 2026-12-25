@@ -10,15 +10,16 @@ the only scan until now is the one in [Status](status.md#desktop-and-web).**
 
 On desktop it reads only its own app and the values in the table below. It does not:
 
-- list or read other processes, or look for an antivirus product or another program by its name. With `hooks`, it looks
-  for the names of Frida in the libraries of your own app, and on Windows for libraries in its memory that Windows did not
-  load;
+- read the memory of another process, or look for an antivirus product. It asks for the names of the running programs only
+  when your app has a list `watchedPrograms`, and tells only names of this list. With `hooks`, it looks for the names of
+  Frida in the libraries of your own app, and on Windows for libraries in its memory that Windows did not load;
 - list the threads of the computer, open a thread or call `CheckRemoteDebuggerPresent`: such calls are typical for a
-  harmful program;
+  harmful program. **`CreateToolhelp32Snapshot`, which `watchedPrograms` needs on Windows, is also common in harmful
+  programs:** leave the list empty when you do not need it;
 - start another program, add a library file to your app or change another app;
 - encode or hide the name of a system function;
-- open a network connection. But Windows can open one for `CryptProtectData` and `CryptUnprotectData`: on a company
-  computer it can ask a [domain controller](https://learn.microsoft.com/en-us/troubleshoot/windows-server/certificates-and-public-key-infrastructure-pki/dpapi-masterkey-backup-failures)
+- open a network connection. For `systemVPN` it only asks the system which way the traffic would go. But Windows can
+  open one for `CryptProtectData` and `CryptUnprotectData`: on a company computer it can ask a [domain controller](https://learn.microsoft.com/en-us/troubleshoot/windows-server/certificates-and-public-key-infrastructure-pki/dpapi-masterkey-backup-failures)
   for the key of the user.
 
 ## Each system call and its setting
@@ -39,11 +40,10 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 "The own package" means the same on Linux, but there `appSigners()` reads nothing. This also reads the environment values
 `SNAP`, `SNAP_NAME`, `APPIMAGE` and `APPDIR`.
 
-"`debug`" and "`hooks`" mean: this check is in the `checks` of the desktop configuration, or `RuntimeGuardSecrets.load`
-has a `toolCheck` with this configuration. The names of the functions and the text `frida` are then in each app that has
+The name of a check, for example "`debug`" or "`systemVPN`", means: this check is in the `checks` of the desktop
+configuration. For `debug` and `hooks` also: `RuntimeGuardSecrets.load` has a `toolCheck` with this configuration. The
+names of the functions of all these checks and the text `frida` are then in each app that has
 the configuration object of that system.
-
-"No check in this version" is code for later checks.
 
 ### Windows
 
@@ -77,7 +77,7 @@ the configuration object of that system.
 | `GlobalAlloc` | Windows | Memory for the clipboard | `copySensitive()` |
 | `GlobalLock` | Windows | Gives the address of this memory | `copySensitive()` |
 | `GlobalUnlock` | Windows | Gives it back to Windows | `copySensitive()` |
-| `GlobalFree` | Windows | Frees it when the copy failed | `copySensitive()` |
+| `GlobalFree` | Windows | Frees it when the copy failed. Also frees the texts of the proxy settings | `copySensitive()`, `proxy` |
 | `SetDefaultDllDirectories` | Windows | Takes a library that has only a name from the folder of this app or from the system folder | `hardenProcess()` |
 | `SetProcessMitigationPolicy` | Windows | Prefers the libraries of the system and refuses one that a program with low rights wrote | `hardenProcess()` |
 | `GetProcessMitigationPolicy` | Windows | Reads this setting back | `hardenProcess()` |
@@ -99,6 +99,17 @@ the configuration object of that system.
 | `GetSystemInfo` | Windows | The end of the memory of an app | `hooks` |
 | `VirtualQuery` | Windows | Goes through the memory of this app to find code that belongs to no loaded library | `hooks` |
 | `ReadProcessMemory` | Windows | Copies the header and the name of such a library, at most 256 bytes at a time and only from this app. A direct read would end the app when another thread frees the memory | `hooks` |
+| `GetTokenInformation` | Windows | Tells if this app has administrator rights, and if it runs in an AppContainer | `privilegedAccess`, `malware` |
+| `NtQuerySystemInformation` | Windows | Reads one value: how Windows tests the signatures of drivers. Never the list of the programs | `bootloader` |
+| `RegGetValueW` | Windows | Reads the names of the maker, the computer and the firmware | `simulator` |
+| `CreateToolhelp32Snapshot` | Windows | The list of the running programs, to find a name of your own list | `malware` with `watchedPrograms` |
+| `Process32FirstW` | Windows | The first program of this list | `malware` with `watchedPrograms` |
+| `Process32NextW` | Windows | The next one | `malware` with `watchedPrograms` |
+| `CloseHandle` | Windows | Closes this list | `malware` with `watchedPrograms` |
+| `GetBestInterfaceEx` | Windows | Tells which network adapter the traffic would use. It sends nothing | `systemVPN` |
+| `GetAdaptersAddresses` | Windows | The kind of this adapter | `systemVPN` |
+| `WinHttpGetIEProxyConfigForCurrentUser` | Windows | Tells if the user has a proxy | `proxy` |
+| `WinHttpGetDefaultProxyConfiguration` | Windows | Tells if the computer has a proxy | `proxy` |
 | `LocalAlloc` | Windows | Memory for these calls | Each call of this table |
 | `LocalFree` | Windows | Frees this memory | Each call of this table |
 
@@ -107,24 +118,25 @@ the configuration object of that system.
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `clock_gettime_nsec_np` | macOS | The time since the start of the computer | The time check |
-| `sysctlbyname` | macOS | The identifier of this run of macOS (`kern.bootsessionuuid`) and a counter that goes on over a restart (`kern.monotonicclock_usecs`). `installSource()` in an app for Intel: tells if Rosetta runs it | The time check, `installSource()` |
+| `sysctlbyname` | macOS | The identifier of this run of macOS (`kern.bootsessionuuid`) and a counter that goes on over a restart (`kern.monotonicclock_usecs`). `installSource()` in an app for Intel: tells if Rosetta runs it. The start arguments of macOS (`kern.bootargs`), and if it runs in a virtual machine (`kern.hv_vmm_present`) | The time check, `installSource()`, `privilegedAccess`, `simulator` |
 | `gethostuuid` | macOS | The identifier of the computer, only as a salted hash in the record | The time check |
 | `CFBundleGetMainBundle` | macOS | The bundle of this app | The time check |
 | `CFBundleGetIdentifier` | macOS | The bundle identifier, for the name of the record | The time check |
-| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the own signature, `debug` |
-| `CFStringGetTypeID` | macOS | The same, for a text | The time check, the own signature, `debug` |
-| `CFStringGetLength` | macOS | The length of a text | The time check, the own signature, `debug` |
-| `CFStringGetCString` | macOS | Reads a text | The time check, the own signature, `debug` |
-| `CFRelease` | macOS | Releases an object of the package | `copySensitive()`, the own signature, `debug` |
-| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()`, the own signature, `debug` |
-| `CFNumberGetTypeID` | macOS | The type of a number | The own signature, `debug` |
-| `CFNumberGetValue` | macOS | Reads a number | The own signature, `debug` |
+| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the own signature, `debug`, `systemVPN`, `proxy` |
+| `CFStringGetTypeID` | macOS | The same, for a text | The time check, the own signature, `debug`, `systemVPN` |
+| `CFStringGetLength` | macOS | The length of a text | The time check, the own signature, `debug`, `systemVPN` |
+| `CFStringGetCString` | macOS | Reads a text | The time check, the own signature, `debug`, `systemVPN` |
+| `CFRelease` | macOS | Releases an object of the package | `copySensitive()`, the own signature, `debug`, `systemVPN`, `proxy`, `malware`, `passcode` |
+| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()`, the own signature, `debug`, `systemVPN`, `proxy`, `malware` |
+| `CFNumberGetTypeID` | macOS | The type of a number | The own signature, `debug`, `proxy` |
+| `CFNumberGetValue` | macOS | Reads a number | The own signature, `debug`, `proxy` |
 | `CFBooleanGetTypeID` | macOS | The type of a yes or no value | The own signature |
 | `CFBooleanGetValue` | macOS | Reads a yes or no value | The own signature |
-| `CFArrayGetTypeID` | macOS | The type of a list | No check in this version |
-| `CFArrayGetCount` | macOS | The size of a list | No check in this version |
-| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | The own signature, `debug` |
-| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | The own signature, `debug` |
+| `CFArrayGetTypeID` | macOS | The type of a list | `malware` |
+| `CFArrayGetCount` | macOS | The size of a list | `malware` |
+| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | The own signature, `debug`, `systemVPN`, `proxy` |
+| `CFDictionaryGetCount` | macOS | Tells if macOS gave an empty dictionary | `proxy` |
+| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | The own signature, `debug`, `systemVPN`, `proxy` |
 | `SecCodeCopySelf` | macOS | The code object of this app | The own signature, `debug` |
 | `SecCodeCheckValidity` | macOS | Tests the signature of the running app, with no request to a server | The own signature |
 | `SecRequirementCreateWithString` | macOS | Makes the question for this test, for example "a Developer ID certificate" | The own signature |
@@ -136,13 +148,18 @@ the configuration object of that system.
 | `SecStaticCodeCheckValidityWithErrors` | macOS | Compares the program and `App.framework` with their signature | `checkFiles: true` |
 | `CFURLCreateWithFileSystemPath` | macOS | The path of these files | `checkFiles: true` |
 | `CFErrorCopyUserInfo` | macOS | Tells if a file was changed or only added | `checkFiles: true` |
-| `objc_msgSend` | macOS | Calls the clipboard of macOS (`NSPasteboard`) to write a text with its mark, to read the count of changes and to empty it. The package never reads the text | `copySensitive()` |
+| `objc_msgSend` | macOS | Calls the clipboard of macOS (`NSPasteboard`) to write a text with its mark, to read the count of changes and to empty it. The package never reads the text. Also asks if a program of `watchedPrograms` runs, if the account has a password (with no prompt), and which protection the Wi-Fi has | `copySensitive()`, `malware`, `passcode`, `unsecureWifi` |
+| `geteuid` | macOS | Tells if this app runs as root | `privilegedAccess` |
+| `csr_get_active_config` | macOS | Reads the state of System Integrity Protection. It is not a public function. **A normal build does not have its name** | `privilegedAccess` in a build with `RUNTIME_GUARD_SIP` |
+| `SCDynamicStoreCreate` | macOS | Opens the network state of macOS | `systemVPN` |
+| `SCDynamicStoreCopyValue` | macOS | The name of the main network interface | `systemVPN` |
+| `CFNetworkCopySystemProxySettings` | macOS | Tells if a proxy is on | `proxy` |
 | `EnableSecureEventInput` | macOS | Hides the keys from other programs | `RuntimeGuardProtectedKeyboard` |
 | `DisableSecureEventInput` | macOS | Ends this | `RuntimeGuardProtectedKeyboard` |
-| `objc_getClass` | macOS | Finds a class of macOS | `copySensitive()` |
-| `sel_registerName` | macOS | Finds a function of a class | `copySensitive()` |
-| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()`, the own signature, `debug` |
-| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()`, the own signature, `debug` |
+| `objc_getClass` | macOS | Finds a class of macOS | `copySensitive()`, `malware`, `passcode`, `unsecureWifi` |
+| `sel_registerName` | macOS | Finds a function of a class | `copySensitive()`, `malware`, `passcode`, `unsecureWifi` |
+| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()`, the own signature, `debug`, `malware`, `passcode`, `unsecureWifi` |
+| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()`, the own signature, `debug`, `malware`, `passcode`, `unsecureWifi` |
 | `pthread_main_np` | macOS | Tells if this is the main thread | `copySensitive()`, `RuntimeGuardProtectedKeyboard` |
 
 ### Linux
@@ -155,10 +172,18 @@ the configuration object of that system.
 | `g_application_get_default` | Linux | The GTK app | The time check |
 | `g_application_get_application_id` | Linux | The identifier of the GTK app, for the name of the record | The time check |
 | `/.flatpak-info` | Linux | The name of the Flatpak of this app, or only if there is one | The own package, `debug` |
-| `/proc/self/status` | Linux | The number of the process that traces this app | `debug` |
+| `/proc/self/status` | Linux | The number of the process that traces this app, and the user of this app | `debug`, `privilegedAccess` |
 | `/proc/self/ns/pid` | Linux | Tells if the app runs in a container, where Linux hides this number | `debug` |
 | `/proc/self/maps` | Linux | The file names of the libraries in this app | `hooks` |
 | `/proc/self/task` | Linux | The names of the threads of this app | `hooks` |
+| `/proc/self/uid_map` | Linux | Tells if the number 0 is the root user of the computer or only of a container | `privilegedAccess` |
+| `/sys/class/dmi/id` | Linux | The names of the maker, the computer and the firmware. No serial number | `simulator` |
+| `/proc/net/if_inet6` | Linux | Tells only if the file is there: Linux has IPv6 | `systemVPN` |
+| `/sys/class/net` | Linux | The kind of the network interface that the traffic uses | `systemVPN` |
+| `socket` | Linux | Opens a datagram socket to ask for the way of the traffic | `systemVPN` |
+| `connect` | Linux | Gives it an address that belongs to nobody (192.0.2.1 and 2001:db8::1). For this kind of socket Linux sends nothing | `systemVPN` |
+| `getsockname` | Linux | Reads the own address that Linux chose | `systemVPN` |
+| `close` | Linux | Closes the socket | `systemVPN` |
 | `access` | Linux | Tells if this user can write the program of this app, only for a program in `/usr` or `/opt` | The own package |
 | `getrlimit` | Linux | Reads the limit of the memory image after a crash | `hardenProcess()` |
 | `setrlimit` | Linux | Sets this limit | `hardenProcess()` |
@@ -168,8 +193,8 @@ the configuration object of that system.
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `chmod` | Linux, macOS | Closes a file of the app for other users | `protectFile()`, on Linux also the time check |
-| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package, on macOS also `debug` and `hooks` |
-| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package, on macOS also `debug` and `hooks` |
+| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package, on macOS also each other check |
+| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package, on macOS also each other check |
 
 ### Web
 

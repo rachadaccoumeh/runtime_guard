@@ -77,7 +77,7 @@ class WindowsDesktop {
       // Windows owns the block after this.
       if (systemCall('SetClipboardData', nullptr, () => _setClipboardData(format, block)) != nullptr) return true;
     }
-    _globalFree(block);
+    globalFree(block);
     return false;
   }
 
@@ -308,8 +308,6 @@ final _globalAlloc =
 final _globalLock =
     kernel32.lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('GlobalLock');
 final _globalUnlock = kernel32.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>('GlobalUnlock');
-final _globalFree =
-    kernel32.lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('GlobalFree');
 
 final _setLibraryFolders =
     kernel32.lookupFunction<Int32 Function(Uint32), int Function(int)>('SetDefaultDllDirectories');

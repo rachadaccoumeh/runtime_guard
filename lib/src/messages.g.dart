@@ -109,7 +109,8 @@ int _deepHash(Object? value) {
 
 /// A condition of the device, the app or the session that a check can find.
 enum Threat {
-  /// Root (Android) or jailbreak (iOS).
+  /// Root (Android) or jailbreak (iOS). Desktop: the app itself runs with
+  /// administrator rights or as root, on macOS also a start with less protection.
   privilegedAccess,
   /// A hooking framework, for example Frida. A clean result means only that no
   /// known sign was found: a tool with another name passes.
@@ -117,7 +118,8 @@ enum Threat {
   /// A debugger is attached, or the app is debuggable. On desktop only the first
   /// one, and a clean result means only that no debugger is seen now.
   debug,
-  /// The app runs on an emulator or a simulator.
+  /// The app runs on an emulator or a simulator. Desktop: in a virtual machine,
+  /// as many honest users do.
   simulator,
   /// The signing certificate or the app identifier is not the expected one.
   appIntegrity,
@@ -129,11 +131,13 @@ enum Threat {
   deviceBinding,
   /// The device has no hardware-backed key storage.
   secureHardwareNotAvailable,
-  /// A system VPN is active.
+  /// A system VPN is active. Desktop: only when the traffic to the internet goes
+  /// through it.
   systemVPN,
-  /// A system HTTP proxy is set.
+  /// A system HTTP proxy is set. Linux: only in the environment of the app.
   proxy,
-  /// The current Wi-Fi network has no encryption or uses WEP.
+  /// The current Wi-Fi network has no encryption or uses WEP. Not on Windows and
+  /// Linux.
   unsecureWifi,
   /// Developer options are on.
   devMode,
@@ -154,15 +158,17 @@ enum Threat {
   /// An accessibility service that is not an assistive tool can read or
   /// control the screen.
   riskyAccessibilityService,
-  /// The bootloader is unlocked. Only a server can verify this.
+  /// The bootloader is unlocked. Only a server can verify this. Windows: the start
+  /// options permit test signatures or a kernel debugger.
   bootloader,
-  /// The device has no screen lock.
+  /// The device has no screen lock. macOS: the account has no password.
   passcode,
   /// The device identifier changed.
   appReinstalled,
   /// The app runs in a clone or a second instance.
   multiInstance,
-  /// A known harmful app is installed.
+  /// A known harmful app is installed. Windows and macOS: a program of the own list
+  /// `watchedPrograms` runs, which can be an honest one.
   malware;
 }
 

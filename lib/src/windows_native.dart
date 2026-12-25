@@ -70,6 +70,10 @@ final _localAlloc =
 final Pointer<Void> Function(Pointer<Void>) localFree = kernel32
     .lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('LocalFree');
 
+/// Frees a memory block of the clipboard or of the proxy settings.
+final Pointer<Void> Function(Pointer<Void>) globalFree = kernel32
+    .lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('GlobalFree');
+
 /// This process. It is not a real handle, so nothing closes it.
 final int Function() currentProcess =
     kernel32.lookupFunction<IntPtr Function(), int Function()>('GetCurrentProcess');

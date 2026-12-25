@@ -79,8 +79,8 @@ fails: the checks then report `unknown`. On web, desktop and each other system t
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
 `notSupported`. These checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
 web), `timeSpoofing` works on Linux, macOS, Windows and web after the first trusted time, see
-[Changed clock](doc/limits.md#desktop-and-web), a desktop app can turn on 4
-[checks of the app itself](doc/platform-setup.md#desktop-and-web), and a web app 4 [checks for its page](doc/web.md).
+[Changed clock](doc/limits.md#desktop-and-web), a desktop app can turn on
+[checks of the app and of the computer](doc/platform-setup.md#desktop-and-web), and a web app 4 [checks for its page](doc/web.md).
 [What works where](#what-works-where) has the full table for the six systems. For the rules of the other checks, see
 [Desktop and web](#desktop-and-web).
 
@@ -162,9 +162,9 @@ reason `web_or_new_distribution` is not such a check. It is strong.)
 ### Desktop and web
 
 `RuntimeGuardConfig` has the fields `windows`, `macos`, `linux` and `web`. All are null by default.
-On Windows, macOS and Linux this version has two such checks. `appIntegrity` compares who signed the app, and on Linux the
-name of the Flatpak or the Snap. `unofficialStore` compares the source with `allowedSources`. Each other check that needs
-the field gives `notSupported`:
+On Windows, macOS and Linux it turns on checks of the app itself, for example `appIntegrity`, which compares who signed the
+app, and checks of the computer and its network, for example `systemVPN`.
+[What works where](#what-works-where) has them all. A check that a system does not have gives `notSupported`:
 
 ```dart
 RuntimeGuardConfig(
@@ -183,6 +183,8 @@ RuntimeGuardConfig(
 - An app that does not create such a configuration does not have the code of the system checks in its release
   file.
 - `timeSpoofing` needs no entry, and on a desktop `obfuscationIssues` neither. They work as before.
+- **A virtual machine, a VPN, a proxy or administrator rights are normal for many honest desktop users.** Report them, and
+  never block for one of them alone.
 - [Platform setup](doc/platform-setup.md#who-signed-the-app) tells how to get the values, and
   [Limits](doc/limits.md#checks-for-desktop-and-web) what these checks do not see.
 - [Web](doc/web.md) has the checks of a browser page, the headers for your server and what a page cannot do.
@@ -370,18 +372,18 @@ example with `false`. A test compares this table with the code. It does not say 
 
 | Check or call | Android | iOS | Windows | macOS | Linux | Web |
 |---|---|---|---|---|---|---|
-| `privilegedAccess` | yes | yes | no | no | no | no |
+| `privilegedAccess` | yes | yes | own rights | own rights, start options | own rights | no |
 | `hooks` | yes | yes | known names | yes | known names | no |
 | `debug` | yes | yes | yes | yes | not in Flatpak | debug build |
-| `simulator` | yes | yes | no | no | no | no |
+| `simulator` | yes | yes | known names | yes | known names | no |
 | `appIntegrity` | yes | yes | `signers` | `teamIds` | Flatpak, Snap | address, frame |
 | `unofficialStore` | yes | yes | `allowedSources` | `allowedSources` | `allowedSources` | no |
 | `obfuscationIssues` | yes | Dart only | yes | yes | yes | readable names |
 | `deviceBinding` | yes | yes | no | no | no | no |
 | `secureHardwareNotAvailable` | yes | yes | no | no | no | no |
-| `systemVPN` | yes | heuristic | no | no | no | no |
-| `proxy` | yes | yes | no | no | no | no |
-| `unsecureWifi` | Android 12+ | iOS 15+ | no | no | no | no |
+| `systemVPN` | yes | heuristic | main route | main route | main route | no |
+| `proxy` | yes | yes | yes | yes | environment | no |
+| `unsecureWifi` | Android 12+ | iOS 15+ | no | yes | no | no |
 | `devMode` | yes | partly | no | no | no | no |
 | `adbEnabled` | yes | no | no | no | no | no |
 | `screenshot` | Android 14+ | yes | no | no | no | no |
@@ -391,10 +393,10 @@ example with `false`. A test compares this table with the code. It does not say 
 | `locationSpoofing` | yes | yes | no | no | no | no |
 | `automation` | yes | yes | no | no | no | partly |
 | `riskyAccessibilityService` | yes | no | no | no | no | no |
-| `bootloader` | yes | no | no | no | no | no |
-| `passcode` | yes | yes | no | no | no | no |
+| `bootloader` | yes | no | driver signatures | no | no | no |
+| `passcode` | yes | yes | no | account password | no | no |
 | `multiInstance` | yes | yes | no | no | no | no |
-| `malware` | yes | no | no | no | no | no |
+| `malware` | yes | no | `watchedPrograms` | `watchedPrograms` | no | no |
 | `appReinstalled` | no | yes | no | no | no | no |
 | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` | yes | no | yes | no | no | no |
 | `setOverlayWindowsBlocked()` | yes | no | no | no | no | no |
@@ -420,8 +422,8 @@ example with `false`. A test compares this table with the code. It does not say 
 
 - **Desktop and web:** `timeSpoofing` starts after the first trusted time. The web never finds a clock that is ahead.
   There, `trustedNow()` gives only the earliest time.
-- **Windows, macOS and Linux:** `appIntegrity`, `unofficialStore`, `hooks` and `debug` need the configuration of that
-  system. For the first two, the table names the value that each one compares. A clean `hooks` there says only that no
+- **Windows, macOS and Linux:** each check except `timeSpoofing` and `obfuscationIssues` needs the configuration of that
+  system. For `appIntegrity`, `unofficialStore` and `malware`, the table names the value that each one compares. A clean `hooks` there says only that no
   known sign was found, see [Limits](doc/limits.md#checks-for-desktop-and-web).
 - **Web:** the 4 other checks need `WebGuardConfig`. Only `appIntegrity` can be `clean`: the others tell what they see
   and never say that all is good. See [Web](doc/web.md).
@@ -432,7 +434,7 @@ example with `false`. A test compares this table with the code. It does not say 
   can still give `notSupported`, for example in a simulator.
 
   ```
-  runtime_guard: your checks on windows: timeSpoofing. Not available here: simulator, proxy. ...
+  runtime_guard: your checks on windows: timeSpoofing. Not available here: screenshot, passcode. ...
   ```
 
 ## Checks
@@ -442,18 +444,18 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 
 | Threat | Notes |
 |---|---|
-| `privilegedAccess` | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
+| `privilegedAccess` | Root or jailbreak. `notSupported` on the iOS simulator and for an iOS app on a Mac. A desktop has no such state: the check finds an app that itself runs as administrator or root. macOS also reports start options that turn off the test of signatures. |
 | `hooks` | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. Desktop looks for the names of Frida, Windows also for libraries that Windows did not load, macOS also for libraries from outside the app. |
 | `debug` | A debug build always reports `detected` on Android. On desktop only an attached debugger counts, on macOS also an earlier one of the same run. |
-| `simulator` | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). Google Play Games on a computer is reported too, see [Limits](doc/limits.md). |
+| `simulator` | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). Google Play Games on a computer is reported too, see [Limits](doc/limits.md). On desktop it finds the names of virtual machines, which many honest users have. |
 | `appIntegrity` | The certificate comparison needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. Android also reports `app_file_in_data_folder` when the app runs from a file in its own folder; this sign needs no configuration. iOS compares the bundle identifier and the Team ID. |
 | `unofficialStore` | An install with `adb` reports `detected`. Since Android 11, a written installer name with no real installer (`adb install -i com.android.vending`) reports `detected` with the strong reason `installer_of_record_only`. An app installed before the phone updated to Android 11 and never installed again also gets it: install it again from the store, or make the reason weak with `reasonStrengths`. iOS: a build with a provisioning profile reports `detected` on each version; the answer of the system about the distributor needs iOS 17.4. On a Mac the check reads the profile and the store receipt, see [Limits](doc/limits.md). |
 | `obfuscationIssues` | Detects a build without code shrinking or without `--obfuscate`. |
 | `deviceBinding` | The app data moved to a different device. Android does not report a normal backup or phone transfer. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
 | `secureHardwareNotAvailable` | `notSupported` on the iOS simulator. |
-| `systemVPN` | iOS has no interface that reports a VPN. The reason `tunnel_interface` is strong, so use `report` on iOS. |
-| `proxy` | Not in freeRASP. Android also reports a certificate authority that the user added (`user_certificate`) and a private DNS server with a fixed name (`private_dns_server`), both weak. A proxy setting is strong, and companies and schools use one too. |
-| `unsecureWifi` | Android needs no location permission and the check reads no location data. iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
+| `systemVPN` | iOS has no interface that reports a VPN. The reason `tunnel_interface` is strong, so use `report` on iOS. On desktop it finds only a VPN that has the main route. |
+| `proxy` | Not in freeRASP. Android also reports a certificate authority that the user added (`user_certificate`) and a private DNS server with a fixed name (`private_dns_server`), both weak. A proxy setting is strong, and companies and schools use one too. On desktop each sign is weak and never has the address of the proxy. |
+| `unsecureWifi` | Android needs no location permission and the check reads no location data. iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. macOS needs no permission. |
 | `devMode` | iOS finds only the developer disk image that a computer mounts on the device (`developer_image_mounted`). The Developer Mode setting has no public value. `notSupported` on the iOS simulator and on a Mac. |
 | `adbEnabled` | USB and wireless debugging. |
 | `screenshot` | Live event. |
@@ -463,10 +465,10 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 | `locationSpoofing` | A mock or simulated location, or a selected mock location app. Scan and live event on Android (the live listener works only while the app is on the screen), scan on iOS. See [Location spoofing](doc/location-spoofing.md). |
 | `automation` | A tool that drives the app, for example for tests. |
 | `riskyAccessibilityService` | Not in freeRASP. An honest password manager also gives the strong reason `service:<service>`, and so does a screen reader on Android 7 to 11: permit the apps that your users need with `acceptedApps`, see [Platform setup](doc/platform-setup.md). |
-| `bootloader` | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. To permit a locked phone with another system, for example GrapheneOS, add its boot keys to `trustedBootKeys`, see [Limits](doc/limits.md). A local signal only: a server check is the proof. |
-| `passcode` | The device has no screen lock. `notSupported` on a device with Android 10 or later that has no such function, for example many TVs. |
+| `bootloader` | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. To permit a locked phone with another system, for example GrapheneOS, add its boot keys to `trustedBootKeys`, see [Limits](doc/limits.md). A local signal only: a server check is the proof. Windows reports start options for test signatures and a kernel debugger. |
+| `passcode` | The device has no screen lock. `notSupported` on a device with Android 10 or later that has no such function, for example many TVs. On macOS: the account has no password. |
 | `multiInstance` | iOS finds a host app that runs other apps, by the data folder and the header of the program (weak). `notSupported` on the iOS simulator and on a Mac. Android: the app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 6 signals: the data folder, the app file, app code that the process loaded from the data area of an app, a process user id that belongs to a different app, a class of another app that starts the screens, and environment variables of a common host. A user can choose the dual app of the phone or the private space for an honest reason, and the reason `clone_or_private_profile` is strong: see [Limits](doc/limits.md). A work profile and a secondary user are normal. |
-| `malware` | Other installed apps that your configuration names as unsafe: by package name, by signing certificate, or by a set of permissions. Needs a manifest entry for each name, see [Platform setup](doc/platform-setup.md). Each reason ends with the package name. |
+| `malware` | Other installed apps that your configuration names as unsafe: by package name, by signing certificate, or by a set of permissions. Needs a manifest entry for each name, see [Platform setup](doc/platform-setup.md). Each reason ends with the package name. Windows and macOS look only if a program of `watchedPrograms` runs now. |
 | `appReinstalled` | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
 
 ## Install source

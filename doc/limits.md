@@ -474,6 +474,28 @@ ones of a page, see [Web](web.md).
   can be `unknown`, because macOS then does not tell if a debugger was there.
 - **`debug` on Linux** sees only a process that traces the app at the moment of the scan. An honest crash tool can do that
   too. In a Flatpak or another container the answer is `notSupported`, because Linux hides the debugger there.
+- **`privilegedAccess` on a desktop is about the app and not about the user.** Clean means that the app itself has no
+  administrator rights. The user can still be an administrator, and most are. On macOS it does not read if System
+  Integrity Protection is on, and a clean result says it with `mac_sip_not_checked`.
+- **Never block for `simulator` alone on a desktop.** Cloud computers, Windows on a Mac and the computers of many
+  companies are virtual machines. A virtual machine that hides its name is not found. Many Linux computers with an ARM
+  processor have no name of the hardware, and there the answer is `notSupported`.
+- **`systemVPN` on a desktop asks only for the main way to the internet.** It does not find a VPN that takes only a part of
+  the traffic (split tunnel), IPsec with no interface of its own, a VPN in the router, or a VPN inside one program, as a
+  browser has it. On macOS a VPN that adds its own routes and leaves the main interface as it is can also be missing.
+  On Windows, a PPPoE connection at home looks like a VPN. A computer with no network is `unknown`.
+- **`proxy` on Windows and macOS reads the setting, and Dart does not use it.** `HttpClient` of `dart:io` reads only
+  environment variables. So the sign says something about a browser and native plugins, and a tool that changes the
+  traffic in another way is not found. Windows gives the same answer for a user with no settings and for a failed read
+  of the user, so `clean` there can also be a failed read. On Linux only the environment of the app is read, and not the
+  setting of the desktop.
+- **`unsecureWifi` works on macOS only.** `mac_wifi_unavailable` also comes for a Mac with no Wi-Fi, and in
+  an App Sandbox with no right `com.apple.security.network.client`.
+- **`passcode` on macOS** says that the account has a password, and not that the screen locks after some time.
+- **`bootloader` on Windows** reads how Windows tests the signatures of drivers. Secure Boot is not a part of it. A
+  changed system can give a false answer.
+- **`malware` on Windows and macOS** finds only the names of your own list `watchedPrograms`, and only a program that runs
+  at the moment of the scan. Somebody who renames the file passes. A program with the same name can be another one.
 - **No desktop refuses a debugger with this package.** On Windows this can stop Narrator and other tools for people with
   a disability, on Linux it can break the file dialog, and on macOS the refused debugger itself can crash. The Hardened
   Runtime of macOS does it better.

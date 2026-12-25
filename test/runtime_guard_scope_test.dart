@@ -277,6 +277,8 @@ void main() {
       expect(text(Threat.appIntegrity), contains(kIsWeb ? 'translated' : 'changed'));
       expect(text(Threat.automation), contains(kIsWeb ? 'normal browser' : 'this device'));
       expect(text(Threat.debug), contains(kIsWeb ? 'not ready' : 'developer tool'));
+      // On a desktop it is a program of the own list, and not a harmful one.
+      expect(text(Threat.malware), contains(isPhone ? 'not safe' : 'close it'));
       if (isPhone) continue;
       // A computer has no Developer options and no USB debugging.
       for (final threat in Threat.values.toSet().difference({Threat.devMode, Threat.adbEnabled})) {

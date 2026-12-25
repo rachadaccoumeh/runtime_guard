@@ -7,6 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'exit_app.dart';
 import 'guard_config.dart';
 import 'linux_macos_native.dart';
+import 'macos_computer.dart';
+import 'macos_computer_rules.dart';
+import 'macos_network.dart';
+import 'macos_network_rules.dart';
 import 'macos_process.dart';
 import 'macos_process_rules.dart';
 import 'macos_protections.dart';
@@ -16,8 +20,7 @@ import 'messages.g.dart';
 import 'slow_reads.dart';
 import 'system_checks.dart';
 
-/// The checks of macOS. The rules are in `macos_signature_rules.dart` and
-/// `macos_process_rules.dart`.
+/// The checks of macOS. The rules are in the files `macos_*_rules.dart`.
 class MacosChecks extends SystemChecks {
   /// Creates the checks that the configuration selects.
   MacosChecks(this._config) : super(_config.checks, closesApp: _config.closeApp);
@@ -34,6 +37,15 @@ class MacosChecks extends SystemChecks {
         Threat.unofficialStore => await _checkSource(limit),
         Threat.debug => checkMacDebugger(await SlowReads.shared.run(readMacDebugger, readMacDebugger, limit: limit)),
         Threat.hooks => await _checkCode(limit),
+        Threat.privilegedAccess => checkMacPrivileges(readMacPrivileges()),
+        Threat.simulator => checkMacVirtualMachine(isMacVirtualMachine()),
+        Threat.malware => await _checkPrograms(_config.watchedPrograms, limit),
+        Threat.passcode => checkMacPassword(await SlowReads.shared.run(readMacPassword, readMacPassword, limit: limit)),
+        Threat.systemVPN => checkMacRoutes(await SlowReads.shared.run(readMacRoutes, readMacRoutes, limit: limit)),
+        Threat.proxy => checkMacProxy(await SlowReads.shared.run(readMacProxy, readMacProxy, limit: limit)),
+        Threat.unsecureWifi => checkMacWifi(
+            await SlowReads.shared.run(readMacWifiSecurity, readMacWifiSecurity, limit: limit),
+          ),
         _ => null,
       };
 
@@ -62,6 +74,14 @@ class MacosChecks extends SystemChecks {
       return (state: CheckState.unknown, reasons: const ['mac_files_unreadable']);
     }
   }
+
+  // Static, because the read goes to another isolate and must not take this object with it.
+  static Future<SystemAnswer> _checkPrograms(List<String> watched, Duration limit) async => checkMacPrograms(
+        watched,
+        watched.isEmpty
+            ? null
+            : await SlowReads.shared.run('programs $watched', () => readMacPrograms(watched), limit: limit),
+      );
 
   Future<SystemAnswer> _checkSource(Duration limit) async {
     final allowed = _config.allowedSources;
