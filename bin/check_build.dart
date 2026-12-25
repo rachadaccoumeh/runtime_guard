@@ -81,6 +81,9 @@ class _BuildCheck {
   final Duration timeLimit;
   final List<(Level, String name, String text)> findings = [];
 
+  /// The programs and libraries of a macOS app.
+  final Set<String> _macosPrograms = {};
+
   /// Returns false when the folder is no build that this command knows.
   Future<bool> run() async {
     if (root.toLowerCase().endsWith('.app') && Directory('$root/Contents').existsSync()) {
@@ -212,6 +215,9 @@ class _BuildCheck {
   }
 
   void _checkMacosFile(File file, String name) {
+    if (_start(file, 4) case [0xcf, 0xfa, 0xed, 0xfe] || [0xca, 0xfe, 0xba, 0xbe || 0xbf]) {
+      _macosPrograms.add(file.path);
+    }
     if (name.endsWith('/flutter_assets/kernel_blob.bin')) {
       _add(Level.fail, name, 'this is a debug build. Build with --release.');
     } else if (name.endsWith('/App.framework/Versions/A/App')) {
@@ -235,32 +241,61 @@ class _BuildCheck {
     } else if ((lower.endsWith('.exe') || lower.endsWith('.dll')) && !hasCertificateTable(file)) {
       _add(Level.warn, name, 'no signature. Sign it before you make the installer. An MSIX package can be without '
           'it: the signature of the package covers its files.');
+    } else if (lower == 'appxmanifest.xml' && !_hasPackageIntegrity(file)) {
+      _add(Level.info, name, 'Windows does not compare the files of the package at the start. Add to <Properties>: '
+          '<uap10:PackageIntegrity><uap10:Content Enforcement="on" /></uap10:PackageIntegrity>. The full lines are in '
+          'doc/platform-setup.md.');
     }
   }
 
   Future<void> _checkSignature() async {
     final name = root.split(Platform.pathSeparator).last;
     try {
-      final verify = await _askCodesign(['--verify', '--deep', '--strict']);
+      final verify = await _askCodesign(['--verify', '--deep', '--strict'], root);
       if (verify.exitCode != 0 && verify.exitCode != 1) {
         _add(Level.notChecked, name, 'codesign gave no answer.');
         return;
       }
       final closed = (verify.stderr as String).contains('Permission denied');
-      final details = await _askCodesign(['-dvv']);
-      final entitlements = await _askCodesign(['-d', '--entitlements', '-', '--xml']);
-      for (final (level, text) in signatureFindings(closed ? null : verify.exitCode == 0,
-          details.stderr as String, entitlements.exitCode == 0 ? entitlements.stdout as String : null)) {
+      final details = (await _askCodesign(['-dvv'], root)).stderr as String;
+      final entitlements = await _askCodesign(_entitlements, root);
+      for (final (level, text) in signatureFindings(closed ? null : verify.exitCode == 0, details,
+          entitlements.exitCode == 0 ? entitlements.stdout as String : null)) {
         _add(level, name, text);
+      }
+      for (final program in _macosPrograms) {
+        if (!details.startsWith('Executable=$program\n')) await _checkMacosProgram(program, details);
       }
     } on ProcessException {
       _add(Level.notChecked, name, 'the signature needs a Mac with the tool codesign.');
     }
   }
 
+  /// Looks at a program inside the app. [appDetails] is the `-dvv` text of the app.
+  Future<void> _checkMacosProgram(String program, String appDetails) async {
+    final name = _name(File(program));
+    final answer = await _askCodesign(['-dvv'], program);
+    final entitlements = await _askCodesign(_entitlements, program);
+    if ({answer.exitCode, entitlements.exitCode}.difference(const {0, 1}).isNotEmpty) {
+      _add(Level.notChecked, name, 'codesign gave no answer.');
+      return;
+    }
+    final details = answer.stderr as String;
+    final appTeam = _teamOf(appDetails);
+    if (name.endsWith('/App.framework/Versions/A/App') && appTeam != null && _teamOf(details) != appTeam) {
+      _add(Level.fail, name, 'it does not have the Apple team of the app, so checkFiles of MacosGuardConfig reports '
+          'the app of each user. Sign App.framework with the certificate of the app.');
+    } else if (appTeam != null && appTeam != 'not set' && _isAdHoc(details)) {
+      _add(Level.fail, name, 'the signature is ad hoc. Sign it with the certificate of the app.');
+    }
+    if (_allows(entitlements.stdout as String, _debugRight)) _add(Level.fail, name, _debugRightText);
+  }
+
+  static const _entitlements = ['-d', '--entitlements', '-', '--xml'];
+
   /// `Process.run` has no time limit. A stopped tool has a negative exit code.
-  Future<ProcessResult> _askCodesign(List<String> args) async {
-    final process = await Process.start(codesign, [...args, root]);
+  Future<ProcessResult> _askCodesign(List<String> args, String path) async {
+    final process = await Process.start(codesign, [...args, path]);
     final timer = Timer(timeLimit, () => process.kill(ProcessSignal.sigkill));
     final (output, errors, code) = await (
       process.stdout.transform(latin1.decoder).join(),
@@ -272,6 +307,23 @@ class _BuildCheck {
   }
 }
 
+const _debugRight = 'com.apple.security.get-task-allow';
+const _debugRightText = 'the entitlement $_debugRight permits a debugger. Remove it.';
+
+/// The first value of [pattern] in the text of `codesign -dvv`.
+String? _fact(String details, String pattern) {
+  // The text before this line is a path, and a path can have line breaks.
+  final facts = details.substring(max(0, details.lastIndexOf('\nIdentifier=')));
+  return RegExp('^$pattern', multiLine: true).firstMatch(facts)?[1];
+}
+
+String? _teamOf(String details) => _fact(details, r'TeamIdentifier=(.+)$');
+
+bool _isAdHoc(String details) => _fact(details, 'Signature=(adhoc)') != null;
+
+bool _allows(String? entitlements, String name) =>
+    RegExp('<key>${RegExp.escape(name)}</key>\\s*<true\\s*/>').hasMatch(entitlements ?? '');
+
 /// The points in the answers of codesign: the result of `--verify`, or null when
 /// it could not read each file, the text of `-dvv`, and the entitlements, or
 /// null when codesign gave none because of an error.
@@ -279,17 +331,14 @@ List<(Level, String text)> signatureFindings(bool? verified, String details, Str
   if (details.contains('code object is not signed at all')) {
     return const [(Level.fail, 'it has no signature. Sign it with a certificate of your Apple team.')];
   }
-  // The text before this line is a path, and a path can have line breaks.
-  final facts = details.substring(max(0, details.lastIndexOf('\nIdentifier=')));
-  String? value(String pattern) => RegExp('^$pattern', multiLine: true).firstMatch(facts)?[1];
+  String? value(String pattern) => _fact(details, pattern);
   final identifier = value(r'Identifier=(.+)$');
   final flags = int.tryParse(value(r'CodeDirectory .*\bflags=(0x[0-9a-f]+)') ?? '');
-  final team = value(r'TeamIdentifier=(.+)$');
+  final team = _teamOf(details);
   // The first one is the certificate of the app, the next ones are its issuers.
   final authority = value(r'Authority=(.+)$') ?? '';
   final developerId = authority.startsWith('Developer ID Application:');
-  final adHoc = value('Signature=(adhoc)') != null;
-  bool allows(String name) => RegExp('<key>${RegExp.escape(name)}</key>\\s*<true\\s*/>').hasMatch(entitlements ?? '');
+  final adHoc = _isAdHoc(details);
   return [
     if (authority == '(unavailable)')
       (Level.notChecked, 'macOS did not answer about the certificate. Run this command outside a sandbox.')
@@ -316,26 +365,26 @@ List<(Level, String text)> signatureFindings(bool? verified, String details, Str
       if (flags & 0x10000 == 0)
         (Level.warn, 'the Hardened Runtime is off. Sign with --options runtime. A Mac App Store build can be without it.'),
       if (entitlements == null) (Level.notChecked, 'codesign did not give the entitlements.'),
-      if (allows('com.apple.security.get-task-allow'))
-        (Level.fail, 'the entitlement com.apple.security.get-task-allow permits a debugger. Remove it.'),
-      if (allows('com.apple.security.cs.disable-library-validation'))
+      if (_allows(entitlements, _debugRight)) (Level.fail, _debugRightText),
+      if (_allows(entitlements, 'com.apple.security.cs.disable-library-validation'))
         (
           Level.warn,
           'the entitlement com.apple.security.cs.disable-library-validation permits libraries of other teams. '
               'Remove it if your app loads none.'
         ),
       if (team != 'not set')
-        (
-          Level.info,
-          "for MacosGuardConfig: teamIds: ['$team'], bundleIds: ['$identifier']. This version has no macOS check that "
-              'reads them.'
-        )
+        (Level.info, "for appIntegrity in MacosGuardConfig: teamIds: ['$team'], bundleIds: ['$identifier'].")
       else if (!adHoc)
         (Level.warn, 'the signature has no Apple team. Other Macs can refuse the app.'),
       if (developerId) (Level.info, 'after the notarization, test it on your Mac: spctl -a -vv <path of the app>'),
     ],
   ];
 }
+
+/// True when the MSIX manifest asks Windows to compare the files of the package.
+bool _hasPackageIntegrity(File file) =>
+    RegExp(r"""<uap10:PackageIntegrity\s*>\s*<uap10:Content\s+Enforcement\s*=\s*["']on["']""")
+        .hasMatch(latin1.decode(file.readAsBytesSync()).replaceAll(RegExp('<!--.*?-->', dotAll: true), ''));
 
 bool _isSealed(File file) => isSealed(_start(file, 4));
 

@@ -44,10 +44,13 @@ Each line has a level, the file and what to do:
 | Web | `INFO` | The engine files can come from `www.gstatic.com`. The build has WebAssembly. |
 | macOS | `FAIL` | A debug or profile build |
 | macOS | `FAIL` | No signature, an ad hoc signature, a signature that `codesign` does not accept, a development certificate, or the entitlement `com.apple.security.get-task-allow` |
+| macOS | `FAIL` | `App.framework`, which has your Dart code, does not have the Apple team of the app. `checkFiles` would then report the app of each user |
+| macOS | `FAIL` | Another program or library in the app has the entitlement `com.apple.security.get-task-allow`, or an ad hoc signature in an app with an Apple team |
 | macOS | `WARN` | The Hardened Runtime is off, `com.apple.security.cs.disable-library-validation` is on, the certificate has no Apple team, or a Developer ID signature has no secure time stamp |
-| macOS | `INFO` | The `teamIds` and `bundleIds` for `MacosGuardConfig` (this version has no macOS check that reads them), and for a Developer ID certificate the command for the notarization test |
+| macOS | `INFO` | The `teamIds` and `bundleIds` for `appIntegrity` in `MacosGuardConfig`, and for a Developer ID certificate the command for the notarization test |
 | Windows | `FAIL` | A debug build (`data/app.so` is missing) or a profile build |
 | Windows | `WARN` | An `.exe` or `.dll` with no signature, or a `*.pdb` file |
+| Windows | `INFO` | `AppxManifest.xml` does not ask Windows to compare the files of the MSIX package at the start. The lines to add are in [Protect the files of the app](platform-setup.md#protect-the-files-of-the-app) |
 
 ## Limits
 
@@ -58,9 +61,11 @@ Each line has a level, the file and what to do:
 - **macOS:** the signature part needs a Mac, because it uses the tool `codesign`. On another system it is
   `NOT CHECKED`, and the exit code is 2 or 1. It is also `NOT CHECKED` in a sandbox that blocks the certificate
   service of macOS, or when `codesign` gives no answer in two minutes.
-- **Other programs in a macOS app:** the certificate, the entitlements and the Hardened Runtime are read only from
-  the main program, for the processor type of this Mac. A helper or a library with an ad hoc signature gives no
-  line. For each of them, use `codesign -dvv <file>` and `codesign -d --entitlements - <file>`.
+- **Other programs in a macOS app:** the kind of the certificate, the time stamp and the Hardened Runtime are read
+  only from the main program. A helper with no signature or with another team gives no line of its own. For each of
+  them, use `codesign -dvv <file>`. All answers are for the processor type of this Mac.
+- **MSIX:** the command reads `AppxManifest.xml` in the folder of the build. It does not open an `.msix` file, and it
+  does not test if Windows accepts the manifest.
 - **Notarization:** the command prints the test for you and does not run it. It is useful only after
   the notarization.
 - **Linux and phones:** there is no part for these builds.
@@ -96,8 +101,10 @@ On 2026-12-25 with Flutter 3.50.3, on a Mac:
 
 - **Web:** real builds of a small app: release, profile, debug, and release with `--source-maps --dump-info`. A
   release build of the example app with WebAssembly.
-- **macOS:** a small app with no signature, an ad hoc signature, a debug entitlement and a changed file, and a
-  signed app of Apple. The Developer ID and development certificates have a test with a text in the form of
-  `codesign`, not with a real app.
-- **Windows:** one real signed program. The other files are made in the test.
+- **macOS:** a small app with no signature, an ad hoc signature, a debug entitlement, a helper with a debug
+  entitlement and a changed file, a signed app of Apple, and an installed Flutter app with a Developer ID and 25
+  frameworks, which gave no `FAIL` and no `WARN`. The development certificate, and an app with a team that has
+  another signer or an ad hoc signature inside, have a test with a text in the form of `codesign`, not with a real app.
+- **Windows:** one real signed program. The other files, and the manifests, are made in the test. No tool of Microsoft
+  read these manifests.
 - **Profile and release:** real compiled Dart code of the two modes, made on a Mac.

@@ -230,6 +230,25 @@ void main() {
       await expectLines(0, ['WARN  app.pdb: ']);
     });
 
+    test('an MSIX manifest that does not ask Windows to compare the files', () async {
+      addWindows();
+      String manifest(String integrity) => '<Package><Properties>$integrity</Properties></Package>';
+      const content = '<uap10:Content Enforcement="on" />';
+      add('AppxManifest.xml',
+          manifest('<uap10:PackageIntegrity>\r\n    <!-- text -->$content\r\n</uap10:PackageIntegrity>'));
+      await expectLines(0, []);
+      for (final wrong in [
+        '',
+        '<uap10:PackageIntegrity />',
+        '<uap10:PackageIntegrity></uap10:PackageIntegrity>',
+        '<uap10:PackageIntegrity><uap10:Content Enforcement="off" /></uap10:PackageIntegrity>',
+        '<!-- <uap10:PackageIntegrity>\n$content</uap10:PackageIntegrity> -->',
+      ]) {
+        add('AppxManifest.xml', manifest(wrong));
+        await expectLines(0, ['INFO  AppxManifest.xml: Windows does not compare']);
+      }
+    });
+
     test('a program that is cut at each length is not checked', () async {
       final program = _program(certificate: 16);
       final readable = <int>[];
@@ -396,7 +415,7 @@ void main() {
     String rights(List<String> names) => '<plist version="1.0"><dict>'
         '${[for (final name in names) '<key>$name</key><true/>'].join()}</dict></plist>';
 
-    final signed = [startsWith('INFO: for MacosGuardConfig'), startsWith('INFO: after the notarization')];
+    final signed = [startsWith('INFO: for appIntegrity in MacosGuardConfig'), startsWith('INFO: after the notarization')];
 
     List<String> check({bool? verified = true, String? text, String? entitlements = ''}) => [
           for (final (level, message) in signatureFindings(verified, text ?? details(), entitlements))
@@ -405,8 +424,7 @@ void main() {
 
     test('a good signature gives only the lines for the configuration', () {
       expect(check(), [
-        "INFO: for MacosGuardConfig: teamIds: ['ABCDE12345'], bundleIds: ['com.example.app']. "
-            'This version has no macOS check that reads them.',
+        "INFO: for appIntegrity in MacosGuardConfig: teamIds: ['ABCDE12345'], bundleIds: ['com.example.app'].",
         startsWith('INFO: after the notarization'),
       ]);
     });
@@ -489,6 +507,73 @@ void main() {
       }
     }, skip: Platform.isWindows ? 'needs a shell script' : false);
 
+    group('a program inside the app:', () {
+      const main = 'Contents/MacOS/x';
+      const dartCode = 'Contents/Frameworks/App.framework/Versions/A/App';
+      const helper = 'Contents/Helpers/helper';
+      const debug = '<key>com.apple.security.get-task-allow</key><true/>';
+      final adHoc = details(flags: '0x2(adhoc)', team: 'not set', signature: 'adhoc');
+      late String app;
+
+      void sign(String program, String text, [String entitlements = '']) {
+        add('App.app/$program', [0xcf, 0xfa, 0xed, 0xfe]);
+        add('App.app/$program.signer', text);
+        add('App.app/$program.rights', entitlements);
+      }
+
+      setUp(() {
+        app = '${folder.resolveSymbolicLinksSync()}/App.app';
+        add('App.app.signer', details(path: '$app/$main'));
+        add('App.app.rights');
+        sign(main, 'never asked');
+        sign(dartCode, details());
+        sign(helper, details());
+        // It gives the answers of the files beside the program.
+        add('codesign', '#!/bin/sh\nfor path; do :; done\n'
+            'case \$1 in --verify) ;; -dvv) cat "\$path.signer" >&2 ;; *) cat "\$path.rights" ;; esac\n');
+        Process.runSync('chmod', ['700', '${folder.path}/codesign']);
+      });
+
+      Future<void> expectPrograms(int code, List<String> starts) =>
+          expectLines(code, ['INFO  App.app: ', 'INFO  App.app: ', ...starts],
+              path: app, codesign: '${folder.path}/codesign');
+
+      test('the signer of the app', () => expectPrograms(0, []));
+
+      test('Dart code with another signer, an ad hoc signature or none', () async {
+        for (final text in [details(team: 'OTHER12345'), adHoc, '$app: code object is not signed at all\n']) {
+          sign(dartCode, text);
+          await expectPrograms(1, ['FAIL  $dartCode: it does not have the Apple team of the app']);
+        }
+      });
+
+      test('a helper with another signer is permitted, one with an ad hoc signature is not', () async {
+        sign(helper, details(team: 'OTHER12345'));
+        await expectPrograms(0, []);
+        sign(helper, adHoc);
+        await expectPrograms(1, ['FAIL  $helper: the signature is ad hoc']);
+      });
+
+      test('a helper that permits a debugger, also in a file for two processor types', () async {
+        sign(helper, details(), debug);
+        add('App.app/$helper', [0xca, 0xfe, 0xba, 0xbe]);
+        await expectPrograms(1, ['FAIL  $helper: the entitlement com.apple.security.get-task-allow']);
+      });
+
+      test('codesign that gives no answer for a program', () async {
+        sign(helper, 'text');
+        add('codesign', '#!/bin/sh\nfor path; do :; done\ncase \$path in */helper) exit 2 ;; esac\n'
+            'case \$1 in --verify) ;; -dvv) cat "\$path.signer" >&2 ;; *) cat "\$path.rights" ;; esac\n');
+        await expectPrograms(2, ['NOT CHECKED  $helper: codesign gave no answer']);
+      });
+
+      test('a link to a program gives one line', () async {
+        sign(helper, adHoc);
+        Link('$app/Contents/Helpers/a').createSync('helper');
+        await expectPrograms(1, ['FAIL  $helper: ']);
+      });
+    }, skip: Platform.isWindows ? 'needs a shell script' : false);
+
     test('a real app: no signature, ad hoc, debug right, changed', () async {
       final app = '${folder.path}/My App.app';
       add('My App.app/Contents/Info.plist', '<plist version="1.0"><dict><key>CFBundleExecutable</key><string>x</string>'
@@ -517,6 +602,13 @@ void main() {
       await expectApp(['FAIL ', 'FAIL ']);
       File('$app/Contents/Info.plist').writeAsStringSync('\n', mode: FileMode.append);
       await expectApp(['FAIL ', 'FAIL ', 'FAIL ']);
+
+      File('/usr/bin/true').copySync('$app/Contents/MacOS/helper');
+      Process.runSync('codesign',
+          ['-f', '-s', '-', '--entitlements', '${folder.path}/rights.plist', '$app/Contents/MacOS/helper']);
+      codesign(['-f', '-s', '-', '--options', 'runtime']);
+      await expectLines(1, ['FAIL  My App.app: ', 'FAIL  Contents/MacOS/helper: the entitlement'],
+          path: app, codesign: '/usr/bin/codesign');
     }, skip: Platform.isMacOS ? false : 'needs a Mac');
   });
 }
