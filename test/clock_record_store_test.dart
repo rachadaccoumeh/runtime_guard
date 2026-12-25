@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
@@ -428,16 +429,18 @@ void main() {
     expect(range.latest!.millisecondsSinceEpoch, wall + ClockRecordStore.readError);
   });
 
+  // A debug build in a browser needs minutes and gigabytes for 4000.
+  const histories = kIsWeb ? 400 : 4000;
   for (final system in _System.values) {
     test('random histories of honest ${system.name} users give no threat and a range with the real time', () async {
       final random = Random(20261224);
       var provedRanges = 0;
-      for (var history = 0; history < 4000; history++) {
+      for (var history = 0; history < histories; history++) {
         final user = _HonestUser(system, random);
         await user.run();
         provedRanges += user.provedRanges;
       }
-      expect(provedRanges, system == _System.web ? 0 : greaterThan(4000));
+      expect(provedRanges, system == _System.web ? 0 : greaterThan(histories));
     });
   }
 }
