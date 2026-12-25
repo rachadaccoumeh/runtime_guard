@@ -69,6 +69,8 @@ const _notReasons = {
   ReasonSource.web: {
     // The name of the system and of our values in the storage.
     'web', 'runtime_guard_', //
+    // Values of the browser.
+    'https', 'http', 'resource', 'script', 'ran', 'div', 'x',
   },
 };
 

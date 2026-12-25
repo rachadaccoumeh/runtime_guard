@@ -7,6 +7,7 @@ library;
 import 'src/fake_host.dart';
 import 'src/messages.g.dart' show CheckResultMessage, CheckState, Threat;
 import 'src/runtime_guard.dart';
+import 'src/system_fact.dart';
 import 'src/threat_result.dart';
 import 'src/trusted_time_range.dart';
 
@@ -75,6 +76,16 @@ class FakeRuntimeGuard extends RuntimeGuard {
 
   @override
   Future<bool> setPrintHidden(bool hidden) async => appliesProtections;
+
+  /// What [systemFacts] can give. Empty until the test sets it, as on a system with no
+  /// facts.
+  Map<SystemFact, Object?> facts = {};
+
+  @override
+  Future<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) async => {
+        for (final fact in wanted)
+          if (facts.containsKey(fact)) fact: facts[fact],
+      };
 
   /// Changes no file.
   @override

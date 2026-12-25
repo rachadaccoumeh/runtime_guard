@@ -136,6 +136,18 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `document.activeElement` | Web | Tells if a frame of the page has the focus. It reads only the kind of the element | `RuntimeGuardScope(coverWhenInactive: true)` |
 | `CSSStyleSheet` | Web | Makes one rule for a printed page | `setPrintHidden()` |
 | `document.adoptedStyleSheets` | Web | Adds this rule to the page | `setPrintHidden()` |
+| `isSecureContext` | Web | A fact | `systemFacts()` |
+| `crossOriginIsolated` | Web | A fact | `systemFacts()` |
+| `navigator.standalone` | Web | A fact | `systemFacts()` |
+| `matchMedia` | Web | A fact | `systemFacts()` |
+| `navigator.storage.persisted` | Web | A fact. The package never asks the user for persistent storage | `systemFacts()` |
+| `PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable` | Web | A fact, with no prompt | `systemFacts()` |
+| `Intl.DateTimeFormat` | Web | The name of the time zone | `systemFacts()` |
+| `navigator.serviceWorker` | Web | The address of the service worker | `systemFacts()` |
+| `performance.getEntriesByType` | Web | The servers that the page used | `systemFacts()` |
+| `document.createElement` | Web | Makes the harmless elements for the test of the policy | `systemFacts()` with a policy fact |
+| `document.head` | Web | The place for the test script | `systemFacts()` with a policy fact |
+| `Function` | Web | Tests if the policy stops code from a text. The text is empty | `systemFacts()` with a policy fact |
 
 On desktop the time check also reads and writes one file in the data folder of the user, see
 [Privacy](privacy.md#what-stays-on-the-device). A test compares this table with the code.

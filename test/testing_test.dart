@@ -102,6 +102,12 @@ void main() {
     expect(await guard.clearSensitiveCopy(), isFalse);
   });
 
+  test('the facts are the ones that the test sets', () async {
+    expect(await guard.systemFacts({SystemFact.timeZone}), isEmpty);
+    guard.facts = {SystemFact.timeZone: 'Asia/Beirut', SystemFact.passkeyDevice: null};
+    expect(await guard.systemFacts({SystemFact.passkeyDevice, SystemFact.secureContext}), {SystemFact.passkeyDevice: null});
+  });
+
   test('the trusted time follows what the test sets', () async {
     expect(await guard.updateTrustedTime(() async => DateTime.now()), isTrue);
     expect((await guard.trustedNow()).earliest, isNull);

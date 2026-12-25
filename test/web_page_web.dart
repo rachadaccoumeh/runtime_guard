@@ -19,6 +19,7 @@ void _breaks(String owner, String name) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  final own = Uri.base.origin;
   setUp(() => _run('localStorage.clear()'));
 
   group('setPrintHidden', () {
@@ -46,6 +47,69 @@ void main() {
     test('gives false in a browser with no such sheets', () async {
       _breaks('document', 'adoptedStyleSheets');
       expect(await RuntimeGuard.instance.setPrintHidden(true), isFalse);
+    });
+  });
+
+  group('systemFacts', () {
+    Future<Object?> read(SystemFact fact) async => (await RuntimeGuard.instance.systemFacts({fact}))[fact];
+
+    test('reads only the wanted facts', () async {
+      expect(await RuntimeGuard.instance.systemFacts({}), isEmpty);
+      expect((await RuntimeGuard.instance.systemFacts({SystemFact.timeZone})).keys, [SystemFact.timeZone]);
+    });
+
+    test('gives each fact with its type', () async {
+      final facts = await RuntimeGuard.instance.systemFacts(SystemFact.values.toSet());
+      expect(facts.keys, SystemFact.values);
+      expect(facts[SystemFact.secureContext], isTrue);
+      expect(facts[SystemFact.crossOriginIsolated], isA<bool>());
+      expect(facts[SystemFact.installedAsApp], isFalse);
+      expect(facts[SystemFact.storagePersistent], isA<bool>());
+      expect(facts[SystemFact.passkeyDevice], isA<bool?>());
+      expect(facts[SystemFact.timeZone], isNotEmpty);
+      expect(facts[SystemFact.serviceWorker], '');
+      expect(facts[SystemFact.contactedHosts], contains(own));
+      // The page of the test has no policy.
+      for (final fact in [SystemFact.inlineScriptBlocked, SystemFact.evalBlocked, SystemFact.trustedTypesRequired]) {
+        expect(facts[fact], isFalse, reason: fact.name);
+      }
+    });
+
+    test('contactedHosts has web servers only, one time each and with no path', () async {
+      _run("window.entriesBefore = performance.getEntriesByType;"
+          "performance.getEntriesByType = () => ['https://a.example/private/1?x=2', 'https://a.example/b', "
+          "'http://b.example:8080/', 'data:text/plain,a', 'blob:https://a.example/1', 'not an address']"
+          ".map((name) => ({name}))");
+      addTearDown(() => _run('performance.getEntriesByType = window.entriesBefore'));
+      expect(await read(SystemFact.contactedHosts), ['https://a.example', 'http://b.example:8080']);
+    });
+
+    test('a read that throws gives null and never false', () async {
+      for (final (owner, name, fact) in [
+        ('navigator', 'storage', SystemFact.storagePersistent),
+        ('navigator', 'serviceWorker', SystemFact.serviceWorker),
+        ('window', 'matchMedia', SystemFact.installedAsApp),
+        ('window', 'PublicKeyCredential', SystemFact.passkeyDevice),
+        ('window', 'Intl', SystemFact.timeZone),
+        ('performance', 'getEntriesByType', SystemFact.contactedHosts),
+      ]) {
+        _run("window.brokenBefore = Object.getOwnPropertyDescriptor($owner, '$name');"
+            "Object.defineProperty($owner, '$name', "
+            "{configurable: true, get() { throw new DOMException('off', 'SecurityError'); }})");
+        final facts = await RuntimeGuard.instance.systemFacts({fact});
+        _run("if (window.brokenBefore) { Object.defineProperty($owner, '$name', window.brokenBefore); }"
+            "else { delete $owner['$name']; }");
+        expect(facts, {fact: null});
+      }
+    });
+
+    test('a browser that does not answer gives null after 2 seconds', () async {
+      _run("Object.defineProperty(navigator, 'storage', "
+          "{configurable: true, value: {persisted: () => new Promise(() => {})}})");
+      addTearDown(() => _run('delete navigator.storage'));
+      final watch = Stopwatch()..start();
+      expect(await read(SystemFact.storagePersistent), isNull);
+      expect(watch.elapsed, greaterThan(const Duration(milliseconds: 1900)));
     });
   });
 

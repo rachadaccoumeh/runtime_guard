@@ -72,6 +72,8 @@ class _FakeCalls extends SystemCalls {
   @override
   bool setPrintHidden(bool hidden) => _answer(true);
   @override
+  Map<SystemFact, Object?> systemFacts(Set<SystemFact> wanted) => _answer({for (final fact in wanted) fact: 'a'});
+  @override
   InstallSourceMessage installSource() =>
       _answer(InstallSourceMessage(kind: InstallSourceKind.localBuild, signals: ['mac_a']));
   @override
@@ -310,6 +312,7 @@ void main() {
       expect(await guard.protectFile('a'), isTrue);
       expect(await guard.isSystemLocked(), isTrue);
       expect(await guard.setPrintHidden(true), isTrue);
+      expect(await guard.systemFacts({SystemFact.timeZone}), {SystemFact.timeZone: 'a'});
       expect((await guard.installSource()).kind, InstallSourceKind.localBuild);
       expect((await guard.deviceId()).value, 'id');
       expect(await guard.appSigners(), ['ABCDE12345']);
@@ -324,6 +327,7 @@ void main() {
       expect(await guard.protectFile('a'), isFalse);
       expect(await guard.isSystemLocked(), isNull);
       expect(await guard.setPrintHidden(true), isFalse);
+      expect(await guard.systemFacts({SystemFact.timeZone}), isEmpty);
       expect((await guard.installSource()).signals, ['platform_error']);
       expect((await guard.deviceId()).signals, ['platform_error']);
       expect(await guard.appSigners(), isEmpty);

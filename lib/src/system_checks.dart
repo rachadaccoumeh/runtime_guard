@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'messages.g.dart';
+import 'system_fact.dart';
 
 /// The answer of one system check. Each reason starts with the name of the
 /// system, and a detected answer has one or more reasons.
@@ -69,6 +70,9 @@ class SystemCalls {
 
   /// True when a printed page is empty, or when it shows the app again.
   bool setPrintHidden(bool hidden) => false;
+
+  /// The [wanted] facts that this system has. Null for one that could not be read.
+  FutureOr<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) => const {};
 
   /// Null when the system has no such information.
   FutureOr<InstallSourceMessage?> installSource() => null;

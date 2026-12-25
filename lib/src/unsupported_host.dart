@@ -9,6 +9,7 @@ import 'guard_config.dart';
 import 'messages.g.dart';
 import 'system_checks.dart';
 import 'system_checks_io.dart' if (dart.library.js_interop) 'system_checks_web.dart';
+import 'system_fact.dart';
 import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
 import 'trusted_time_range.dart';
 
@@ -142,6 +143,10 @@ class UnsupportedHost implements RuntimeGuardHostApi {
 
   /// True when the user locked the computer. Null when nobody knows it.
   Future<bool?> isLocked() => _orElse(() => calls.isLocked(), () => null);
+
+  /// The [wanted] facts of this system.
+  Future<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) =>
+      _orElse(() => calls.systemFacts(wanted), () => const {});
 
   /// Gives the capture block to the windows that came after the last call.
   Future<void> renewCaptureBlock() => _orElse(() => calls.renewCaptureBlock(), () {});

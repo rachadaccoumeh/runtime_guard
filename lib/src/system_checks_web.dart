@@ -2,6 +2,8 @@ import 'dart:js_interop';
 
 import 'guard_config.dart';
 import 'system_checks.dart';
+import 'system_fact.dart';
+import 'system_facts_web.dart';
 
 /// Null, because a browser hides the real system.
 SystemChecks? windowsChecks(WindowsGuardConfig config) => null;
@@ -36,6 +38,9 @@ class WebCalls extends SystemCalls {
     if (!_sheets.includes(_printSheet)) _sheets = _sheets.concat(_printSheet);
     return _sheets.includes(_printSheet);
   }
+
+  @override
+  Future<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) => readPageFacts(wanted);
 }
 
 @JS('document.adoptedStyleSheets')

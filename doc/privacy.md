@@ -38,7 +38,12 @@ them.
 | `deviceId()` | Android: `ANDROID_ID`. iOS: a random value, or the identifier that your app gave | Device or other IDs (Google), Device ID (Apple) |
 | `serverReport()` | A new scan of all your selected checks, and the clock. The text has your challenge, the name of the system (for example `windows`), states and reason keys: no name of another app, no device id | Each type of the checks in it |
 | `RuntimeGuardSecrets` | A file of your app. `binding` also runs `appIntegrity`, `toolCheck` also runs `hooks` and `debug` | Nothing about the user. Its status: Diagnostics |
+| `systemFacts()` (Web) | Only the facts that you name: for example the time zone, if the app is installed, if a passkey is possible, and the servers that the page used, with no path | Diagnostics. Many facts together: see the warning below |
 | `copySensitive()` | Nothing. It puts your text on the clipboard | Not a result |
+
+**Many facts together are a fingerprint.** The time zone, the browser and some more values can recognise one visitor, also
+with no name and no cookie. Privacy law treats this as an identifier. So read only the facts that you need, use them in
+the page, and do not send or save them together.
 
 **Send `reasonKeys`, not `reasons`.** A reason can hold the name of another app after the first `:`.
 

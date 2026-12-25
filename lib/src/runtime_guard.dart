@@ -15,6 +15,7 @@ import 'messages.g.dart';
 import 'reason_table.dart';
 import 'result_judge.dart';
 import 'system_checks.dart';
+import 'system_fact.dart';
 import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
 import 'threat_result.dart';
 import 'trusted_time_range.dart';
@@ -547,6 +548,23 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// Returns false when the browser has no such function, and always on each other
   /// system.
   Future<bool> setPrintHidden(bool hidden) => _systemProtection((calls) => calls.setPrintHidden(hidden));
+
+  /// Reads the [wanted] facts about the system or the page, and nothing else. A fact
+  /// is information, never a threat, and it is not in [serverReport]. The guard does
+  /// not need to be started.
+  ///
+  /// A fact that is **not in the answer** does not exist on this system. **Null** means
+  /// that it could not be read, so do not read it as false. This version has facts for
+  /// web only: the answer is empty on each other system.
+  ///
+  /// ```dart
+  /// final facts = await RuntimeGuard.instance.systemFacts({SystemFact.passkeyDevice});
+  /// final offersPasskey = facts[SystemFact.passkeyDevice] == true;
+  /// ```
+  Future<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) async => switch (_host) {
+        final UnsupportedHost host => await host.systemFacts(wanted),
+        _ => const {},
+      };
 
   /// Windows: true when the user locked the computer. Null when nobody knows it. For
   /// `RuntimeGuardIdleTimeout`.
