@@ -222,8 +222,9 @@ bool _limitImages(Pointer<Uint32> flags) {
 /// Keeps the heap out of the crash reports of Windows.
 bool _limitCrashReport(Pointer<Uint32> flags) {
   bool read() => systemCall('WerGetFlags', -1, () => _getReportFlags(_currentProcess(), flags)) == 0;
-  if (!read()) return false;
-  if (systemCall('WerSetFlags', -1, () => _setReportFlags(flags.value | _noHeap)) != 0) return false;
+  // Before the first WerSetFlags of the process, this read gives an error.
+  final present = read() ? flags.value : 0;
+  if (systemCall('WerSetFlags', -1, () => _setReportFlags(present | _noHeap)) != 0) return false;
   return read() && flags.value & _noHeap != 0;
 }
 
