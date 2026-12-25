@@ -4,7 +4,7 @@ An antivirus product can give an alarm for an honest app. Flutter had this too: 
 flagged unchanged Flutter files for two days
 ([Flutter](https://github.com/flutter/flutter/blob/master/docs/postmortems/Postmortem-Windows-Defender-alert-on-2023-03-26.md)).
 This package makes few and open system calls to keep the risk low. **Nobody can promise that an alarm never comes, and
-no antivirus product scanned an app with this package yet.**
+the only scan until now is the one in [Status](status.md#desktop-and-web).**
 
 ## What the package does not do
 
