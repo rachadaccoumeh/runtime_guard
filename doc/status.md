@@ -57,8 +57,9 @@ while the app is in the background.
 
 ## Desktop and web
 
-Windows, macOS and Linux have 2 system checks, `appIntegrity` and `unofficialStore`: see
-[the own copy](#who-signed-the-app-and-where-it-is-from). [Web](#web) has 4. The desktop also has the time check and the
+Windows, macOS and Linux have 4 system checks: `appIntegrity` and `unofficialStore`, see
+[the own copy](#who-signed-the-app-and-where-it-is-from), and
+[`debug` and `hooks`](#debugger-and-hook-tools-on-desktop). [Web](#web) has 4 too. The desktop also has the time check and the
 [protections](#protections-on-desktop-and-web).
 "The GitHub runners" are `macos-26`, `windows-2025` (x64), `windows-11-arm` and `ubuntu-24.04`. All jobs passed there on
 2026-12-24 at commit `2d09f5a`, **which is older than the protections**. A runner is no normal computer: it has an
@@ -103,6 +104,26 @@ job has cases for both (`own_copy_*` in `tool/start_app`), but it did not run wi
 | Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc. 1,000 seals of an installed Flutter app: no new open file and no growth | Windows and Linux |
 | Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` and without the two calls, none of the names `mac_signature_mismatch`, `mac_source_not_allowed`, `mac_notarized` and `SecCodeCopySelf`. With it they are there, and the ones of `checkFiles` only with `checkFiles: true`. Never a name of Windows or Linux | A Windows and a Linux build |
 | The binding of the hidden values | Unit tests with false checks: a weak reason leaves the values open, a raised one closes them | A release build with a real signature |
+
+### Debugger and hook tools on desktop
+
+State on 2026-12-25. `debug` and `hooks` on a desktop. "This Mac" is one Mac with Apple silicon and macOS 27.3. **The code
+for Windows and Linux did not run on Windows or Linux yet.** The CI job has cases for the 3 systems (`tools_*` in
+`tool/start_app`), but it did not run with this code.
+
+| Part | Tested | Not tested |
+|---|---|---|
+| The rule for each answer of a system, and a failed read is never `clean` | Unit tests on this Mac, for the 3 systems | - |
+| macOS: `debug` | A release build on this Mac, with the App Sandbox and without it: `clean`, then `mac_traced` and `mac_was_debugged` while `lldb` is attached, then only `mac_was_debugged`. The app permitted the debugger (`get-task-allow`) | Another debugger, Instruments, an Intel Mac, macOS 26 and earlier |
+| macOS: `hooks`, names and foreign libraries | The same builds, with small libraries that we made: `mac_hook_tool` for one with the name of Frida, inside the app and from outside. `mac_library_outside_app` and `mac_library_insert_variable` with `DYLD_INSERT_LIBRARIES`. `allowedLibraries` permits one. The path stays right after somebody moves or deletes the file of a library | **The real Frida.** An audio plug-in, an input method, a printer driver, a tool of a company. An app with the Hardened Runtime |
+| macOS: `mac_unnamed_executable_memory` | The same builds: found for a library that asks for such memory, and not there for the app for Intel with Rosetta | An app with its own script compiler, a web view, an Intel Mac |
+| macOS: a clean start | 3 starts of each of the 2 builds and 1,000 scans: `clean`. With Rosetta also `clean` | An app with many plugins |
+| Windows: `debug`, `hooks` | Unit tests of the rules on this Mac. The calls were compared with the official documents | **Each run on Windows.** The CI job has a debugger, a harmless library with the name of Frida, 3 clean starts and, on x64, the real Frida 17.32.3 |
+| Linux: `debug`, `hooks` | Unit tests on this Mac with texts and files made for the test | **Each run on Linux.** The CI job has `gdb`, a container, a library and a thread with the name of Frida, and 3 clean starts. A real Frida, a Flatpak and a Snap are not in it |
+| Each call fails one by one | On this Mac, for the calls of macOS: unknown or an error that becomes unknown | The calls of Windows: the tests need Windows |
+| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
+| Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` none of `mac_hook_tool`, `mac_was_debugged`, `proc_pidinfo` and `frida`, also when the app names both checks for phones. With it they are there. Never a name of Windows or Linux | A Windows and a Linux build |
+| `toolCheck` of the hidden values | Unit tests with false checks: a weak reason leaves the values open, a raised one closes them | A release build with a real tool |
 
 ### Web
 
