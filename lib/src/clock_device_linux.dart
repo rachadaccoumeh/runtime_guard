@@ -1,18 +1,14 @@
-import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
 import 'clock_file_device.dart';
-import 'linux_macos_native.dart';
+import 'device_record_linux.dart';
 import 'system_call.dart';
 
 /// The clocks of Linux.
-class LinuxClockDevice extends ClockFileDevice {
+class LinuxClockDevice extends ClockFileDevice with LinuxAppFiles {
   /// Counts the time in sleep. `CLOCK_MONOTONIC`, which `Stopwatch` uses, does not.
   static const int _clockBoottime = 7;
-
-  /// Read and write for the user only.
-  static const int _ownerOnly = 0x180; // 0600
 
   @override
   int tick() {
@@ -30,34 +26,7 @@ class LinuxClockDevice extends ClockFileDevice {
   String deviceId() => File('/etc/machine-id').readAsStringSync().trim();
 
   @override
-  String? get dataFolder {
-    final environment = Platform.environment;
-    final state = environment['XDG_STATE_HOME'];
-    // The XDG rules say to ignore a relative path.
-    if (state != null && state.startsWith('/')) return state;
-    final home = environment['HOME'];
-    return home == null || home.isEmpty ? null : '$home/.local/state';
-  }
-
-  /// The identifier of the GTK app, which Flutter puts in each Linux app. It
-  /// stays the same for an AppImage or a Snap, where the path changes.
-  @override
-  String? get appId {
-    final app = systemCall('g_application_get_default', nullptr, _applicationDefault);
-    if (app == nullptr) return null;
-    final id = systemCall('g_application_get_application_id', nullptr, () => _applicationId(app));
-    if (id == nullptr) return null;
-    var length = 0;
-    while (id[length] != 0) {
-      length++;
-    }
-    return ascii.decode(id.asTypedList(length));
-  }
-
-  @override
-  void protect(File file) {
-    if (!setFileMode(file.path, _ownerOnly)) throw FileSystemException('chmod failed', file.path);
-  }
+  String? get dataFolder => linuxFolder(Platform.environment, 'XDG_STATE_HOME', '.local/state');
 }
 
 final class _Timespec extends Struct {
@@ -70,9 +39,3 @@ final class _Timespec extends Struct {
 
 @Native<Int Function(Int, Pointer<_Timespec>)>(symbol: 'clock_gettime', isLeaf: true)
 external int _clockGettime(int clock, Pointer<_Timespec> time);
-
-@Native<Pointer<Void> Function()>(symbol: 'g_application_get_default')
-external Pointer<Void> _applicationDefault();
-
-@Native<Pointer<Uint8> Function(Pointer<Void>)>(symbol: 'g_application_get_application_id')
-external Pointer<Uint8> _applicationId(Pointer<Void> application);

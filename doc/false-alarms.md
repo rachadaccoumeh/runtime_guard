@@ -40,6 +40,9 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 "The own package" means the same on Linux, but there `appSigners()` reads nothing. This also reads the environment values
 `SNAP`, `SNAP_NAME`, `APPIMAGE` and `APPDIR`.
 
+"The device record" means: `deviceBinding` is in the `checks` of the desktop configuration, or your app calls `deviceId()`
+or `resetDeviceBinding()`.
+
 The name of a check, for example "`debug`" or "`systemVPN`", means: this check is in the `checks` of the desktop
 configuration. For `debug` and `hooks` also: `RuntimeGuardSecrets.load` has a `toolCheck` with this configuration. The
 names of the functions of all these checks and the text `frida` are then in each app that has
@@ -50,7 +53,7 @@ the configuration object of that system.
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `GetTickCount64` | Windows | The time since the start of the computer | The time check |
-| `GetCurrentPackageFamilyName` | Windows | The name of a store or MSIX app, for the name of its record and for `signers` | The time check, the own signature |
+| `GetCurrentPackageFamilyName` | Windows | The name of a store or MSIX app, for the name of its record and for `signers` | The time check, the device record, the own signature |
 | `GetSystemDirectoryW` | Windows | The system folder, so that no library comes from the folder of the app | Each call of this table |
 | `RegCreateKeyExW` | Windows | Opens the registry key of this app below `HKEY_CURRENT_USER\Software`. Windows keeps it only in memory | The time check |
 | `RegQueryValueExW` | Windows | Reads the random value of this sign-in | The time check |
@@ -101,7 +104,8 @@ the configuration object of that system.
 | `ReadProcessMemory` | Windows | Copies the header and the name of such a library, at most 256 bytes at a time and only from this app. A direct read would end the app when another thread frees the memory | `hooks` |
 | `GetTokenInformation` | Windows | Tells if this app has administrator rights, and if it runs in an AppContainer | `privilegedAccess`, `malware` |
 | `NtQuerySystemInformation` | Windows | Reads one value: how Windows tests the signatures of drivers. Never the list of the programs | `bootloader` |
-| `RegGetValueW` | Windows | Reads the names of the maker, the computer and the firmware | `simulator` |
+| `RegGetValueW` | Windows | Reads the names of the maker, the computer and the firmware. The device record: the identifier of this Windows (`MachineGuid`), only as a salted hash in the record | `simulator`, the device record |
+| `MoveFileExW` | Windows | Gives the new record its name only when no other process of the app made one | The device record |
 | `CreateToolhelp32Snapshot` | Windows | The list of the running programs, to find a name of your own list | `malware` with `watchedPrograms` |
 | `Process32FirstW` | Windows | The first program of this list | `malware` with `watchedPrograms` |
 | `Process32NextW` | Windows | The next one | `malware` with `watchedPrograms` |
@@ -119,13 +123,13 @@ the configuration object of that system.
 |---|---|---|---|
 | `clock_gettime_nsec_np` | macOS | The time since the start of the computer | The time check |
 | `sysctlbyname` | macOS | The identifier of this run of macOS (`kern.bootsessionuuid`) and a counter that goes on over a restart (`kern.monotonicclock_usecs`). `installSource()` in an app for Intel: tells if Rosetta runs it. The start arguments of macOS (`kern.bootargs`), and if it runs in a virtual machine (`kern.hv_vmm_present`) | The time check, `installSource()`, `privilegedAccess`, `simulator` |
-| `gethostuuid` | macOS | The identifier of the computer, only as a salted hash in the record | The time check |
-| `CFBundleGetMainBundle` | macOS | The bundle of this app | The time check |
-| `CFBundleGetIdentifier` | macOS | The bundle identifier, for the name of the record | The time check |
-| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the own signature, `debug`, `systemVPN`, `proxy` |
-| `CFStringGetTypeID` | macOS | The same, for a text | The time check, the own signature, `debug`, `systemVPN` |
-| `CFStringGetLength` | macOS | The length of a text | The time check, the own signature, `debug`, `systemVPN` |
-| `CFStringGetCString` | macOS | Reads a text | The time check, the own signature, `debug`, `systemVPN` |
+| `gethostuuid` | macOS | The identifier of the computer, only as a salted hash in the record | The time check, the device record |
+| `CFBundleGetMainBundle` | macOS | The bundle of this app | The time check, the device record |
+| `CFBundleGetIdentifier` | macOS | The bundle identifier, for the name of the record | The time check, the device record |
+| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the device record, the own signature, `debug`, `systemVPN`, `proxy` |
+| `CFStringGetTypeID` | macOS | The same, for a text | The time check, the device record, the own signature, `debug`, `systemVPN` |
+| `CFStringGetLength` | macOS | The length of a text | The time check, the device record, the own signature, `debug`, `systemVPN` |
+| `CFStringGetCString` | macOS | Reads a text | The time check, the device record, the own signature, `debug`, `systemVPN` |
 | `CFRelease` | macOS | Releases an object of the package | `copySensitive()`, the own signature, `debug`, `systemVPN`, `proxy`, `malware`, `passcode` |
 | `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()`, the own signature, `debug`, `systemVPN`, `proxy`, `malware` |
 | `CFNumberGetTypeID` | macOS | The type of a number | The own signature, `debug`, `proxy` |
@@ -168,9 +172,9 @@ the configuration object of that system.
 |---|---|---|---|
 | `clock_gettime` | Linux | The time since the start of the computer | The time check |
 | `/proc/sys/kernel/random/boot_id` | Linux | The identifier of this run of Linux, only as a salted hash in the record | The time check |
-| `/etc/machine-id` | Linux | The identifier of the computer, only as a salted hash in the record | The time check |
-| `g_application_get_default` | Linux | The GTK app | The time check |
-| `g_application_get_application_id` | Linux | The identifier of the GTK app, for the name of the record | The time check |
+| `/etc/machine-id` | Linux | The identifier of the computer, only as a salted hash in the record | The time check, the device record |
+| `g_application_get_default` | Linux | The GTK app | The time check, the device record |
+| `g_application_get_application_id` | Linux | The identifier of the GTK app, for the name of the record | The time check, the device record |
 | `/.flatpak-info` | Linux | The name of the Flatpak of this app, or only if there is one | The own package, `debug` |
 | `/proc/self/status` | Linux | The number of the process that traces this app, and the user of this app | `debug`, `privilegedAccess` |
 | `/proc/self/ns/pid` | Linux | Tells if the app runs in a container, where Linux hides this number | `debug` |
@@ -192,9 +196,10 @@ the configuration object of that system.
 
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
-| `chmod` | Linux, macOS | Closes a file of the app for other users | `protectFile()`, on Linux also the time check |
-| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package, on macOS also each other check |
-| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package, on macOS also each other check |
+| `chmod` | Linux, macOS | Closes a file of the app for other users | `protectFile()`, the device record, on Linux also the time check |
+| `link` | Linux, macOS | Gives the new record its name only when no other process of the app made one | The device record |
+| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the device record, the own signature, the own package, on macOS also each other check |
+| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the device record, the own signature, the own package, on macOS also each other check |
 
 ### Web
 

@@ -28,6 +28,16 @@ bool _protect(String path) => switch (FileSystemEntity.typeSync(path)) {
 bool setFileMode(String path, int mode) =>
     withPath(path, (text) => systemCall('chmod', -1, () => _chmod(text, mode))) == 0;
 
+/// Closes the new [file] for the other users of the computer.
+void closeForOthers(File file) {
+  if (!setFileMode(file.path, _fileOfUser)) throw FileSystemException('chmod failed', file.path);
+}
+
+/// Gives the file at [path] the second name [newPath]. False when a file has this name, or
+/// for an error: some disks permit no second name.
+bool linkFile(String path, String newPath) =>
+    withPath(path, (from) => withPath(newPath, (to) => systemCall('link', -1, () => _link(from, to))) ?? -1) == 0;
+
 /// Gives [path] to a function of the C library. Null when the text cannot go there.
 int? withPath(String path, int Function(Pointer<Uint8> path) action) {
   final bytes = utf8.encode(path);
@@ -54,3 +64,6 @@ external void freeMemory(Pointer<Void> block);
 // Not a leaf call, because it can wait for a network folder.
 @Native<Int Function(Pointer<Uint8>, Uint32)>(symbol: 'chmod')
 external int _chmod(Pointer<Uint8> path, int mode);
+
+@Native<Int Function(Pointer<Uint8>, Pointer<Uint8>)>(symbol: 'link')
+external int _link(Pointer<Uint8> path, Pointer<Uint8> newPath);

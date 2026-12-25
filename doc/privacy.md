@@ -34,10 +34,10 @@ them.
 | `riskyAccessibilityService` (Android) | Names and rights of the accessibility services | Best: do not send it. If you do: Installed apps, and possible health data |
 | `malware`, `installedApp()` (Android) | Name, permissions, installer, certificate and icon of other apps that your manifest makes visible | Installed apps |
 | `malware` (Windows, macOS) | If a program of your own list `watchedPrograms` runs. Windows gives the names of all running programs: the package compares them and keeps none. macOS is asked only for the names of your list. The reason has the name from your list | Installed apps |
-| `deviceBinding` | A key (Android) or a random value (iOS) that the package made | Diagnostics |
+| `deviceBinding` | A key (Android) or a random value (iOS) that the package made. Desktop: the record of the next table, and the identifier of the computer (`MachineGuid` on Windows, `gethostuuid` on macOS, `/etc/machine-id` on Linux), only to compare it. It is never in a result | Diagnostics |
 | `appReinstalled` (iOS) | The vendor identifier. It is not in the result | Diagnostics |
 | `screenshot`, `screenRecording`, `ongoingCall` | That it happens. Never the picture, the sound or the number | App activity |
-| `deviceId()` | Android: `ANDROID_ID`. iOS: a random value, or the identifier that your app gave | Device or other IDs (Google), Device ID (Apple) |
+| `deviceId()` | Android: `ANDROID_ID`. iOS and desktop: a random value, or the identifier that your app gave. Desktop also: the identifier of the computer, as for `deviceBinding`. It is never in the answer | Device or other IDs (Google), Device ID (Apple) |
 | `serverReport()` | A new scan of all your selected checks, and the clock. The text has your challenge, the name of the system (for example `windows`), states and reason keys: no name of another app, no device id | Each type of the checks in it |
 | `RuntimeGuardSecrets` | A file of your app. `binding` also runs `appIntegrity`, `toolCheck` also runs `hooks` and `debug` | Nothing about the user. Its status: Diagnostics |
 | `systemFacts()` (Web) | Only the facts that you name: for example the time zone, if the app is installed, if a passkey is possible, and the servers that the page used, with no path | Diagnostics. Many facts together: see the warning below |
@@ -63,6 +63,7 @@ the page, and do not send or save them together.
 | iOS | Keychain: a fixed test word, no data of the user | `appIntegrity` with `teamIds`, `appSigners()` or `binding` | Erase of the device. The package has no call for it |
 | macOS, Linux | A file with the trusted time, the time since the start of the device, and salted hashes of the boot identifier and of the computer identifier. macOS also: a system counter that goes on over a restart | `updateTrustedTime()` or `setTrustedTime()` | The user deletes the file |
 | Windows | An encrypted file with the same data, but with a hash of the computer name. Also a random value in the registry | `updateTrustedTime()` or `setTrustedTime()` | The user deletes the file. The registry value goes away at sign-out |
+| Windows, macOS, Linux | A file with a random identifier of the app (or the one that your app gave), a random salt, and a salted hash of the identifier of the computer. It is not encrypted. On macOS and Linux only the user can open it | You call `deviceId()`, or `deviceBinding` runs. `resetDeviceBinding()` writes a new hash and keeps the identifier | The user deletes the app data. Windows removes it with an MSIX app, and Linux with a Snap. After the uninstall of another app it can stay |
 | Web | One item in `localStorage`: the trusted time, the time since the page opened, and hashes of a random value | `updateTrustedTime()` or `setTrustedTime()` | The user clears the site data |
 | Web | One item in `localStorage`: the time of the last action of the user in any tab, and the start of this use: two numbers | `RuntimeGuardIdleTimeout(acrossTabs: true)` | The user clears the site data |
 

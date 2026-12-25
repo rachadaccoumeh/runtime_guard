@@ -165,7 +165,7 @@ class UnsupportedHost implements RuntimeGuardHostApi {
       protect((calls) => calls.copySensitive(text, expiryMilliseconds));
 
   @override
-  Future<void> resetDeviceBinding() async {}
+  Future<void> resetDeviceBinding() => _orElse(calls.resetDeviceBinding, () {});
 
   @override
   Future<void> closeApp() async {}
@@ -190,7 +190,7 @@ class UnsupportedHost implements RuntimeGuardHostApi {
 
   @override
   Future<DeviceIdMessage> deviceId(String? existingId) => _orElse(
-        () async => await calls.deviceId() ?? _unknownId(platformNotSupported),
+        () async => await calls.deviceId(existingId) ?? _unknownId(platformNotSupported),
         () => _unknownId('platform_error'),
       );
 

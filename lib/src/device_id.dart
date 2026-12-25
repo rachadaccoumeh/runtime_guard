@@ -4,9 +4,17 @@ import 'messages.g.dart';
 
 /// One identifier for this app on this device.
 ///
-/// It stays the same when the user removes the app and installs it again.
-/// It changes after the user erases the device, and a different device
-/// has a different value.
+/// On Android and iOS it stays the same when the user removes the app and
+/// installs it again. It changes after the user erases the device, and a
+/// different device has a different value.
+///
+/// On Windows, macOS and Linux it is a random value in a file of the app data
+/// ([DeviceIdKind.localFile]). It goes away when this data is deleted, for
+/// example with an MSIX app or a Snap, and it can stay after the uninstall of
+/// another app. Two computers from one disk image can have the same value. App
+/// data that moved to another computer keeps the value, with the signal
+/// `win_identifier_from_other_device`, `mac_identifier_from_other_device` or
+/// `linux_identifier_from_other_device`.
 ///
 /// It is information for the app, not a check and not a proof: a changed
 /// app can send any value. On the server, use it together with a device

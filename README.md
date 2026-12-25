@@ -269,7 +269,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. Call it at once after the answer. The package saves it on the device, so a wrong time also stays until the next call: see [the server recipe](doc/network-and-storage.md#a-server-time-for-timespoofing). When `timeSpoofing` is selected and the guard is started, the check then runs at once. |
 | `resetDeviceBinding()` | Accepts this device after `deviceBinding` or `appReinstalled` reported a threat and your app verified the user again. |
 | `installSource()` | Tells how the app came to the device: a store, a test channel, a package file or a developer tool. See [Install source](doc/install-source.md). |
-| `deviceId()` | Gives one identifier for this app on this device, which stays when the app is removed and installed again. See [Device id](doc/device-id.md). |
+| `deviceId()` | Gives one identifier for this app on this device. On a phone it stays when the app is removed and installed again. On a desktop it is in the app data and goes away with it. See [Device id](doc/device-id.md). |
 | `appSigners()` | Gives the SHA-256 hashes of the certificates of this installed app (Android) or its Team ID (iOS), for `signingCertificateHashes` and `teamIds`. |
 | `setScreenCaptureBlocked(bool)` | Hides the app in screenshots and recordings (Android, Windows) and in the recent-apps view (Android). For one secret page, put `RuntimeGuardCaptureBlock` around it: see [Secret pages](#secret-pages). |
 | `setOverlayWindowsBlocked(bool)` | Protects against windows that other apps draw over the app (Android). On Android 14+ it also hides the content from accessibility services that are not assistive tools. |
@@ -379,7 +379,7 @@ example with `false`. A test compares this table with the code. It does not say 
 | `appIntegrity` | yes | yes | `signers` | `teamIds` | Flatpak, Snap | address, frame |
 | `unofficialStore` | yes | yes | `allowedSources` | `allowedSources` | `allowedSources` | no |
 | `obfuscationIssues` | yes | Dart only | yes | yes | yes | readable names |
-| `deviceBinding` | yes | yes | no | no | no | no |
+| `deviceBinding` | yes | yes | yes | yes | yes | no |
 | `secureHardwareNotAvailable` | yes | yes | no | no | no | no |
 | `systemVPN` | yes | heuristic | main route | main route | main route | no |
 | `proxy` | yes | yes | yes | yes | environment | no |
@@ -415,9 +415,9 @@ example with `false`. A test compares this table with the code. It does not say 
 | `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | `closeAddress` |
 | `trustedNow()` | no | no | yes | yes | yes | partly |
 | `installSource()` | yes | yes | MSIX only | yes | yes | no |
-| `deviceId()` | yes | yes | no | no | no | no |
+| `deviceId()` | yes | yes | in the app data | in the app data | in the app data | no |
 | `appSigners()` | yes | yes | yes | yes | no | no |
-| `resetDeviceBinding()` | yes | yes | no | no | no | no |
+| `resetDeviceBinding()` | yes | yes | yes | yes | yes | no |
 | `installedApp()` | yes | no | no | no | no | no |
 
 - **Desktop and web:** `timeSpoofing` starts after the first trusted time. The web never finds a clock that is ahead.
@@ -451,7 +451,7 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 | `appIntegrity` | The certificate comparison needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. Android also reports `app_file_in_data_folder` when the app runs from a file in its own folder; this sign needs no configuration. iOS compares the bundle identifier and the Team ID. |
 | `unofficialStore` | An install with `adb` reports `detected`. Since Android 11, a written installer name with no real installer (`adb install -i com.android.vending`) reports `detected` with the strong reason `installer_of_record_only`. An app installed before the phone updated to Android 11 and never installed again also gets it: install it again from the store, or make the reason weak with `reasonStrengths`. iOS: a build with a provisioning profile reports `detected` on each version; the answer of the system about the distributor needs iOS 17.4. On a Mac the check reads the profile and the store receipt, see [Limits](doc/limits.md). |
 | `obfuscationIssues` | Detects a build without code shrinking or without `--obfuscate`. |
-| `deviceBinding` | The app data moved to a different device. Android does not report a normal backup or phone transfer. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
+| `deviceBinding` | The app data moved to a different device. Android does not report a normal backup or phone transfer. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. Desktop finds app data that came from another computer with its record, also on the honest way to a new computer. A deleted record is `clean`, see [Limits](doc/limits.md#checks-for-desktop-and-web). |
 | `secureHardwareNotAvailable` | `notSupported` on the iOS simulator. |
 | `systemVPN` | iOS has no interface that reports a VPN. The reason `tunnel_interface` is strong, so use `report` on iOS. On desktop it finds only a VPN that has the main route. |
 | `proxy` | Not in freeRASP. Android also reports a certificate authority that the user added (`user_certificate`) and a private DNS server with a fixed name (`private_dns_server`), both weak. A proxy setting is strong, and companies and schools use one too. On desktop each sign is weak and never has the address of the proxy. |
@@ -477,7 +477,7 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 
 ## Device id
 
-`deviceId()` gives one identifier for this app on this device, which stays when the app is removed and installed again. See [doc/device-id.md](doc/device-id.md).
+`deviceId()` gives one identifier for this app on this device. On a phone it stays when the app is removed and installed again. On a desktop it is a random value in the app data, and it goes away with the data. See [doc/device-id.md](doc/device-id.md).
 
 ## Status
 

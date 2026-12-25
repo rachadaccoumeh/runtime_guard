@@ -493,6 +493,16 @@ ones of a page, see [Web](web.md).
 - **`unsecureWifi` works on macOS only.** `mac_wifi_unavailable` also comes for a Mac with no Wi-Fi, and in
   an App Sandbox with no right `com.apple.security.network.client`.
 - **`passcode` on macOS** says that the account has a password, and not that the screen locks after some time.
+- **`deviceBinding` on a desktop finds app data from another computer, and only with its record.** The record is a plain file
+  in the app data. **Who deletes this file gets `clean`,** and so does a person who copies the app data and leaves the file
+  out. On Windows it is in `%LOCALAPPDATA%`: a plugin can keep its data in `%APPDATA%`, and a copy of only that folder
+  gives no sign. A person who knows the form of the file can also write a new one.
+- **Honest users get the sign of `deviceBinding` on a desktop too:** a new Mac with Migration Assistant, a new PC with the
+  old home folder, a backup on another computer, a Mac with a new logic board, a new installation of Windows or Linux with
+  the old data. So report it, ask the user to sign in again, and then call `resetDeviceBinding()`. A new install of the app
+  does not help the user, because the file stays.
+- **`deviceBinding` on a desktop gives no sign between two users of one computer,** and between computers from one disk
+  image with the same identifier. Two containers can have the same one too.
 - **`bootloader` on Windows** reads how Windows tests the signatures of drivers. Secure Boot is not a part of it. A
   changed system can give a false answer.
 - **`malware` on Windows and macOS** finds only the names of your own list `watchedPrograms`, and only a program that runs

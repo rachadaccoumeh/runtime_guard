@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import 'device_record_macos.dart';
+import 'device_record_rules.dart';
 import 'exit_app.dart';
 import 'guard_config.dart';
 import 'linux_macos_native.dart';
@@ -45,6 +47,12 @@ class MacosChecks extends SystemChecks {
         Threat.proxy => checkMacProxy(await SlowReads.shared.run(readMacProxy, readMacProxy, limit: limit)),
         Threat.unsecureWifi => checkMacWifi(
             await SlowReads.shared.run(readMacWifiSecurity, readMacWifiSecurity, limit: limit),
+          ),
+        Threat.deviceBinding => await checkDeviceRecord(
+            MacosDeviceRecord(),
+            otherDevice: 'mac_data_from_other_device',
+            unreadable: 'mac_device_record_unreadable',
+            limit: limit,
           ),
         _ => null,
       };
@@ -153,4 +161,16 @@ class MacosCalls extends SystemCalls {
 
   @override
   Future<bool> protectFile(String path) => protectFileOfUser(path);
+
+  @override
+  Future<DeviceIdMessage> deviceId(String? existingId) => readDeviceId(
+        MacosDeviceRecord(),
+        existingId,
+        otherDevice: 'mac_identifier_from_other_device',
+        unreadable: 'mac_identifier_unreadable',
+        fromPath: 'mac_id_from_path',
+      );
+
+  @override
+  Future<void> resetDeviceBinding() => MacosDeviceRecord().reset(limit: slowCallLimit);
 }

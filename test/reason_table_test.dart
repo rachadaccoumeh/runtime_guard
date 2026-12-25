@@ -52,38 +52,47 @@ const _notReasons = {
     'apple', 'cloud', //
     // Environment names.
     'http_proxy', 'https_proxy', 'all_proxy', //
+    // The start of the name of a folder.
+    'runtime_guard_', //
     // SecretsStatus.
     'runtime_guard', 'binding_off', 'not_release', 'tool_check_off', 'asset_missing', 'asset_unreadable', //
     // Signals of installSource() and deviceId().
-    'ios_app_on_mac', 'keychain_unavailable', 'new_identifier',
+    'ios_app_on_mac', 'keychain_unavailable', 'new_identifier', //
+    'existing_id_rejected', 'existing_id_stored', 'existing_id_differs',
   },
   ReasonSource.desktopAndWeb: {
     // System functions and our own values.
-    'clock_gettime', 'clock_gettime_nsec_np', 'sysctlbyname', 'gethostuuid', //
-    'g_application_get_default', 'g_application_get_application_id', 'session', 'sealed', 'runtime_guard_', 'clock',
+    'clock_gettime', 'clock_gettime_nsec_np', 'sysctlbyname', 'session', 'sealed', 'runtime_guard_', 'clock',
   },
   ReasonSource.windows: {
     // Signals of installSource().
     'win_no_package', 'win_origin', //
+    // Signals of deviceId().
+    'win_identifier_from_other_device', 'win_identifier_unreadable', 'win_id_from_path', //
     // The name of a virtual machine, behind the key.
     'cloud',
   },
   ReasonSource.macos: {
     // System functions.
     'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctl', 'sysctlbyname', 'proc_pidinfo', 'notarized', //
-    'geteuid', 'csr_get_active_config', 'interface', 'security', 'code', 'runtime_guard', //
+    'link', 'gethostuuid', 'geteuid', 'csr_get_active_config', 'interface', 'security', 'code', 'runtime_guard', //
     // The start arguments behind the key.
     'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //
     // Signals of installSource().
-    'mac_notarized', 'mac_quarantined', 'mac_translocated', 'mac_outside_applications', 'mac_rosetta',
+    'mac_notarized', 'mac_quarantined', 'mac_translocated', 'mac_outside_applications', 'mac_rosetta', //
+    // Signals of deviceId().
+    'mac_identifier_from_other_device', 'mac_identifier_unreadable', 'mac_id_from_path',
   },
   ReasonSource.linux: {
     // System functions.
     'getrlimit', 'setrlimit', 'access', 'socket', 'connect', 'getsockname', 'close', //
+    'g_application_get_default', 'g_application_get_application_id', //
     // Names of files, and a word in the version of Linux.
     'product_name', 'sys_vendor', 'board_vendor', 'bios_vendor', 'product_version', 'microsoft', //
     // Signals of installSource().
     'linux_snap_local', 'linux_no_package', //
+    // Signals of deviceId().
+    'linux_identifier_from_other_device', 'linux_identifier_unreadable', 'linux_id_from_path', //
     // The start of the revision of a local Snap, and of a namespace.
     'x', 'pid',
   },

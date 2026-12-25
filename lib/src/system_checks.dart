@@ -118,7 +118,10 @@ class SystemCalls {
   FutureOr<InstallSourceMessage?> installSource() => null;
 
   /// Null when the package has no identifier on this system.
-  FutureOr<DeviceIdMessage?> deviceId() => null;
+  FutureOr<DeviceIdMessage?> deviceId(String? existingId) => null;
+
+  /// Accepts this computer in the record of [deviceId] and [Threat.deviceBinding].
+  Future<void> resetDeviceBinding() async {}
 
   /// Empty when the system gives none.
   FutureOr<List<String>> appSigners() => const [];

@@ -43,6 +43,7 @@ These reasons are strong by default, and an honest user can have them:
 | `installer:<name>` | A user of another store or of a phone transfer tool | `allowedInstallers` |
 | `installer_unknown`, `installer_of_record_only` | A user who removed the store app later, who got the phone with the app on it, or with an install from before Android 11 | `report`, or make them weak. `allowedInstallers` does not permit them |
 | `device_key_missing` | On iOS, a user who restored a backup on a new iPhone | `report`, verify the user again, then call `resetDeviceBinding()` |
+| `win_data_from_other_device`, `mac_data_from_other_device`, `linux_data_from_other_device` (weak) | A user who moved to a new computer with the old data | `report`, verify the user again, then call `resetDeviceBinding()` |
 | `verified_boot_yellow`, `attested_boot_self_signed` | A user of a locked phone with another system | `trustedBootKeys` |
 | `developer_options`, `usb_debugging` | A developer, or a user who changed a setting one time | `report` |
 | `computer_player_feature` | A user of Google Play Games on a computer | `ignoredReasons`, when you publish there |

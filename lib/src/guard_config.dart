@@ -242,11 +242,16 @@ class IosGuardConfig {
 /// [Threat.debug], [Threat.hooks], [Threat.privilegedAccess] (the app itself runs with
 /// administrator rights), [Threat.simulator] (the hardware has the name of a virtual
 /// machine), [Threat.bootloader] (test signatures), [Threat.malware] (your
-/// [watchedPrograms]), [Threat.systemVPN] and [Threat.proxy]. Each other threat in [checks]
-/// gives [CheckState.notSupported].
+/// [watchedPrograms]), [Threat.systemVPN], [Threat.proxy] and [Threat.deviceBinding]. Each other
+/// threat in [checks] gives [CheckState.notSupported].
 ///
 /// **Honest users have a virtual machine, a VPN, a proxy or administrator rights.** Report
 /// them, and never block for one of them alone.
+///
+/// [Threat.deviceBinding] finds app data from another computer. **Its first scan stores a small
+/// file in the app data**, the same one as [RuntimeGuard.deviceId]. Who deletes this file gets a
+/// clean answer, and an honest user who moves to a new computer gets the sign: ask for a new
+/// sign-in, then call [RuntimeGuard.resetDeviceBinding].
 ///
 /// [Threat.debug] asks Windows if a debugger is attached now. A debugger can change this
 /// answer. [Threat.hooks] looks for the file names of Frida in the libraries of the app:
@@ -331,11 +336,16 @@ class WindowsGuardConfig {
 /// [checkFiles]), [Threat.unofficialStore], [Threat.debug], [Threat.hooks],
 /// [Threat.privilegedAccess] (the app itself runs as root, or macOS started with less
 /// protection), [Threat.simulator], [Threat.passcode] (the account has no password),
-/// [Threat.malware] (your [watchedPrograms]), [Threat.systemVPN], [Threat.proxy] and
-/// [Threat.unsecureWifi]. Each other threat in [checks] gives [CheckState.notSupported].
+/// [Threat.malware] (your [watchedPrograms]), [Threat.systemVPN], [Threat.proxy],
+/// [Threat.unsecureWifi] and [Threat.deviceBinding]. Each other threat in [checks] gives [CheckState.notSupported].
 ///
 /// **Honest users have a virtual machine, a VPN or a proxy.** Report them, and never block
 /// for one of them alone.
+///
+/// [Threat.deviceBinding] finds app data from another computer. **Its first scan stores a small
+/// file in the app data**, the same one as [RuntimeGuard.deviceId]. Who deletes this file gets a
+/// clean answer, and an honest user who moves to a new computer gets the sign: ask for a new
+/// sign-in, then call [RuntimeGuard.resetDeviceBinding].
 ///
 /// [Threat.debug] also finds a debugger that was attached before the scan, since the start
 /// of the app. [Threat.hooks] looks for libraries from outside the app, for the file names
@@ -440,12 +450,17 @@ class MacosGuardConfig {
 ///
 /// It has [Threat.appIntegrity] (the name of the Flatpak or of the Snap),
 /// [Threat.unofficialStore], [Threat.debug], [Threat.hooks], [Threat.privilegedAccess] (the
-/// app itself runs as root), [Threat.simulator], [Threat.systemVPN] and [Threat.proxy] (only
-/// in the environment of the app). Each other threat in [checks] gives
-/// [CheckState.notSupported].
+/// app itself runs as root), [Threat.simulator], [Threat.systemVPN], [Threat.proxy] (only
+/// in the environment of the app) and [Threat.deviceBinding]. Each other threat in [checks]
+/// gives [CheckState.notSupported].
 ///
 /// **Honest users have a virtual machine, a VPN or a proxy.** Report them, and never block
 /// for one of them alone.
+///
+/// [Threat.deviceBinding] finds app data from another computer. **Its first scan stores a small
+/// file in the app data**, the same one as [RuntimeGuard.deviceId]. Who deletes this file gets a
+/// clean answer, and an honest user who moves to a new computer gets the sign: ask for a new
+/// sign-in, then call [RuntimeGuard.resetDeviceBinding].
 ///
 /// [Threat.debug] finds a process that traces the app now, for example a debugger. A
 /// Flatpak or a container hides it, and the answer there is [CheckState.notSupported].

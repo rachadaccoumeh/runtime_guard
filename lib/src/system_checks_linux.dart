@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'device_record_linux.dart';
+import 'device_record_rules.dart';
 import 'exit_app.dart';
 import 'guard_config.dart';
 import 'linux_computer.dart';
@@ -43,6 +45,12 @@ class LinuxChecks extends SystemChecks {
             await SlowReads.shared.run(readLinuxRoutes, readLinuxRoutes, limit: limit),
           ),
         Threat.proxy => checkLinuxProxy(Platform.environment),
+        Threat.deviceBinding => await checkDeviceRecord(
+            LinuxDeviceRecord(),
+            otherDevice: 'linux_data_from_other_device',
+            unreadable: 'linux_device_record_unreadable',
+            limit: limit,
+          ),
         _ => null,
       };
 
@@ -84,4 +92,16 @@ class LinuxCalls extends SystemCalls {
 
   @override
   Future<bool> protectFile(String path) => protectFileOfUser(path);
+
+  @override
+  Future<DeviceIdMessage> deviceId(String? existingId) => readDeviceId(
+        LinuxDeviceRecord(),
+        existingId,
+        otherDevice: 'linux_identifier_from_other_device',
+        unreadable: 'linux_identifier_unreadable',
+        fromPath: 'linux_id_from_path',
+      );
+
+  @override
+  Future<void> resetDeviceBinding() => LinuxDeviceRecord().reset(limit: slowCallLimit);
 }

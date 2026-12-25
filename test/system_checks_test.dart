@@ -78,7 +78,7 @@ class _FakeCalls extends SystemCalls {
   InstallSourceMessage installSource() =>
       _answer(InstallSourceMessage(kind: InstallSourceKind.localBuild, signals: ['mac_a']));
   @override
-  DeviceIdMessage deviceId() => _answer(DeviceIdMessage(kind: DeviceIdKind.localFile, value: 'id', signals: []));
+  DeviceIdMessage deviceId(String? existingId) => _answer(DeviceIdMessage(kind: DeviceIdKind.localFile, value: 'id', signals: []));
   @override
   List<String> appSigners() => _answer(['ABCDE12345']);
 }

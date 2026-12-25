@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
+import 'device_record_rules.dart';
+import 'device_record_windows.dart';
 import 'guard_config.dart';
 import 'messages.g.dart';
 import 'slow_reads.dart';
@@ -43,6 +45,12 @@ class WindowsChecks extends SystemChecks {
         Threat.proxy => checkWindowsProxy(
             await SlowReads.shared.run(readWindowsProxy, readWindowsProxy, limit: limit),
             Platform.environment,
+          ),
+        Threat.deviceBinding => await checkDeviceRecord(
+            WindowsDeviceRecord(),
+            otherDevice: 'win_data_from_other_device',
+            unreadable: 'win_device_record_unreadable',
+            limit: limit,
           ),
         _ => null,
       };
@@ -123,4 +131,16 @@ class WindowsCalls extends SystemCalls {
 
   @override
   Future<List<String>> appSigners() async => windowsSigners(await _readCopy(slowCallLimit));
+
+  @override
+  Future<DeviceIdMessage> deviceId(String? existingId) => readDeviceId(
+        WindowsDeviceRecord(),
+        existingId,
+        otherDevice: 'win_identifier_from_other_device',
+        unreadable: 'win_identifier_unreadable',
+        fromPath: 'win_id_from_path',
+      );
+
+  @override
+  Future<void> resetDeviceBinding() => WindowsDeviceRecord().reset(limit: slowCallLimit);
 }

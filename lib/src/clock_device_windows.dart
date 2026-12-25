@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'clock_file_device.dart';
+import 'device_record_windows.dart';
 import 'sha256.dart';
 import 'system_call.dart';
 import 'windows_native.dart';
@@ -11,7 +12,7 @@ import 'windows_native.dart';
 ///
 /// The names and the types are from the Microsoft reference. `BOOL`, `LONG`
 /// and `LSTATUS` have 32 bits, a handle has the size of a pointer.
-class WindowsClockDevice extends ClockFileDevice {
+class WindowsClockDevice extends ClockFileDevice with WindowsAppFiles {
   /// Counts the time in sleep and in hibernation.
   @override
   int tick() => _tickCount();
@@ -60,21 +61,6 @@ class WindowsClockDevice extends ClockFileDevice {
   /// when the user has a roaming profile, and the tick there says nothing.
   @override
   String deviceId() => Platform.localHostname;
-
-  @override
-  String? get dataFolder => Platform.environment['LOCALAPPDATA'];
-
-  /// The family name of an app from the store or from an MSIX file: its path
-  /// changes with each update. Null for each other app.
-  @override
-  String? get appId => withMemory((memory) {
-        const characters = 128;
-        final size = memory<Uint32>(sizeOf<Uint32>())..value = characters;
-        final name = memory<Uint16>(characters * sizeOf<Uint16>());
-        if (systemCall('GetCurrentPackageFamilyName', noPackage, () => packageFamilyName(size, name)) != 0) return null;
-        // The size includes the zero at the end.
-        return String.fromCharCodes(name.asTypedList(size.value - 1));
-      });
 
   @override
   Uint8List seal(Uint8List bytes) =>

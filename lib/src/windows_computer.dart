@@ -41,22 +41,7 @@ WindowsHardware readWindowsHardware() => (
       firmware: _hardwareName('BIOSVendor'),
     );
 
-String? _hardwareName(String name) => withMemory((memory) {
-      const bytes = 1024;
-      final text = memory<Uint16>(bytes);
-      final size = memory<Uint32>(sizeOf<Uint32>())..value = bytes;
-      final path = memory.wide(r'HARDWARE\DESCRIPTION\System\BIOS');
-      final value = memory.wide(name);
-      final status = systemCall(
-        'RegGetValueW',
-        -1,
-        () => _registryValue(_localMachine, path, value, _onlyText, nullptr, text, size),
-      );
-      if (status != 0) return null;
-      final units = text.asTypedList(size.value ~/ sizeOf<Uint16>()).takeWhile((unit) => unit != 0);
-      final answer = String.fromCharCodes(units).trim();
-      return answer.isEmpty ? null : answer;
-    });
+String? _hardwareName(String name) => windowsRegistryText(r'HARDWARE\DESCRIPTION\System\BIOS', name);
 
 /// The names of the own list that run now, or null for a failed read. [isContained] is
 /// true in an AppContainer, where Windows does not show the other programs.
@@ -132,9 +117,6 @@ const int _nameUnits = 260; // MAX_PATH
 const int _ownToken = -4;
 const int _codeIntegrity = 103; // SystemCodeIntegrityInformation
 
-/// `HKEY_LOCAL_MACHINE`: a negative number of 32 bits, extended to a pointer.
-const int _localMachine = -0x7ffffffe;
-const int _onlyText = 2; // RRF_RT_REG_SZ
 const int _programs = 2; // TH32CS_SNAPPROCESS
 const int _noHandle = -1; // INVALID_HANDLE_VALUE
 
@@ -143,12 +125,6 @@ final DynamicLibrary _advapi32 = openSystemLibrary('advapi32.dll');
 final _tokenValue = _advapi32.lookupFunction<
     Int32 Function(IntPtr token, Int32 kind, Pointer<Uint32> value, Uint32 size, Pointer<Uint32> needed),
     int Function(int token, int kind, Pointer<Uint32> value, int size, Pointer<Uint32> needed)>('GetTokenInformation');
-
-final _registryValue = _advapi32.lookupFunction<
-    Int32 Function(IntPtr key, Pointer<Uint16> path, Pointer<Uint16> name, Uint32 flags, Pointer<Uint32> type,
-        Pointer<Uint16> data, Pointer<Uint32> size),
-    int Function(int key, Pointer<Uint16> path, Pointer<Uint16> name, int flags, Pointer<Uint32> type,
-        Pointer<Uint16> data, Pointer<Uint32> size)>('RegGetValueW');
 
 final _systemValue = openSystemLibrary('ntdll.dll').lookupFunction<
     Int32 Function(Int32 kind, Pointer<Uint32> value, Uint32 size, Pointer<Uint32> needed),

@@ -312,6 +312,11 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [Threat.deviceBinding] or [Threat.appReinstalled] reported a threat and
   /// your app verified the user again, for example with a new sign-in.
   /// The next scan records this device.
+  ///
+  /// On Windows, macOS and Linux it accepts this computer and keeps the value of
+  /// [deviceId]. A record that cannot be read is deleted. When the identifier of the
+  /// computer or the disk gives an error, nothing changes and the next scan gives the
+  /// same answer.
   Future<void> resetDeviceBinding() => _host.resetDeviceBinding();
 
   /// Reads how the app came to the device: a store, a test channel, a
@@ -341,12 +346,17 @@ class RuntimeGuard with WidgetsBindingObserver {
     }
   }
 
-  /// Gives one identifier for this app on this device. It stays the same
-  /// when the user removes the app and installs it again. The guard does
+  /// Gives one identifier for this app on this device. On Android and iOS it stays
+  /// the same when the user removes the app and installs it again. The guard does
   /// not need to be started.
   ///
-  /// An app that already has an identifier gives it as [existingId]. iOS
-  /// stores it when the package has no identifier yet, so the users keep
+  /// On Windows, macOS and Linux the first call makes a random value and **stores it in
+  /// a file of the app data**, so it goes away when this data is deleted. An app with no
+  /// identifier in the system gets a new value when it moves to another folder: each
+  /// Windows app that is not an MSIX package. On web there is no value.
+  ///
+  /// An app that already has an identifier gives it as [existingId]. iOS and
+  /// a desktop store it when the package has no identifier yet, so the users keep
   /// their identifier. Android always gives the identifier of the system.
   ///
   /// It does not throw when the platform side fails: the kind is then

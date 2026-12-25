@@ -252,6 +252,12 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `marker_folder_unavailable` | iOS | unknown |  | The folder for the marker of the package is not available. |
 | `marker_unreadable` | iOS | unknown |  | The marker of the package could not be read. |
 | `marker_not_written` | iOS | unknown |  | The marker of the package could not be written. |
+| `win_data_from_other_device` | Windows | detected | weak | The record in the app data is from another computer. |
+| `win_device_record_unreadable` | Windows | unknown |  | The record, its folder or the identifier of the computer could not be read, or the record could not be written. |
+| `mac_data_from_other_device` | macOS | detected | weak | The record in the app data is from another computer. |
+| `mac_device_record_unreadable` | macOS | unknown |  | The record, its folder or the identifier of the computer could not be read, or the record could not be written. |
+| `linux_data_from_other_device` | Linux | detected | weak | The record in the app data is from another computer. |
+| `linux_device_record_unreadable` | Linux | unknown |  | The record, its folder or the identifier of the computer could not be read, or the record could not be written. |
 
 ## `secureHardwareNotAvailable`
 

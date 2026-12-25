@@ -140,6 +140,9 @@ final isOpen = earliest != null && !earliest.isBefore(unlockDate);
   user with DPAPI). Windows also keeps a random value in the registry until the user signs out. On web it is
   one item in `localStorage`, with random values and no identifier. The package sends it nowhere. The user
   can delete it.
+- **What `deviceId()` and `deviceBinding` save (desktop):** the file `runtime_guard_device.record` with a random identifier
+  and a salted hash of the identifier of the computer. It is in the same folder, but on Linux in `XDG_DATA_HOME` or
+  `~/.local/share`. See [Device id](device-id.md#desktop).
 - **`deviceBinding` is not a backup rule.** On Android it does not report a normal backup or phone
   transfer: its record is in `noBackupFilesDir`, so the new phone makes a new one and the result is
   `clean`. It reports a raw copy of the app folder, or lost keys. On iOS its record is in the backup, so a

@@ -58,6 +58,29 @@ final String _systemFolder = withMemory((memory) {
   return String.fromCharCodes(path.asTypedList(length));
 });
 
+/// The text [name] in the key [path] of `HKEY_LOCAL_MACHINE`, or null when it is missing,
+/// empty or not readable.
+String? windowsRegistryText(String path, String name) => withMemory((memory) {
+      const bytes = 1024;
+      final text = memory<Uint16>(bytes);
+      final size = memory<Uint32>(sizeOf<Uint32>())..value = bytes;
+      final key = memory.wide(path);
+      final value = memory.wide(name);
+      final status = systemCall(
+        'RegGetValueW',
+        -1,
+        () => _registryValue(_localMachine, key, value, _onlyText | _view64, nullptr, text, size),
+      );
+      if (status != 0) return null;
+      final units = text.asTypedList(size.value ~/ sizeOf<Uint16>()).takeWhile((unit) => unit != 0);
+      final answer = String.fromCharCodes(units).trim();
+      return answer.isEmpty ? null : answer;
+    });
+
+/// `HKEY_LOCAL_MACHINE`: a negative number of 32 bits, extended to a pointer.
+const int _localMachine = -0x7ffffffe;
+const int _onlyText = 2; // RRF_RT_REG_SZ
+const int _view64 = 0x10000; // RRF_SUBKEY_WOW6464KEY
 const int _zeros = 0x0040; // LPTR
 
 final _getSystemDirectory = kernel32
@@ -85,3 +108,9 @@ final int Function(Pointer<Uint32> size, Pointer<Uint16> name) packageFamilyName
 
 /// The answer for an app with no package.
 const int noPackage = 15700; // APPMODEL_ERROR_NO_PACKAGE
+
+final _registryValue = openSystemLibrary('advapi32.dll').lookupFunction<
+    Int32 Function(IntPtr key, Pointer<Uint16> path, Pointer<Uint16> name, Uint32 flags, Pointer<Uint32> type,
+        Pointer<Uint16> data, Pointer<Uint32> size),
+    int Function(int key, Pointer<Uint16> path, Pointer<Uint16> name, int flags, Pointer<Uint32> type,
+        Pointer<Uint16> data, Pointer<Uint32> size)>('RegGetValueW');

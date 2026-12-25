@@ -349,6 +349,12 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.deviceBinding, 'marker_folder_unavailable', _ios, _unknown, 'The folder for the marker of the package is not available.'),
   ReasonInfo(Threat.deviceBinding, 'marker_unreadable', _ios, _unknown, 'The marker of the package could not be read.'),
   ReasonInfo(Threat.deviceBinding, 'marker_not_written', _ios, _unknown, 'The marker of the package could not be written.'),
+  ReasonInfo(Threat.deviceBinding, 'win_data_from_other_device', _windows, _detected, 'The record in the app data is from another computer.'),
+  ReasonInfo(Threat.deviceBinding, 'win_device_record_unreadable', _windows, _unknown, 'The record, its folder or the identifier of the computer could not be read, or the record could not be written.'),
+  ReasonInfo(Threat.deviceBinding, 'mac_data_from_other_device', _macos, _detected, 'The record in the app data is from another computer.'),
+  ReasonInfo(Threat.deviceBinding, 'mac_device_record_unreadable', _macos, _unknown, 'The record, its folder or the identifier of the computer could not be read, or the record could not be written.'),
+  ReasonInfo(Threat.deviceBinding, 'linux_data_from_other_device', _linux, _detected, 'The record in the app data is from another computer.'),
+  ReasonInfo(Threat.deviceBinding, 'linux_device_record_unreadable', _linux, _unknown, 'The record, its folder or the identifier of the computer could not be read, or the record could not be written.'),
 
   ReasonInfo(Threat.secureHardwareNotAvailable, 'software_key_storage', _android, _detected, 'The device keeps keys in software, not in secure hardware.'),
   ReasonInfo(Threat.secureHardwareNotAvailable, 'no_secure_enclave', _ios, _detected, 'The device has no Secure Enclave.'),
