@@ -71,7 +71,7 @@ void main() {
     };
     final wrapped = {
       for (final file in Directory('lib').listSync(recursive: true).whereType<File>())
-        for (final match in RegExp(r"systemCall\(\s*'(\w+)'").allMatches(file.readAsStringSync())) match[1]!,
+        for (final match in RegExp(r"systemCall\(\s*r?'([\w$]+)'").allMatches(file.readAsStringSync())) match[1]!,
     };
     expect(functions, containsAll(['RegCreateKeyExW', 'sysctlbyname', 'clock_gettime']));
     expect(wrapped, functions.difference(_withNoError));

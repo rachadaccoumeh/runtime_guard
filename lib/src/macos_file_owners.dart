@@ -15,16 +15,16 @@ int hasMacFileOwners(Pointer<Uint8> path) {
   final info = systemCall('calloc', nullptr, () => allocateZeros(1, _size)).cast<Uint8>();
   if (info == nullptr) return 0;
   try {
-    if (systemCall('statfs', -1, () => _diskOf(path, info)) != 0) return 0;
+    // On an Intel Mac, the name with no ending is an old form with other places.
+    final result = Abi.current() == Abi.macosX64
+        ? systemCall(r'statfs$INODE64', -1, () => _diskOnIntel(path, info))
+        : systemCall('statfs', -1, () => _disk(path, info));
+    if (result != 0) return 0;
     return (info + _flags).cast<Uint32>().value & _ignoresOwners == 0 ? 1 : 0;
   } finally {
     freeMemory(info.cast());
   }
 }
-
-/// On an Intel Mac, the name with no ending is an old form with other places.
-int _diskOf(Pointer<Uint8> path, Pointer<Uint8> info) =>
-    Abi.current() == Abi.macosX64 ? _diskOnIntel(path, info) : _disk(path, info);
 
 // Not a leaf call, because it can wait for a network folder.
 @Native<Int Function(Pointer<Uint8>, Pointer<Uint8>)>(symbol: 'statfs')

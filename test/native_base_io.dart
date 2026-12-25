@@ -6,6 +6,7 @@ import 'dart:isolate';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/src/linux_macos_native.dart';
 import 'package:runtime_guard/src/linux_protections.dart';
+import 'package:runtime_guard/src/macos_file_owners.dart';
 import 'package:runtime_guard/src/macos_native.dart';
 import 'package:runtime_guard/src/macos_protections.dart';
 import 'package:runtime_guard/src/slow_reads.dart';
@@ -144,6 +145,16 @@ void main() {
         } finally {
           tool(['detach', disk, '-force']);
         }
+      }
+    }, skip: !Platform.isMacOS);
+
+    test('a disk that gives no answer does not count as safe', () {
+      addTearDown(() => failingSystemCall = null);
+      expect(withPath(folder.path, hasMacFileOwners), 1);
+      for (final name in ['calloc', 'statfs', r'statfs$INODE64']) {
+        if (name.startsWith('statfs') && name.contains(r'$') != (Abi.current() == Abi.macosX64)) continue;
+        failingSystemCall = name;
+        expect(withPath(folder.path, hasMacFileOwners) ?? 0, 0, reason: name);
       }
     }, skip: !Platform.isMacOS);
 
