@@ -21,7 +21,7 @@ const Map<SystemFact, Object? Function()> linuxFacts = {
   SystemFact.sandbox: _sandbox,
   SystemFact.foreignLibraries: _foreignLibraries,
   SystemFact.appFolderWritable: _isAppWritable,
-  SystemFact.programReplaced: isLinuxProgramReplaced,
+  SystemFact.programReplaced: _isProgramReplaced,
   SystemFact.displayServer: _displayServer,
   SystemFact.loaderVariables: _loaderVariables,
   SystemFact.storageEncrypted: _isStorageEncrypted,
@@ -110,6 +110,14 @@ bool? isLinuxAppWritable(String program, {required int? user}) {
   return [program, folder, '$folder/lib', '$folder/lib/libapp.so'].any((path) => !isReadOnly(path));
 }
 
+/// A Flatpak keeps the old files for the running app and makes a mark. A Snap and an AppImage
+/// also keep them and make none.
+bool _isProgramReplaced() => switch (linuxSandboxOf(_program, environment: Platform.environment)) {
+      LinuxSandbox.flatpak => File('/app/.updated').existsSync(),
+      LinuxSandbox.none when imageFolderOf(_program, Platform.environment) == null => isLinuxProgramReplaced(),
+      _ => throw const NoSuchFact(),
+    };
+
 /// Linux marks the link to a program whose file is gone.
 bool isLinuxProgramReplaced({String program = '/proc/self/exe'}) => Link(program).targetSync().endsWith(' (deleted)');
 
@@ -146,36 +154,53 @@ String? _displayServer() {
 bool? _isStorageEncrypted() {
   final folder = Directory(LinuxDeviceRecord().dataFolder!).resolveSymbolicLinksSync();
   final device = linuxDeviceOf(folder, File('/proc/self/mountinfo').readAsStringSync());
-  return device == null ? null : isLinuxDeviceEncrypted(device);
+  return device == null ? null : isLinuxDeviceEncrypted(device.path, isBtrfs: device.isBtrfs);
 }
 
 /// The disk of [folder], a path with no links, in the text of `/proc/self/mountinfo`. Null
 /// when it has none.
-String? linuxDeviceOf(String folder, String mounts) {
+({String path, bool isBtrfs})? linuxDeviceOf(String folder, String mounts) {
   // Linux writes a space as `\040`.
   String text(String field) =>
       field.replaceAllMapped(RegExp(r'\\([0-7]{3})'), (code) => String.fromCharCode(int.parse(code[1]!, radix: 8)));
   var place = '';
-  String? device;
+  ({String path, bool isBtrfs})? device;
   for (final line in const LineSplitter().convert(mounts)) {
     // The numbers, the root, the place, the options, a dash, the kind and the disk.
-    final fields = RegExp(r'^\d+ \d+ \S+ \S+ (\S+) .*? - \S+ (\S+)').firstMatch(line);
+    final fields = RegExp(r'^\d+ \d+ \S+ \S+ (\S+) .*? - (\S+) (\S+)').firstMatch(line);
     if (fields == null) continue;
     final next = text(fields[1]!);
     // A later mount at the same place covers the one before.
     if (next.length < place.length || next != '/' && folder != next && !folder.startsWith('$next/')) continue;
     place = next;
-    device = text(fields[2]!);
+    device = (path: text(fields[3]!), isBtrfs: fields[2] == 'btrfs');
   }
-  return device != null && device.startsWith('/') ? device : null;
+  return device != null && device.path.startsWith('/') ? device : null;
 }
 
 /// True when [device] is encrypted or when each disk below it is, for example with LVM.
-///
-/// shortcut: a Btrfs volume on more disks shows only one of them. Read `/sys/fs/btrfs` when
-/// that matters.
-bool? isLinuxDeviceEncrypted(String device, {String blocks = '/sys/class/block'}) =>
-    _isBlockEncrypted(File(device).resolveSymbolicLinksSync().split('/').last, blocks) ? true : null;
+/// A Btrfs volume can be on more disks, and the mount shows only one of them.
+bool? isLinuxDeviceEncrypted(
+  String device, {
+  required bool isBtrfs,
+  String blocks = '/sys/class/block',
+  String volumes = '/sys/fs/btrfs',
+}) {
+  final name = File(device).resolveSymbolicLinksSync().split('/').last;
+  final disks = isBtrfs ? _btrfsDisks(name, volumes) : [name];
+  return disks.isNotEmpty && disks.every((disk) => _isBlockEncrypted(disk, blocks)) ? true : null;
+}
+
+/// The names of all disks of the volume that has the disk [name]. Empty when it is not found.
+List<String> _btrfsDisks(String name, String volumes) {
+  for (final volume in Directory(volumes).listSync()) {
+    final disks = Directory('${volume.path}/devices');
+    if (!disks.existsSync()) continue;
+    final names = [for (final disk in disks.listSync()) disk.path.split('/').last];
+    if (names.contains(name)) return names;
+  }
+  return const [];
+}
 
 bool _isBlockEncrypted(String name, String blocks) {
   // `CRYPT-VERITY` and `CRYPT-INTEGRITY` only compare the data.
@@ -187,7 +212,9 @@ bool _isBlockEncrypted(String name, String blocks) {
 }
 
 /// Folders where only the package system writes. A sandbox has its files in some of them.
-const List<String> _systemFolders = ['/usr/', '/lib/', '/lib64/', '/app/', '/snap/', '/nix/store/', '/gnu/store/'];
+const List<String> _systemFolders = [
+  '/usr/', '/lib/', '/lib64/', '/app/', '/snap/', '/var/lib/snapd/snap/', '/nix/store/', '/gnu/store/', //
+];
 
 @Native<Pointer<Void> Function()>(symbol: 'gdk_display_get_default')
 external Pointer<Void> _display();

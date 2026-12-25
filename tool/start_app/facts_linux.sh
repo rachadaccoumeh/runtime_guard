@@ -72,7 +72,7 @@ expect '"appFolderWritable","value":null'
 chmod -R u+w "$folder/app"
 
 mkdir "$folder/disk"
-truncate --size 64M "$folder/disk.img"
+truncate --size 200M "$folder/disk.img"
 printf test | sudo cryptsetup luksFormat --batch-mode --type luks1 --iter-time 100 "$folder/disk.img" -
 printf test | sudo cryptsetup open --key-file - "$folder/disk.img" rg_test
 sudo mkfs.ext4 -q /dev/mapper/rg_test
@@ -80,6 +80,19 @@ sudo mount /dev/mapper/rg_test "$folder/disk"
 sudo chown "$(id -u)" "$folder/disk"
 start 'app data on an encrypted disk' env XDG_DATA_HOME="$folder/disk" xvfb-run -a "$program"
 expect '"storageEncrypted","value":true'
+
+# The mount of a Btrfs volume names one disk, also when another one is not encrypted.
+sudo umount "$folder/disk"
+sudo mkfs.btrfs -q -f /dev/mapper/rg_test
+sudo mount /dev/mapper/rg_test "$folder/disk"
+sudo chown "$(id -u)" "$folder/disk"
+start 'app data on an encrypted Btrfs disk' env XDG_DATA_HOME="$folder/disk" xvfb-run -a "$program"
+expect '"storageEncrypted","value":true'
+truncate --size 200M "$folder/plain.img"
+plain=$(sudo losetup --find --show "$folder/plain.img")
+sudo btrfs device add -f "$plain" "$folder/disk"
+start 'app data on two Btrfs disks, one of them not encrypted' env XDG_DATA_HOME="$folder/disk" xvfb-run -a "$program"
+expect '"storageEncrypted","value":null'
 
 start 'a program that is gone' env START_APP_REMOVE=1 xvfb-run -a "$program"
 expect '"programReplaced","value":true'

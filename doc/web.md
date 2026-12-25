@@ -44,7 +44,7 @@ Each reason starts with `web_` and is weak: it reports, and it blocks nobody bef
 
 | Check | What it finds | What it cannot do |
 |---|---|---|
-| `appIntegrity` with `allowedOrigins` | The page runs under an address that is not in your list, for example on a simple copy of your site | An attacker who looks at the code can remove it from the copy. A page of Google Translate and the proxy of a company have their own reason, because their users are honest |
+| `appIntegrity` with `allowedOrigins` | The page runs under an address that is not in your list, for example on a simple copy of your site | An attacker who looks at the code can remove it from the copy. Google Translate and Microsoft Defender for Cloud Apps have their own reason, because their users are honest. Each other proxy that changes the address, for example of a university, gives `web_other_address` for an honest user: look at your reports before you raise this key |
 | `appIntegrity` with `allowedFrameOrigins` | Another site shows your app in a frame. The empty list permits only your own site, and `null` turns the check off | The header `frame-ancestors` is stronger: the browser then does not show the app at all |
 | `automation` | The browser says that software controls it, or that it has no window, or the page has the names of ChromeDriver | It is never `clean`: a tool can hide all three. Your own tests, a monitor of your site and a search engine also give it. See [Bots](#bots-and-headless-browsers) |
 | `debug` | You published a debug or profile build | It cannot see the developer tools of a browser. No page can do that in an honest way |
@@ -150,7 +150,8 @@ if (facts[SystemFact.passkeyDevice] == true) {
 - **Three facts test your policy:** `inlineScriptBlocked`, `evalBlocked` and `trustedTypesRequired`. When the policy
   works, each one writes a line in the console and sends one report to your report address. So ask for them in a test
   after a release, and not for each visitor. With Trusted Types, `inlineScriptBlocked` is null: they stop the test
-  itself, and that does not show if the policy stops a script in the HTML.
+  itself, and that does not show if the policy stops a script in the HTML. `trustedTypesRequired` is null when your
+  page has a default policy that accepts each text.
 - `contactedHosts` has the addresses of the servers and never the path. A server that you do not know can be a script
   that somebody added. A browser extension can also cause it.
 - Do not send many facts together. Together they can recognise a visitor, see [Privacy](privacy.md).

@@ -55,7 +55,8 @@ enum SystemFact {
   evalBlocked,
 
   /// Web, `bool`: the policy requires Trusted Types. It costs one report, as
-  /// [inlineScriptBlocked].
+  /// [inlineScriptBlocked]. Null when the page has a default policy that accepts the text
+  /// of the test.
   trustedTypesRequired,
 
   /// Windows and Linux, `bool`: the firmware starts only signed systems. Many honest
@@ -72,7 +73,8 @@ enum SystemFact {
   /// TPM that is off in the firmware. A Linux with no driver for the chip gives false or null.
   secureHardware,
 
-  /// Windows, `bool`: the Developer Mode is on.
+  /// Windows, `bool`: the Developer Mode is on in the settings of the computer. A policy of
+  /// a company that turns it on or off is not seen.
   developerMode,
 
   /// Windows, `bool`: Windows says that an antivirus product is on and up to date. Null
@@ -90,7 +92,8 @@ enum SystemFact {
   /// Windows, `bool`: the app runs over a remote desktop of Windows. macOS, `bool`: the
   /// session of this user is not on the screen of the Mac, because of a remote login or
   /// because another user has the screen. **False is no proof:** a program that shows the
-  /// real screen to another person, for example for support, is not seen.
+  /// real screen to another person, for example for support, is not seen. The same is true
+  /// for a remote desktop with the old RemoteFX vGPU, which Microsoft removed in 2021.
   remoteSession,
 
   /// Windows, `bool`: the user locked the computer. To act on it, use
@@ -113,7 +116,8 @@ enum SystemFact {
   sandbox,
 
   /// Windows, macOS and Linux, `List<String>`: the file names of libraries in the app that
-  /// are not from its folder and not from the system. At most 10, and never a path. An
+  /// are not from its folder, not from the system and not from a package of the store. A
+  /// program with the rights of the user can hide a library from this list. At most 10, and never a path. An
   /// overlay of a game program, an antivirus product, an input method or a driver is
   /// normal. **The names show which programs a person has.**
   foreignLibraries,
@@ -124,7 +128,8 @@ enum SystemFact {
   appFolderWritable,
 
   /// Linux, `bool`: an update replaced the program while it runs. Ask the user to start
-  /// the app again. False when the update wrote into the same file.
+  /// the app again. False when the update wrote into the same file. Not in the answer for a
+  /// Snap or an AppImage: they keep the old files for the running app.
   programReplaced,
 
   /// Linux, `String`: `wayland` or `x11`. With X11, each program of the user can see the
@@ -138,7 +143,7 @@ enum SystemFact {
 
   /// Linux, `bool`: true when the disk of the app data is encrypted. **Never false:** null
   /// when the package cannot see it, for example with encryption in the disk itself or of
-  /// one folder.
+  /// one folder, and in a Flatpak on a Btrfs disk.
   storageEncrypted,
 
   /// Windows, `List<String>`: the program and `flutter_windows.dll`, when code of them in

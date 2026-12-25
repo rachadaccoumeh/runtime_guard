@@ -40,6 +40,14 @@ List<String>? readWindowsLibraryPaths() => withMemory((memory) {
       return paths.isEmpty ? null : paths;
     });
 
+/// The path of this program as somebody started it. A link in it stays, and
+/// `Platform.resolvedExecutable` follows it. Null for a failed read.
+String? readWindowsProgramPath() => withMemory((memory) {
+      final path = memory<Uint16>(_maxPath * sizeOf<Uint16>());
+      final length = systemCall('GetModuleFileNameW', 0, () => _libraryPath(0, path, _maxPath));
+      return length > 0 ? String.fromCharCodes(path.asTypedList(length)) : null;
+    });
+
 /// The names of the libraries in the memory of this process that Windows did not load, so
 /// that [readWindowsLibraries] does not have them. A tool can copy its library into an app
 /// this way. An empty text is one with no name. Null when Windows did not tell everything.

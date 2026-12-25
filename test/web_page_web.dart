@@ -121,6 +121,14 @@ void main() {
       }
     });
 
+    test('a default policy that accepts each text hides if the page requires Trusted Types', () async {
+      _run("window.typesBefore = Object.getOwnPropertyDescriptor(window, 'trustedTypes');"
+          "Object.defineProperty(window, 'trustedTypes', {configurable: true, value: {defaultPolicy: {}}})");
+      addTearDown(() => _run("if (window.typesBefore) {"
+          "Object.defineProperty(window, 'trustedTypes', window.typesBefore); } else { delete window.trustedTypes; }"));
+      expect(await read(SystemFact.trustedTypesRequired), isNull);
+    });
+
     test('contactedHosts has web servers only, one time each and with no path', () async {
       _run("window.entriesBefore = performance.getEntriesByType;"
           "performance.getEntriesByType = () => ['https://a.example/private/1?x=2', 'https://a.example/b', "

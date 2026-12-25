@@ -100,7 +100,7 @@ void _windows() {
   test('a library from outside the app and Windows has only its name', () {
     List<String>? foreign(List<String> paths) => foreignWindowsLibraries(
           [r'C:\Users\a\App\app.exe', ...paths],
-          program: r'C:\Users\a\app\App.exe',
+          programs: [r'C:\Users\a\app\App.exe'],
           windowsFolder: r'C:\Windows',
         );
     expect(
@@ -109,8 +109,28 @@ void _windows() {
         r'C:\Users\a\App\flutter_windows.dll',
         r'\\?\C:\Users\a\App\plugins\b.dll',
         r'C:\Program Files\WindowsApps\Microsoft.VCLibs_1\vcruntime.dll',
+        r'D:\WindowsApps\Microsoft.VCLibs_1\vcruntime.dll',
       ]),
       isEmpty,
+    );
+    // Folders that each user can write or make.
+    expect(
+      foreign([
+        r'C:\Users\a\AppData\Local\Microsoft\WindowsApps\a.dll',
+        r'C:\Windows\Temp\b.dll',
+        r'D:\x\windowsapps\c.dll',
+        r'C:\WindowsApps\d.dll',
+      ]),
+      ['a.dll', 'b.dll', 'c.dll', 'd.dll'],
+    );
+    // Somebody started the app through a link, so Windows and Dart name two folders.
+    expect(
+      foreignWindowsLibraries(
+        const [r'D:\app\current\app.exe', r'D:\app\current\a.dll', r'D:\app\1.2\b.dll', r'D:\app\c.dll'],
+        programs: const [r'D:\app\1.2\app.exe', r'D:\app\current\app.exe'],
+        windowsFolder: r'C:\Windows',
+      ),
+      ['c.dll'],
     );
     expect(
       foreign([r'C:\Program Files\Any\tool.dll', r'C:\Users\a\App2\x.dll', r'C:\Windows2\y.dll', r'D:\any\TOOL.dll']),
@@ -118,7 +138,7 @@ void _windows() {
     );
     expect(foreign([for (var i = 0; i < 20; i++) 'D:\\$i.dll']), hasLength(10));
     // The list does not have the app itself, so it is not the list of this app.
-    expect(foreignWindowsLibraries(const ['D:\\x.dll'], program: r'C:\app.exe', windowsFolder: r'C:\Windows'), isNull);
+    expect(foreignWindowsLibraries(const ['D:\\x.dll'], programs: const [r'C:\app.exe'], windowsFolder: r'C:\Windows'), isNull);
   });
 
   test('the code of a program is in the parts that run and that nobody writes', () {
@@ -276,7 +296,7 @@ void _linux() {
           '7f14-7f15 r-xp 0 08:01 19    /home/a/app2/near.so\n'),
       ['overlay.so', 'lib one.so', 'made.so', 'near.so'],
     );
-    for (final folder in ['/app/lib', '/snap/gnome-46/1', '/nix/store/x', '/gnu/store/x', '/lib/x86_64-linux-gnu']) {
+    for (final folder in ['/app/lib', '/snap/gnome-46/1', '/var/lib/snapd/snap/core22/1', '/nix/store/x', '/gnu/store/x', '/lib/x86_64-linux-gnu']) {
       expect(foreign('7f10-7f11 r-xp 0 08:01 16    $folder/x.so\n'), isEmpty, reason: folder);
     }
     expect(foreign([for (var i = 0; i < 20; i++) '7f10-7f11 r-xp 0 08:01 16    /x/$i.so\n'].join()), hasLength(10));
@@ -291,9 +311,9 @@ void _linux() {
         '31 22 0:41 / /home rw shared:2 master:4 - btrfs /dev/mapper/home rw\n'
         r'32 22 8:1 / /home/a\040b rw - ext4 /dev/sda\0401 rw' '\n'
         '33 22 0:5 / /dev rw - devtmpfs udev rw\n';
-    expect(linuxDeviceOf('/home/x', mounts), '/dev/mapper/home');
-    expect(linuxDeviceOf('/homework', mounts), '/dev/mapper/root');
-    expect(linuxDeviceOf('/home/a b/c', mounts), '/dev/sda 1');
+    expect(linuxDeviceOf('/home/x', mounts), (path: '/dev/mapper/home', isBtrfs: true));
+    expect(linuxDeviceOf('/homework', mounts), (path: '/dev/mapper/root', isBtrfs: false));
+    expect(linuxDeviceOf('/home/a b/c', mounts), (path: '/dev/sda 1', isBtrfs: false));
     expect(linuxDeviceOf('/dev/shm', mounts), isNull);
     expect(linuxDeviceOf('/home/x', ''), isNull);
     expect(linuxDeviceOf('/home/x', 'text\n'), isNull);
@@ -405,7 +425,12 @@ void _linux() {
     });
 
     test('a disk is encrypted when each part below it is, and else nobody knows it', () {
-      bool? read(String device) => isLinuxDeviceEncrypted('${folder.path}/dev/$device', blocks: '${folder.path}/block');
+      bool? read(String device, {bool isBtrfs = false}) => isLinuxDeviceEncrypted(
+            '${folder.path}/dev/$device',
+            isBtrfs: isBtrfs,
+            blocks: '${folder.path}/block',
+            volumes: '${folder.path}/btrfs',
+          );
       for (final name in ['dm-0', 'dm-1', 'dm-2', 'sda1', 'md0']) {
         write('dev/$name', '');
       }
@@ -424,6 +449,16 @@ void _linux() {
         expect(read('dm-2'), isNull, reason: kind);
       }
       expect(read('sda1'), isNull);
+
+      // The mount of a Btrfs volume names only one of its disks.
+      expect(() => read('dm-0', isBtrfs: true), throwsA(isA<FileSystemException>()));
+      write('btrfs/features/x', '');
+      write('btrfs/id-a/devices/sda1', '');
+      expect(read('dm-0', isBtrfs: true), isNull);
+      write('btrfs/id-b/devices/dm-0', '');
+      expect(read('dm-0', isBtrfs: true), isTrue);
+      write('btrfs/id-b/devices/sda1', '');
+      expect(read('dm-0', isBtrfs: true), isNull);
       expect(() => read('missing'), throwsA(isA<FileSystemException>()));
     });
   }, skip: Platform.isWindows ? 'needs the paths of Linux' : false);

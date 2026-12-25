@@ -216,6 +216,8 @@ the configuration object of that system.
 | `/etc/ld.so.preload` | Linux | Tells only if the file is there and not empty | `systemFacts()` |
 | `/proc/self/mountinfo` | Linux | The disk of the folder with the app data | `systemFacts()` |
 | `/sys/class/block` | Linux | Tells if this disk is encrypted | `systemFacts()` |
+| `/sys/fs/btrfs` | Linux | The other disks of the same Btrfs volume | `systemFacts()` |
+| `/app/.updated` | Linux | The mark of a Flatpak that got an update while it runs | `systemFacts()` |
 | `gdk_display_get_default` | Linux | The display of the GTK app | `systemFacts()` |
 | `g_type_name_from_instance` | Linux | Tells if it is Wayland or X11 | `systemFacts()` |
 | `getrlimit` | Linux | Reads the limit of the memory image after a crash | `hardenProcess()` |
@@ -266,6 +268,7 @@ the configuration object of that system.
 | `navigator.serviceWorker` | Web | The address of the service worker | `systemFacts()` |
 | `performance.getEntriesByType` | Web | The servers that the page used | `systemFacts()` |
 | `document.createElement` | Web | Makes the harmless elements for the test of the policy | `systemFacts()` with a policy fact |
+| `trustedTypes` | Web | Tells if the page has a default policy that can accept the test text | `systemFacts()` |
 | `document.head` | Web | The place for the test script | `systemFacts()` with a policy fact |
 | `Function` | Web | Tests if the policy stops code from a text. The text is empty | `systemFacts()` with a policy fact |
 | `crypto.subtle` | Web | Makes a signing key and signs with it | `deviceKey()` |

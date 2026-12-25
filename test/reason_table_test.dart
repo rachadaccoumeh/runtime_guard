@@ -89,6 +89,7 @@ const _notReasons = {
     'app_sandbox', 'gone', 'glob',
   },
   ReasonSource.linux: {
+    'btrfs', // the kind of a disk
     // System functions.
     'getrlimit', 'setrlimit', 'access', 'socket', 'connect', 'getsockname', 'close', //
     'g_application_get_default', 'g_application_get_application_id', //

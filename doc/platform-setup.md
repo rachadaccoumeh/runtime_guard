@@ -279,7 +279,7 @@ it as false.
 | `sandbox`: its name | yes | yes | yes |
 | `foreignLibraries`: at most 10 file names | yes | yes | yes |
 | `appFolderWritable`: this user can change the app folder | yes | no | yes |
-| `programReplaced`: an update came while the app runs | no | no | yes |
+| `programReplaced`: an update came while the app runs | no | no | yes, not in a Snap or an AppImage |
 | `displayServer`: `wayland` or `x11` | no | no | yes |
 | `loaderVariables`: the names of settings that put a library into the app | no | no | yes |
 | `storageEncrypted`: true or null, never false | no | no | yes |

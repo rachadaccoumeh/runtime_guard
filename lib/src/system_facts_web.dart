@@ -42,7 +42,7 @@ FutureOr<Object?> _read(SystemFact fact) => switch (fact) {
       SystemFact.contactedHosts => _contactedHosts(),
       SystemFact.inlineScriptBlocked => _isInlineScriptBlocked(),
       SystemFact.evalBlocked => orNull(() => _compile('')) == null,
-      SystemFact.trustedTypesRequired => orNull(() => _createElement('div').innerHTML = 'x') == null,
+      SystemFact.trustedTypesRequired => _requiresTrustedTypes(),
       _ => throw const NoSuchFact(),
     };
 
@@ -68,6 +68,15 @@ bool _isInlineScriptBlocked() {
   script.remove();
   return script.id != 'ran';
 }
+
+/// A default policy of the page can accept the text, so then nobody knows it.
+bool? _requiresTrustedTypes() {
+  if (orNull(() => _createElement('div').innerHTML = 'x') == null) return true;
+  return _trustedTypes?.defaultPolicy == null ? false : null;
+}
+
+@JS('trustedTypes')
+external _TrustedTypes? get _trustedTypes;
 
 @JS('isSecureContext')
 external bool? get _isSecure;
@@ -104,6 +113,10 @@ external _Element _createElement(String tag);
 
 @JS('document.head')
 external _Element get _head;
+
+extension type _TrustedTypes(JSObject _) implements JSObject {
+  external JSObject? get defaultPolicy;
+}
 
 extension type _MediaQuery(JSObject _) implements JSObject {
   external bool get matches;

@@ -129,21 +129,33 @@ List<String>? readForeignWindowsLibraries() {
       ? null
       : foreignWindowsLibraries(
           paths,
-          program: Platform.resolvedExecutable,
+          programs: [Platform.resolvedExecutable, ?readWindowsProgramPath()],
           windowsFolder: File(windowsSystemFolder).parent.path,
         );
 }
 
-/// Finds them in [paths]. Null when [program] is not in the list.
-List<String>? foreignWindowsLibraries(List<String> paths, {required String program, required String windowsFolder}) {
+/// Finds them in [paths]. [programs] are the paths of this program, with a link in them or
+/// not. Null when none of them is in the list.
+List<String>? foreignWindowsLibraries(
+  List<String> paths, {
+  required List<String> programs,
+  required String windowsFolder,
+}) {
   // Windows does not look at the letter case.
   String plain(String path) => path.toLowerCase().replaceFirst(r'\\?\', '');
-  final own = plain(program);
-  if (!paths.any((path) => plain(path) == own)) return null;
-  final folders = [own.substring(0, own.lastIndexOf(r'\') + 1), '${plain(windowsFolder)}\\'];
+  final own = {...programs.map(plain)};
+  if (!paths.map(plain).any(own.contains)) return null;
+  final windows = plain(windowsFolder);
+  final drive = windows.split(r'\').first;
+  // Each user can write in `Temp`, and can make a folder at the root of the drive of Windows.
+  final permitted = RegExp(
+    '^(${own.map((path) => RegExp.escape(path.substring(0, path.lastIndexOf(r'\') + 1))).join('|')}'
+    '|${RegExp.escape('$windows\\')}(?!temp\\\\)'
+    '|(?!${RegExp.escape('$drive\\windowsapps')})[a-z]:\\\\(program files\\\\)?windowsapps\\\\)',
+  );
   return {
     for (final path in paths)
-      if (!folders.any(plain(path).startsWith) && !plain(path).contains(r'\windowsapps\')) path.split(r'\').last,
+      if (!plain(path).startsWith(permitted)) path.split(r'\').last,
   }.take(maxNames).toList();
 }
 
