@@ -340,7 +340,9 @@ void main() {
         (signature: await read(macSourceRequirements), isQuarantined: false, isTranslated: false),
         '/Applications/A.app',
       );
-      expect((source.kind, '${source.signals}'), (InstallSourceKind.developerId, '[mac_notarized]'));
+      // This program cannot carry the ticket of Apple, so only a Mac that asked for it knows the notarization.
+      final isKnown = Process.runSync('codesign', ['-v', '-R=notarized', '$sdk/dartvm']).exitCode == 0;
+      expect((source.kind, '${source.signals}'), (InstallSourceKind.developerId, isKnown ? '[mac_notarized]' : '[]'));
     }, timeout: const Timeout(Duration(minutes: 3)));
 
     group('the seal', () {

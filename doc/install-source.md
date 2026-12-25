@@ -51,7 +51,7 @@ final isTestBuild = source.kind == InstallSourceKind.testFlight ||
 | `native_side_missing` | both | The native code of the package did not answer. |
 | `win_no_package` | Windows | The app is not an MSIX package, so Windows does not know the source. |
 | `win_origin:<number>` | Windows | Windows gave a source with no kind. 2 is an app that came with Windows. |
-| `mac_notarized` | macOS | Apple notarized the app. |
+| `mac_notarized` | macOS | Apple notarized the app. Put the ticket into the app with `xcrun stapler staple`: without it, a Mac that did not ask Apple before does not know this. So a missing value does not prove that Apple did not notarize the app. |
 | `mac_quarantined` | macOS | The app has the mark of a download. It goes away in many honest ways. |
 | `mac_translocated` | macOS | macOS runs the app from a temporary folder, because the user did not move it out of the download. |
 | `mac_outside_applications` | macOS | The app is not in an `Applications` folder. |
