@@ -260,9 +260,9 @@ enum CheckState: Int, CaseIterable {
 
 /// How the app came to the device.
 enum InstallSourceKind: Int, CaseIterable {
-  /// iOS: the App Store.
+  /// iOS, macOS: the App Store.
   case appStore = 0
-  /// iOS: TestFlight. App Review can give the same answer.
+  /// iOS, macOS: TestFlight. App Review can give the same answer.
   case testFlight = 1
   /// iOS: an alternative app marketplace.
   case marketplace = 2
@@ -272,19 +272,24 @@ enum InstallSourceKind: Int, CaseIterable {
   case googlePlay = 4
   /// Android: a store app that is not Google Play.
   case otherStore = 5
-  /// Android: the user opened a package file.
+  /// Android: the user opened a package file. Windows: an MSIX file that is
+  /// not from the store.
   case packageFile = 6
   /// Android: an app that is not a known store installed the app.
   case otherInstaller = 7
   /// A developer tool installed the app: `adb`, Xcode, or the app runs
   /// on a simulator. Android: also when the app that installed it was
-  /// removed later.
+  /// removed later. macOS: a build with a certificate for development.
+  /// Windows: an MSIX package with no signature. Linux: a Snap from a
+  /// local file.
   case development = 8
   /// iOS: a build for a list of registered devices.
   case adHoc = 9
-  /// iOS: an in-house build of an enterprise account.
+  /// iOS: an in-house build of an enterprise account. Windows: an MSIX
+  /// package that a company installed.
   case enterprise = 10
-  /// The platform gives no answer.
+  /// The platform gives no answer. Desktop: also an app that no store and no
+  /// package system installed.
   case unknown = 11
   /// Windows: the Microsoft Store.
   case microsoftStore = 12

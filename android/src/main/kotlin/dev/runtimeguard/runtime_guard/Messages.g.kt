@@ -293,9 +293,9 @@ enum class CheckState(val raw: Int) {
 
 /** How the app came to the device. */
 enum class InstallSourceKind(val raw: Int) {
-  /** iOS: the App Store. */
+  /** iOS, macOS: the App Store. */
   APP_STORE(0),
-  /** iOS: TestFlight. App Review can give the same answer. */
+  /** iOS, macOS: TestFlight. App Review can give the same answer. */
   TEST_FLIGHT(1),
   /** iOS: an alternative app marketplace. */
   MARKETPLACE(2),
@@ -305,21 +305,32 @@ enum class InstallSourceKind(val raw: Int) {
   GOOGLE_PLAY(4),
   /** Android: a store app that is not Google Play. */
   OTHER_STORE(5),
-  /** Android: the user opened a package file. */
+  /**
+   * Android: the user opened a package file. Windows: an MSIX file that is
+   * not from the store.
+   */
   PACKAGE_FILE(6),
   /** Android: an app that is not a known store installed the app. */
   OTHER_INSTALLER(7),
   /**
    * A developer tool installed the app: `adb`, Xcode, or the app runs
    * on a simulator. Android: also when the app that installed it was
-   * removed later.
+   * removed later. macOS: a build with a certificate for development.
+   * Windows: an MSIX package with no signature. Linux: a Snap from a
+   * local file.
    */
   DEVELOPMENT(8),
   /** iOS: a build for a list of registered devices. */
   AD_HOC(9),
-  /** iOS: an in-house build of an enterprise account. */
+  /**
+   * iOS: an in-house build of an enterprise account. Windows: an MSIX
+   * package that a company installed.
+   */
   ENTERPRISE(10),
-  /** The platform gives no answer. */
+  /**
+   * The platform gives no answer. Desktop: also an app that no store and no
+   * package system installed.
+   */
   UNKNOWN(11),
   /** Windows: the Microsoft Store. */
   MICROSOFT_STORE(12),

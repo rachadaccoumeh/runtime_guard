@@ -118,10 +118,10 @@ class CheckResultMessage {
 
 /// How the app came to the device.
 enum InstallSourceKind {
-  /// iOS: the App Store.
+  /// iOS, macOS: the App Store.
   appStore,
 
-  /// iOS: TestFlight. App Review can give the same answer.
+  /// iOS, macOS: TestFlight. App Review can give the same answer.
   testFlight,
 
   /// iOS: an alternative app marketplace.
@@ -136,7 +136,8 @@ enum InstallSourceKind {
   /// Android: a store app that is not Google Play.
   otherStore,
 
-  /// Android: the user opened a package file.
+  /// Android: the user opened a package file. Windows: an MSIX file that is
+  /// not from the store.
   packageFile,
 
   /// Android: an app that is not a known store installed the app.
@@ -144,16 +145,20 @@ enum InstallSourceKind {
 
   /// A developer tool installed the app: `adb`, Xcode, or the app runs
   /// on a simulator. Android: also when the app that installed it was
-  /// removed later.
+  /// removed later. macOS: a build with a certificate for development.
+  /// Windows: an MSIX package with no signature. Linux: a Snap from a
+  /// local file.
   development,
 
   /// iOS: a build for a list of registered devices.
   adHoc,
 
-  /// iOS: an in-house build of an enterprise account.
+  /// iOS: an in-house build of an enterprise account. Windows: an MSIX
+  /// package that a company installed.
   enterprise,
 
-  /// The platform gives no answer.
+  /// The platform gives no answer. Desktop: also an app that no store and no
+  /// package system installed.
   unknown,
 
   /// Windows: the Microsoft Store.

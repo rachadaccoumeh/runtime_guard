@@ -402,8 +402,12 @@ class MacosGuardConfig {
 
 /// Checks and expected values for Linux.
 ///
-/// **This version has no check for it yet**, so each threat in [checks] still
-/// gives [CheckState.notSupported]. Only [closeApp] has an effect.
+/// It has [Threat.appIntegrity] (the name of the Flatpak or of the Snap) and
+/// [Threat.unofficialStore]. Each other threat in [checks] gives
+/// [CheckState.notSupported].
+///
+/// **Linux has no proof of who made the running app**: the user can change the values
+/// that these checks read. They find a wrong package, and not an attacker.
 ///
 /// Each reason of a system check starts with `linux_` and is weak: it is reported,
 /// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
@@ -432,11 +436,17 @@ class LinuxGuardConfig {
   /// seconds, its process ends.
   final bool closeApp;
 
-  /// The sources that are permitted. Used by [Threat.unofficialStore].
+  /// The sources that are permitted. Used by [Threat.unofficialStore]. Linux has
+  /// [InstallSourceKind.flatpak], [InstallSourceKind.snap],
+  /// [InstallSourceKind.appImage], [InstallSourceKind.systemPackage] and
+  /// [InstallSourceKind.development] for a Snap from a local file. Empty means no check,
+  /// and [InstallSourceKind.unknown] has no effect here: an app in another folder is
+  /// always [CheckState.unknown].
   final Set<InstallSourceKind> allowedSources;
 
   /// The Flatpak identifier or the Snap name that the app can have. Used by
-  /// [Threat.appIntegrity]. A copy that keeps the name is not found.
+  /// [Threat.appIntegrity]. **A copy that keeps the name is not found.** Empty means no
+  /// check, and an app in another format has none.
   final List<String> packageNames;
 
   /// Makes the checks of this system. Null on each other system.

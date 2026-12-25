@@ -32,6 +32,9 @@ the function. "Each call that needs a window" means `copySensitive()`,
 "The own signature" means: `appIntegrity` or `unofficialStore` in the `checks` of the desktop configuration, or your app
 calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `binding` calls `appSigners()` too.
 
+"The own package" means the same on Linux, but there `appSigners()` reads nothing. This also reads the environment values
+`SNAP`, `SNAP_NAME`, `APPIMAGE` and `APPDIR`.
+
 "No check in this version" is code for later checks.
 
 ### Windows
@@ -135,6 +138,8 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | `/etc/machine-id` | Linux | The identifier of the computer, only as a salted hash in the record | The time check |
 | `g_application_get_default` | Linux | The GTK app | The time check |
 | `g_application_get_application_id` | Linux | The identifier of the GTK app, for the name of the record | The time check |
+| `/.flatpak-info` | Linux | The name of the Flatpak of this app | The own package |
+| `access` | Linux | Tells if this user can write the program of this app, only for a program in `/usr` or `/opt` | The own package |
 | `getrlimit` | Linux | Reads the limit of the memory image after a crash | `hardenProcess()` |
 | `setrlimit` | Linux | Sets this limit | `hardenProcess()` |
 
@@ -143,8 +148,8 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `chmod` | Linux, macOS | Closes a file of the app for other users | `protectFile()`, on Linux also the time check |
-| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, on macOS also the own signature |
-| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, on macOS also the own signature |
+| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package |
+| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package |
 
 ### Web
 

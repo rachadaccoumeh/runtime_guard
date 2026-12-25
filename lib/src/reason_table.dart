@@ -132,6 +132,7 @@ const _dart = {ReasonSource.dart};
 const _macos = {ReasonSource.macos};
 const _web = {ReasonSource.web};
 const _windows = {ReasonSource.windows};
+const _linux = {ReasonSource.linux};
 const _desktopAndWeb = {ReasonSource.desktopAndWeb};
 const _allClocks = {..._both, ..._desktopAndWeb};
 
@@ -242,6 +243,9 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.appIntegrity, 'win_not_configured', _windows, _notSupported, '`signers` is empty, so there is nothing to compare.'),
   ReasonInfo(Threat.appIntegrity, 'win_root_missing', _windows, _unknown, 'This computer does not trust the certificate, so the name in it proves nothing. The name is a permitted one, or could not be read.'),
   ReasonInfo(Threat.appIntegrity, 'win_signer_unreadable', _windows, _unknown, 'Windows gave another status, for example for a certificate that ended and has no time stamp.'),
+  ReasonInfo(Threat.appIntegrity, 'linux_other_package', _linux, _detected, 'The name of the Flatpak or of the Snap is not in `packageNames`.'),
+  ReasonInfo(Threat.appIntegrity, 'linux_not_configured', _linux, _notSupported, '`packageNames` is empty, or the app is not a Flatpak or a Snap.'),
+  ReasonInfo(Threat.appIntegrity, 'linux_package_unreadable', _linux, _unknown, 'The app is a Flatpak or a Snap, but its name could not be read.'),
   ReasonInfo(Threat.appIntegrity, 'mac_signature_mismatch', _macos, _detected, 'Another team signed the app, or it has no signature of Apple, or its identifier is not in `bundleIds`. A build on your own computer also gives it.'),
   ReasonInfo(Threat.appIntegrity, 'mac_development_build', _macos, _detected, 'A permitted team signed the app, but with a certificate for development.'),
   ReasonInfo(Threat.appIntegrity, 'mac_code_invalid', _macos, _detected, 'macOS says that the running code is no longer valid.'),
@@ -291,6 +295,9 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.unofficialStore, 'mac_source_not_allowed', _macos, _detected, 'The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`.'),
   ReasonInfo(Threat.unofficialStore, 'mac_not_configured', _macos, _notSupported, '`allowedSources` is empty, so there is nothing to compare.'),
   ReasonInfo(Threat.unofficialStore, 'mac_source_unreadable', _macos, _unknown, 'The kind of `installSource()` is `unknown`.'),
+  ReasonInfo(Threat.unofficialStore, 'linux_source_not_allowed', _linux, _detected, 'The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`.'),
+  ReasonInfo(Threat.unofficialStore, 'linux_not_configured', _linux, _notSupported, '`allowedSources` is empty, so there is nothing to compare.'),
+  ReasonInfo(Threat.unofficialStore, 'linux_source_unreadable', _linux, _unknown, 'The app is in none of the known packages, for example in a folder of the user.'),
 
   ReasonInfo(Threat.obfuscationIssues, 'android_not_obfuscated', _android, _detected, 'The Kotlin and Java code of the build is not obfuscated.'),
   ReasonInfo(Threat.obfuscationIssues, 'dart_not_obfuscated', _dart, _detected, 'The Dart code of the build is not obfuscated.'),

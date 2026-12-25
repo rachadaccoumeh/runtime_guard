@@ -134,6 +134,9 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `win_not_configured` | Windows | notSupported |  | `signers` is empty, so there is nothing to compare. |
 | `win_root_missing` | Windows | unknown |  | This computer does not trust the certificate, so the name in it proves nothing. The name is a permitted one, or could not be read. |
 | `win_signer_unreadable` | Windows | unknown |  | Windows gave another status, for example for a certificate that ended and has no time stamp. |
+| `linux_other_package` | Linux | detected | weak | The name of the Flatpak or of the Snap is not in `packageNames`. |
+| `linux_not_configured` | Linux | notSupported |  | `packageNames` is empty, or the app is not a Flatpak or a Snap. |
+| `linux_package_unreadable` | Linux | unknown |  | The app is a Flatpak or a Snap, but its name could not be read. |
 | `mac_signature_mismatch` | macOS | detected | weak | Another team signed the app, or it has no signature of Apple, or its identifier is not in `bundleIds`. A build on your own computer also gives it. |
 | `mac_development_build` | macOS | detected | weak | A permitted team signed the app, but with a certificate for development. |
 | `mac_code_invalid` | macOS | detected | weak | macOS says that the running code is no longer valid. |
@@ -187,6 +190,9 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `mac_source_not_allowed` | macOS | detected | weak | The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`. |
 | `mac_not_configured` | macOS | notSupported |  | `allowedSources` is empty, so there is nothing to compare. |
 | `mac_source_unreadable` | macOS | unknown |  | The kind of `installSource()` is `unknown`. |
+| `linux_source_not_allowed` | Linux | detected | weak | The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`. |
+| `linux_not_configured` | Linux | notSupported |  | `allowedSources` is empty, so there is nothing to compare. |
+| `linux_source_unreadable` | Linux | unknown |  | The app is in none of the known packages, for example in a folder of the user. |
 
 ## `obfuscationIssues`
 

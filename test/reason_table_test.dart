@@ -69,7 +69,11 @@ const _notReasons = {
   },
   ReasonSource.linux: {
     // System functions.
-    'getrlimit', 'setrlimit',
+    'getrlimit', 'setrlimit', 'access', //
+    // Signals of installSource().
+    'linux_snap_local', 'linux_no_package', //
+    // The start of the revision of a local Snap.
+    'x',
   },
   ReasonSource.web: {
     // The name of the system and of our values in the storage.

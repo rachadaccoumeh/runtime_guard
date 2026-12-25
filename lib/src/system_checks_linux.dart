@@ -1,22 +1,61 @@
+import 'dart:io';
+
 import 'exit_app.dart';
 import 'guard_config.dart';
 import 'linux_macos_native.dart';
+import 'linux_package.dart';
+import 'linux_package_rules.dart';
 import 'linux_protections.dart';
+import 'messages.g.dart';
+import 'slow_reads.dart';
 import 'system_checks.dart';
 
-/// The checks of Linux. This version has none yet.
+/// The checks of Linux. The rules are in `linux_package_rules.dart`.
 class LinuxChecks extends SystemChecks {
-  /// Creates the checks that [config] selects.
-  LinuxChecks(LinuxGuardConfig config) : super(config.checks, closesApp: config.closeApp);
+  /// Creates the checks that the configuration selects.
+  LinuxChecks(this._config) : super(_config.checks, closesApp: _config.closeApp);
+
+  final LinuxGuardConfig _config;
+
+  @override
+  Future<SystemAnswer?> check(Threat threat, {required Duration limit}) async => switch (threat) {
+        Threat.appIntegrity => _config.packageNames.isEmpty
+            ? _notConfigured
+            : checkLinuxPackage(await _readPackage(limit), _config.packageNames),
+        Threat.unofficialStore => await _checkSource(limit),
+        _ => null,
+      };
+
+  Future<SystemAnswer> _checkSource(Duration limit) async {
+    final allowed = _config.allowedSources;
+    if (allowed.isEmpty) return _notConfigured;
+    return sourceAnswer(
+      linuxInstallSource(await _readPackage(limit)).kind,
+      allowed,
+      notAllowed: 'linux_source_not_allowed',
+      unreadable: 'linux_source_unreadable',
+    );
+  }
+
+  static const SystemAnswer _notConfigured = (state: CheckState.notSupported, reasons: ['linux_not_configured']);
 
   @override
   Future<void> closeApp() => closeFlutterApp();
 }
 
+Future<LinuxPackage> _readPackage(Duration limit) =>
+    SlowReads.shared.run(_readPackageNow, _readPackageNow, limit: limit);
+
+LinuxPackage _readPackageNow() =>
+    readLinuxPackage(Platform.resolvedExecutable, environment: Platform.environment);
+
 /// The calls of Linux.
 class LinuxCalls extends SystemCalls {
   @override
   bool hardenProcess() => limitLinuxCoreFile();
+
+  @override
+  Future<InstallSourceMessage> installSource() async => linuxInstallSource(await _readPackage(slowCallLimit));
 
   @override
   Future<bool> protectFile(String path) => protectFileOfUser(path);

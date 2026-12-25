@@ -25,15 +25,19 @@ bool _protect(String path) => switch (FileSystemEntity.typeSync(path)) {
     };
 
 /// Sets the rights of the file at [path], or of the target of a link.
-bool setFileMode(String path, int mode) {
+bool setFileMode(String path, int mode) =>
+    withPath(path, (text) => systemCall('chmod', -1, () => _chmod(text, mode))) == 0;
+
+/// Gives [path] to a function of the C library. Null when the text cannot go there.
+int? withPath(String path, int Function(Pointer<Uint8> path) action) {
   final bytes = utf8.encode(path);
   // The system would read only the part before it.
-  if (bytes.contains(0)) return false;
+  if (bytes.contains(0)) return null;
   final text = systemCall('calloc', nullptr, () => allocateZeros(1, bytes.length + 1));
-  if (text == nullptr) return false;
+  if (text == nullptr) return null;
   try {
     text.cast<Uint8>().asTypedList(bytes.length).setAll(0, bytes);
-    return systemCall('chmod', -1, () => _chmod(text.cast(), mode)) == 0;
+    return action(text.cast());
   } finally {
     freeMemory(text);
   }
