@@ -1,6 +1,7 @@
 import 'dart:js_interop';
 
 import 'clock_record_store.dart';
+import 'page_storage_web.dart';
 import 'sha256.dart';
 
 /// The clocks of this browser page.
@@ -13,10 +14,6 @@ class WebClockDevice extends ClockDevice {
   const WebClockDevice();
 
   static final String _page = randomHex();
-
-  /// Two apps can be in two folders of one web site. `Uri.base` is the
-  /// address of the open page, which can change with each page of the app.
-  static String get _key => 'runtime_guard_clock:${Uri.parse(_baseAddress).resolve('.').path}';
 
   /// Only browsers on Windows seem to count the time in sleep.
   @override
@@ -32,31 +29,13 @@ class WebClockDevice extends ClockDevice {
   @override
   String deviceId() => _page;
 
-  /// A browser with the storage turned off throws. It then has no record.
+  /// A browser with the storage turned off has no record.
   @override
-  String? read() {
-    try {
-      return _storage.getItem(_key);
-    } on Object {
-      return null;
-    }
-  }
+  String? read() => readPageValue('clock');
 
   @override
-  void write(String text) => _storage.setItem(_key, text);
+  void write(String text) => writePageValue('clock', text);
 }
 
 @JS('performance.now')
 external double _now();
-
-/// The `<base href>` of the app as a full address.
-@JS('document.baseURI')
-external String get _baseAddress;
-
-@JS('localStorage')
-external _Storage get _storage;
-
-extension type _Storage(JSObject _) implements JSObject {
-  external String? getItem(String key);
-  external void setItem(String key, String value);
-}

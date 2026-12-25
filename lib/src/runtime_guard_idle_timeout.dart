@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'page_storage_io.dart' if (dart.library.js_interop) 'page_storage_web.dart';
 import 'runtime_guard.dart';
 
 /// Calls [onTimeout] when the user does not use the app for [timeout].
@@ -41,6 +42,7 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
     required this.onTimeout,
     required this.child,
     this.lockWithSystem = false,
+    this.acrossTabs = false,
   });
 
   /// The time with no action of the user.
@@ -61,6 +63,16 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
   /// each desktop has its own service, with answers that can be wrong. There the
   /// app still gets the [timeout].
   final bool lockWithSystem;
+
+  /// Web: an action in another tab of the app also counts, so the app does not lock a
+  /// user who works in the other tab. Set it in each tab.
+  ///
+  /// Each tab saves the time of its last action in `localStorage`, at most one time in
+  /// 5 seconds, so [onTimeout] can come up to 5 seconds early. A time in the future and
+  /// a browser with the storage turned off give no more time. The user can change this
+  /// value: the time limit of the session on your server is the real one. On each other
+  /// system it does nothing.
+  final bool acrossTabs;
 
   /// Counts as an action of the user and starts the time again. When
   /// [timeout] already passed, for example in the sleep of the device, it
@@ -83,12 +95,17 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
 }
 
 class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with WidgetsBindingObserver {
+  static const Duration _shareStep = Duration(seconds: 5);
+
   Timer? _timer;
   Timer? _lockTimer;
 
   /// The user starts the app in a session that is not locked.
   bool _wasLocked = false;
   late DateTime _lastAction;
+
+  /// When this tab saved its last action, see [RuntimeGuardIdleTimeout.acrossTabs].
+  DateTime? _lastShared;
 
   @override
   void initState() {
@@ -134,6 +151,7 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     if (state != AppLifecycleState.resumed || _timer == null) return;
     // A timer does not run while the system suspends the app, so the clock
     // gives the time in the background.
+    _takeOtherTab();
     final idle = RuntimeGuardIdleTimeout.debugNow().difference(_lastAction);
     // A clock that went back cannot prove that the time is not over.
     if (idle.isNegative || idle >= widget.timeout) {
@@ -147,12 +165,33 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     // A computer can sleep with no lifecycle event, and the timer then stops.
     // A clock that went back does not count here: a small correction of the
     // clock between two actions must not call the timeout.
+    _takeOtherTab();
     final idle = RuntimeGuardIdleTimeout.debugNow().difference(_lastAction);
     if (_timer != null && idle >= widget.timeout) {
       _expire();
     } else {
       _restart();
+      _share();
     }
+  }
+
+  void _share() {
+    if (!widget.acrossTabs || _lastShared != null && _lastAction.difference(_lastShared!).abs() < _shareStep) return;
+    _lastShared = _lastAction;
+    try {
+      writePageValue('active', '${_lastAction.millisecondsSinceEpoch}');
+    } on Object {
+      // With no storage, each tab counts alone.
+    }
+  }
+
+  /// True when another tab saved a newer action. A time in the future counts for nothing.
+  bool _takeOtherTab() {
+    final time = widget.acrossTabs ? int.tryParse(readPageValue('active') ?? '') : null;
+    if (time == null || time <= _lastAction.millisecondsSinceEpoch) return false;
+    if (time > RuntimeGuardIdleTimeout.debugNow().millisecondsSinceEpoch) return false;
+    _lastAction = DateTime.fromMillisecondsSinceEpoch(time);
+    return true;
   }
 
   /// Only looks at the key. False lets the app handle it.
@@ -174,7 +213,15 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
 
   void _start(Duration time) {
     _timer?.cancel();
-    _timer = Timer(time, _expire);
+    _timer = Timer(time, _onTimer);
+  }
+
+  void _onTimer() {
+    if (_takeOtherTab()) {
+      final idle = RuntimeGuardIdleTimeout.debugNow().difference(_lastAction);
+      if (idle < widget.timeout) return _start(widget.timeout - idle);
+    }
+    _expire();
   }
 
   void _expire() {

@@ -45,8 +45,8 @@ const _notReasons = {
     // JSON names and system names.
     'threat', 'state', 'reasons', 'action', 'kind', 'value', 'signals', 'installer', 'android', 'ios', 'web', //
     'format', 'challenge', 'platform', 'time', 'results', //
-    // The name of a parameter.
-    'expiry', //
+    // The name of a parameter and of a saved value.
+    'expiry', 'active', //
     // SecretsStatus.
     'runtime_guard', 'binding_off', 'not_release', 'tool_check_off', 'asset_missing', 'asset_unreadable', //
     // Signals of installSource() and deviceId().
@@ -55,7 +55,7 @@ const _notReasons = {
   ReasonSource.desktopAndWeb: {
     // System functions and our own values.
     'clock_gettime', 'clock_gettime_nsec_np', 'sysctlbyname', 'gethostuuid', //
-    'g_application_get_default', 'g_application_get_application_id', 'session', 'sealed', 'runtime_guard_', 'runtime_guard_clock',
+    'g_application_get_default', 'g_application_get_application_id', 'session', 'sealed', 'runtime_guard_', 'clock',
   },
   ReasonSource.windows: <String>{},
   ReasonSource.macos: {
@@ -66,8 +66,10 @@ const _notReasons = {
     // System functions.
     'getrlimit', 'setrlimit',
   },
-  // The name of the system.
-  ReasonSource.web: {'web'},
+  ReasonSource.web: {
+    // The name of the system and of our values in the storage.
+    'web', 'runtime_guard_', //
+  },
 };
 
 /// The source of a file in `lib/src`, from its name. The clock check is one check

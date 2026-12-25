@@ -64,6 +64,7 @@ Map<String, Set<String>> _rowsOfCode() {
     for (final call in calls) _rowNames[call] ?? call: where((system) => _callsOf(system).contains(call)),
     'trustedNow': where((system) => File('lib/src/clock_device_$system.dart').existsSync()),
     'coverWhenInactive': where(window.contains),
+    'acrossTabs': where((system) => File('lib/src/page_storage_$system.dart').existsSync()),
   };
 }
 

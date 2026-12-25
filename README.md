@@ -218,6 +218,7 @@ MaterialApp(
 - It works alone: `RuntimeGuard.start` is not necessary for it.
 - `lockWithSystem: true` also calls `onTimeout` a few seconds after the user locks a Windows computer. macOS and Linux do
   nothing with it.
+- `acrossTabs: true` also counts the actions in the other tabs of a web app. Set it when users open more than one tab.
 
 ### Secret pages
 
@@ -394,6 +395,7 @@ example with `false`. A test compares this table with the code. It does not say 
 | `hardenProcess()` | no | no | yes | no | yes | no |
 | `protectFile()` | no | no | no | yes | yes | no |
 | `lockWithSystem` of `RuntimeGuardIdleTimeout` | no | no | yes | no | no | no |
+| `acrossTabs` of `RuntimeGuardIdleTimeout` | no | no | no | no | no | yes |
 | `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | no |
 | `trustedNow()` | no | no | yes | yes | yes | partly |
 | `installSource()` | yes | yes | no | no | no | no |

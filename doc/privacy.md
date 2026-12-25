@@ -1,7 +1,7 @@
 # Privacy
 
 **This page is information, not legal advice.** You are responsible for the store forms and the privacy text of
-your app. Compared with the code on 2026-12-24 (after version 0.3.0).
+your app. Compared with the code on 2026-12-25 (after version 0.3.0).
 
 - The code of this package makes no network call. It has no analytics, no ads and no tracking. On a company computer,
   Windows itself can ask a domain controller for the key that encrypts the file of the time check.
@@ -19,8 +19,8 @@ them.
 |---|---|---|
 | `privilegedAccess` | Android: known files, mounts, system values, 9 names of root apps. iOS: known paths outside the app folder, 7 URL schemes, class names in your app, and one write test outside the app folder | Diagnostics. With an app name: Installed apps |
 | `hooks`, `debug` | Threads, memory, open files, libraries and debugger state of your own app. Android also: the mount table | Diagnostics |
-| `simulator`, `automation` | Model and build values, known files, system values and libraries of your app. Android also: 5 names of test and emulator apps | Diagnostics. With an app name: Installed apps |
-| `appIntegrity`, `appSigners()` | Name, file path and certificate of your app (Android), its bundle identifier and Team ID (iOS) | Diagnostics |
+| `simulator`, `automation` | Model and build values, known files, system values and libraries of your app. Android also: 5 names of test and emulator apps. | Diagnostics. With an app name: Installed apps |
+| `appIntegrity`, `appSigners()` | Name, file path and certificate of your app (Android), its bundle identifier and Team ID (iOS). | Diagnostics |
 | `unofficialStore`, `installSource()` | Android: the names of the apps that installed your app and that can update it. iOS: the distributor, the provisioning profile and the name of the store receipt | Diagnostics. With an app name: Installed apps |
 | `obfuscationIssues` | Names in the code of your app | Nothing about the user |
 | `bootloader` (Android) | Boot values, and the certificate of a key that the check makes and deletes. The certificate also names your app. Android itself can [get certificates for such keys](https://android-developers.googleblog.com/2022/03/upgrading-android-attestation-remote.html) from a server | Diagnostics |
@@ -57,6 +57,7 @@ them.
 | macOS, Linux | A file with the trusted time, the time since the start of the device, and salted hashes of the boot identifier and of the computer identifier. macOS also: a system counter that goes on over a restart | `updateTrustedTime()` or `setTrustedTime()` | The user deletes the file |
 | Windows | An encrypted file with the same data, but with a hash of the computer name. Also a random value in the registry | `updateTrustedTime()` or `setTrustedTime()` | The user deletes the file. The registry value goes away at sign-out |
 | Web | One item in `localStorage`: the trusted time, the time since the page opened, and hashes of a random value | `updateTrustedTime()` or `setTrustedTime()` | The user clears the site data |
+| Web | One item in `localStorage`: the time of the last action of the user in any tab, one number | `RuntimeGuardIdleTimeout(acrossTabs: true)` | The user clears the site data |
 
 - `updateTrustedTime()` and `setTrustedTime()` store the value also when `timeSpoofing` is not selected. The request of
   `updateTrustedTime()` is code of your app: the package makes none.
