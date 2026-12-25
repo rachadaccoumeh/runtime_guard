@@ -90,6 +90,23 @@ void main() {
     if (Platform.isLinux) expect(files.single.statSync().mode & 0x1ff, 0x180);
   });
 
+  test('a save deletes the old temporary files of a process that ended, and no other file', () {
+    final device = _device(folder.path);
+    device.write('first');
+    final record = device.file!;
+    final old = DateTime.now().subtract(const Duration(minutes: 2));
+    final parts = {
+      for (final name in ['${record.path}.1.tmp', '${record.path}.2.tmp', '${record.path}x.tmp', '${record.path}.3.txt'])
+        name: File(name)..createSync(),
+    };
+    for (final MapEntry(key: name, value: part) in parts.entries) {
+      if (!name.endsWith('.2.tmp')) part.setLastModifiedSync(old);
+    }
+    device.write('second');
+    expect(device.read(), 'second');
+    expect([for (final part in parts.values) part.existsSync()], [false, true, true, true]);
+  });
+
   test('a file that is no record is a lost trusted time, and no folder is no record', () async {
     final device = _device(folder.path);
     device.file!

@@ -70,6 +70,21 @@ mixin AppFiles {
       if (temporary.existsSync()) temporary.deleteSync();
       rethrow;
     }
+    _removeOldParts(file);
+  }
+
+  /// Deletes the files of [writeFile] from a process that ended in the middle of it. A new
+  /// one can be from another process that writes now.
+  static void _removeOldParts(File file) {
+    try {
+      final limit = DateTime.now().subtract(const Duration(minutes: 1));
+      for (final entry in file.parent.listSync(followLinks: false)) {
+        final isPart = entry is File && entry.path.startsWith('${file.path}.') && entry.path.endsWith('.tmp');
+        if (isPart && entry.lastModifiedSync().isBefore(limit)) entry.deleteSync();
+      }
+    } on FileSystemException {
+      // The record is saved, and the next save tries it again.
+    }
   }
 
   String? _appIdOrNull() {
