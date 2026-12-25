@@ -68,15 +68,16 @@ enum SystemFact {
   memoryIntegrity,
 
   /// Windows and Linux, `bool`: the computer has a TPM 2.0. macOS, `bool`: the Mac has a
-  /// Secure Enclave. **True does not say that a key of your app is there.** Null on Linux
-  /// when it has no driver for such a chip.
+  /// Secure Enclave. **True does not say that a key of your app is there.** False also for a
+  /// TPM that is off in the firmware. A Linux with no driver for the chip gives false or null.
   secureHardware,
 
   /// Windows, `bool`: the Developer Mode is on.
   developerMode,
 
   /// Windows, `bool`: Windows says that an antivirus product is on and up to date. Null
-  /// when the security service does not run. A Windows Server can have no such answer.
+  /// when the security service does not run or does not look at the antivirus. A Windows
+  /// Server can have no such answer.
   antivirusActive,
 
   /// macOS, `int`: the certificates that the user or an administrator added as trusted.
@@ -97,8 +98,9 @@ enum SystemFact {
   screenLocked,
 
   /// macOS, `bool`: an app uses the main microphone now. **It does not say that there is a
-  /// call.** It needs no permission and shows no prompt. Not in the answer on a Mac with no
-  /// microphone.
+  /// call.** macOS tells it for the device, so with a headset that is one device with a
+  /// speaker, an app that only plays sound can also give true. It needs no permission and
+  /// shows no prompt. Not in the answer on a Mac with no microphone.
   microphoneInUse,
 
   /// Windows and macOS, `bool`: the app is for an Intel processor and the system

@@ -67,7 +67,7 @@ the configuration object of that system.
 | `IsWindowVisible` | Windows | Leaves out the windows that nobody sees | Each call that needs a window |
 | `PostMessageW` | Windows | Asks a window of this app to close | `closeApp: true` |
 | `TerminateProcess` | Windows | Ends this app, never another one | `closeApp: true` |
-| `GetCurrentProcess` | Windows | This app, for the calls that need it | `closeApp: true`, `hardenProcess()`, `hooks` |
+| `GetCurrentProcess` | Windows | This app, for the calls that need it | `closeApp: true`, `hardenProcess()`, `hooks`, `systemFacts()` |
 | `SetWindowDisplayAffinity` | Windows | Hides the windows of this app in screenshots and recordings | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` |
 | `GetWindowDisplayAffinity` | Windows | Reads this setting back | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` |
 | `OpenClipboard` | Windows | Opens the clipboard to write or to empty it. The package never reads it | `copySensitive()` |
@@ -180,7 +180,7 @@ the configuration object of that system.
 | `IOServiceGetMatchingService` | macOS | Tells if the Mac has a Secure Enclave. It opens no connection to it | `systemFacts()` |
 | `IOObjectRelease` | macOS | Ends this read | `systemFacts()` |
 | `CGSessionCopyCurrentDictionary` | macOS | Tells if the session of this user is on the screen | `systemFacts()` |
-| `AudioObjectGetPropertyData` | macOS | Tells if an app uses the main microphone. It records nothing and shows no prompt | `systemFacts()` |
+| `AudioObjectGetPropertyData` | macOS | Tells if an app uses the device of the main microphone. It records nothing and shows no prompt | `systemFacts()` |
 | `SecTrustSettingsCopyCertificates` | macOS | The certificates with an own rule of the user or of an administrator | `systemFacts()` |
 | `SecTrustSettingsCopyTrustSettings` | macOS | Tells if the rule is "trust". It reads no name | `systemFacts()` |
 | `pthread_main_np` | macOS | Tells if this is the main thread | `copySensitive()`, `RuntimeGuardProtectedKeyboard` |
@@ -199,7 +199,7 @@ the configuration object of that system.
 | `/proc/self/ns/pid` | Linux | Tells if the app runs in a container, where Linux hides this number | `debug` |
 | `/proc/self/maps` | Linux | The file names of the libraries in this app | `hooks`, `systemFacts()` |
 | `/proc/self/task` | Linux | The names of the threads of this app, and the process that traces one of them | `hooks`, `debug` |
-| `/proc/self/uid_map` | Linux | Tells if the number 0 is the root user of the computer or only of a container | `privilegedAccess` |
+| `/proc/self/uid_map` | Linux | Tells if the number 0 is the root user of the computer or only of a container | `privilegedAccess`, `systemFacts()` |
 | `/sys/class/dmi/id` | Linux | The names of the maker, the computer and the firmware. No serial number | `simulator` |
 | `/proc/net/if_inet6` | Linux | Tells only if the file is there: Linux has IPv6 | `systemVPN` |
 | `/sys/class/net` | Linux | The kind of the network interface that the traffic uses | `systemVPN` |
