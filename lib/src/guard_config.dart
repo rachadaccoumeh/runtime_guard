@@ -251,7 +251,8 @@ class IosGuardConfig {
 ///
 /// [Threat.deviceBinding] finds app data from another computer. **Its first scan stores a small
 /// file in the app data**, the same one as [RuntimeGuard.deviceId]. Who deletes this file gets a
-/// clean answer, and an honest user who moves to a new computer gets the sign: ask for a new
+/// clean answer. So does an app with no MSIX package whose program is in another folder on the new
+/// computer. An honest user who moves to a new computer gets the sign: ask for a new
 /// sign-in, then call [RuntimeGuard.resetDeviceBinding].
 ///
 /// [Threat.debug] asks Windows if a debugger is attached now. A debugger can change this

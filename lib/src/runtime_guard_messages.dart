@@ -27,7 +27,8 @@ class RuntimeGuardMessages {
 
   static String? _describeOnComputer(Threat threat) => switch (threat) {
         Threat.privilegedAccess =>
-          'The app runs with administrator rights. Please close it and start it normally.',
+          'The app runs with administrator rights, or a protection of this computer is off. '
+              'Please close the app and start it normally.',
         Threat.simulator => 'This computer is a virtual machine. The app cannot run in it.',
         Threat.appIntegrity => kIsWeb
             ? 'This page is not the original app, for example because it was translated. '
@@ -38,7 +39,7 @@ class RuntimeGuardMessages {
         Threat.automation when kIsWeb => 'Software controls this browser. Please open the page in a normal browser.',
         // A new install on a computer does not remove the data.
         Threat.deviceBinding => 'The app data came from a different device. Please sign in again.',
-        Threat.unsecureWifi => 'This Wi-Fi network is not secure. Please use a different network.',
+        Threat.unsecureWifi => 'This Wi-Fi network is not secure. Please connect to a protected Wi-Fi network.',
         Threat.passcode => 'Your account on this computer has no password. Please set one to continue.',
         Threat.bootloader => 'The system software of this computer has less protection than normal.',
         // The list of the app names tools that are not harmful, for example for remote control.

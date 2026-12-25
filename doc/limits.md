@@ -497,17 +497,24 @@ ones of a page, see [Web](web.md).
   found, and the answer is `clean`.** Normal network cards and Hyper-V have the same type.
   On Windows, a PPPoE connection at home looks like a VPN. A computer with no network is `unknown`.
 - **`proxy` on Windows and macOS reads the setting, and Dart does not use it.** `HttpClient` of `dart:io` reads only
-  environment variables. So the sign says something about a browser and native plugins, and a tool that changes the
+  environment variables. On macOS a proxy that is only in these variables gives `clean`.
+  So the sign says something about a browser and native plugins, and a tool that changes the
   traffic in another way is not found. Windows gives the same answer for a user with no settings and for a failed read
   of the user, so `clean` there can also be a failed read. On Linux only the environment of the app is read, and not the
   setting of the desktop.
 - **`unsecureWifi` works on macOS only.** `mac_wifi_unavailable` also comes for a Mac with no Wi-Fi, and in
-  an App Sandbox with no right `com.apple.security.network.client`.
+  an App Sandbox with no right `com.apple.security.network.client`. When you raise `mac_open_network` or
+  `mac_wep_network` to block, a user who then turns the Wi-Fi off and uses a cable gets this `unknown`, so the block screen
+  stays until the Mac joins a protected Wi-Fi or the app starts again. `dismiss(Threat.unsecureWifi)` ends it too.
 - **`passcode` on macOS** says that the account has a password, and not that the screen locks after some time.
 - **`deviceBinding` on a desktop finds app data from another computer, and only with its record.** The record is a plain file
   in the app data. **Who deletes this file gets `clean`,** and so does a person who copies the app data and leaves the file
   out. On Windows it is in `%LOCALAPPDATA%`: a plugin can keep its data in `%APPDATA%`, and a copy of only that folder
   gives no sign. A person who knows the form of the file can also write a new one.
+- **`deviceBinding` for an app with no identifier in the system:** each Windows app that is not an MSIX package has its
+  record under a hash of the path of its program. When the program is in another folder on the new computer, for example
+  below another user name, or when an update puts the version into the path, the old record is not read and the answer is
+  `clean`.
 - **Honest users get the sign of `deviceBinding` on a desktop too:** a new Mac with Migration Assistant, a new PC with the
   old home folder, a backup on another computer, a Mac with a new logic board, a new installation of Windows or Linux with
   the old data. So report it, ask the user to sign in again, and then call `resetDeviceBinding()`. A new install of the app
@@ -559,6 +566,10 @@ ones of a page, see [Web](web.md).
   `RuntimeGuardScope`, and the back gesture when the scope is around the `MaterialApp` and the covered app opens a
   page by itself. With the scope around the `MaterialApp`, back on the first page can also end the screen of the
   app after a block, until the app opens or closes a page. So put the scope in `MaterialApp.builder`.
+- **The question of your app at the exit is under the block screen too.** When `onExitRequested` waits for a dialog, for
+  example "Save your changes?", nobody can answer it, and the window does not close. So look at
+  `RuntimeGuard.instance.blockingThreats` first: when it is not empty, save a draft and return `AppExitResponse.exit` with
+  no dialog. A block can also come while the question is open.
 - **`copySensitive`** gives the system a mark or a time limit. It does not stop an app that can read the
   clipboard, for example a keyboard. On Android the mark only hides the text in the copy preview of Android 13
   and later: the text has no time limit, and the package does not delete it later, because that could delete
@@ -571,7 +582,7 @@ ones of a page, see [Web](web.md).
 - **`RuntimeGuardProtectedKeyboard`** stops also honest programs that read the keys, for example text tools and shortcuts
   of other apps, while the field has the focus. Use it only around password fields.
 - **`closeApp: true` on a desktop** ends the app also when the user has data that is not saved. Save it in `beforeClose`,
-  or use `blockScreen`.
+  or use `blockScreen` and look at the point about the question at the exit above.
 - **`closeAddress` on web** leaves the page. It does not end the session on your server, and the visitor can open the app
   again. An address with no `https` or inside the app is ignored, and the block screen stays.
 - **`setPrintHidden(true)`** is a style rule of the page. It does not stop a screenshot, and a visitor can remove it.

@@ -36,6 +36,11 @@ typedef RuntimeGuardBlockBuilder = Widget Function(
 /// `HardwareKeyboard` and a `PlatformMenuBar`. Let it look at
 /// [RuntimeGuard.blockingThreats] first.
 ///
+/// A dialog that your app opens in `AppLifecycleListener.onExitRequested` is
+/// under the block screen, so nobody can answer it and the window does not
+/// close. While something blocks, save a draft and return
+/// `AppExitResponse.exit` with no dialog.
+///
 /// The Android back action does not reach [child] while the block screen shows,
 /// also with your own [blockBuilder]. It leaves the app, as on the first page
 /// of an app. Two things can still get it first: a `WidgetsBindingObserver`

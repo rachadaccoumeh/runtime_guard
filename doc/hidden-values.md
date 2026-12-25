@@ -119,6 +119,7 @@ final secrets = await RuntimeGuardSecrets.load(
   reasonStrengths: const {
     'win_other_signer': ReasonStrength.strong,
     'win_not_signed': ReasonStrength.strong,
+    'win_signature_broken': ReasonStrength.strong,
     'mac_signature_mismatch': ReasonStrength.strong,
   },
 );
