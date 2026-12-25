@@ -15,6 +15,7 @@ import 'messages.g.dart';
 import 'reason_table.dart';
 import 'result_judge.dart';
 import 'system_checks.dart';
+import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
 import 'threat_result.dart';
 import 'trusted_time_range.dart';
 import 'unsupported_host.dart';
@@ -124,6 +125,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// It does not throw when the platform side fails: the checks then
   /// report [CheckState.unknown]. On a system other than Android and iOS, a
   /// check that the package does not have there reports [CheckState.notSupported].
+  /// A debug build prints one line with your checks that the package has on this
+  /// system. The README has the same as a table, "What works where".
   Future<List<ThreatResult>> start(RuntimeGuardConfig config) async {
     await _serialized(() async {
       await _stop();
@@ -595,6 +598,8 @@ class RuntimeGuard with WidgetsBindingObserver {
       'timeTolerance must be one second or more.',
     );
     assert(debugCheckReasonKeys([...config.reasonStrengths.keys, ...config.ignoredReasons]));
+    // Not for the guard of a test.
+    assert(!identical(this, instance) || debugPrintChecks(config.checks.keys, systemName));
     _config = config;
     WidgetsFlutterBinding.ensureInitialized().addObserver(this);
     RuntimeGuardFlutterApi.setUp(_ResultReceiver(_handle));

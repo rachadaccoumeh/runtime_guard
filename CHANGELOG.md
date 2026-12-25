@@ -140,6 +140,8 @@ All changes:
 - New call `RuntimeGuard.protectFile(path)`: on Linux and macOS, only the user can then open the file or the folder.
 - New option `RuntimeGuardScope(coverWhenInactive: true)`: on desktop and web, a plain color covers the app while its window is not active. Off by default.
 - New option `RuntimeGuardIdleTimeout(lockWithSystem: true)`: on Windows it also calls `onTimeout` when the user locks the computer. Off by default. Not tested with a real lock yet.
+- Documents: new table "What works where" in the README: each check and each call on Android, iOS, Windows, macOS, Linux and web. A test compares it with the code.
+- In a debug build, `RuntimeGuard.start()` prints one line with your checks that this version has on the system, and the ones that it does not have there. A release build does not have this text.
 
 ## 0.3.0
 

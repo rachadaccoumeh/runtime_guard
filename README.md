@@ -79,8 +79,8 @@ fails: the checks then report `unknown`. On web, desktop and each other system t
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
 `notSupported`. Two checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
 web), and `timeSpoofing` works on Linux, macOS, Windows and web after the first trusted time, see
-[Changed clock](doc/limits.md#desktop-and-web). For the other checks, see
-[Desktop and web](#desktop-and-web).
+[Changed clock](doc/limits.md#desktop-and-web). [What works where](#what-works-where) has the full table for the six
+systems. For the rules of the other checks, see [Desktop and web](#desktop-and-web).
 
 The block screen needs this widget above the pages of the app. Without it, `blockScreen` covers nothing:
 
@@ -349,39 +349,104 @@ example `Threat.screenshot`.
   Review can refuse an app that uses this switch. It is off by default.
 - Not tested on a real iPhone.
 
+## What works where
+
+"no" means that a check gives `notSupported`, or that a call does nothing. A call with an answer then tells it, for
+example with `false`. A test compares this table with the code. It does not say what was tested: see
+[Status](doc/status.md).
+
+| Check or call | Android | iOS | Windows | macOS | Linux | Web |
+|---|---|---|---|---|---|---|
+| `privilegedAccess` | yes | yes | no | no | no | no |
+| `hooks` | yes | yes | no | no | no | no |
+| `debug` | yes | yes | no | no | no | no |
+| `simulator` | yes | yes | no | no | no | no |
+| `appIntegrity` | yes | yes | no | no | no | no |
+| `unofficialStore` | yes | yes | no | no | no | no |
+| `obfuscationIssues` | yes | Dart only | yes | yes | yes | no |
+| `deviceBinding` | yes | yes | no | no | no | no |
+| `secureHardwareNotAvailable` | yes | yes | no | no | no | no |
+| `systemVPN` | yes | heuristic | no | no | no | no |
+| `proxy` | yes | yes | no | no | no | no |
+| `unsecureWifi` | Android 12+ | iOS 15+ | no | no | no | no |
+| `devMode` | yes | partly | no | no | no | no |
+| `adbEnabled` | yes | no | no | no | no | no |
+| `screenshot` | Android 14+ | yes | no | no | no | no |
+| `screenRecording` | Android 15+ | yes | no | no | no | no |
+| `ongoingCall` | yes | yes | no | no | no | no |
+| `timeSpoofing` | yes | yes | yes | yes | yes | partly |
+| `locationSpoofing` | yes | yes | no | no | no | no |
+| `automation` | yes | yes | no | no | no | no |
+| `riskyAccessibilityService` | yes | no | no | no | no | no |
+| `bootloader` | yes | no | no | no | no | no |
+| `passcode` | yes | yes | no | no | no | no |
+| `multiInstance` | yes | yes | no | no | no | no |
+| `malware` | yes | no | no | no | no | no |
+| `appReinstalled` | no | yes | no | no | no | no |
+| `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` | yes | no | yes | no | no | no |
+| `setOverlayWindowsBlocked()` | yes | no | no | no | no | no |
+| `setScreenControlBlocked()` | Android 14+ | no | no | no | no | no |
+| `setAppSwitcherCovered()` | no | yes | no | no | no | no |
+| `coverWhenInactive` of `RuntimeGuardScope` | no | no | yes | yes | yes | yes |
+| `RuntimeGuardProtectedKeyboard` | no | no | no | yes | no | no |
+| `copySensitive()` | yes | yes | yes | yes | no | no |
+| `clearSensitiveCopy()` | no | no | yes | yes | no | no |
+| `hardenProcess()` | no | no | yes | no | yes | no |
+| `protectFile()` | no | no | no | yes | yes | no |
+| `lockWithSystem` of `RuntimeGuardIdleTimeout` | no | no | yes | no | no | no |
+| `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | no |
+| `trustedNow()` | no | no | yes | yes | yes | partly |
+| `installSource()` | yes | yes | no | no | no | no |
+| `deviceId()` | yes | yes | no | no | no | no |
+| `appSigners()` | yes | yes | no | no | no | no |
+| `resetDeviceBinding()` | yes | yes | no | no | no | no |
+| `installedApp()` | yes | no | no | no | no | no |
+
+- **Desktop and web:** `timeSpoofing` starts after the first trusted time. The web never finds a clock that is ahead.
+  There, `trustedNow()` gives only the earliest time.
+- Each other call works on each system, for example `scan()`, `serverReport()`, the block screen and the idle timeout.
+  For the hidden values, see [their page](doc/hidden-values.md).
+- **In a debug build, `start()` prints one line** with your checks that this version has on the system, and the ones
+  that it does not have. A release build does not have this text. It looks at the system and not at the device: a check
+  can still give `notSupported`, for example in a simulator.
+
+  ```
+  runtime_guard: your checks on windows: timeSpoofing. Not available here: hooks, debug. ...
+  ```
+
 ## Checks
 
 The checks are made for phones and tablets. No TV, watch, car, headset or Chromebook was tested: use
 `report` there, see [Limits](doc/limits.md).
 
-| Threat | Android | iOS | Notes |
-|---|---|---|---|
-| `privilegedAccess` | yes | yes | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
-| `hooks` | yes | yes | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. |
-| `debug` | yes | yes | A debug build always reports `detected` on Android. |
-| `simulator` | yes | yes | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). Google Play Games on a computer is reported too, see [Limits](doc/limits.md). |
-| `appIntegrity` | yes | yes | The certificate comparison needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. Android also reports `app_file_in_data_folder` when the app runs from a file in its own folder; this sign needs no configuration. iOS compares the bundle identifier and the Team ID. |
-| `unofficialStore` | yes | yes | An install with `adb` reports `detected`. Since Android 11, a written installer name with no real installer (`adb install -i com.android.vending`) reports `detected` with the strong reason `installer_of_record_only`. An app installed before the phone updated to Android 11 and never installed again also gets it: install it again from the store, or make the reason weak with `reasonStrengths`. iOS: a build with a provisioning profile reports `detected` on each version; the answer of the system about the distributor needs iOS 17.4. On a Mac the check reads the profile and the store receipt, see [Limits](doc/limits.md). |
-| `obfuscationIssues` | yes | Dart only | Detects a build without code shrinking or without `--obfuscate`. |
-| `deviceBinding` | yes | yes | The app data moved to a different device. Android does not report a normal backup or phone transfer. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
-| `secureHardwareNotAvailable` | yes | yes | `notSupported` on the iOS simulator. |
-| `systemVPN` | yes | heuristic | iOS has no interface that reports a VPN. The reason `tunnel_interface` is strong, so use `report` on iOS. |
-| `proxy` | yes | yes | Not in freeRASP. Android also reports a certificate authority that the user added (`user_certificate`) and a private DNS server with a fixed name (`private_dns_server`), both weak. A proxy setting is strong, and companies and schools use one too. |
-| `unsecureWifi` | Android 12+ | iOS 15+ | Android needs no location permission and the check reads no location data. iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
-| `devMode` | yes | partly | iOS finds only the developer disk image that a computer mounts on the device (`developer_image_mounted`). The Developer Mode setting has no public value. `notSupported` on the iOS simulator and on a Mac. |
-| `adbEnabled` | yes | no | USB and wireless debugging. |
-| `screenshot` | Android 14+ | yes | Live event. |
-| `screenRecording` | Android 15+ | yes | Live event. iOS also reports mirroring. |
-| `ongoingCall` | yes | yes | Live event. No permission is necessary. Android: only while the app is on the screen; when the app comes back, it reads the call state again. iOS: phone calls, and calls of other apps that use the system call screen (reason `call_active`). The iOS part always links CallKit, a risk for an app in the China store, see [Limits](doc/limits.md). |
-| `timeSpoofing` | yes | yes | Needs `updateTrustedTime`; without it the result is `unknown`. Android also finds a change from the time when the app was closed, iOS only a part of these changes. After a restart of the device, and on iOS of the app, a `clean` result needs a new trusted time. A change of the time zone is `clean`: calculate days in UTC or in one fixed zone. Check at the moment of the action, see [Changed clock](doc/limits.md#changed-clock). |
-| `locationSpoofing` | yes | yes | A mock or simulated location, or a selected mock location app. Scan and live event on Android (the live listener works only while the app is on the screen), scan on iOS. See [Location spoofing](doc/location-spoofing.md). |
-| `automation` | yes | yes | |
-| `riskyAccessibilityService` | yes | no | Not in freeRASP. An honest password manager also gives the strong reason `service:<service>`, and so does a screen reader on Android 7 to 11: permit the apps that your users need with `acceptedApps`, see [Platform setup](doc/platform-setup.md). |
-| `bootloader` | yes | no | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. To permit a locked phone with another system, for example GrapheneOS, add its boot keys to `trustedBootKeys`, see [Limits](doc/limits.md). A local signal only: a server check is the proof. |
-| `passcode` | yes | yes | The device has no screen lock. `notSupported` on a device with Android 10 or later that has no such function, for example many TVs. |
-| `multiInstance` | yes | yes | iOS finds a host app that runs other apps, by the data folder and the header of the program (weak). `notSupported` on the iOS simulator and on a Mac. Android: the app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 6 signals: the data folder, the app file, app code that the process loaded from the data area of an app, a process user id that belongs to a different app, a class of another app that starts the screens, and environment variables of a common host. A user can choose the dual app of the phone or the private space for an honest reason, and the reason `clone_or_private_profile` is strong: see [Limits](doc/limits.md). A work profile and a secondary user are normal. |
-| `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, by signing certificate, or by a set of permissions. Needs a manifest entry for each name, see [Platform setup](doc/platform-setup.md). Each reason ends with the package name. |
-| `appReinstalled` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
+| Threat | Notes |
+|---|---|
+| `privilegedAccess` | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
+| `hooks` | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. |
+| `debug` | A debug build always reports `detected` on Android. |
+| `simulator` | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). Google Play Games on a computer is reported too, see [Limits](doc/limits.md). |
+| `appIntegrity` | The certificate comparison needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. Android also reports `app_file_in_data_folder` when the app runs from a file in its own folder; this sign needs no configuration. iOS compares the bundle identifier and the Team ID. |
+| `unofficialStore` | An install with `adb` reports `detected`. Since Android 11, a written installer name with no real installer (`adb install -i com.android.vending`) reports `detected` with the strong reason `installer_of_record_only`. An app installed before the phone updated to Android 11 and never installed again also gets it: install it again from the store, or make the reason weak with `reasonStrengths`. iOS: a build with a provisioning profile reports `detected` on each version; the answer of the system about the distributor needs iOS 17.4. On a Mac the check reads the profile and the store receipt, see [Limits](doc/limits.md). |
+| `obfuscationIssues` | Detects a build without code shrinking or without `--obfuscate`. |
+| `deviceBinding` | The app data moved to a different device. Android does not report a normal backup or phone transfer. On iOS a change to a new phone also reports it: verify the user again, then call `resetDeviceBinding()`. |
+| `secureHardwareNotAvailable` | `notSupported` on the iOS simulator. |
+| `systemVPN` | iOS has no interface that reports a VPN. The reason `tunnel_interface` is strong, so use `report` on iOS. |
+| `proxy` | Not in freeRASP. Android also reports a certificate authority that the user added (`user_certificate`) and a private DNS server with a fixed name (`private_dns_server`), both weak. A proxy setting is strong, and companies and schools use one too. |
+| `unsecureWifi` | Android needs no location permission and the check reads no location data. iOS needs the "Access Wi-Fi Information" capability and one more condition, for example precise location. |
+| `devMode` | iOS finds only the developer disk image that a computer mounts on the device (`developer_image_mounted`). The Developer Mode setting has no public value. `notSupported` on the iOS simulator and on a Mac. |
+| `adbEnabled` | USB and wireless debugging. |
+| `screenshot` | Live event. |
+| `screenRecording` | Live event. iOS also reports mirroring. |
+| `ongoingCall` | Live event. No permission is necessary. Android: only while the app is on the screen; when the app comes back, it reads the call state again. iOS: phone calls, and calls of other apps that use the system call screen (reason `call_active`). The iOS part always links CallKit, a risk for an app in the China store, see [Limits](doc/limits.md). |
+| `timeSpoofing` | Needs `updateTrustedTime`; without it the result is `unknown`. Android also finds a change from the time when the app was closed, iOS only a part of these changes. After a restart of the device, and on iOS of the app, a `clean` result needs a new trusted time. A change of the time zone is `clean`: calculate days in UTC or in one fixed zone. Check at the moment of the action, see [Changed clock](doc/limits.md#changed-clock). |
+| `locationSpoofing` | A mock or simulated location, or a selected mock location app. Scan and live event on Android (the live listener works only while the app is on the screen), scan on iOS. See [Location spoofing](doc/location-spoofing.md). |
+| `automation` | A tool that drives the app, for example for tests. |
+| `riskyAccessibilityService` | Not in freeRASP. An honest password manager also gives the strong reason `service:<service>`, and so does a screen reader on Android 7 to 11: permit the apps that your users need with `acceptedApps`, see [Platform setup](doc/platform-setup.md). |
+| `bootloader` | Reads the boot state from the system values and from a hardware key attestation: unlocked bootloader or a system that is not the maker's. To permit a locked phone with another system, for example GrapheneOS, add its boot keys to `trustedBootKeys`, see [Limits](doc/limits.md). A local signal only: a server check is the proof. |
+| `passcode` | The device has no screen lock. `notSupported` on a device with Android 10 or later that has no such function, for example many TVs. |
+| `multiInstance` | iOS finds a host app that runs other apps, by the data folder and the header of the program (weak). `notSupported` on the iOS simulator and on a Mac. Android: the app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 6 signals: the data folder, the app file, app code that the process loaded from the data area of an app, a process user id that belongs to a different app, a class of another app that starts the screens, and environment variables of a common host. A user can choose the dual app of the phone or the private space for an honest reason, and the reason `clone_or_private_profile` is strong: see [Limits](doc/limits.md). A work profile and a secondary user are normal. |
+| `malware` | Other installed apps that your configuration names as unsafe: by package name, by signing certificate, or by a set of permissions. Needs a manifest entry for each name, see [Platform setup](doc/platform-setup.md). Each reason ends with the package name. |
+| `appReinstalled` | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
 
 ## Install source
 

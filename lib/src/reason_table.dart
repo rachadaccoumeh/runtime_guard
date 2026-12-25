@@ -88,6 +88,43 @@ bool debugCheckReasonKeys(Iterable<String> keys) {
   return true;
 }
 
+/// The checks that this version has on [system], for example `windows`: each threat
+/// that a reason of that system can detect. A new reason in [reasonTable] is enough.
+///
+/// Use it only in a test or an `assert`, as [debugCheckReasonKeys].
+Set<Threat> checksOn(String system) {
+  final sources = {
+    ReasonSource.dart,
+    ?ReasonSource.values.asNameMap()[system],
+    if (const {'windows', 'macos', 'linux', 'web'}.contains(system)) ReasonSource.desktopAndWeb,
+  };
+  return {
+    for (final info in reasonTable)
+      if (info.state == CheckState.detected &&
+          info.sources.any(sources.contains) &&
+          // Each web release build has short names, so the Dart part does not run there.
+          !(system == 'web' && info.key == 'dart_not_obfuscated'))
+        ?info.threat,
+  };
+}
+
+/// Prints one line with the [selected] checks that this version has on [system],
+/// and the other ones: they give [CheckState.notSupported], which is easy to miss.
+///
+/// Call it only in an `assert`, as [debugCheckReasonKeys].
+bool debugPrintChecks(Iterable<Threat> selected, String system) {
+  final here = checksOn(system);
+  String names(bool isHere) =>
+      selected.where((threat) => here.contains(threat) == isHere).map((threat) => threat.name).join(', ');
+  final (available, missing) = (names(true), names(false));
+  debugPrint(
+    'runtime_guard: your checks on $system: ${available.isEmpty ? 'none' : available}. '
+    '${missing.isEmpty ? '' : 'Not available here: $missing. '}'
+    'What each one needs: "What works where" in the README. Only a debug build prints this.',
+  );
+  return true;
+}
+
 const _android = {ReasonSource.android};
 const _ios = {ReasonSource.ios};
 const _both = {ReasonSource.android, ReasonSource.ios};

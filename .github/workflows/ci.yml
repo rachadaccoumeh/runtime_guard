@@ -218,6 +218,8 @@ jobs:
             echo "case: ${case:-not set}"
             START_APP_CASE=$case $APP | tee start.log
             grep -q START_APP_OK start.log
+            # Only a debug build prints this line.
+            if grep 'runtime_guard: your checks' start.log; then exit 1; fi
           done
         env:
           APP: ${{ matrix.app }}
