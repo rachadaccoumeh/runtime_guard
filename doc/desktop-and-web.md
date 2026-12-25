@@ -136,6 +136,10 @@ between its two steps:
 3. `dart run runtime_guard:check_build build\windows\x64\runner\Release`: no line about `AppxManifest.xml` may come.
 4. `dart run msix:pack` makes the package and signs it. `msix:create` writes the manifest again without your lines.
 
+**Set `certificate_path` or `signtool_options` in `msix_config` first, or `store: true` for the Microsoft Store.** Without
+them, the tool signs with its own test certificate. The private key of it is public, so never publish such a package, and
+never ask a user to trust it.
+
 Without the inner element, Windows
 [enforces nothing](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-uap10-packageintegrity).
 For a changed file, Windows [stops the start and offers a repair](https://learn.microsoft.com/en-us/windows/msix/package/signing-package-overview).

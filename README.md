@@ -491,8 +491,8 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 
 - [Reasons](doc/reasons.md): each reason, with its platform, its strength and what it means.
 - [Rollout](doc/rollout.md): from `report` to a block, step by step.
-- [Desktop and web apps](doc/desktop-and-web.md): what your app must do itself, with tested samples: store a key, sign,
-  protect the files, run one copy, clear the clipboard, sign out in all tabs.
+- [Desktop and web apps](doc/desktop-and-web.md): what your app must do itself: store a key, sign, protect the files,
+  run one copy, clear the clipboard, sign out in all tabs. Its Dart samples are tested.
 - [Server report](doc/server.md): a fresh report for one sensitive action, and a tested sample for the server.
 - [Web](doc/web.md): the checks of a browser page, a tested header template, and what only your server can do.
 - [False alarms](doc/false-alarms.md): each system call on desktop and web, and what to do when an antivirus product
