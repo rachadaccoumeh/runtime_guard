@@ -31,8 +31,10 @@ import 'runtime_guard.dart';
 /// mouse. The time in the background and in the sleep of the device counts:
 /// when it is over, the first action calls [onTimeout], or a timer that looks
 /// at the clock each 15 seconds while the app runs. So the call can come up to
-/// 15 seconds after the device wakes up, and early when somebody sets the clock
-/// forward. After [onTimeout], the time starts again with the next action.
+/// 15 seconds after the device wakes up, and early when the user or the system
+/// sets the clock forward. When the clock goes back while the system slows the
+/// timers of a hidden app, the call can come late. After [onTimeout], the time
+/// starts again with the next action.
 ///
 /// Text from the keyboard on the screen is not such an action. Call
 /// [reset] for it, for example in `TextField.onChanged`.
