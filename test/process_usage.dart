@@ -68,3 +68,9 @@ final _handleCount = _kernel32
     .lookupFunction<Int32 Function(IntPtr, Pointer<Uint32>), int Function(int, Pointer<Uint32>)>('GetProcessHandleCount');
 final _memoryInfo = _kernel32.lookupFunction<Int32 Function(IntPtr, Pointer<Uint8>, Uint32),
     int Function(int, Pointer<Uint8>, int)>('K32GetProcessMemoryInfo');
+
+/// A Windows program with its signature in the file. Edge is a part of Windows.
+final String signedProgram = [
+  r'C:\Program Files\PowerShell\7\pwsh.exe',
+  r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
+].firstWhere((path) => File(path).existsSync());

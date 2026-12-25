@@ -116,15 +116,10 @@ void main() {
   }, skip: sizeOf<IntPtr>() == 8 ? false : 'needs a 64-bit system');
 
   group('on a real computer', () {
-    /// A program with a certificate table. Edge is a part of Windows.
-    String signed() => [
-          r'C:\Program Files\PowerShell\7\pwsh.exe',
-          r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',
-        ].firstWhere((path) => File(path).existsSync());
     const microsoft = 'CN=Microsoft Corporation; O=Microsoft Corporation';
 
     test('the signer of a program of Microsoft is read', () {
-      final signature = readWindowsSignature(signed());
+      final signature = readWindowsSignature(signedProgram);
       expect(signature, (status: 0, signer: microsoft));
     });
 
@@ -132,7 +127,7 @@ void main() {
       final folder = Directory.systemTemp.createTempSync('runtime_guard_signature');
       addTearDown(() => folder.deleteSync(recursive: true));
       final copy = File('${folder.path}\\copy.exe');
-      final bytes = File(signed()).readAsBytesSync();
+      final bytes = File(signedProgram).readAsBytesSync();
       bytes[bytes.length ~/ 2] ^= 1;
       copy.writeAsBytesSync(bytes);
       expect(readWindowsSignature(copy.path).status, 0x80096010);
@@ -147,7 +142,6 @@ void main() {
     });
 
     test('a failure of each call throws or gives an answer that is never clean, and leaves nothing open', () {
-      final program = signed();
       final wrong = {
         'GetCurrentPackageFamilyName': 'error',
         'WinVerifyTrust': 'unknown win_signer_unreadable',
@@ -159,7 +153,7 @@ void main() {
       };
       String check() {
         try {
-          return textOf(checkWindowsSigner(readWindowsCopy(program), const [microsoft]));
+          return textOf(checkWindowsSigner(readWindowsCopy(signedProgram), const [microsoft]));
         } on Object {
           return 'error';
         }

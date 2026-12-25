@@ -8,10 +8,13 @@ import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 import 'package:runtime_guard/src/clock_rule.dart';
 import 'package:runtime_guard/src/linux_macos_native.dart';
+import 'package:runtime_guard/src/linux_package.dart';
 import 'package:runtime_guard/src/linux_protections.dart';
 import 'package:runtime_guard/src/macos_protections.dart';
+import 'package:runtime_guard/src/macos_signature.dart';
 import 'package:runtime_guard/src/slow_reads.dart';
 import 'package:runtime_guard/src/windows_protections.dart';
+import 'package:runtime_guard/src/windows_signature.dart';
 
 import '../../test/process_usage.dart';
 
@@ -46,8 +49,8 @@ const _scansPerHandle = 25;
 /// - `soak 10000 --leak`: loses memory and handles, so this run must fail.
 /// - `soak 200 --in-main`: with no helper isolate, for the memory tools: they
 ///   then see each call in the same thread.
-/// - `soak 10000 --calls`: the protection calls in place of the scans. On Windows it
-///   empties the clipboard.
+/// - `soak 10000 --calls`: the protection calls and the reads of the own signature in
+///   place of the scans. On Windows it empties the clipboard.
 /// - `soak --bad-write`: writes one byte behind a block. A memory tool must stop
 ///   it, so the text `BAD_WRITE_NOT_FOUND` must not come.
 Future<void> main(List<String> arguments) async {
@@ -93,7 +96,7 @@ _Step _scans(String folder, {required bool inMain}) {
   };
 }
 
-/// Each protection that needs no window.
+/// Each protection that needs no window, and the reads about the own app.
 _Step _protections(String folder) {
   final file = File('$folder/file')..createSync();
   final macClipboard = MacClipboard(name: 'runtime_guard_soak_$pid');
@@ -107,14 +110,35 @@ _Step _protections(String folder) {
           windows.formatOf('CanIncludeInClipboardHistory') != 0,
           !windows.openClipboard(0) || _emptiesClipboard(windows),
           hardenWindowsProcess(),
+          // It reads the whole file, so not each time.
+          number % 10 != 0 || readWindowsSignature(signedProgram).status == 0,
+          readWindowsOrigin() == null,
         ],
-      'macos' => [macClipboard.empty(macClipboard.write('a')!)!, setFileMode(file.path, 0x180)],
-      _ => [limitLinuxCoreFile(), setFileMode(file.path, 0x180)],
+      'macos' => [
+          macClipboard.empty(macClipboard.write('a')!)!,
+          setFileMode(file.path, 0x180),
+          _readsMacSignature(),
+          // It reads the files of the app, so not each time.
+          number % 10 != 0 || readMacSeal(_macApp, 'anchor apple').control == 0,
+        ],
+      _ => [
+          limitLinuxCoreFile(),
+          setFileMode(file.path, 0x180),
+          readLinuxPackage('/usr/bin/env', environment: const {}).format != LinuxFormat.flatpak,
+        ],
     };
     if (!answers.contains(false)) return true;
     stdout.writeln('call $number: $answers');
     return false;
   };
+}
+
+/// An app of macOS. It has no `App.framework`, so this is not the way of a Flutter app.
+const _macApp = '/System/Applications/Calculator.app';
+
+bool _readsMacSignature() {
+  final origin = readMacOrigin(_macApp, const {MacRequirement.apple: 'anchor apple generic'});
+  return origin.signature.validity != null && !origin.isQuarantined;
 }
 
 bool _emptiesClipboard(WindowsDesktop windows) {
