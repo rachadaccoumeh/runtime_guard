@@ -210,7 +210,7 @@ build and keep it away from the web server:
 bad=0; no=0
 while read -r want path; do
   url="$2/$(printf %s "${path#./}" | sed 's/ /%20/g')"
-  if curl -fsS --compressed --max-time 60 -o "$d" "$url"; then
+  if curl -fsSL --compressed --max-time 60 -o "$d" "$url"; then
     [ "$(shasum -a 256 < "$d" | cut -d' ' -f1)" = "$want" ] || { echo "different: $path"; bad=1; }
   else echo "not read: $path"; no=1; fi
 done < "$1"

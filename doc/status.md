@@ -101,7 +101,7 @@ have these browsers, but they did not run with this code.
 | `systemFacts` | All 11 facts gave an answer. The 3 policy facts were right with no policy, with a strict policy and with a policy that only reports. With Trusted Types, `inlineScriptBlocked` is null and the other two are right | An installed web app, a real service worker, a passkey |
 | Header template of [Web](web.md) | The first frame came, with 0 violations, and a planted violation was found | An app with payment, maps or fonts of Google. A page with `https`. nginx, Caddy, Firebase and Cloudflare |
 | Code of a check that the app does not configure | A JavaScript release build with no `WebGuardConfig` has none of the names `web_other_address`, `web_framed`, `web_driver`, `web_names_readable`, and no code for print, facts and `closeAddress` | The same search in a WebAssembly build |
-| `live.sh` of [Web](web.md#compare-the-live-files-with-your-build) | A local server on this Mac: 0 for equal files, 1 for a changed file, 2 for a missing file and 2 for an empty list | A real content network |
+| `live.sh` of [Web](web.md#compare-the-live-files-with-your-build) | A local server on this Mac: 0 for equal files, 1 for a changed file, 2 for a missing file and 2 for an empty list. A server that sends `/index.html` to `/` also gives 0 | A real content network |
 
 Safari on an iPhone has no automatic test.
 
