@@ -344,6 +344,21 @@ void main() {
       expect(await reads.run(50, _value, limit: _limit), 1);
     });
 
+    test('a fourth read that hangs gives its place when an earlier one ends', () async {
+      reads = SlowReads(turn: const Duration(milliseconds: 100));
+      final hanging = [
+        for (final (i, time) in [600, 600, 600, 3000].indexed) reads.run(i, _slowRead(folder.path, '$i', time), limit: _limit),
+      ];
+      final watch = Stopwatch()..start();
+      expect(await reads.run('next', _value, limit: _limit), 1);
+      expect(watch.elapsedMilliseconds, lessThan(2500));
+      await Future.wait(hanging);
+    });
+
+    test('many short reads at the same time all get their answer', () async {
+      expect(await Future.wait([for (var i = 0; i < 120; i++) reads.run(i, _value, limit: _limit)]), everyElement(1));
+    });
+
     test('an error goes to the caller and does not stop the next read', () async {
       final failed = reads.run('failed', _missingSymbol, limit: _limit);
       final next = reads.run('next', () => 2, limit: _limit);

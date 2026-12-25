@@ -24,7 +24,8 @@ class SlowReads {
   /// reads then wait until one of them ends.
   static const int _maxOverdue = 3;
 
-  /// The reads of one scan are far fewer. More of them wait only when reads hang.
+  /// The most reads that wait when no read gets a turn. An app can make many short ones,
+  /// so there is no limit before that.
   static const int _maxActive = 50;
 
   /// The reads that run or wait.
@@ -47,7 +48,7 @@ class SlowReads {
   /// when a read with this [key] already runs for longer than [limit].
   Future<T> run<T>(Object key, FutureOr<T> Function() read, {required Duration limit}) async {
     var active = _active[key];
-    if (active == null ? _active.length >= _maxActive : active.age.elapsed > limit) {
+    if (active == null ? _overdue == _maxOverdue && _active.length >= _maxActive : active.age.elapsed > limit) {
       throw TimeoutException('An earlier read did not end', limit);
     }
     if (active == null) {
@@ -65,8 +66,10 @@ class SlowReads {
     await before;
     age.start();
     var isOverdue = false;
-    final timer = Timer(turn, () {
+    // Again and again: an earlier read that hangs can end later, and this one then gives its place.
+    final timer = Timer.periodic(turn, (timer) {
       if (_overdue == _maxOverdue) return;
+      timer.cancel();
       _overdue++;
       isOverdue = true;
       ended.complete();
