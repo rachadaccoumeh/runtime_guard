@@ -79,6 +79,8 @@ const _notReasons = {
     'appcontainer',
   },
   ReasonSource.macos: {
+    // A system function.
+    'statfs', //
     // System functions.
     'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctl', 'sysctlbyname', 'proc_pidinfo', 'notarized', //
     'acl_get_file', 'acl_init', 'acl_set_file', 'acl_free', //

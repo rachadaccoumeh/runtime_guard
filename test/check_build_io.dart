@@ -374,8 +374,9 @@ void main() {
       addWindows();
       add('data/a.json', '{"private_key" : "-----BEGIN PRIVATE KEY-----"}');
       add('data/b.json', '${' ' * ((1 << 20) - 5)}{"private_key":"-----BEGIN PRIVATE KEY-----"}');
+      add('data/c.json', r'{"privateKey":"-----BEGIN RSA PRIVATE KEY-----\nAA=="}');
       add('data/en.json', '{"private_key":"Private key","private_key_id":"x"}');
-      await expectLines(1, ['FAIL  data/a.json: ', 'FAIL  data/b.json: ']);
+      await expectLines(1, ['FAIL  data/a.json: ', 'FAIL  data/b.json: ', 'FAIL  data/c.json: ']);
     });
 
     test('a file and a folder that are not readable', () async {

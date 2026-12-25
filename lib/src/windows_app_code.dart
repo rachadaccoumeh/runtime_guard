@@ -27,16 +27,21 @@ List<String>? readChangedWindowsCode([List<String?> files = const [null, 'flutte
         final states = <int>[];
         for (var first = 0; first < pages.length; first += _pagesPerCall) {
           final part = pages.skip(first).take(_pagesPerCall).toList();
-          for (final (index, page) in part.indexed) {
-            // Windows tells the state only of a page that is in the memory.
-            if (read(start + page, 1) == null) return null;
-            entries[index].address = start + page;
+          var found = const <int>[];
+          // Windows can take a page out of the memory between the read and the question.
+          for (var i = 0; i < _maxTries && hasChangedPage(found) == null; i++) {
+            for (final (index, page) in part.indexed) {
+              // Windows tells the state only of a page that is in the memory.
+              if (read(start + page, 1) == null) return null;
+              entries[index].address = start + page;
+            }
+            final size = part.length * sizeOf<_Page>();
+            if (systemCall('K32QueryWorkingSetEx', 0, () => _pageStates(currentProcess(), entries, size)) == 0) {
+              return null;
+            }
+            found = [for (var i = 0; i < part.length; i++) entries[i].state];
           }
-          final size = part.length * sizeOf<_Page>();
-          if (systemCall('K32QueryWorkingSetEx', 0, () => _pageStates(currentProcess(), entries, size)) == 0) {
-            return null;
-          }
-          states.addAll([for (var i = 0; i < part.length; i++) entries[i].state]);
+          states.addAll(found);
         }
         final isChanged = hasChangedPage(states);
         if (isChanged == null) return null;
@@ -69,11 +74,11 @@ List<int>? codePagesOf(ByteData? Function(int offset, int length) read) {
   return pages;
 }
 
-/// True when a page of [states] is a changed copy. A page that is not in the memory says
-/// nothing, and null means that no page is there.
+/// True when a page of [states] is a changed copy. Null when none is, and a page is not in the
+/// memory: that one says nothing.
 bool? hasChangedPage(Iterable<int> states) {
-  final present = states.where((state) => state & _valid != 0);
-  return present.isEmpty ? null : present.any((state) => state & _shared == 0);
+  if (states.any((state) => state & _valid != 0 && state & _shared == 0)) return true;
+  return states.isEmpty || states.any((state) => state & _valid == 0) ? null : false;
 }
 
 /// `PSAPI_WORKING_SET_EX_INFORMATION`
@@ -90,6 +95,7 @@ const int _runs = 0x20000000; // IMAGE_SCN_MEM_EXECUTE
 const int _writes = 0x80000000; // IMAGE_SCN_MEM_WRITE
 const int _pageSize = 4096;
 const int _pagesPerCall = 512;
+const int _maxTries = 3;
 
 final _loadedLibrary =
     kernel32.lookupFunction<IntPtr Function(Pointer<Uint16>), int Function(Pointer<Uint16>)>('GetModuleHandleW');

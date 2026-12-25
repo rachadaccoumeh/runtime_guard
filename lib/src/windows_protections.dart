@@ -17,27 +17,26 @@ class WindowsDesktop {
   /// Creates the real functions.
   const WindowsDesktop();
 
-  /// The order of the windows can change while the loop runs, so it needs an end.
-  static const int _maxSteps = 10000;
-
   /// The visible windows of this process, also a second window and a native dialog.
   /// With [hidden], also the windows that the user does not see now.
-  ///
-  /// shortcut: a window of another app that closes during the loop ends it early.
-  /// Then a window can be missing until the next call. Use a callback when that is seen.
   List<int> windows({bool hidden = false}) => withMemory((memory) {
         final process = memory<Uint32>(sizeOf<Uint32>());
         final own = _processId();
         final found = <int>{};
-        var window = 0;
-        for (var i = 0; i < _maxSteps; i++) {
-          final previous = window;
-          window = systemCall('FindWindowExW', 0, () => _findWindow(0, previous, nullptr, nullptr));
-          if (window == 0) break;
+        int look(int window, int _) {
           final thread = systemCall('GetWindowThreadProcessId', 0, () => _windowProcess(window, process));
           if (thread != 0 && process.value == own && (hidden || _isVisible(window) != 0)) found.add(window);
+          return 1; // go on
         }
-        return [...found];
+
+        // Windows makes the list before the first call, so a window that closes does not end it.
+        final callback = NativeCallable<_LookAtWindow>.isolateLocal(look, exceptionalReturn: 0);
+        try {
+          final isDone = systemCall('EnumWindows', 0, () => _eachWindow(callback.nativeFunction, 0)) != 0;
+          return isDone ? [...found] : const <int>[];
+        } finally {
+          callback.close();
+        }
       });
 
   /// Does what the close button of the window does.
@@ -284,8 +283,10 @@ final _processId = kernel32.lookupFunction<Uint32 Function(), int Function()>('G
 final _terminate =
     kernel32.lookupFunction<Int32 Function(IntPtr, Uint32), int Function(int, int)>('TerminateProcess');
 
-final _findWindow = _user32.lookupFunction<IntPtr Function(IntPtr, IntPtr, Pointer<Uint16>, Pointer<Uint16>),
-    int Function(int, int, Pointer<Uint16>, Pointer<Uint16>)>('FindWindowExW');
+typedef _LookAtWindow = Int32 Function(IntPtr window, IntPtr value);
+
+final _eachWindow = _user32.lookupFunction<Int32 Function(Pointer<NativeFunction<_LookAtWindow>>, IntPtr),
+    int Function(Pointer<NativeFunction<_LookAtWindow>>, int)>('EnumWindows');
 
 final _windowProcess = _user32
     .lookupFunction<Uint32 Function(IntPtr, Pointer<Uint32>), int Function(int, Pointer<Uint32>)>('GetWindowThreadProcessId');

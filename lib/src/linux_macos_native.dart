@@ -3,6 +3,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'macos_access_list.dart';
+import 'macos_file_owners.dart';
 import 'slow_reads.dart';
 import 'system_call.dart';
 
@@ -20,10 +21,17 @@ Future<bool> protectFileOfUser(String path) =>
     SlowReads.shared.run(Object(), () => _protect(path), limit: const Duration(seconds: 5));
 
 bool _protect(String path) => switch (FileSystemEntity.typeSync(path)) {
-      FileSystemEntityType.file => setFileMode(path, _fileOfUser),
-      FileSystemEntityType.directory => setFileMode(path, _folderOfUser),
+      FileSystemEntityType.file => _setAndTest(path, _fileOfUser),
+      FileSystemEntityType.directory => _setAndTest(path, _folderOfUser),
       _ => false,
     };
+
+/// Some disks, for example with FAT, say yes and keep the old rights. A Mac can also mount a
+/// disk so that each user counts as the owner of each file.
+bool _setAndTest(String path, int mode) =>
+    setFileMode(path, mode) &&
+    FileStat.statSync(path).mode & 0x1ff == mode &&
+    (!Platform.isMacOS || (withPath(path, hasMacFileOwners) ?? 0) == 1);
 
 /// Sets the rights of the file at [path], or of the target of a link.
 bool setFileMode(String path, int mode) =>

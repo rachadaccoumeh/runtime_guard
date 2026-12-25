@@ -622,7 +622,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// or an administrator. Call it before you write the secret.
   ///
   /// Returns false when nothing is there, when the system refuses it or needs more
-  /// than 5 seconds, and always on each other system: in the data folder of the
+  /// than 5 seconds, when the disk keeps no such rights (many USB sticks and external
+  /// disks), and always on each other system: in the data folder of the
   /// user, Windows already closes a new file for other users.
   Future<bool> protectFile(String path) => _systemProtection((calls) => calls.protectFile(path));
 

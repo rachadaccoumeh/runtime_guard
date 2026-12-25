@@ -1,6 +1,6 @@
 import 'dart:io';
 
-final RegExp _native = RegExp(r"(?:symbol: |lookupFunction<[^;]*?>\(\s*)'(\w+)'");
+final RegExp _native = RegExp(r"(?:symbol: |lookupFunction<[^;]*?>\(\s*)r?'([\w$]+)'");
 final RegExp _browser = RegExp(r"@JS\('([\w.]+)'\)");
 final RegExp _file = RegExp(r"'(/(?:(?:proc|etc|sys|run|app)/[^']+|\.(?:flatpak-info|dockerenv)))'");
 

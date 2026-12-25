@@ -280,7 +280,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `win_vpn_route` | Windows | detected | weak | The traffic to the internet goes through the adapter of a VPN. A PPPoE connection at home also gives it. |
 | `win_no_route` | Windows | unknown |  | The computer has no way to the internet. |
 | `win_route_unreadable` | Windows | unknown |  | Windows did not tell which adapter the traffic uses. |
-| `mac_vpn_route` | macOS | detected | weak | The main network interface is a tunnel. |
+| `mac_vpn_route` | macOS | detected | weak | The main network interface is a tunnel. A PPPoE connection at home probably also gives it. |
 | `mac_no_route` | macOS | unknown |  | The Mac has no main network interface, for example with no network. |
 | `mac_route_unreadable` | macOS | unknown |  | macOS did not tell the main network interface. |
 | `linux_vpn_route` | Linux | detected | weak | The traffic to the internet goes through WireGuard or a TUN interface. |

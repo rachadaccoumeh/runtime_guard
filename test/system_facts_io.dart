@@ -175,7 +175,8 @@ void _windows() {
     expect(hasChangedPage(const [shared, shared]), isFalse);
     expect(hasChangedPage(const [shared, 0x0001]), isTrue);
     // A page that is not in the memory says nothing.
-    expect(hasChangedPage(const [shared, 0]), isFalse);
+    expect(hasChangedPage(const [shared, 0]), isNull);
+    expect(hasChangedPage(const [0, 0x0001]), isTrue);
     expect(hasChangedPage(const [0, 0]), isNull);
     expect(hasChangedPage(const []), isNull);
   });
@@ -489,8 +490,9 @@ void _macos() {
     expect(
       foreign([
         own, '/usr/lib/dyld', '/System/Library/x', '/Applications/My App.app/Contents/Frameworks/a', '/Users/a/b.dylib', //
+        '/System/Volumes/Preboot/Cryptexes/OS/a', '/System/Volumes/Data/c.dylib',
       ]),
-      ['/Users/a/b.dylib'],
+      ['/Users/a/b.dylib', '/System/Volumes/Data/c.dylib'],
     );
     expect(foreign(const ['/usr/lib/dyld']), isNull);
   });

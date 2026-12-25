@@ -177,9 +177,8 @@ class _BuildCheck {
       _add(Level.fail, name, 'values as readable text. Each person with the build can read them. Remove the file.');
     } else if (RegExp(r'\.(p12|pfx|jks|keystore)$').hasMatch(base)) {
       _add(Level.fail, name, 'a file type for keys. Remove it.');
-    } else if (RegExp(r'\.(pem|key|p8|crt|cer)$|^id_(rsa|dsa|ecdsa|ed25519)$').hasMatch(base) &&
-            _contains(file, RegExp('-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----')) ||
-        base.endsWith('.json') && _contains(file, RegExp(r'"private_key"\s*:\s*"-----BEGIN'))) {
+    } else if (RegExp(r'\.(pem|key|p8|crt|cer|json)$|^id_(rsa|dsa|ecdsa|ed25519)$').hasMatch(base) &&
+        _contains(file, RegExp('-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----'))) {
       _add(Level.fail, name, 'it has a private key. Remove the file and replace the key at its provider.');
     } else if (base.endsWith('.symbols') && !name.startsWith('canvaskit/')) {
       // The files in canvaskit/ are from Flutter and have only the names of the web engine.

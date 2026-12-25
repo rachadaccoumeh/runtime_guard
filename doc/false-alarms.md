@@ -61,7 +61,7 @@ the configuration object of that system.
 | `RegCloseKey` | Windows | Closes the key | The time check |
 | `CryptProtectData` | Windows | Encrypts the record for this user, with no window | The time check |
 | `CryptUnprotectData` | Windows | Opens the record, with no window | The time check |
-| `FindWindowExW` | Windows | Goes through the windows of the desktop to find the ones of this app. It reads no title and no content | Each call that needs a window |
+| `EnumWindows` | Windows | Goes through the windows of the desktop to find the ones of this app. It reads no title and no content | Each call that needs a window |
 | `GetWindowThreadProcessId` | Windows | Tells if a window belongs to this app | Each call that needs a window |
 | `GetCurrentProcessId` | Windows | The number of this app, for the same test | Each call that needs a window |
 | `IsWindowVisible` | Windows | Leaves out the windows that nobody sees | Each call that needs a window |
@@ -232,6 +232,8 @@ the configuration object of that system.
 | `acl_init` | macOS | Makes an empty list | `protectFile()`, the device record |
 | `acl_set_file` | macOS | Gives the file the empty list | `protectFile()`, the device record |
 | `acl_free` | macOS | Frees the memory of a list | `protectFile()`, the device record |
+| `statfs` | macOS | Tells if the disk of the file uses the owners of files | `protectFile()` |
+| `statfs$INODE64` | macOS | The same on an Intel Mac | `protectFile()` |
 | `link` | Linux, macOS | Gives the new record its name only when no other process of the app made one | The device record |
 | `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the device record, the own signature, the own package, on macOS also each other check |
 | `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the device record, the own signature, the own package, on macOS also each other check |

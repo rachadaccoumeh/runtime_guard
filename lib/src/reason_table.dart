@@ -382,7 +382,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.systemVPN, 'win_vpn_route', _windows, _detected, 'The traffic to the internet goes through the adapter of a VPN. A PPPoE connection at home also gives it.'),
   ReasonInfo(Threat.systemVPN, 'win_no_route', _windows, _unknown, 'The computer has no way to the internet.'),
   ReasonInfo(Threat.systemVPN, 'win_route_unreadable', _windows, _unknown, 'Windows did not tell which adapter the traffic uses.'),
-  ReasonInfo(Threat.systemVPN, 'mac_vpn_route', _macos, _detected, 'The main network interface is a tunnel.'),
+  ReasonInfo(Threat.systemVPN, 'mac_vpn_route', _macos, _detected, 'The main network interface is a tunnel. A PPPoE connection at home probably also gives it.'),
   ReasonInfo(Threat.systemVPN, 'mac_no_route', _macos, _unknown, 'The Mac has no main network interface, for example with no network.'),
   ReasonInfo(Threat.systemVPN, 'mac_route_unreadable', _macos, _unknown, 'macOS did not tell the main network interface.'),
   ReasonInfo(Threat.systemVPN, 'linux_vpn_route', _linux, _detected, 'The traffic to the internet goes through WireGuard or a TUN interface.'),

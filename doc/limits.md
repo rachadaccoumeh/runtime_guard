@@ -584,7 +584,8 @@ ones of a page, see [Web](web.md).
   On Linux it knows only WireGuard and TUN, so a VPN with PPP (L2TP, PPTP) is not found.
   **On Windows, a VPN program whose adapter has the type Ethernet, for example Cisco AnyConnect or GlobalProtect, is not
   found, and the answer is `clean`.** Normal network cards and Hyper-V have the same type.
-  On Windows, a PPPoE connection at home looks like a VPN. A computer with no network is `unknown`.
+  On Windows, and probably on macOS, a PPPoE connection at home looks like a VPN. That is only for a computer that
+  makes the connection itself, not for one behind a router. A computer with no network is `unknown`.
 - **`proxy` on Windows and macOS reads the setting, and Dart does not use it.** `HttpClient` of `dart:io` reads only
   environment variables. On macOS a proxy that is only in these variables gives `clean`.
   So the sign says something about a browser and native plugins, and a tool that changes the
@@ -699,7 +700,9 @@ ones of a page, see [Web](web.md).
 - **`hardenProcess()` on Linux** only asks the system to keep no memory image after a crash. A crash program can ignore the
   limit, and the administrator can still read the memory of the app. Programs that the app starts get the limit too.
 - **`protectFile()`** does not encrypt. Each program of the same user and the administrator can still read the file. A copy
-  of the file gets its own rights. On Windows it does nothing and returns `false`.
+  of the file gets its own rights. On Windows it does nothing and returns `false`. It also returns `false` on a disk that
+  keeps no owner or no rights for its files, for example many USB sticks and external disks: other users can open the file
+  there. A network folder can say that it has the rights when its server does not use them.
 - **`coverWhenInactive`** is not a lock, and it does not stop a screenshot of the active window. The system can take its
   picture of a window or a tab before the cover shows. It also comes for an honest user who reads the app next to another
   window, and during a file dialog. On web it does not come when the user clicks into a frame of the page, for example a

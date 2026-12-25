@@ -123,6 +123,30 @@ void main() {
       expect(file.readAsStringSync(), 'a');
     }, skip: !Platform.isMacOS);
 
+    test('a disk that ignores the owners of its files gives false', () async {
+      final image = '${folder.path}/a.dmg';
+      final disk = '${folder.path}/disk';
+      ProcessResult tool(List<String> args) => Process.runSync('hdiutil', args);
+      final made = tool(['create', '-size', '2m', '-fs', 'HFS+', '-volname', 'rg_test', image]);
+      expect(made.exitCode, 0, reason: '${made.stderr}');
+      for (final owners in ['off', 'on']) {
+        final opened = tool(['attach', image, '-nobrowse', '-owners', owners, '-mountpoint', disk]);
+        expect(opened.exitCode, 0, reason: '${opened.stderr}');
+        try {
+          final file = File('$disk/$owners')..writeAsStringSync('a');
+          final answer = await protectFileOfUser(file.path);
+          // Only an administrator can turn the owners on for some disks, so ask the system.
+          final ignores = (Process.runSync('mount', []).stdout as String)
+              .split('\n')
+              .any((line) => line.contains('$disk ') && line.contains('noowners'));
+          if (owners == 'off') expect(ignores, isTrue);
+          expect(answer, !ignores);
+        } finally {
+          tool(['detach', disk, '-force']);
+        }
+      }
+    }, skip: !Platform.isMacOS);
+
     test('a missing file, a wrong path and a failed call give false', () async {
       addTearDown(() => failingSystemCall = null);
       final file = File('${folder.path}/a')..writeAsStringSync('a');

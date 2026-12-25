@@ -87,7 +87,10 @@ List<String>? foreignMacPaths(List<String> paths, String program) {
   final bundle = macBundleOf(own);
   return [
     for (final path in paths)
-      if (path != own && !path.startsWith('$bundle/') && !_systemFolders.any(path.startsWith)) path,
+      if (path != own &&
+          !path.startsWith('$bundle/') &&
+          (path.startsWith(_dataDisk) || !_systemFolders.any(path.startsWith)))
+        path,
   ];
 }
 
@@ -102,6 +105,9 @@ const List<String> _systemFolders = [
   '/Library/Apple/',
   '/private/var/db/oah/',
 ];
+
+/// The disk with the files of the users. It is inside `/System/`, but an administrator can write there.
+const String _dataDisk = '/System/Volumes/Data/';
 
 const int _wasDebugged = 0x10000000; // kSecCodeStatusDebugged
 const int _processSize = 648; // struct kinfo_proc
