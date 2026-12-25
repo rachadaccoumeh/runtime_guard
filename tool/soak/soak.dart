@@ -215,17 +215,24 @@ Future<bool> _soak(_Step step, int scans, {required bool inMain, required bool l
   for (var i = 0; i < _warmUp; i++) {
     if (!await scan(i)) return false;
   }
-  final (handles, memory) = (openHandles(), privateMemory());
-  final watch = Stopwatch()..start();
-  for (var i = 0; i < scans; i++) {
-    if (!await scan(i)) return false;
+  final limit = _maxMemory(inMain: inMain);
+  final handles = openHandles();
+  // Linux can keep more memory once. A leak grows again by the same amount.
+  for (final maxMemory in [limit, limit ~/ 2]) {
+    final memory = privateMemory();
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < scans; i++) {
+      if (!await scan(i)) return false;
+    }
+    final (moreHandles, moreMemory) = (openHandles() - handles, privateMemory() - memory);
+    stdout.writeln('${Platform.operatingSystem}: $scans scans in ${watch.elapsedMilliseconds} ms');
+    stdout.writeln('handles: $handles, growth $moreHandles');
+    stdout.writeln('private memory: ${memory >> 10} KiB, growth ${moreMemory >> 10} KiB');
+    if (scans < _warmUp) return true;
+    if (moreHandles > _maxHandles) return false;
+    if (moreMemory <= maxMemory) return true;
   }
-  final (moreHandles, moreMemory) = (openHandles() - handles, privateMemory() - memory);
-  stdout.writeln('${Platform.operatingSystem}: $scans scans in ${watch.elapsedMilliseconds} ms');
-  stdout.writeln('handles: $handles, growth $moreHandles');
-  stdout.writeln('private memory: ${memory >> 10} KiB, growth ${moreMemory >> 10} KiB');
-  if (scans < _warmUp) return true;
-  return moreHandles <= _maxHandles && moreMemory <= _maxMemory(inMain: inMain);
+  return false;
 }
 
 /// Loses a block of memory with each scan and a handle with some scans. More
