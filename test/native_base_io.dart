@@ -297,6 +297,12 @@ void main() {
       expect(folder.listSync(), hasLength(2));
     });
 
+    test('two callers of one read can want two types', () async {
+      final value = reads.run<Object?>('value', _value, limit: _limit);
+      expect(await reads.run<int?>('value', _value, limit: _limit), 1);
+      expect(await value, 1);
+    });
+
     test('one read runs at a time', () async {
       final ends = <String>[];
       await Future.wait([

@@ -54,7 +54,8 @@ class SlowReads {
       final age = Stopwatch();
       active = _active[key] = (answer: _start<T>(key, read, age), age: age);
     }
-    return (active.answer as Future<T>).timeout(limit);
+    // Another caller of the same read can want a wider type.
+    return await active.answer.timeout(limit) as T;
   }
 
   Future<T> _start<T>(Object key, FutureOr<T> Function() read, Stopwatch age) async {
