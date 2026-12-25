@@ -155,8 +155,9 @@ Start-Package 'an MSIX file' @(
   '"appIntegrity","value":"detected win_other_package"', '"unofficialStore","value":"clean"')
 Get-AppxPackage RuntimeGuard.StartApp | Remove-AppxPackage
 
-New-ItemProperty HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock -Force `
-  -Name AllowDevelopmentWithoutDevLicense -PropertyType DWord -Value 1 | Out-Null
+# It also makes the key when it is missing.
+reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock /f /v AllowDevelopmentWithoutDevLicense /t REG_DWORD /d 1 | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'reg add failed' }
 Set-Settings $family
 Add-AppxPackage -Register (Join-Path $layout 'AppxManifest.xml')
 Start-Package 'a folder with a manifest' @(
