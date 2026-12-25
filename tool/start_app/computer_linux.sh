@@ -7,9 +7,12 @@
 set -euo pipefail
 
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo 'only for a CI computer' >&2; exit 1; }
-program=$(realpath "$1")/start_app
-folder=$(mktemp -d "${RUNNER_TEMP:?}/computer.XXXXXX")
+# The root user of the container below can have no right to enter the folder of the runner.
+folder=$(mktemp -d /tmp/computer.XXXXXX)
 test -n "$folder"
+chmod 755 "$folder"
+cp -R "$1" "$folder/app"
+program="$folder/app/start_app"
 remove_interface() { sudo ip link delete rg_test 2> /dev/null || true; }
 trap 'remove_interface; rm -rf "$folder"' EXIT
 log="$folder/start.log"
@@ -40,9 +43,10 @@ expect '"privilegedAccess","value":"clean"' "\"simulator\",\"value\":\"$hardware
 
 start 'as root' sudo env START_APP_CASE=computer xvfb-run -a "$program"
 expect '"privilegedAccess","value":"detected linux_runs_as_root"'
-# The number 0 of such a container is not the root user of the computer.
+# The number 0 of such a container is not the root user of the computer. The container has
+# only this user: a list of more users needs a line in /etc/subuid, also for root.
 start 'as root of a container' \
-  sudo env START_APP_CASE=computer unshare --user --map-users=0,0,65536 --map-groups=0,0,65536 xvfb-run -a "$program"
+  sudo env START_APP_CASE=computer unshare --user --map-root-user xvfb-run -a "$program"
 expect '"privilegedAccess","value":"clean"'
 
 # Only the addresses for documents go there, so the runner keeps its network.
