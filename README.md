@@ -218,7 +218,8 @@ MaterialApp(
 ```
 
 - A touch, a key of a hardware keyboard, the mouse wheel, the trackpad and a mouse movement start the
-  time again. The time in the background and in the sleep of the device counts.
+  time again. The time in the background and in the sleep of the device counts. After a sleep, the call can come
+  up to 15 seconds late.
 - Text from the keyboard on the screen is not such an action. Call
   `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
 - It works alone: `RuntimeGuard.start` is not necessary for it.

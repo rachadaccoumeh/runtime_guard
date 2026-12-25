@@ -210,6 +210,19 @@ void main() {
       expect(timeouts, 1);
     });
 
+    testWidgets('after a sleep, an action in another tab keeps this tab open until the clock ends its time too',
+        (tester) async {
+      await open(tester);
+      final start = now;
+      now = now.add(const Duration(hours: 1));
+      otherTab(now, start: start);
+      await tester.pump(const Duration(seconds: 15));
+      expect(timeouts, 0);
+      now = now.add(minute * 5);
+      await tester.pump(const Duration(seconds: 15));
+      expect(timeouts, 1);
+    });
+
     testWidgets('the first action after a long time in another tab does not end the session', (tester) async {
       await open(tester);
       // The browser stopped the timer of this tab.

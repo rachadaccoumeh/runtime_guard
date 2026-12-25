@@ -29,8 +29,10 @@ import 'runtime_guard.dart';
 /// Each action of the user starts the time again: a touch, a key of a
 /// hardware keyboard, the mouse wheel, the trackpad and a movement of the
 /// mouse. The time in the background and in the sleep of the device counts:
-/// when it is over, the first action calls [onTimeout]. After [onTimeout],
-/// the time starts again with the next action.
+/// when it is over, the first action calls [onTimeout], or a timer that looks
+/// at the clock each 15 seconds while the app runs. So the call can come up to
+/// 15 seconds after the device wakes up, and early when somebody sets the clock
+/// forward. After [onTimeout], the time starts again with the next action.
 ///
 /// Text from the keyboard on the screen is not such an action. Call
 /// [reset] for it, for example in `TextField.onChanged`.
@@ -96,6 +98,7 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
 }
 
 class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with WidgetsBindingObserver {
+  static const Duration _step = Duration(seconds: 15);
   static const Duration _shareStep = Duration(seconds: 5);
 
   Timer? _timer;
@@ -200,14 +203,20 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     };
   }
 
-  /// True when another tab saved a newer action. The browser can stop the timer of this
-  /// tab, so an action that came after the timeout does not count.
-  bool _takeOtherTab() {
+  /// The action in another tab that is newer than [_lastAction]. The browser can stop the
+  /// timer of this tab, so an action that came after the timeout does not count.
+  DateTime? _otherTabAction() {
     final tabs = _readTabs();
     final own = _lastAction.millisecondsSinceEpoch;
-    if (tabs == null || tabs.last <= own || tabs.start - own >= widget.timeout.inMilliseconds) return false;
-    _lastAction = DateTime.fromMillisecondsSinceEpoch(tabs.last);
-    return true;
+    if (tabs == null || tabs.last <= own || tabs.start - own >= widget.timeout.inMilliseconds) return null;
+    return DateTime.fromMillisecondsSinceEpoch(tabs.last);
+  }
+
+  /// True when another tab had a newer action.
+  bool _takeOtherTab() {
+    final action = _otherTabAction();
+    _lastAction = action ?? _lastAction;
+    return action != null;
   }
 
   /// Only looks at the key. False lets the app handle it.
@@ -229,7 +238,17 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
 
   void _start(Duration time) {
     _timer?.cancel();
-    _timer = Timer(time, _onTimer);
+    final step = time < _step ? time : _step;
+    _timer = Timer(step, () {
+      // The timer can stop while the computer sleeps, so the clock can end the time
+      // too. Never the clock alone: it can go back.
+      final idle = RuntimeGuardIdleTimeout.debugNow().difference(_otherTabAction() ?? _lastAction);
+      if (step == time || idle >= widget.timeout) {
+        _onTimer();
+      } else {
+        _start(time - step);
+      }
+    });
   }
 
   void _onTimer() {

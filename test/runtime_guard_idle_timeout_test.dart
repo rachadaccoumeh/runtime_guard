@@ -132,6 +132,30 @@ void main() {
     }
   });
 
+  testWidgets('a computer that wakes up calls the timeout with no action of the user', (tester) async {
+    var now = DateTime(2026);
+    RuntimeGuardIdleTimeout.debugNow = () => now;
+    await tester.pumpWidget(app());
+
+    now = now.add(const Duration(hours: 8));
+    await tester.pump(const Duration(seconds: 15));
+    expect(timeouts, 1);
+    await tester.pump(const Duration(minutes: 10));
+    expect(timeouts, 1);
+  });
+
+  testWidgets('a clock that goes back does not change the time', (tester) async {
+    var now = DateTime(2026);
+    RuntimeGuardIdleTimeout.debugNow = () => now;
+    await tester.pumpWidget(app());
+
+    now = now.subtract(const Duration(hours: 1));
+    await tester.pump(const Duration(minutes: 5) - const Duration(milliseconds: 1));
+    expect(timeouts, 0);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(timeouts, 1);
+  });
+
   testWidgets('no key counts after the widget is gone', (tester) async {
     await tester.pumpWidget(app());
     await tester.pumpWidget(const SizedBox());
