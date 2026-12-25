@@ -55,12 +55,20 @@ internal fun File.replaceText(text: String) {
 }
 
 /**
+ * Marks a source that was not read in a detected result. The Dart side
+ * removes these entries. It needs them when the app ignores each signal:
+ * the result is then unknown, not clean.
+ */
+internal const val UNREAD_PREFIX = "unread:"
+
+/**
  * The result for a check that reads several sources: detected when a
  * signal exists, unknown when no signal exists and a source could not be
  * read, clean when all sources were read and gave no signal.
  */
 internal fun verdict(threat: Threat, signals: List<String>, unreadable: List<String>) = when {
-    signals.isNotEmpty() -> CheckResultMessage(threat, CheckState.DETECTED, signals)
+    signals.isNotEmpty() ->
+        CheckResultMessage(threat, CheckState.DETECTED, signals + unreadable.map { UNREAD_PREFIX + it })
     unreadable.isNotEmpty() -> CheckResultMessage(threat, CheckState.UNKNOWN, unreadable)
     else -> CheckResultMessage(threat, CheckState.CLEAN, emptyList())
 }

@@ -24,15 +24,31 @@ ThreatResult judgeResult(CheckResultMessage message, RuntimeGuardConfig config, 
   );
 }
 
-/// A detected result with no reason left after the removal is clean.
+/// The native side adds this mark to each source that it did not read in a
+/// detected result. The app never gets these entries.
+const _unreadPrefix = 'unread:';
+
+/// A detected result with no reason left after the removal is clean when
+/// each source was read, and unknown when one was not.
 CheckResultMessage _withoutIgnoredReasons(CheckResultMessage message, RuntimeGuardConfig config) {
-  if (message.state != CheckState.detected || config.ignoredReasons.isEmpty) return message;
-  final kept = message.reasons.where((r) => !config.ignoredReasons.contains(reasonKey(r))).toList();
-  if (kept.length == message.reasons.length) return message;
+  if (message.state != CheckState.detected || message.reasons.isEmpty) return message;
+  final unread = [
+    for (final reason in message.reasons)
+      if (reason.startsWith(_unreadPrefix)) reason.substring(_unreadPrefix.length),
+  ];
+  final kept = [
+    for (final reason in message.reasons)
+      if (!reason.startsWith(_unreadPrefix) && !config.ignoredReasons.contains(reasonKey(reason))) reason,
+  ];
+  final state = switch ((kept.isEmpty, unread.isEmpty)) {
+    (false, _) => CheckState.detected,
+    (true, true) => CheckState.clean,
+    (true, false) => CheckState.unknown,
+  };
   return CheckResultMessage(
     threat: message.threat,
-    state: kept.isEmpty ? CheckState.clean : CheckState.detected,
-    reasons: kept,
+    state: state,
+    reasons: state == CheckState.unknown ? unread : kept,
   );
 }
 

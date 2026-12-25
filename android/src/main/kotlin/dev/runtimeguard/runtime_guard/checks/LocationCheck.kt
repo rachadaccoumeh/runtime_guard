@@ -81,11 +81,7 @@ internal object LocationCheck {
             },
         ) + mockApps.selected.map { "mock_app_selected:$it" }
         if (!hasLocationPermission(context)) {
-            return if (setupSignals.isEmpty()) {
-                result(Threat.LOCATION_SPOOFING, CheckState.UNKNOWN, "no_location_permission")
-            } else {
-                verdict(Threat.LOCATION_SPOOFING, setupSignals)
-            }
+            return verdict(Threat.LOCATION_SPOOFING, setupSignals, listOf("no_location_permission"))
         }
         val lastKnown = manager.getProviders(true).mapNotNull { provider ->
             runCatching { manager.getLastKnownLocation(provider) }.getOrNull()

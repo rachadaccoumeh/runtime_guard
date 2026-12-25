@@ -1492,6 +1492,28 @@ void main() {
       expect(only.isThreat, isFalse);
     });
 
+    test('a source that was not read makes the result unknown when each reason is ignored', () async {
+      await start(ignoredReasons: {'path'});
+
+      final found = guard.debugHandleNativeResult(root(['sandbox_write', 'unread:mount_tables_unreadable']))!;
+      expect(found.state, CheckState.detected);
+      expect(found.reasons, ['sandbox_write']);
+
+      final ignored = guard.debugHandleNativeResult(root(['path:/bin/bash', 'unread:mount_tables_unreadable']))!;
+      expect(ignored.state, CheckState.unknown);
+      expect(ignored.reasons, ['mount_tables_unreadable']);
+      expect(ignored.isThreat, isFalse);
+    });
+
+    test('a source that was not read does not make a weak reason a threat', () async {
+      await start();
+
+      final result = guard.debugHandleNativeResult(root(['test_keys', 'unread:mount_tables_unreadable']))!;
+
+      expect(result.reasons, ['test_keys']);
+      expect(result.isThreat, isFalse);
+    });
+
     test('reasonKeys has each key one time, and no name of another app', () async {
       await start();
 

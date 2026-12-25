@@ -15,8 +15,8 @@ action, for example a sign-in or a payment.
 - `time` is the clock of the device. The user can change it, so your server uses its own clock.
 - `results` has each check that your app selected, also with the state `unknown` or `notSupported`. `screenshot`,
   `screenRecording` and `ongoingCall` are never in it: they are events, and a scan does not read them.
-- The text follows the configuration of your app. A reason in `ignoredReasons` is not in it, and `state` is `clean`
-  when no other reason is left. With `unknownIsThreat`, also `unknown` has `isThreat: true`.
+- The text follows the configuration of your app. A reason in `ignoredReasons` is not in it. When no other reason is
+  left, `state` is `clean`, or `unknown` when a source was not read. With `unknownIsThreat`, also `unknown` has `isThreat: true`.
 - `reasons` has the keys only. [Reasons](reasons.md) tells what each one means.
 
 ## In the app

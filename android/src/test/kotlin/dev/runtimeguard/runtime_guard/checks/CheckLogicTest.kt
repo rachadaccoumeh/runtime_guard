@@ -132,6 +132,7 @@ class CheckLogicTest {
         assertEquals(CheckState.UNKNOWN, unreadable.state)
         assertEquals(CheckState.CLEAN, readable.state)
         assertEquals(CheckState.DETECTED, found.state)
+        assertEquals(listOf("frida_thread", "unread:memory_map_unreadable"), found.reasons)
     }
 
     @Test
@@ -448,7 +449,10 @@ class CheckLogicTest {
         assertEquals(CheckState.UNKNOWN to listOf("not_configured"), integrity())
         assertEquals(CheckState.UNKNOWN to listOf("bad_hash_configuration"), integrity(setOf("aa".repeat(20))))
         val own = listOf("app_file_in_data_folder")
-        assertEquals(CheckState.DETECTED to own, integrity(setOf("aa".repeat(20)), ownSignals = own))
+        assertEquals(
+            CheckState.DETECTED to own + "unread:bad_hash_configuration",
+            integrity(setOf("aa".repeat(20)), ownSignals = own),
+        )
         assertEquals(CheckState.DETECTED to listOf("package_name"), integrity(names = listOf("com.other")))
     }
 

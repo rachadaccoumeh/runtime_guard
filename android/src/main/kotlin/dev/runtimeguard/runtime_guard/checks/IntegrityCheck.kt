@@ -93,8 +93,7 @@ internal object IntegrityCheck {
      * [ownSignals] do not need the configuration, so they still count.
      */
     private fun withOwnSignals(ownSignals: List<String>, configurationReason: String): CheckResultMessage =
-        if (ownSignals.isEmpty()) result(Threat.APP_INTEGRITY, CheckState.UNKNOWN, configurationReason)
-        else verdict(Threat.APP_INTEGRITY, ownSignals)
+        verdict(Threat.APP_INTEGRITY, ownSignals, listOf(configurationReason))
 
     /**
      * The app of a key attestation must be this app. This check does not

@@ -19,7 +19,7 @@ const _notReasons = {
     'nox', 'droid4x', 'tiantianvm', 'andy', 'generic', 'genymotion', //
     // Names for the system or for the package itself.
     'get', 'r', 'rw', 'secp256r1', 'runtime_guard', 'runtime_guard_probe', 'runtime_guard_boot_probe', //
-    'runtime_guard_device_key', 'runtime_guard_hardware_key', //
+    'runtime_guard_device_key', 'runtime_guard_hardware_key', 'unread', //
     // The ends of attested_boot_.
     'self_signed', 'unverified', 'failed', 'unknown_state', //
     // Signals of installSource() and deviceId().
@@ -37,11 +37,13 @@ const _notReasons = {
     'utun', 'ipsec', 'ppp', 'tap', 'tun', 'usr', 'embedded', 'mobileprovision', //
     // Names for the system or for the package itself.
     'ptrace', 'probe', 'marker', 'runtime_guard', 'device_marker', 'vendor_identifier', 'install_identifier', //
+    'unread', //
     // Signals of installSource() and deviceId().
     'profile_not_read', 'receipt_name', 'receipt_file_missing', 'new_distribution', 'keychain_unavailable', //
     'existing_id_rejected', 'existing_id_differs', 'existing_id_stored', 'new_identifier',
   },
   ReasonSource.dart: {
+    'unread', // The mark of a source that was not read, only between the platform side and Dart.
     // JSON names and system names.
     'threat', 'state', 'reasons', 'action', 'kind', 'value', 'signals', 'installer', 'android', 'ios', 'web', //
     'format', 'challenge', 'time', 'results', //

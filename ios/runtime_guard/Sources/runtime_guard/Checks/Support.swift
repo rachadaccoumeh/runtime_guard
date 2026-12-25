@@ -9,11 +9,16 @@ func verdict(_ threat: Threat, signals: [String]) -> CheckResultMessage {
   result(threat, signals.isEmpty ? .clean : .detected, signals)
 }
 
+/// Marks a source that was not read in a detected result. The Dart side
+/// removes these entries. It needs them when the app ignores each signal:
+/// the result is then unknown, not clean.
+let unreadPrefix = "unread:"
+
 /// The result for a check that reads several sources: detected when a
 /// signal exists, unknown when no signal exists and a source could not be
 /// read, clean when all sources were read and gave no signal.
 func verdict(_ threat: Threat, signals: [String], unreadable: [String]) -> CheckResultMessage {
-  if !signals.isEmpty { return result(threat, .detected, signals) }
+  if !signals.isEmpty { return result(threat, .detected, signals + unreadable.map { unreadPrefix + $0 }) }
   return unreadable.isEmpty ? result(threat, .clean) : result(threat, .unknown, unreadable)
 }
 

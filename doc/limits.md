@@ -66,11 +66,10 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
     `clean` from the system values alone. After a failure the attestation waits before it tries again (60 times
     as long as the failure took, one hour at most), so the scans in that time also use only the system values.
   - `hooks` and `privilegedAccess` on iOS: a failed read counts as no sign.
-  - A `detected` result, also with only a weak reason, does not name the sources that were not read. So when
-    `ignoredReasons` removes each reason of it, the result is `clean`, also when no location or no trusted time was
-    read. Example: with `mock_app_selected` in `ignoredReasons` and no location permission, a phone with a selected
-    mock app gives `clean`, and a phone with none gives `unknown`. To keep such a user in your records, make the
-    reason weak and do not ignore it.
+  - A `detected` result, also with only a weak reason, does not name the sources that were not read. When
+    `ignoredReasons` removes each reason of it, the result is `unknown` with these sources on Android and iOS, and
+    `clean` only when each source was read. Example: with `mock_app_selected` in `ignoredReasons` and no location
+    permission, a phone with a selected mock app gives `unknown` (`no_location_permission`).
   - `malware` and `locationSpoofing` on Android 13 and earlier: the system can cut a long app list with no error.
     The package reads the names one more time and each missing app alone. When the system also cuts the short list,
     the last apps are absent.

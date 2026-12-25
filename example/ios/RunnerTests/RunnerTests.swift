@@ -79,7 +79,7 @@ struct DeveloperImageCheckTests {
     let found = DeveloperImageCheck.verdict([.absent, .present, .unreadable])
 
     #expect(found.state == .detected)
-    #expect(found.reasons == ["developer_image_mounted"])
+    #expect(found.reasons == ["developer_image_mounted", "unread:developer_image_unreadable"])
   }
 
   @Test func aFolderThatTheSystemHidesGivesNoCleanResult() {
@@ -514,7 +514,7 @@ struct MultiInstanceTests {
         == result(.multiInstance, .detected, ["data_folder_inside_other_app", "main_program_is_library"]))
     #expect(
       Check.verdict(isInsideOtherApp: nil, isLibrary: true)
-        == result(.multiInstance, .detected, ["main_program_is_library"]))
+        == result(.multiInstance, .detected, ["main_program_is_library", "unread:data_folder_unknown_form"]))
     #expect(
       Check.verdict(isInsideOtherApp: nil, isLibrary: nil)
         == result(.multiInstance, .unknown, ["data_folder_unknown_form", "main_program_unreadable"]))
@@ -550,7 +550,7 @@ struct IntegrityTests {
   @Test func aTeamIdWithAWrongFormHidesNoWrongBundleIdentifier() {
     #expect(
       check(teamIds: ["abcde12345"], bundleIds: ["other.app"])
-        == result(.appIntegrity, .detected, ["bundle_identifier"]))
+        == result(.appIntegrity, .detected, ["bundle_identifier", "unread:bad_team_id_configuration"]))
   }
 
   @Test func aTeamIdWithTheCorrectFormIsCompared() {

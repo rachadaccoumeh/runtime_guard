@@ -60,7 +60,7 @@ enum LocationCheck {
 
   /// With no location to judge, only the signals that need none count.
   private static func withoutLocation(_ signals: [String], reason: String) -> CheckResultMessage {
-    signals.isEmpty ? result(.locationSpoofing, .unknown, [reason]) : verdict(.locationSpoofing, signals: signals)
+    verdict(.locationSpoofing, signals: signals, unreadable: [reason])
   }
 
   static func signals(_ location: CLLocation, isAccessoryThreat: Bool) -> [String] {

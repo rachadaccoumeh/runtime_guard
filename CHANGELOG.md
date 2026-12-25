@@ -31,6 +31,7 @@ Can block more users, only when the check is in `strictThreats` (new weak reason
 
 Can block more users, only when the check is in `unknownIsThreat` (`unknown` in place of `clean` or `notSupported`):
 
+- Each check on Android and iOS when `ignoredReasons` removes each reason of a result and a source was not read, for example no location permission in `locationSpoofing`.
 - `malware` on Android when the system gives no app list or cuts it (`app_list_unreadable`, `app_list_incomplete`), and `locationSpoofing` on Android 13 and earlier when it cuts the list (`mock_app_setting_unreadable`).
 - `hooks` on Android with no native library, `unsecureWifi` and `riskyAccessibilityService` on Android when the system gives no answer, `multiInstance` on iOS, and `timeSpoofing` on web and desktop after the first `setTrustedTime`.
 
@@ -50,6 +51,7 @@ Blocks fewer users:
 
 All changes:
 
+- **Fix:** `ignoredReasons` on Android and iOS: when it removes each reason of a result and the check could not read a source, the result is `unknown` with that source. Before, it was `clean`.
 - **Change:** `rescanOnResume`: when the app only lost the focus (a permission question, a fingerprint prompt, the quick settings), the checks run only when the app is blocked or when the last scan started 30 seconds ago or earlier. Before, a sign-in with some prompts ran several full scans.
 - **Change:** default texts for `ongoingCall` and `appReinstalled`: they no longer say as a fact that there is a call, or that the user removed the app.
 - **Change:** `riskyAccessibilityService`: new weak reason `input_service` for a service that only gets the pressed keys or the typed text.
