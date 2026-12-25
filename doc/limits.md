@@ -16,7 +16,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except these checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). With `WebGuardConfig`, web has 4 more checks: see [Web](web.md). The fields `windows`, `macos` and `linux` have no check in this version, see [Checks for desktop and web](#checks-for-desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except these checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). With `WebGuardConfig`, web has 4 more checks: see [Web](web.md). With `WindowsGuardConfig`, `MacosGuardConfig` or `LinuxGuardConfig`, that system has 4 more checks: see [Checks for desktop and web](#checks-for-desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
 
 ## What an attacker can change
 
@@ -467,7 +467,8 @@ ones of a page, see [Web](web.md).
 - **`debug` on Windows** asks only `IsDebuggerPresent`. A debugger can change this answer with one write. It does not see
   a debugger that came and went between two scans, and no kernel debugger.
 - **`debug` on macOS** also has `mac_was_debugged`, which stays until the app ends. An app that itself debugs another
-  program gets it too.
+  program gets it too. After somebody deletes or replaces the files of the running app, for example an update, the answer
+  can be `unknown`, because macOS then does not tell if a debugger was there.
 - **`debug` on Linux** sees only a process that traces the app at the moment of the scan. An honest crash tool can do that
   too. In a Flatpak or another container the answer is `notSupported`, because Linux hides the debugger there.
 - **No desktop refuses a debugger with this package.** On Windows this can stop Narrator and other tools for people with

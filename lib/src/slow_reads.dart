@@ -4,8 +4,8 @@ import 'dart:isolate';
 /// Runs the reads that can wait for a disk, the registry or a service of the
 /// system, one at a time in a helper isolate, so the window goes on.
 ///
-/// A read of the own process, a window call and a clipboard call are short or
-/// need the main thread: they stay in the main isolate.
+/// A clock, a window call and a clipboard call are short or need the main
+/// thread: they stay in the main isolate.
 ///
 /// Dart cannot stop a native call. So the time limit ends only the wait, and a
 /// read that still runs is never started a second time.
