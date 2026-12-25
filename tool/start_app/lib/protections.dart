@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show LineSplitter;
 import 'dart:ffi';
 import 'dart:io';
 import 'dart:ui' show AppExitResponse;
@@ -33,6 +34,9 @@ bool _isKeyboardTaken = false;
 /// The first line of `main()`, before the window.
 Future<bool> hardensProcess(void Function(String name, Object? value) report) async {
   if (Platform.isWindows) {
+    // An own folder, because Windows also searches the folder of the app.
+    final folder = Directory.current;
+    Directory.current = Directory.systemTemp.createTempSync('runtime_guard_start');
     // The same library with two names: Windows does not search for a name that is loaded.
     for (final name in ['before', 'after']) {
       File('${Platform.environment['SystemRoot']}\\System32\\version.dll').copySync('rg_probe_$name.dll');
@@ -41,6 +45,7 @@ Future<bool> hardensProcess(void Function(String name, Object? value) report) as
     final isHard = await _guard.hardenProcess();
     final isFoundAfter = _opens('rg_probe_after.dll');
     final opensByPath = _opens(File('rg_probe_after.dll').absolute.path);
+    Directory.current = folder;
     report('hardenProcess', {
       'answer': isHard,
       'library of the current folder, before and after': [isFoundBefore, isFoundAfter],
@@ -140,6 +145,8 @@ Future<bool> copiesSensitive(void Function(String name, Object? value) report) a
   const expiry = Duration(seconds: 20);
   Future<bool> copy(String text) => _until(() => _guard.copySensitive(text, expiry: expiry));
   if (Platform.isLinux) return !await _guard.copySensitive('a');
+  // Its first start can take longer than the expiry.
+  if (Platform.isWindows) await _powershell("'ready'");
 
   final isCopied = await copy('runtime_guard_a');
   final text = await _paste();
@@ -183,8 +190,9 @@ Future<String> _paste() async => Platform.isWindows
     ? _powershell('Get-Clipboard -Raw')
     : (await Process.run('pbpaste', []).timeout(_programLimit)).stdout as String;
 
-/// A question of the system to the user would stop the program.
-const Duration _programLimit = Duration(minutes: 1);
+/// A question of the system to the user would stop the program. On Windows Arm64
+/// the first answer of PowerShell can take one minute.
+const Duration _programLimit = Duration(minutes: 3);
 
 Future<void> _copyOutside() async {
   if (Platform.isWindows) {
@@ -252,10 +260,26 @@ Future<bool> crashes() async {
   return false;
 }
 
+/// One PowerShell for all commands. It ends with this app, which closes its input.
+final Future<(IOSink, StreamIterator<String>)> _shell = () async {
+  final process = await Process.start('powershell', ['-NoProfile', '-Command', '-']);
+  unawaited(stderr.addStream(process.stderr));
+  final lines = process.stdout.transform(systemEncoding.decoder).transform(const LineSplitter());
+  return (process.stdin, StreamIterator(lines));
+}();
+
+/// Gives the output of [command], which must be one line.
 Future<String> _powershell(String command) async {
-  final result = await Process.run('powershell', ['-NoProfile', '-Command', command]).timeout(_programLimit);
-  if (result.exitCode != 0) throw StateError('powershell: ${result.stderr}');
-  return (result.stdout as String).trim();
+  const end = 'runtime_guard_end';
+  final (input, lines) = await _shell;
+  input.writeln("$command; '$end'");
+  await input.flush();
+  final output = <String>[];
+  while (await lines.moveNext().timeout(_programLimit)) {
+    if (lines.current == end) return output.join('\n').trim();
+    output.add(lines.current);
+  }
+  throw StateError('powershell ended: $output');
 }
 
 /// Tries [action] for 10 seconds.
