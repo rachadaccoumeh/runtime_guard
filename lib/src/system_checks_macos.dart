@@ -11,6 +11,7 @@ import 'guard_config.dart';
 import 'linux_macos_native.dart';
 import 'macos_computer.dart';
 import 'macos_computer_rules.dart';
+import 'macos_facts.dart';
 import 'macos_network.dart';
 import 'macos_network_rules.dart';
 import 'macos_process.dart';
@@ -21,6 +22,8 @@ import 'macos_signature_rules.dart';
 import 'messages.g.dart';
 import 'slow_reads.dart';
 import 'system_checks.dart';
+import 'system_fact.dart';
+import 'system_fact_reads.dart';
 
 /// The checks of macOS. The rules are in the files `macos_*_rules.dart`.
 class MacosChecks extends SystemChecks {
@@ -152,6 +155,9 @@ class MacosCalls extends SystemCalls {
 
   @override
   bool setKeyboardProtected(bool isOn) => (_keyboard ??= MacKeyboard()).set(isOn: isOn);
+
+  @override
+  Future<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) => readFacts(wanted, macosFacts);
 
   @override
   Future<InstallSourceMessage> installSource() => _readSource(slowCallLimit);

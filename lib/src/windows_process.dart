@@ -13,10 +13,14 @@ bool hasWindowsDebugger() => _isDebuggerPresent() != 0;
 
 /// The file names of the libraries in this process and of its program. Null when Windows
 /// did not give the list.
+List<String>? readWindowsLibraries() =>
+    readWindowsLibraryPaths()?.map((path) => path.split(r'\').last).toList();
+
+/// The paths of [readWindowsLibraries]. They can have the name of the user.
 ///
 /// shortcut: a process with more than 8,192 libraries gives null. Ask again with more
 /// memory when that is seen.
-List<String>? readWindowsLibraries() => withMemory((memory) {
+List<String>? readWindowsLibraryPaths() => withMemory((memory) {
       const size = _maxLibraries * 8;
       final libraries = memory<IntPtr>(size);
       final needed = memory<Uint32>(sizeOf<Uint32>());
@@ -27,13 +31,13 @@ List<String>? readWindowsLibraries() => withMemory((memory) {
       );
       if (answer == 0 || needed.value > size) return null;
       final path = memory<Uint16>(_maxPath * sizeOf<Uint16>());
-      final names = <String>[];
+      final paths = <String>[];
       for (var i = 0; i < needed.value ~/ sizeOf<IntPtr>(); i++) {
         final length = systemCall('GetModuleFileNameW', 0, () => _libraryPath(libraries[i], path, _maxPath));
         // A library can go away after the list.
-        if (length > 0) names.add(String.fromCharCodes(path.asTypedList(length)).split(r'\').last);
+        if (length > 0) paths.add(String.fromCharCodes(path.asTypedList(length)));
       }
-      return names.isEmpty ? null : names;
+      return paths.isEmpty ? null : paths;
     });
 
 /// The names of the libraries in the memory of this process that Windows did not load, so
@@ -43,15 +47,7 @@ List<String>? readUnlistedWindowsLibraries() => withMemory((memory) {
       final info = memory<Uint8>(_infoSize);
       _systemInfo(info);
       final end = (info + 16).cast<IntPtr>().value; // lpMaximumApplicationAddress
-      final block = memory<Uint8>(_maxRead);
-      final done = memory<Size>(sizeOf<Size>());
-      ByteData? read(int address, int length) {
-        // A copy, because a direct read ends the app when another thread frees the memory.
-        final answer =
-            systemCall('ReadProcessMemory', 0, () => _readMemory(currentProcess(), address, block, length, done));
-        return answer == 0 ? null : ByteData.sublistView(Uint8List.fromList(block.asTypedList(length)));
-      }
-
+      final read = ownMemoryReader(memory);
       final names = <String>[];
       var start = 0;
       var isReadable = false;
@@ -79,6 +75,20 @@ List<String>? readUnlistedWindowsLibraries() => withMemory((memory) {
       }
       return names;
     });
+
+/// Gives a function that copies at most 256 bytes at an address of this process, or gives
+/// null for a failed read. It works until the end of [memory].
+///
+/// A direct read ends the app when another thread frees the memory.
+ByteData? Function(int address, int length) ownMemoryReader(WindowsMemory memory) {
+  final block = memory<Uint8>(_maxRead);
+  final done = memory<Size>(sizeOf<Size>());
+  return (address, length) {
+    final answer =
+        systemCall('ReadProcessMemory', 0, () => _readMemory(currentProcess(), address, block, length, done));
+    return answer == 0 ? null : ByteData.sublistView(Uint8List.fromList(block.asTypedList(length)));
+  };
+}
 
 /// The name that a Windows library in memory gives itself, empty when it gives none, and
 /// null when no Windows library is there. [read] gives the bytes at a distance from its

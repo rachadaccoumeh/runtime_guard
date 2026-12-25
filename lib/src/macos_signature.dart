@@ -102,6 +102,10 @@ MacOrigin readMacOrigin(String bundle, Map<MacRequirement, String> requirements)
       isTranslated: Abi.current() == Abi.macosX64 && _isTranslated(),
     );
 
+/// The folder of the app whose main program is [program]. For a program with no app, it
+/// is [program].
+String macBundleOf(String program) => RegExp(r'^(.+\.app)/Contents/MacOS/[^/]+$').firstMatch(program)?[1] ?? program;
+
 /// True when macOS keeps the mark of a download at [path]. False also when it is not
 /// readable.
 bool isQuarantined(String path) => withMacMemory(

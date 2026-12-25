@@ -1,6 +1,8 @@
 /// One fact about the system or the page, for `RuntimeGuard.systemFacts()`.
 ///
-/// A fact is information and never a threat. **A later version adds values, so do
+/// A fact is information and never a threat. Another program with the rights of the user,
+/// or the user, can change most of them, so do not decide about money or access with one.
+/// Each one names the systems that have it: another system gives no answer for it. **A later version adds values, so do
 /// not write a `switch` over this type without a default case.** Many facts together
 /// can identify a person: ask only for what you need, and do not send all of them.
 enum SystemFact {
@@ -55,4 +57,91 @@ enum SystemFact {
   /// Web, `bool`: the policy requires Trusted Types. It costs one report, as
   /// [inlineScriptBlocked].
   trustedTypesRequired,
+
+  /// Windows and Linux, `bool`: the firmware starts only signed systems. Many honest
+  /// computers have false, for example with an own Linux kernel. Null on Windows when the
+  /// computer has an old BIOS. Not in the answer on Linux with an old BIOS or in a sandbox.
+  secureBoot,
+
+  /// Windows, `bool`: memory integrity is on. It keeps drivers with no good signature out
+  /// of Windows. An old driver of an honest user can turn it off.
+  memoryIntegrity,
+
+  /// Windows and Linux, `bool`: the computer has a TPM 2.0. macOS, `bool`: the Mac has a
+  /// Secure Enclave. **True does not say that a key of your app is there.** Null on Linux
+  /// when it has no driver for such a chip.
+  secureHardware,
+
+  /// Windows, `bool`: the Developer Mode is on.
+  developerMode,
+
+  /// Windows, `bool`: Windows says that an antivirus product is on and up to date. Null
+  /// when the security service does not run. A Windows Server can have no such answer.
+  antivirusActive,
+
+  /// macOS, `int`: the certificates that the user or an administrator added as trusted.
+  /// Windows, `int`: the root certificates that this user added, and not the ones of the
+  /// whole computer, because Windows keeps them with its own. Null on Windows when the
+  /// user has no such list. **A company, a school, a developer tool or an antivirus
+  /// product adds one on honest computers.**
+  addedRootCertificates,
+
+  /// Windows, `bool`: the app runs over a remote desktop of Windows. macOS, `bool`: the
+  /// session of this user is not on the screen of the Mac, because of a remote login or
+  /// because another user has the screen. **False is no proof:** a program that shows the
+  /// real screen to another person, for example for support, is not seen.
+  remoteSession,
+
+  /// Windows, `bool`: the user locked the computer. To act on it, use
+  /// `RuntimeGuardIdleTimeout(lockWithSystem: true)`.
+  screenLocked,
+
+  /// macOS, `bool`: an app uses the main microphone now. **It does not say that there is a
+  /// call.** It needs no permission and shows no prompt. Not in the answer on a Mac with no
+  /// microphone.
+  microphoneInUse,
+
+  /// Windows and macOS, `bool`: the app is for an Intel processor and the system
+  /// translates it for an Arm one. Null on an old Mac with an Intel processor.
+  emulatedProcessor,
+
+  /// Windows, macOS and Linux, `String`: the sandbox that the app runs in: `appcontainer`,
+  /// `app_sandbox`, `flatpak`, `snap`, `podman` or `docker`. Empty when the package found
+  /// none of them, and there are more.
+  sandbox,
+
+  /// Windows, macOS and Linux, `List<String>`: the file names of libraries in the app that
+  /// are not from its folder and not from the system. At most 10, and never a path. An
+  /// overlay of a game program, an antivirus product, an input method or a driver is
+  /// normal. **The names show which programs a person has.**
+  foreignLibraries,
+
+  /// Windows and Linux, `bool`: this user can change the folder of the app, so each other
+  /// program of the user can too. Null when the app runs as an administrator or as root.
+  /// False for a mounted AppImage: the user can still replace the image file.
+  appFolderWritable,
+
+  /// Linux, `bool`: an update replaced the program while it runs. Ask the user to start
+  /// the app again. False when the update wrote into the same file.
+  programReplaced,
+
+  /// Linux, `String`: `wayland` or `x11`. With X11, each program of the user can see the
+  /// window of the app. A desktop with Wayland can also give `x11`.
+  displayServer,
+
+  /// Linux, `List<String>`: the names of the settings that put a library into the app:
+  /// `LD_PRELOAD`, `LD_AUDIT`, `LD_LIBRARY_PATH`, and `ld.so.preload` for the file with
+  /// this name. Never a value. Steam, MangoHud and some AppImages use them.
+  loaderVariables,
+
+  /// Linux, `bool`: true when the disk of the app data is encrypted. **Never false:** null
+  /// when the package cannot see it, for example with encryption in the disk itself or of
+  /// one folder.
+  storageEncrypted,
+
+  /// Windows, `List<String>`: the program and `flutter_windows.dll`, when code of them in
+  /// the memory is no longer the code of the file. Empty when nothing was changed. It does
+  /// not see the Dart code. **It is not tested on many computers:** a security product can
+  /// change this code too.
+  changedAppCode,
 }

@@ -71,6 +71,8 @@ const _notReasons = {
     'win_identifier_from_other_device', 'win_identifier_unreadable', 'win_id_from_path', //
     // The name of a virtual machine, behind the key.
     'cloud',
+    // The value of a fact.
+    'appcontainer',
   },
   ReasonSource.macos: {
     // System functions.
@@ -82,7 +84,9 @@ const _notReasons = {
     // Signals of installSource().
     'mac_notarized', 'mac_quarantined', 'mac_translocated', 'mac_outside_applications', 'mac_rosetta', //
     // Signals of deviceId().
-    'mac_identifier_from_other_device', 'mac_identifier_unreadable', 'mac_id_from_path',
+    'mac_identifier_from_other_device', 'mac_identifier_unreadable', 'mac_id_from_path', //
+    // The value of a fact, and two codes of the sound system.
+    'app_sandbox', 'gone', 'glob',
   },
   ReasonSource.linux: {
     // System functions.
@@ -95,7 +99,10 @@ const _notReasons = {
     // Signals of deviceId().
     'linux_identifier_from_other_device', 'linux_identifier_unreadable', 'linux_id_from_path', //
     // The start of the revision of a local Snap, and of a namespace.
-    'x', 'pid',
+    'x', 'pid', //
+    // System functions and values of the facts.
+    'gdk_display_get_default', 'g_type_name_from_instance', //
+    'flatpak', 'snap', 'podman', 'docker', 'wayland', 'x11',
   },
   ReasonSource.web: {
     // The name of the system and of our values in the storage.

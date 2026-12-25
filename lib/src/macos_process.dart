@@ -76,6 +76,33 @@ MacCode? collectMacCode(Uint8List? Function(int address) read) {
   return null;
 }
 
+/// The files of [paths] that are not from the app and not from the system. [program] is the
+/// file name of the main program. Null when it is not in the list: then nobody knows the
+/// folder of the app.
+List<String>? foreignMacPaths(List<String> paths, String program) {
+  // Its present path, because an update or the user can move a running app. The memory
+  // of the main program is before the one of the libraries.
+  final own = paths.where((path) => macFileName(path) == program).firstOrNull;
+  if (own == null) return null;
+  final bundle = macBundleOf(own);
+  return [
+    for (final path in paths)
+      if (path != own && !path.startsWith('$bundle/') && !_systemFolders.any(path.startsWith)) path,
+  ];
+}
+
+/// The file name of a [path].
+String macFileName(String path) => path.split('/').last;
+
+/// Only macOS itself can write there. Rosetta runs from the last three.
+const List<String> _systemFolders = [
+  '/System/',
+  '/usr/lib/',
+  '/usr/libexec/',
+  '/Library/Apple/',
+  '/private/var/db/oah/',
+];
+
 const int _wasDebugged = 0x10000000; // kSecCodeStatusDebugged
 const int _processSize = 648; // struct kinfo_proc
 const int _regionPath = 8; // PROC_PIDREGIONPATHINFO

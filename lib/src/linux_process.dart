@@ -37,13 +37,21 @@ LinuxTracer readLinuxTracer(
   return (
     tracer: tracer == 0 ? _threadTracer(threads) : tracer,
     namespace: _orNull(Link(namespace).targetSync),
-    sandbox: File(flatpakInfo).existsSync()
+    sandbox: linuxSandboxOf(program, environment: environment, flatpakInfo: flatpakInfo),
+  );
+}
+
+/// The package system that runs the main program [program].
+LinuxSandbox linuxSandboxOf(
+  String program, {
+  required Map<String, String> environment,
+  String flatpakInfo = '/.flatpak-info',
+}) =>
+    File(flatpakInfo).existsSync()
         ? LinuxSandbox.flatpak
         : snapFolderOf(program, environment) != null
             ? LinuxSandbox.snap
-            : LinuxSandbox.none,
-  );
-}
+            : LinuxSandbox.none;
 
 /// The process that traces a thread in [threads], or 0. A thread can end after the list.
 int _threadTracer(String threads) {
@@ -79,8 +87,12 @@ Set<String> linuxLibrariesOf(String maps) => {
       for (final line in const LineSplitter().convert(maps))
         // The address, the rights, the place in the file, the device, the number, the path.
         if (RegExp(r'^\S+ \S+ \S+ \S+ \d+ +(\S.*)$').firstMatch(line)?[1] case final path?)
-          path.split('/').last.replaceFirst(RegExp(r' \(deleted\)$'), '').replaceFirst(RegExp('^memfd:'), ''),
+          linuxFileName(path),
     };
+
+/// The file name of a [path] in a memory list, with no mark of Linux.
+String linuxFileName(String path) =>
+    path.split('/').last.replaceFirst(RegExp(r' \(deleted\)$'), '').replaceFirst(RegExp('^memfd:'), '');
 
 /// The text of the file at [path], or null when it cannot be read.
 String? readLinuxText(String path) => _orNull(() => _read(path));

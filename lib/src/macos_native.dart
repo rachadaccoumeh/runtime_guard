@@ -114,6 +114,10 @@ bool? macBool(Pointer<Void> object) => _hasType(object, _boolType) ? _boolValue(
 /// The size of a `CFArray`, or null.
 int? macCount(Pointer<Void> object) => _hasType(object, _arrayType) ? _arrayCount(object) : null;
 
+/// The object at [index] of a `CFArray`, which must be below its size. The array owns it.
+Pointer<Void> macItem(Pointer<Void> array, int index) =>
+    systemCall('CFArrayGetValueAtIndex', nullptr, () => _arrayItem(array, index));
+
 /// The value of [key] in a `CFDictionary`, or a null pointer. The dictionary
 /// owns it, so do not release it and do not use it after the dictionary.
 Pointer<Void> macValue(Pointer<Void> dictionary, String key) => _hasType(dictionary, _dictionaryType)
@@ -214,6 +218,9 @@ external int _boolValue(Pointer<Void> value);
 
 @Native<Long Function(Pointer<Void>)>(symbol: 'CFArrayGetCount')
 external int _arrayCount(Pointer<Void> array);
+
+@Native<Pointer<Void> Function(Pointer<Void>, Long)>(symbol: 'CFArrayGetValueAtIndex')
+external Pointer<Void> _arrayItem(Pointer<Void> array, int index);
 
 @Native<Pointer<Void> Function(Pointer<Void>, Pointer<Void>)>(symbol: 'CFDictionaryGetValue')
 external Pointer<Void> _dictionaryValue(Pointer<Void> dictionary, Pointer<Void> key);

@@ -76,7 +76,7 @@ List<String>? _running(List<String> watched) => withMemory((memory) {
         // Windows does not tell the end of the list from an error. A full one has this app.
         return hasOwn ? watchedIn(watched, names) : null;
       } finally {
-        _closeHandle(list);
+        closeHandle(list);
       }
     });
 
@@ -152,4 +152,3 @@ final _nextProgram = kernel32
     .lookupFunction<Int32 Function(IntPtr, Pointer<_Program>), int Function(int, Pointer<_Program>)>('Process32NextW');
 final _programSession = kernel32.lookupFunction<Int32 Function(Uint32, Pointer<Uint32>),
     int Function(int, Pointer<Uint32>)>('ProcessIdToSessionId');
-final _closeHandle = kernel32.lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');

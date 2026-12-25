@@ -134,10 +134,6 @@ InstallSourceMessage macInstallSource(MacOrigin origin, String bundle) {
   );
 }
 
-/// The folder of the app whose main program is [program]. For a program with no app, it
-/// is [program].
-String macBundleOf(String program) => RegExp(r'^(.+\.app)/Contents/MacOS/[^/]+$').firstMatch(program)?[1] ?? program;
-
 /// The signature of the running app and the seal of its files. [seal] is null when the
 /// signature has no team to compare with, or for a copy from the store.
 typedef MacFiles = ({MacSignature signature, MacSeal? seal});

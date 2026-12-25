@@ -579,8 +579,9 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// not need to be started.
   ///
   /// A fact that is **not in the answer** does not exist on this system. **Null** means
-  /// that it could not be read, so do not read it as false. This version has facts for
-  /// web only: the answer is empty on each other system.
+  /// that it could not be read, so do not read it as false. Windows, macOS, Linux and web
+  /// have facts, and each [SystemFact] names its systems. The answer is empty on Android
+  /// and iOS. Many facts together can identify a computer: do not send or save them so.
   ///
   /// ```dart
   /// final facts = await RuntimeGuard.instance.systemFacts({SystemFact.passkeyDevice});

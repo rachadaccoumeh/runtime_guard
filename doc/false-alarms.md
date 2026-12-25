@@ -86,8 +86,8 @@ the configuration object of that system.
 | `GetProcessMitigationPolicy` | Windows | Reads this setting back | `hardenProcess()` |
 | `WerSetFlags` | Windows | Keeps the heap out of the crash reports of this app | `hardenProcess()` |
 | `WerGetFlags` | Windows | Reads this setting back | `hardenProcess()` |
-| `WTSQuerySessionInformationW` | Windows | Asks each 2 seconds if the user locked the computer | `RuntimeGuardIdleTimeout(lockWithSystem: true)` |
-| `WTSFreeMemory` | Windows | Frees the answer | `RuntimeGuardIdleTimeout(lockWithSystem: true)` |
+| `WTSQuerySessionInformationW` | Windows | Asks each 2 seconds if the user locked the computer | `RuntimeGuardIdleTimeout(lockWithSystem: true)`, `systemFacts()` |
+| `WTSFreeMemory` | Windows | Frees the answer | `RuntimeGuardIdleTimeout(lockWithSystem: true)`, `systemFacts()` |
 | `GetCurrentPackageFullName` | Windows | The name of an MSIX app with its version, for the next two rows | The own signature |
 | `GetCurrentPackagePath` | Windows | The folder of an MSIX app | The own signature |
 | `GetStagedPackageOrigin` | Windows | Tells if the store, a file or a company installed an MSIX app | `installSource()`, `unofficialStore` |
@@ -97,24 +97,34 @@ the configuration object of that system.
 | `WTHelperGetProvCertFromChain` | Windows | Finds the certificate of the signer | `appIntegrity`, `appSigners()` |
 | `CertGetNameStringW` | Windows | Reads the name and the organization in the certificate | `appIntegrity`, `appSigners()` |
 | `IsDebuggerPresent` | Windows | Tells if a debugger is attached to this app. The Flutter template for Windows calls it too | `debug` |
-| `K32EnumProcessModulesEx` | Windows | Lists the libraries of this app, never of another one | `hooks` |
-| `GetModuleFileNameW` | Windows | The file name of each library | `hooks` |
+| `K32EnumProcessModulesEx` | Windows | Lists the libraries of this app, never of another one | `hooks`, `systemFacts()` |
+| `GetModuleFileNameW` | Windows | The file name of each library | `hooks`, `systemFacts()` |
 | `GetSystemInfo` | Windows | The end of the memory of an app | `hooks` |
 | `VirtualQuery` | Windows | Goes through the memory of this app to find code that belongs to no loaded library | `hooks` |
-| `ReadProcessMemory` | Windows | Copies the header and the name of such a library, at most 256 bytes at a time and only from this app. A direct read would end the app when another thread frees the memory | `hooks` |
-| `GetTokenInformation` | Windows | Tells if this app has administrator rights, and if it runs in an AppContainer | `privilegedAccess`, `malware` |
-| `NtQuerySystemInformation` | Windows | Reads one value: how Windows tests the signatures of drivers. Never the list of the programs | `bootloader` |
-| `RegGetValueW` | Windows | Reads the names of the maker, the computer and the firmware. The device record: the identifier of this Windows (`MachineGuid`), only as a salted hash in the record | `simulator`, the device record |
+| `ReadProcessMemory` | Windows | Copies the header and the name of such a library, at most 256 bytes at a time and only from this app. A direct read would end the app when another thread frees the memory | `hooks`, `systemFacts()` |
+| `GetTokenInformation` | Windows | Tells if this app has administrator rights, and if it runs in an AppContainer | `privilegedAccess`, `malware`, `systemFacts()` |
+| `NtQuerySystemInformation` | Windows | Reads one value: how Windows tests the signatures of drivers. Never the list of the programs. The facts: memory integrity | `bootloader`, `systemFacts()` |
+| `RegGetValueW` | Windows | Reads the names of the maker, the computer and the firmware. The device record: the identifier of this Windows (`MachineGuid`), only as a salted hash in the record. The facts: Secure Boot and the Developer Mode | `simulator`, the device record, `systemFacts()` |
 | `MoveFileExW` | Windows | Gives the new record its name only when no other process of the app made one | The device record |
 | `CreateToolhelp32Snapshot` | Windows | The list of the running programs, to find a name of your own list | `malware` with `watchedPrograms` |
 | `Process32FirstW` | Windows | The first program of this list | `malware` with `watchedPrograms` |
 | `Process32NextW` | Windows | The next one | `malware` with `watchedPrograms` |
 | `ProcessIdToSessionId` | Windows | Leaves out the programs of another person who uses the computer at the same time | `malware` with `watchedPrograms` |
-| `CloseHandle` | Windows | Closes this list | `malware` with `watchedPrograms` |
+| `CloseHandle` | Windows | Closes this list, and the folder of the app after `CreateFileW` | `malware` with `watchedPrograms`, `systemFacts()` |
 | `GetBestInterfaceEx` | Windows | Tells which network adapter the traffic would use. It sends nothing | `systemVPN` |
 | `GetAdaptersAddresses` | Windows | The kind of this adapter | `systemVPN` |
 | `WinHttpGetIEProxyConfigForCurrentUser` | Windows | Tells if the user has a proxy | `proxy` |
 | `WinHttpGetDefaultProxyConfiguration` | Windows | Tells if the computer has a proxy | `proxy` |
+| `Tbsi_GetDeviceInfo` | Windows | Tells if the computer has a TPM 2.0. It uses no key | `systemFacts()` |
+| `WscGetSecurityProviderHealth` | Windows | Tells if an antivirus product is on. It reads no name | `systemFacts()` |
+| `CertOpenStore` | Windows | Opens the list of the root certificates that this user added, only to read | `systemFacts()` |
+| `CertEnumCertificatesInStore` | Windows | Counts them. It reads no name | `systemFacts()` |
+| `CertCloseStore` | Windows | Closes this list | `systemFacts()` |
+| `GetSystemMetrics` | Windows | Tells if the app runs over a remote desktop | `systemFacts()` |
+| `IsWow64Process2` | Windows | Tells if the computer has an Arm processor | `systemFacts()` |
+| `CreateFileW` | Windows | Asks for the right to add a file to the folder of the app. It makes no file | `systemFacts()` |
+| `GetModuleHandleW` | Windows | The place of the program and of `flutter_windows.dll` in the memory of this app | `systemFacts()` |
+| `K32QueryWorkingSetEx` | Windows | Tells which pages of their code are changed copies. Only for this app | `systemFacts()` |
 | `LocalAlloc` | Windows | Memory for these calls | Each call of this table |
 | `LocalFree` | Windows | Frees this memory | Each call of this table |
 
@@ -123,31 +133,31 @@ the configuration object of that system.
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `clock_gettime_nsec_np` | macOS | The time since the start of the computer | The time check |
-| `sysctlbyname` | macOS | The identifier of this run of macOS (`kern.bootsessionuuid`) and a counter that goes on over a restart (`kern.monotonicclock_usecs`). `installSource()` in an app for Intel: tells if Rosetta runs it. The start arguments of macOS (`kern.bootargs`), and if it runs in a virtual machine (`kern.hv_vmm_present`) | The time check, `installSource()`, `privilegedAccess`, `simulator` |
+| `sysctlbyname` | macOS | The identifier of this run of macOS (`kern.bootsessionuuid`) and a counter that goes on over a restart (`kern.monotonicclock_usecs`). `installSource()` in an app for Intel: tells if Rosetta runs it. The start arguments of macOS (`kern.bootargs`), and if it runs in a virtual machine (`kern.hv_vmm_present`). The facts: if Rosetta runs the app | The time check, `installSource()`, `privilegedAccess`, `simulator`, `systemFacts()` |
 | `gethostuuid` | macOS | The identifier of the computer, only as a salted hash in the record | The time check, the device record |
 | `CFBundleGetMainBundle` | macOS | The bundle of this app | The time check, the device record |
 | `CFBundleGetIdentifier` | macOS | The bundle identifier, for the name of the record | The time check, the device record |
-| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the device record, the own signature, `debug`, `systemVPN`, `proxy` |
+| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the device record, the own signature, `debug`, `systemVPN`, `proxy`, `systemFacts()` |
 | `CFStringGetTypeID` | macOS | The same, for a text | The time check, the device record, the own signature, `debug`, `systemVPN` |
 | `CFStringGetLength` | macOS | The length of a text | The time check, the device record, the own signature, `debug`, `systemVPN` |
 | `CFStringGetCString` | macOS | Reads a text | The time check, the device record, the own signature, `debug`, `systemVPN` |
-| `CFRelease` | macOS | Releases an object of the package | `copySensitive()`, the own signature, `debug`, `systemVPN`, `proxy`, `malware`, `passcode` |
-| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()`, the own signature, `debug`, `systemVPN`, `proxy`, `malware` |
-| `CFNumberGetTypeID` | macOS | The type of a number | The own signature, `debug`, `proxy` |
-| `CFNumberGetValue` | macOS | Reads a number | The own signature, `debug`, `proxy` |
-| `CFBooleanGetTypeID` | macOS | The type of a yes or no value | The own signature |
-| `CFBooleanGetValue` | macOS | Reads a yes or no value | The own signature |
-| `CFArrayGetTypeID` | macOS | The type of a list | `malware` |
-| `CFArrayGetCount` | macOS | The size of a list | `malware` |
-| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | The own signature, `debug`, `systemVPN`, `proxy` |
+| `CFRelease` | macOS | Releases an object of the package | `copySensitive()`, the own signature, `debug`, `systemVPN`, `proxy`, `malware`, `passcode`, `systemFacts()` |
+| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()`, the own signature, `debug`, `systemVPN`, `proxy`, `malware`, `systemFacts()` |
+| `CFNumberGetTypeID` | macOS | The type of a number | The own signature, `debug`, `proxy`, `systemFacts()` |
+| `CFNumberGetValue` | macOS | Reads a number | The own signature, `debug`, `proxy`, `systemFacts()` |
+| `CFBooleanGetTypeID` | macOS | The type of a yes or no value | The own signature, `systemFacts()` |
+| `CFBooleanGetValue` | macOS | Reads a yes or no value | The own signature, `systemFacts()` |
+| `CFArrayGetTypeID` | macOS | The type of a list | `malware`, `systemFacts()` |
+| `CFArrayGetCount` | macOS | The size of a list | `malware`, `systemFacts()` |
+| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | The own signature, `debug`, `systemVPN`, `proxy`, `systemFacts()` |
 | `CFDictionaryGetCount` | macOS | Tells if macOS gave an empty dictionary | `proxy` |
-| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | The own signature, `debug`, `systemVPN`, `proxy` |
+| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | The own signature, `debug`, `systemVPN`, `proxy`, `systemFacts()` |
 | `SecCodeCopySelf` | macOS | The code object of this app | The own signature, `debug` |
 | `SecCodeCheckValidity` | macOS | Tests the signature of the running app, with no request to a server | The own signature |
 | `SecRequirementCreateWithString` | macOS | Makes the question for this test, for example "a Developer ID certificate" | The own signature |
 | `SecCodeCopySigningInformation` | macOS | Reads the team, the flags and the entitlements of this app, and for `debug` if a debugger was attached | The own signature, `debug` |
 | `sysctl` | macOS | Tells if a debugger is attached to this app | `debug` |
-| `proc_pidinfo` | macOS | Lists the code in the memory of this app, with its file names | `hooks` |
+| `proc_pidinfo` | macOS | Lists the code in the memory of this app, with its file names | `hooks`, `systemFacts()` |
 | `getxattr` | macOS | Tells if the folder of this app has the mark of a download | `installSource()`, `unofficialStore` |
 | `SecStaticCodeCreateWithPath` | macOS | The files of this app | `checkFiles: true` |
 | `SecStaticCodeCheckValidityWithErrors` | macOS | Compares the program and `App.framework` with their signature | `checkFiles: true` |
@@ -165,6 +175,14 @@ the configuration object of that system.
 | `sel_registerName` | macOS | Finds a function of a class | `copySensitive()`, `malware`, `passcode`, `unsecureWifi` |
 | `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()`, the own signature, `debug`, `malware`, `passcode`, `unsecureWifi` |
 | `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()`, the own signature, `debug`, `malware`, `passcode`, `unsecureWifi` |
+| `CFArrayGetValueAtIndex` | macOS | Reads a value of a list | `systemFacts()` |
+| `IOServiceMatching` | macOS | Makes the question for the next function | `systemFacts()` |
+| `IOServiceGetMatchingService` | macOS | Tells if the Mac has a Secure Enclave. It opens no connection to it | `systemFacts()` |
+| `IOObjectRelease` | macOS | Ends this read | `systemFacts()` |
+| `CGSessionCopyCurrentDictionary` | macOS | Tells if the session of this user is on the screen | `systemFacts()` |
+| `AudioObjectGetPropertyData` | macOS | Tells if an app uses the main microphone. It records nothing and shows no prompt | `systemFacts()` |
+| `SecTrustSettingsCopyCertificates` | macOS | The certificates with an own rule of the user or of an administrator | `systemFacts()` |
+| `SecTrustSettingsCopyTrustSettings` | macOS | Tells if the rule is "trust". It reads no name | `systemFacts()` |
 | `pthread_main_np` | macOS | Tells if this is the main thread | `copySensitive()`, `RuntimeGuardProtectedKeyboard` |
 
 ### Linux
@@ -176,10 +194,10 @@ the configuration object of that system.
 | `/etc/machine-id` | Linux | The identifier of the computer, only as a salted hash in the record | The time check, the device record |
 | `g_application_get_default` | Linux | The GTK app | The time check, the device record |
 | `g_application_get_application_id` | Linux | The identifier of the GTK app, for the name of the record | The time check, the device record |
-| `/.flatpak-info` | Linux | The name of the Flatpak of this app, or only if there is one | The own package, `debug` |
-| `/proc/self/status` | Linux | The number of the process that traces this app, and the user of this app | `debug`, `privilegedAccess` |
+| `/.flatpak-info` | Linux | The name of the Flatpak of this app, or only if there is one | The own package, `debug`, `systemFacts()` |
+| `/proc/self/status` | Linux | The number of the process that traces this app, and the user of this app | `debug`, `privilegedAccess`, `systemFacts()` |
 | `/proc/self/ns/pid` | Linux | Tells if the app runs in a container, where Linux hides this number | `debug` |
-| `/proc/self/maps` | Linux | The file names of the libraries in this app | `hooks` |
+| `/proc/self/maps` | Linux | The file names of the libraries in this app | `hooks`, `systemFacts()` |
 | `/proc/self/task` | Linux | The names of the threads of this app, and the process that traces one of them | `hooks`, `debug` |
 | `/proc/self/uid_map` | Linux | Tells if the number 0 is the root user of the computer or only of a container | `privilegedAccess` |
 | `/sys/class/dmi/id` | Linux | The names of the maker, the computer and the firmware. No serial number | `simulator` |
@@ -189,7 +207,17 @@ the configuration object of that system.
 | `connect` | Linux | Gives it an address that belongs to nobody (192.0.2.1 and 2001:db8::1). For this kind of socket Linux sends nothing | `systemVPN` |
 | `getsockname` | Linux | Reads the own address that Linux chose | `systemVPN` |
 | `close` | Linux | Closes the socket | `systemVPN` |
-| `access` | Linux | Tells if this user can write the program of this app, only for a program in `/usr` or `/opt` | The own package |
+| `access` | Linux | Tells if this user can write the program of this app and its folder. The own package asks it only for a program in `/usr` or `/opt` | The own package, `systemFacts()` |
+| `/run/.containerenv` | Linux | Tells if the app runs in Podman | `systemFacts()` |
+| `/.dockerenv` | Linux | Tells if the app runs in Docker | `systemFacts()` |
+| `/sys/firmware/efi` | Linux | The values `SecureBoot` and `SetupMode` of the firmware | `systemFacts()` |
+| `/sys/class/tpm` | Linux | The version of the TPM | `systemFacts()` |
+| `/proc/self/exe` | Linux | Tells if the program file of this app is gone | `systemFacts()` |
+| `/etc/ld.so.preload` | Linux | Tells only if the file is there and not empty | `systemFacts()` |
+| `/proc/self/mountinfo` | Linux | The disk of the folder with the app data | `systemFacts()` |
+| `/sys/class/block` | Linux | Tells if this disk is encrypted | `systemFacts()` |
+| `gdk_display_get_default` | Linux | The display of the GTK app | `systemFacts()` |
+| `g_type_name_from_instance` | Linux | Tells if it is Wayland or X11 | `systemFacts()` |
 | `getrlimit` | Linux | Reads the limit of the memory image after a crash | `hardenProcess()` |
 | `setrlimit` | Linux | Sets this limit | `hardenProcess()` |
 

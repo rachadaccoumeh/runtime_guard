@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 
+import 'no_such_fact.dart';
 import 'page_rules_web.dart';
 import 'system_fact.dart';
 
@@ -15,12 +16,14 @@ T? orNull<T>(T Function() read) {
 
 const Duration _limit = Duration(seconds: 2);
 
-/// Reads each [wanted] fact on its own. Null is a failed read.
+/// Reads each [wanted] fact of a page on its own. Null is a failed read.
 Future<Map<SystemFact, Object?>> readPageFacts(Set<SystemFact> wanted) async {
   final facts = <SystemFact, Object?>{};
   for (final fact in wanted) {
     try {
       facts[fact] = await _read(fact);
+    } on NoSuchFact {
+      continue;
     } on Object {
       facts[fact] = null;
     }
@@ -40,6 +43,7 @@ FutureOr<Object?> _read(SystemFact fact) => switch (fact) {
       SystemFact.inlineScriptBlocked => _isInlineScriptBlocked(),
       SystemFact.evalBlocked => orNull(() => _compile('')) == null,
       SystemFact.trustedTypesRequired => orNull(() => _createElement('div').innerHTML = 'x') == null,
+      _ => throw const NoSuchFact(),
     };
 
 Future<bool> _answer(JSPromise<JSBoolean> promise) async => (await promise.toDart.timeout(_limit)).toDart;

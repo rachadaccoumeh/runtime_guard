@@ -249,6 +249,49 @@ RuntimeGuardConfig(
   **Never do this in a build for the App Store**, because Apple refuses functions that are not public. A normal build does
   not have the name of the function, and the CI of this package looks for it.
 
+### Facts about the computer
+
+`systemFacts` reads only the facts that you name. It needs no configuration and no `start()`. A fact is information and
+never a threat, and it is not in `serverReport()`.
+
+```dart
+final facts = await RuntimeGuard.instance.systemFacts({SystemFact.remoteSession, SystemFact.secureHardware});
+if (facts[SystemFact.remoteSession] == true) {
+  // For example: do not show the secret on this screen.
+}
+```
+
+A fact that is **not in the answer** does not exist on this system. **Null** means that it could not be read: never read
+it as false.
+
+| Fact | Windows | macOS | Linux |
+|---|---|---|---|
+| `secureBoot`: only signed systems start | yes | no | yes, not in a sandbox |
+| `memoryIntegrity`: protects the memory of Windows | yes | no | no |
+| `secureHardware`: a TPM 2.0 or a Secure Enclave is there | yes | yes | yes |
+| `developerMode` | yes | no | no |
+| `antivirusActive` | yes | no | no |
+| `addedRootCertificates`: a number | this user | this user and the administrator | no |
+| `remoteSession` | yes | yes | no |
+| `screenLocked` | yes | no | no |
+| `microphoneInUse` | no | yes | no |
+| `emulatedProcessor`: an app for Intel on an Arm processor | yes | yes | no |
+| `sandbox`: its name | yes | yes | yes |
+| `foreignLibraries`: at most 10 file names | yes | yes | yes |
+| `appFolderWritable`: this user can change the app folder | yes | no | yes |
+| `programReplaced`: an update came while the app runs | no | no | yes |
+| `displayServer`: `wayland` or `x11` | no | no | yes |
+| `loaderVariables`: the names of settings that put a library into the app | no | no | yes |
+| `storageEncrypted`: true or null, never false | no | no | yes |
+| `changedAppCode`: `.exe` and `flutter_windows.dll` in the memory | yes | no | no |
+
+- **Do not block a user for a fact.** Each value is normal on many honest computers. The comment of each `SystemFact` has
+  its limit.
+- **A person who controls the computer can change each answer.**
+- **Do not send all facts together.** They can identify a computer. `foreignLibraries` shows which programs a person has.
+  See [Privacy](privacy.md).
+- The call waits at most 15 seconds. A fact that needs longer is null.
+
 ### Protect the files of the app
 
 A check inside the app cannot protect the files of the app: who can change them can also change the check. The system can.

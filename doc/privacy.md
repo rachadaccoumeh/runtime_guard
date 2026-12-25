@@ -41,11 +41,12 @@ them.
 | `serverReport()` | A new scan of all your selected checks, and the clock. The text has your challenge, the name of the system (for example `windows`), states and reason keys: no name of another app, no device id | Each type of the checks in it |
 | `RuntimeGuardSecrets` | A file of your app. `binding` also runs `appIntegrity`, `toolCheck` also runs `hooks` and `debug` | Nothing about the user. Its status: Diagnostics |
 | `systemFacts()` (Web) | Only the facts that you name: for example the time zone, if the app is installed, if a passkey is possible, and the servers that the page used, with no path | Diagnostics. Many facts together: see the warning below |
+| `systemFacts()` (Windows, macOS, Linux) | Only the facts that you name, for example if the computer has a TPM. `foreignLibraries` gives the file names of libraries, so it can show which programs a person has, also ones for a disability. `microphoneInUse` tells that an app uses the microphone, and never the sound. `addedRootCertificates` gives only a number | Diagnostics. `foreignLibraries`: Installed apps, and possible health data. Best: do not send it |
 | `copySensitive()` | Nothing. It puts your text on the clipboard | Not a result |
 
 **Many facts together are a fingerprint.** The time zone, the browser and some more values can recognise one visitor, also
-with no name and no cookie. Privacy law treats this as an identifier. So read only the facts that you need, use them in
-the page, and do not send or save them together.
+with no name and no cookie. The facts of a computer can do the same. Privacy law treats this as an identifier. So read only the facts that you need, use them in
+the app or the page, and do not send or save them together.
 
 **Send `reasonKeys`, not `reasons`.** A reason can hold the name of another app or of its library after the first `:`.
 

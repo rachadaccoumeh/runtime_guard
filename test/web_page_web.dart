@@ -104,7 +104,9 @@ void main() {
 
     test('gives each fact with its type', () async {
       final facts = await RuntimeGuard.instance.systemFacts(SystemFact.values.toSet());
-      expect(facts.keys, SystemFact.values);
+      // The next ones are for a desktop, so they have no key.
+      expect(facts.keys, SystemFact.values.take(11));
+      expect(facts.keys.last, SystemFact.trustedTypesRequired);
       expect(facts[SystemFact.secureContext], isTrue);
       expect(facts[SystemFact.crossOriginIsolated], isA<bool>());
       expect(facts[SystemFact.installedAsApp], isFalse);

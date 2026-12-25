@@ -48,10 +48,7 @@ LinuxPackage readLinuxPackage(
     final isLocal = snap.split('/').last.startsWith('x');
     return (format: isLocal ? LinuxFormat.localSnap : LinuxFormat.snap, name: environment['SNAP_NAME']);
   }
-  final image = _folder(environment['APPDIR']);
-  if (image != null && environment['APPIMAGE'] != null && program.startsWith('$image/')) {
-    return (format: LinuxFormat.appImage, name: null);
-  }
+  if (imageFolderOf(program, environment) != null) return (format: LinuxFormat.appImage, name: null);
   final isSystem = isInSystemFolder(program) && isReadOnly(program) && isReadOnly(File(program).parent.path);
   return (format: isSystem ? LinuxFormat.system : LinuxFormat.none, name: null);
 }
@@ -60,6 +57,12 @@ LinuxPackage readLinuxPackage(
 String? snapFolderOf(String program, Map<String, String> environment) {
   final snap = _folder(environment['SNAP']);
   return snap != null && program.startsWith('$snap/') ? snap : null;
+}
+
+/// The folder of the open AppImage that has [program], or null.
+String? imageFolderOf(String program, Map<String, String> environment) {
+  final image = _folder(environment['APPDIR']);
+  return image != null && environment['APPIMAGE'] != null && program.startsWith('$image/') ? image : null;
 }
 
 /// The value of `name` in the part `[Application]`.

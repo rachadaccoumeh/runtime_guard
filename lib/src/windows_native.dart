@@ -43,13 +43,14 @@ T withMemory<T>(T Function(WindowsMemory memory) action) {
 ///
 /// With only a name, Windows can take a file with this name from the folder of
 /// the app. Throws an [ArgumentError] when Windows does not have the library.
-DynamicLibrary openSystemLibrary(String name) => DynamicLibrary.open('$_systemFolder\\$name');
+DynamicLibrary openSystemLibrary(String name) => DynamicLibrary.open('$windowsSystemFolder\\$name');
 
 /// Always loaded in each process, so a name cannot open another file. It gives
 /// the folder of all other libraries.
 final DynamicLibrary kernel32 = DynamicLibrary.open('kernel32.dll');
 
-final String _systemFolder = withMemory((memory) {
+/// The folder `System32`.
+final String windowsSystemFolder = withMemory((memory) {
   const characters = 261; // MAX_PATH and the zero
   final path = memory<Uint16>(characters * sizeOf<Uint16>());
   final length = systemCall('GetSystemDirectoryW', 0, () => _getSystemDirectory(path, characters));
@@ -77,9 +78,30 @@ String? windowsRegistryText(String path, String name) => withMemory((memory) {
       return answer.isEmpty ? null : answer;
     });
 
+/// The number [name] in the key [path] of `HKEY_LOCAL_MACHINE`. Gives [missing] when Windows
+/// does not have it, and null when it is not readable.
+int? windowsRegistryNumber(String path, String name, {int? missing}) => withMemory((memory) {
+      final number = memory<Uint32>(sizeOf<Uint32>());
+      final size = memory<Uint32>(sizeOf<Uint32>())..value = sizeOf<Uint32>();
+      final key = memory.wide(path);
+      final value = memory.wide(name);
+      final status = systemCall(
+        'RegGetValueW',
+        -1,
+        () => _registryValue(_localMachine, key, value, _onlyNumber | _view64, nullptr, number.cast(), size),
+      );
+      return switch (status) {
+        0 => number.value,
+        _notFound => missing,
+        _ => null,
+      };
+    });
+
 /// `HKEY_LOCAL_MACHINE`: a negative number of 32 bits, extended to a pointer.
 const int _localMachine = -0x7ffffffe;
 const int _onlyText = 2; // RRF_RT_REG_SZ
+const int _onlyNumber = 0x10; // RRF_RT_REG_DWORD
+const int _notFound = 2; // ERROR_FILE_NOT_FOUND
 const int _view64 = 0x10000; // RRF_SUBKEY_WOW6464KEY
 const int _zeros = 0x0040; // LPTR
 
@@ -100,6 +122,10 @@ final Pointer<Void> Function(Pointer<Void>) globalFree = kernel32
 /// This process. It is not a real handle, so nothing closes it.
 final int Function() currentProcess =
     kernel32.lookupFunction<IntPtr Function(), int Function()>('GetCurrentProcess');
+
+/// Closes a handle that Windows gave to the caller.
+final int Function(int handle) closeHandle =
+    kernel32.lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');
 
 /// Gives the family name of the MSIX package of the app, or [noPackage].
 final int Function(Pointer<Uint32> size, Pointer<Uint16> name) packageFamilyName = kernel32.lookupFunction<

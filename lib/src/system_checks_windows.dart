@@ -9,8 +9,11 @@ import 'guard_config.dart';
 import 'messages.g.dart';
 import 'slow_reads.dart';
 import 'system_checks.dart';
+import 'system_fact.dart';
+import 'system_fact_reads.dart';
 import 'windows_computer.dart';
 import 'windows_computer_rules.dart';
+import 'windows_facts.dart';
 import 'windows_network.dart';
 import 'windows_network_rules.dart';
 import 'windows_process.dart';
@@ -125,6 +128,9 @@ class WindowsCalls extends SystemCalls {
   @override
   Future<bool?> isLocked() =>
       SlowReads.shared.run(isWindowsLocked, isWindowsLocked, limit: const Duration(seconds: 5));
+
+  @override
+  Future<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) => readFacts(wanted, windowsFacts);
 
   @override
   Future<InstallSourceMessage> installSource() => _readSource(slowCallLimit);

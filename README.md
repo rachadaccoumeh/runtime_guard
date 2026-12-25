@@ -282,7 +282,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | `hardenProcess()` | Windows and Linux: limits the process of your app, for the rest of its life. Windows then takes a library that has only a name from the folder of the app or from the system folder, and keeps the heap out of crash reports. Linux is asked to keep no memory image after a crash. Call it as the first line of `main()`, and test each plugin with it: see [Platform setup](doc/platform-setup.md#limit-the-process). |
 | `protectFile(path)` | Linux and macOS: closes a file or a folder for the other users of the computer. It does not encrypt. |
 | `setPrintHidden(bool)` | Web: a printed page or a PDF does not show the app. It does not stop a screenshot. |
-| `systemFacts(wanted)` | Web: reads the facts that you name, for example if a passkey is possible or if your `Content-Security-Policy` works. Information only, never a threat. See [Web](doc/web.md#facts-about-the-page). |
+| `systemFacts(wanted)` | Windows, macOS, Linux and web: reads the facts that you name, for example if the computer has a TPM or if a passkey is possible. Information only, never a threat. See [desktop](doc/platform-setup.md#facts-about-the-computer) and [web](doc/web.md#facts-about-the-page). |
 
 Each protection call returns `false` when the device has no such protection. Only `copySensitive` on Android 12 and earlier copies the text and returns `true`: these versions do not use the mark.
 
@@ -413,7 +413,7 @@ example with `false`. A test compares this table with the code. It does not say 
 | `lockWithSystem` of `RuntimeGuardIdleTimeout` | no | no | yes | no | no | no |
 | `acrossTabs` of `RuntimeGuardIdleTimeout` | no | no | no | no | no | yes |
 | `setPrintHidden()` | no | no | no | no | no | yes |
-| `systemFacts()` | no | no | no | no | no | yes |
+| `systemFacts()` | no | no | yes | yes | yes | yes |
 | `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | `closeAddress` |
 | `trustedNow()` | no | no | yes | yes | yes | partly |
 | `installSource()` | yes | yes | MSIX only | yes | yes | no |
