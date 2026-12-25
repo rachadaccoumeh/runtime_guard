@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/src/reason_table.dart';
 import 'package:runtime_guard/testing.dart';
 
 /// `doc/server_report.py` is the server sample of `doc/server.md`.
@@ -26,6 +27,18 @@ void main() {
 
     final time = RegExp('"time":"[^"]*"');
     expect(report.replaceFirst(time, ''), sample.replaceFirst(time, ''));
+  });
+
+  test('the server sample asks each system only for checks that the package has there', () {
+    final lists = {
+      for (final match in RegExp(r'^    "(\w+)": (?:\{(.*)\}|set\(\)),$', multiLine: true)
+          .allMatches(File('doc/server_report.py').readAsStringSync()))
+        match[1]!: {for (final name in RegExp(r'"(\w+)"').allMatches(match[2] ?? '')) name[1]!},
+    };
+    expect(lists.keys, ['android', 'ios', 'windows', 'macos', 'linux', 'web']);
+    for (final MapEntry(key: system, value: names) in lists.entries) {
+      expect(checksOn(system).map((threat) => threat.name), containsAll(names), reason: system);
+    }
   });
 
   test('the server sample passes its own tests', () {

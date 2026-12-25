@@ -168,9 +168,12 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [ArgumentError]. A scan that already runs does not answer: the report
   /// waits for it and then runs its own.
   ///
-  /// The text has the challenge, the time of the device, and for each check
-  /// the state, `isThreat` and the reason keys. It has no name of another app
-  /// and no device id. A check that gave no answer stays in it as `unknown`.
+  /// The text has the challenge, the name of the system (`android`, `ios`,
+  /// `windows`, `macos`, `linux`, `web`, or another one, for example `tvos`), the
+  /// time of the device, and for each check the state, `isThreat` and the reason
+  /// keys. The name of the system is what the app says, not a proof: a changed
+  /// app can send another one. The text has no name of another app and no device
+  /// id. A check that gave no answer stays in it as `unknown`.
   /// [Threat.screenshot], [Threat.screenRecording] and [Threat.ongoingCall]
   /// are not in it, because a scan does not read them.
   ///
@@ -198,6 +201,7 @@ class RuntimeGuard with WidgetsBindingObserver {
     return jsonEncode({
       'format': 1,
       'challenge': challenge,
+      'platform': systemName,
       'time': DateTime.now().toUtc().toIso8601String(),
       'results': [
         for (final result in results)

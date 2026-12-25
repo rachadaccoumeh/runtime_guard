@@ -8,10 +8,13 @@ action, for example a sign-in or a payment.
 > `clean` can also hide a source that was not read, see [Limits](limits.md#all-checks).
 
 ```json
-{"format":1,"challenge":"AAEC...","time":"2027-01-01T00:00:00.000Z",
+{"format":1,"challenge":"AAEC...","platform":"android","time":"2027-01-01T00:00:00.000Z",
  "results":[{"threat":"hooks","state":"unknown","isThreat":false,"reasons":["scan_timeout"]}]}
 ```
 
+- `platform` is the system: `android`, `ios`, `windows`, `macos`, `linux` or `web`. Another system has its own name,
+  for example `tvos`. An iPhone app on a Mac gives `ios`. **It is what the app says, not a proof:** a changed app can
+  send another name.
 - `time` is the clock of the device. The user can change it, so your server uses its own clock.
 - `results` has each check that your app selected, also with the state `unknown` or `notSupported`. `screenshot`,
   `screenRecording` and `ongoingCall` are never in it: they are events, and a scan does not read them.
@@ -52,13 +55,18 @@ the device proof: use the service of Google or a library for that, and do it fir
    (`scanTimeout`), and 30 when another scan runs.
 2. **Hash the received bytes before you read them,** and compare the hash with the verified proof.
 3. **Delete the challenge in one step** when you read it. Then a replay finds nothing.
-4. **List the checks that must answer,** one list for each system. A missing check is no good report. Leave out
+4. **Compare `platform` with the system of the proof.** Play Integrity is from Android, and App Attest here is from
+   your iOS app. When they differ, refuse: a changed Android app could say `windows`, where fewer checks answer. The sample knows no such proof
+   for desktop and web. There it never answers `ok`, it asks for one more step.
+5. **List the checks that must answer,** one list for each system. `notSupported` is right only from a system that does
+   not have the check, see [What works where](../README.md#what-works-where). So do not put such a check in the list of
+   that system. A missing check is no good report. Leave out
    the checks that often give `unknown` on honest phones, for example `locationSpoofing` with no permission.
    In the sample, a threat of a check in this list refuses the action. A threat of another check asks for one more
    step, because an honest user can have it, for example a VPN. See [Rollout](rollout.md#3-read-the-reasons-that-honest-users-have).
-5. **`unknown` is not good, and it is not an attack.** Ask for one more step, for example the password or a code.
+6. **`unknown` is not good, and it is not an attack.** Ask for one more step, for example the password or a code.
    Do the same when the proof service has an error, and when an honest phone cannot give a proof.
-6. **Set a lowest app version.** An old changed copy has none of the new checks. Play Integrity gives the version
+7. **Set a lowest app version.** An old changed copy has none of the new checks. Play Integrity gives the version
    in its answer. A version that only the app sends can be false. This helps only for actions that need your server.
 
 The answer for the user must not say which check found something. A person must be able to ask for help from a human.

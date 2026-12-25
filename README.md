@@ -250,7 +250,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | Call | Use |
 |---|---|
 | `scan()` | Runs the selected checks now, for example before a payment. |
-| `serverReport(challenge)` | Runs a new scan and gives one text for your server, with the challenge of the server, the state of each check and the reason keys. It is a report, not a proof: see [Server report](doc/server.md). |
+| `serverReport(challenge)` | Runs a new scan and gives one text for your server, with the challenge of the server, the name of the system, the state of each check and the reason keys. It is a report, not a proof: see [Server report](doc/server.md). |
 | `updateTrustedTime(fetch)` | Runs your request for the time of your server and gives the answer to the time check. Returns false, so ask again, when it took more than 10 seconds or the system stopped the app: see [the server recipe](doc/network-and-storage.md#a-server-time-for-timespoofing). |
 | `trustedNow()` | Desktop and web: the earliest and, when it is proved, the latest possible real time, for an expiry or an unlock date. **Always empty on Android and iOS in this version**: see [the two rules](doc/network-and-storage.md#the-time-for-an-expiry-or-an-unlock-date). |
 | `setTrustedTime(serverTime)` | Gives the time check a trusted time from your server. Call it at once after the answer. The package saves it on the device, so a wrong time also stays until the next call: see [the server recipe](doc/network-and-storage.md#a-server-time-for-timespoofing). When `timeSpoofing` is selected and the guard is started, the check then runs at once. |

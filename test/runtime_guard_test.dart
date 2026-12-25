@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -850,6 +850,7 @@ void main() {
       expect(json, {
         'format': 1,
         'challenge': challenge,
+        'platform': kIsWeb ? 'web' : 'android',
         'results': [
           {'threat': 'malware', 'state': 'detected', 'isThreat': true, 'reasons': ['blocked_app']},
           {'threat': 'hooks', 'state': 'unknown', 'isThreat': false, 'reasons': ['native_side_missing']},
@@ -857,6 +858,15 @@ void main() {
           {'threat': 'debug', 'state': 'clean', 'isThreat': false, 'reasons': <Object?>[]},
         ],
       });
+    });
+
+    test('has the system that the app runs on', () async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await guard.start(config({Threat.hooks: ThreatAction.report}));
+      for (final platform in [TargetPlatform.iOS, TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect((await report())['platform'], kIsWeb ? 'web' : platform.name.toLowerCase());
+      }
     });
 
     test('a check that is too slow stays in the text as unknown', () async {

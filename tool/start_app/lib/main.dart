@@ -15,8 +15,8 @@ import 'protections.dart';
 /// variable `START_APP_CASE` selects the case:
 ///
 /// - not set: the strictest configuration for phones, with no configuration for
-///   the desktop. Each check is not supported and nothing blocks. Then it
-///   compares the real clock with trusted times.
+///   the desktop. Each check is not supported and nothing blocks. The server
+///   report names this system. Then it compares the real clock with trusted times.
 /// - `new`: the same with a filled configuration for the desktop. Nothing blocks.
 /// - `raw`: the values that the package reads, with no rule.
 /// - `soak`: 1,000 scans. Nothing blocks and no answer changes.
@@ -129,7 +129,15 @@ Future<bool> _startsAsBefore() async {
             // Dart checks its own obfuscation on each system.
             (threat == Threat.obfuscationIssues ? CheckState.clean : CheckState.notSupported),
       ) &&
+      await _namesTheSystem() &&
       await _checksTheTime();
+}
+
+/// `serverReport()` names the system that the app runs on.
+Future<bool> _namesTheSystem() async {
+  final report = jsonDecode(await RuntimeGuard.instance.serverReport('0123456789abcdef')) as Map<String, Object?>;
+  _print('platform', report['platform']);
+  return report['platform'] == Platform.operatingSystem;
 }
 
 /// The values of a computer are not in the package results, so print none that

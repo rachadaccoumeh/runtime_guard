@@ -36,7 +36,7 @@ them.
 | `appReinstalled` (iOS) | The vendor identifier. It is not in the result | Diagnostics |
 | `screenshot`, `screenRecording`, `ongoingCall` | That it happens. Never the picture, the sound or the number | App activity |
 | `deviceId()` | Android: `ANDROID_ID`. iOS: a random value, or the identifier that your app gave | Device or other IDs (Google), Device ID (Apple) |
-| `serverReport()` | A new scan of all your selected checks, and the clock. The text has your challenge, states and reason keys: no name of another app, no device id | Each type of the checks in it |
+| `serverReport()` | A new scan of all your selected checks, and the clock. The text has your challenge, the name of the system (for example `windows`), states and reason keys: no name of another app, no device id | Each type of the checks in it |
 | `RuntimeGuardSecrets` | A file of your app. `binding` also runs `appIntegrity`, `toolCheck` also runs `hooks` and `debug` | Nothing about the user. Its status: Diagnostics |
 | `copySensitive()` | Nothing. It puts your text on the clipboard | Not a result |
 
