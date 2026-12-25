@@ -1,19 +1,15 @@
 #!/usr/bin/env bash
 # Starts copies of the finished macOS app and compares the facts of `systemFacts()` with the
 # tools of macOS. It changes only its own copies. Only on a CI computer it also adds a
-# trusted certificate for some seconds.
+# trusted certificate, and leaves it there with the rule "never trust": macOS asks for a
+# password in a window before it removes one.
 #
 #   facts_macos.sh build/macos/Build/Products/Release/start_app.app
 set -euo pipefail
 
 folder=$(mktemp -d "${TMPDIR:?}/facts.XXXXXX")
 test -n "$folder"
-certificate=
-cleanup() {
-  if [ -n "$certificate" ]; then sudo security remove-trusted-cert -d "$certificate" || true; fi
-  rm -rf "$folder"
-}
-trap cleanup EXIT
+trap 'rm -rf "$folder"' EXIT
 copy="$folder/start_app.app"
 program="$copy/Contents/MacOS/start_app"
 log="$folder/start.log"

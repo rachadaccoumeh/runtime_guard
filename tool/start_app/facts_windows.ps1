@@ -83,12 +83,16 @@ Start-App 'one written byte of the code'
 Remove-Item env:START_APP_CHANGE
 if (-not (Select-String $log -Pattern '"changedAppCode","value":["flutter_windows.dll"]' -SimpleMatch -Quiet)) { throw 'the written byte is not found' }
 
-# Windows asks the user before it adds a certificate here, so the script copies the key.
+# Windows asks the user before it adds a certificate here, so the script writes the value of
+# the registry: the number of the property (32, the certificate), 1, the length, the bytes.
 $certificate = New-SelfSignedCertificate -Subject 'CN=runtime_guard test' -CertStoreLocation Cert:\CurrentUser\My
 $target = "$certificates\Root\Certificates\$($certificate.Thumbprint)"
 try {
   if (-not (Test-Path "$certificates\Root\Certificates")) { New-Item "$certificates\Root\Certificates" -Force | Out-Null }
-  Copy-Item "$certificates\My\Certificates\$($certificate.Thumbprint)" $target
+  $bytes = $certificate.RawData
+  $blob = [byte[]]([BitConverter]::GetBytes(32) + [BitConverter]::GetBytes(1) + [BitConverter]::GetBytes($bytes.Length) + $bytes)
+  New-Item $target -Force | Out-Null
+  New-ItemProperty $target -Name Blob -PropertyType Binary -Value $blob | Out-Null
   Start-App 'one more root certificate of this user'
   Assert-Fact 'addedRootCertificates' ([int]$roots + 1)
 } finally {
