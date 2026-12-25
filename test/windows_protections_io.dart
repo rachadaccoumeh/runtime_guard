@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/src/exit_app.dart';
+import 'package:runtime_guard/src/slow_reads.dart';
 import 'package:runtime_guard/src/windows_protections.dart';
 
 /// Records each call in place of Windows, so these tests run on each computer.
@@ -125,6 +128,19 @@ void main() {
       expect(codes, isEmpty);
       await tester.pump(const Duration(milliseconds: 100));
       expect(codes, [0]);
+    });
+
+    test('is immediate when a read hangs, because Dart would wait for it', () async {
+      final reads = SlowReads();
+      final codes = <int>[];
+      final read = reads.run('hangs', () => sleep(const Duration(seconds: 2)), limit: const Duration(seconds: 9));
+      expect(reads.isHanging, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      await closeWindowsApp(desktop, reads);
+      await closeFlutterApp(end: codes.add, reads: reads);
+      expect((desktop.calls.single, codes.single), ('end', 0));
+      await read;
+      expect(reads.isHanging, isFalse);
     });
   });
 
