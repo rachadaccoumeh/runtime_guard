@@ -858,7 +858,8 @@ void main() {
 
     expect(guard.latestResults[Threat.timeSpoofing]?.state, CheckState.clean);
     expect(host.closeCalls, 0);
-  });
+    // The codec of the native channel has 64-bit numbers, which JavaScript cannot write. The web has no such channel.
+  }, skip: kIsWeb);
 
   test('each list of the configuration goes to its own field, the lists of unsafe apps only to the malware check', () async {
     final hashes = [for (final c in ['a', 'b', 'c', 'd']) c * 64];
