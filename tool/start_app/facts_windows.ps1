@@ -83,11 +83,30 @@ Start-App 'one written byte of the code'
 Remove-Item env:START_APP_CHANGE
 if (-not (Select-String $log -Pattern '"changedAppCode","value":["flutter_windows.dll"]' -SimpleMatch -Quiet)) { throw 'the written byte is not found' }
 
+# A user with no administrator rights, only for these starts.
+$user = 'rg_facts'
+$password = ConvertTo-SecureString "Rg1!$([guid]::NewGuid())" -AsPlainText -Force
+New-LocalUser $user -Password $password | Out-Null
+$options = @{ Credential = [pscredential]::new(".\$user", $password) }
+try {
+  Add-LocalGroupMember -SID S-1-5-32-545 -Member $user
+  Invoke-Tool icacls @($logs, '/grant', "${user}:(OI)(CI)F", '/Q')
+  Invoke-Tool icacls @($copy, '/inheritance:r', '/grant', '*S-1-5-32-544:(OI)(CI)F', '/grant', "${user}:(OI)(CI)RX", '/T', '/Q')
+  Start-App 'a normal user who cannot write the folder' $options
+  Assert-Computer
+  Assert-Fact 'appFolderWritable' $false
+  Invoke-Tool icacls @($copy, '/grant', "${user}:(OI)(CI)F", '/T', '/Q')
+  Start-App 'a normal user who can write the folder' $options
+  Assert-Fact 'appFolderWritable' $true
+} finally {
+  Remove-LocalUser $user
+}
+
 # Windows asks the user before it adds a certificate here, and it ignores one that a program
 # writes in the registry. So the script presses "Yes" in the question of this CI computer.
 $certificate = New-SelfSignedCertificate -Subject 'CN=runtime_guard test' -CertStoreLocation Cert:\CurrentUser\My
 $file = Join-Path $folder 'root.cer'
-Export-Certificate $certificate -FilePath $file | Out-Null
+Export-Certificate -Cert $certificate -FilePath $file | Out-Null
 $target = "$certificates\Root\Certificates\$($certificate.Thumbprint)"
 $adder = Start-Process certutil.exe @('-user', '-addstore', 'Root', $file) -PassThru
 try {
@@ -108,24 +127,5 @@ try {
   if (-not $adder.HasExited) { $adder.Kill() }
   Remove-Item $target -Recurse -ErrorAction SilentlyContinue
   Remove-Item "Cert:\CurrentUser\My\$($certificate.Thumbprint)"
-}
-
-# A user with no administrator rights, only for these starts.
-$user = 'rg_facts'
-$password = ConvertTo-SecureString "Rg1!$([guid]::NewGuid())" -AsPlainText -Force
-New-LocalUser $user -Password $password | Out-Null
-$options = @{ Credential = [pscredential]::new(".\$user", $password) }
-try {
-  Add-LocalGroupMember -SID S-1-5-32-545 -Member $user
-  Invoke-Tool icacls @($logs, '/grant', "${user}:(OI)(CI)F", '/Q')
-  Invoke-Tool icacls @($copy, '/inheritance:r', '/grant', '*S-1-5-32-544:(OI)(CI)F', '/grant', "${user}:(OI)(CI)RX", '/T', '/Q')
-  Start-App 'a normal user who cannot write the folder' $options
-  Assert-Computer
-  Assert-Fact 'appFolderWritable' $false
-  Invoke-Tool icacls @($copy, '/grant', "${user}:(OI)(CI)F", '/T', '/Q')
-  Start-App 'a normal user who can write the folder' $options
-  Assert-Fact 'appFolderWritable' $true
-} finally {
-  Remove-LocalUser $user
 }
 Write-Host 'FACTS_OK'
