@@ -124,7 +124,7 @@ Chromium. The CI has a job for each of these browsers. No browser on a phone ran
 | `systemFacts` | All 11 facts gave an answer. The 3 policy facts were right with no policy, with a strict policy and with a policy that only reports. With Trusted Types, `inlineScriptBlocked` is null and the other two are right | An installed web app, a real service worker, a passkey |
 | Header template of [Web](web.md) | The first frame came, with 0 violations, and a planted violation was found | An app with payment, maps or fonts of Google. A page with `https`. nginx, Caddy, Firebase and Cloudflare |
 | Code of a check that the app does not configure | A JavaScript release build with no `WebGuardConfig` has none of the names `web_other_address`, `web_framed`, `web_driver`, `web_names_readable`, and no code for print, facts and `closeAddress` | The same search in a WebAssembly build |
-| `live.sh` of [Web](web.md#compare-the-live-files-with-your-build) | A local server on this Mac: 0 for equal files, 1 for a changed file, 2 for a missing file and 2 for an empty list. A server that sends `/index.html` to `/` also gives 0 | A real content network |
+| `live.sh` of [Web](web.md#compare-the-live-files-with-your-build) | `test/live_files_test.dart` takes the two scripts from the document and starts a local server. On this Mac: 0 for equal files, also with a space, `%`, `#`, `?` and `[` in a name and a server that sends `/index.html` to `/`. 1 for a changed file. 2 for a missing file, a server that stopped, and a list that is missing, empty, a folder or not readable | A real content network, a page with `https`. The Dart job of the CI runs the test on Linux, but it did not run with this code |
 
 Safari on an iPhone has no automatic test.
 

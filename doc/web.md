@@ -206,16 +206,20 @@ build and keep it away from the web server:
 ```sh
 #!/bin/sh
 # live.sh <list> <address>: 0 = equal, 1 = different, 2 = could not read
-[ -s "$1" ] && d=$(mktemp "${TMPDIR:-/tmp}/live.XXXXXX") || { echo "no list"; exit 2; }
+[ -f "$1" ] && [ -r "$1" ] && [ -s "$1" ] || { echo "no list"; exit 2; }
+d=$(mktemp "${TMPDIR:-/tmp}/live.XXXXXX") || exit 2
 bad=0; no=0
-while read -r want path; do
-  url="$2/$(printf %s "${path#./}" | sed 's/ /%20/g')"
-  if curl -fsSL --compressed --max-time 60 -o "$d" "$url"; then
+while read -r want path || [ -n "$want" ]; do
+  url="$2/$(printf %s "${path#./}" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g')"
+  if curl -gfsSL --compressed --max-time 60 -o "$d" "$url"; then
     [ "$(shasum -a 256 < "$d" | cut -d' ' -f1)" = "$want" ] || { echo "different: $path"; bad=1; }
   else echo "not read: $path"; no=1; fi
 done < "$1"
 rm -f "$d"; [ $bad = 1 ] && exit 1; [ $no = 1 ] && exit 2; exit 0
 ```
+
+This script is a sample for your CI and not a part of the package. It needs `curl` and `shasum`. Stop your CI job for 1
+and for 2: 2 is not a pass.
 
 It finds a changed server or a changed copy in a content network. It does not find a server that sends other files only
 to some visitors, or a change in the browser of a visitor. A content network that makes the files smaller also gives a
