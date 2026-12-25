@@ -525,7 +525,7 @@ void main() {
         app = '${folder.resolveSymbolicLinksSync()}/App.app';
         add('App.app.signer', details(path: '$app/$main'));
         add('App.app.rights');
-        sign(main, 'never asked');
+        sign(main, details(path: '$app/$main'));
         sign(dartCode, details());
         sign(helper, details());
         // It gives the answers of the files beside the program.
@@ -560,11 +560,25 @@ void main() {
         await expectPrograms(1, ['FAIL  $helper: the entitlement com.apple.security.get-task-allow']);
       });
 
+      test('an app in the app has its own Dart code and its own signer', () async {
+        sign('Contents/Helpers/Other.app/$dartCode', details(team: 'OTHER12345'));
+        await expectPrograms(0, []);
+      });
+
       test('codesign that gives no answer for a program', () async {
-        sign(helper, 'text');
-        add('codesign', '#!/bin/sh\nfor path; do :; done\ncase \$path in */helper) exit 2 ;; esac\n'
-            'case \$1 in --verify) ;; -dvv) cat "\$path.signer" >&2 ;; *) cat "\$path.rights" ;; esac\n');
+        sign(helper, 'new form');
         await expectPrograms(2, ['NOT CHECKED  $helper: codesign gave no answer']);
+        final script = File('${folder.path}/codesign').readAsStringSync();
+        for (final (program, failure) in [
+          (helper, 'exit 2'),
+          (helper, 'echo "\$path: internal error" >&2; exit 1'),
+          (helper, 'case \$1 in -d) exit 1 ;; esac'),
+          (dartCode, 'echo "\$path: internal error" >&2; exit 1'),
+        ]) {
+          sign(helper, details());
+          add('codesign', script.replaceFirst('done\n', 'done\ncase \$path in */$program) $failure ;; esac\n'));
+          await expectPrograms(2, ['NOT CHECKED  $program: codesign gave no answer']);
+        }
       });
 
       test('a link to a program gives one line', () async {
@@ -575,10 +589,11 @@ void main() {
     }, skip: Platform.isWindows ? 'needs a shell script' : false);
 
     test('a real app: no signature, ad hoc, debug right, changed', () async {
-      final app = '${folder.path}/My App.app';
-      add('My App.app/Contents/Info.plist', '<plist version="1.0"><dict><key>CFBundleExecutable</key><string>x</string>'
+      // codesign writes the letter ü in another form.
+      final app = '${folder.path}/Mü App.app';
+      add('Mü App.app/Contents/Info.plist', '<plist version="1.0"><dict><key>CFBundleExecutable</key><string>x</string>'
           '<key>CFBundleIdentifier</key><string>com.example.app</string></dict></plist>');
-      add('My App.app/Contents/Resources/r.txt');
+      add('Mü App.app/Contents/Resources/r.txt');
       Directory('$app/Contents/MacOS').createSync();
       File('/usr/bin/true').copySync('$app/Contents/MacOS/x');
       void codesign(List<String> args) {
@@ -587,7 +602,7 @@ void main() {
       }
 
       Future<void> expectApp(List<String> starts) =>
-          expectLines(1, [for (final start in starts) '$start My App.app: '], path: app, codesign: '/usr/bin/codesign');
+          expectLines(1, [for (final start in starts) '$start Mü App.app: '], path: app, codesign: '/usr/bin/codesign');
 
       codesign(['--remove-signature']);
       await expectApp(['FAIL ']);
@@ -595,7 +610,7 @@ void main() {
       await expectApp(['FAIL ', 'WARN ']);
       add('rights.plist', rights(['com.apple.security.get-task-allow']));
       Process.runSync('chmod', ['000', '$app/Contents/Resources/r.txt']);
-      await expectLines(1, ['NOT CHECKED  Contents/Resources/r.txt: ', 'NOT CHECKED  My App.app: ', 'FAIL ', 'WARN '],
+      await expectLines(1, ['NOT CHECKED  Contents/Resources/r.txt: ', 'NOT CHECKED  Mü App.app: ', 'FAIL ', 'WARN '],
           path: app, codesign: '/usr/bin/codesign');
       Process.runSync('chmod', ['700', '$app/Contents/Resources/r.txt']);
       codesign(['-f', '-s', '-', '--options', 'runtime', '--entitlements', '${folder.path}/rights.plist']);
@@ -607,7 +622,7 @@ void main() {
       Process.runSync('codesign',
           ['-f', '-s', '-', '--entitlements', '${folder.path}/rights.plist', '$app/Contents/MacOS/helper']);
       codesign(['-f', '-s', '-', '--options', 'runtime']);
-      await expectLines(1, ['FAIL  My App.app: ', 'FAIL  Contents/MacOS/helper: the entitlement'],
+      await expectLines(1, ['FAIL  Mü App.app: ', 'FAIL  Contents/MacOS/helper: the entitlement'],
           path: app, codesign: '/usr/bin/codesign');
     }, skip: Platform.isMacOS ? false : 'needs a Mac');
   });

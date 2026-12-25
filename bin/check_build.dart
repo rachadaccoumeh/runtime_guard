@@ -264,7 +264,7 @@ class _BuildCheck {
         _add(level, name, text);
       }
       for (final program in _macosPrograms) {
-        if (!details.startsWith('Executable=$program\n')) await _checkMacosProgram(program, details);
+        await _checkMacosProgram(program, details);
       }
     } on ProcessException {
       _add(Level.notChecked, name, 'the signature needs a Mac with the tool codesign.');
@@ -276,13 +276,15 @@ class _BuildCheck {
     final name = _name(File(program));
     final answer = await _askCodesign(['-dvv'], program);
     final entitlements = await _askCodesign(_entitlements, program);
-    if ({answer.exitCode, entitlements.exitCode}.difference(const {0, 1}).isNotEmpty) {
+    final details = answer.stderr as String;
+    // The main program has the text of the app, and its lines are written already.
+    if (details == appDetails) return;
+    if (!_isUnsigned(details) && (answer.exitCode != 0 || entitlements.exitCode != 0 || _teamOf(details) == null)) {
       _add(Level.notChecked, name, 'codesign gave no answer.');
       return;
     }
-    final details = answer.stderr as String;
     final appTeam = _teamOf(appDetails);
-    if (name.endsWith('/App.framework/Versions/A/App') && appTeam != null && _teamOf(details) != appTeam) {
+    if (name == 'Contents/Frameworks/App.framework/Versions/A/App' && appTeam != null && _teamOf(details) != appTeam) {
       _add(Level.fail, name, 'it does not have the Apple team of the app, so checkFiles of MacosGuardConfig reports '
           'the app of each user. Sign App.framework with the certificate of the app.');
     } else if (appTeam != null && appTeam != 'not set' && _isAdHoc(details)) {
@@ -319,6 +321,8 @@ String? _fact(String details, String pattern) {
 
 String? _teamOf(String details) => _fact(details, r'TeamIdentifier=(.+)$');
 
+bool _isUnsigned(String details) => details.contains('code object is not signed at all');
+
 bool _isAdHoc(String details) => _fact(details, 'Signature=(adhoc)') != null;
 
 bool _allows(String? entitlements, String name) =>
@@ -328,7 +332,7 @@ bool _allows(String? entitlements, String name) =>
 /// it could not read each file, the text of `-dvv`, and the entitlements, or
 /// null when codesign gave none because of an error.
 List<(Level, String text)> signatureFindings(bool? verified, String details, String? entitlements) {
-  if (details.contains('code object is not signed at all')) {
+  if (_isUnsigned(details)) {
     return const [(Level.fail, 'it has no signature. Sign it with a certificate of your Apple team.')];
   }
   String? value(String pattern) => _fact(details, pattern);

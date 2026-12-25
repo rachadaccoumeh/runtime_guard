@@ -63,9 +63,11 @@ Each line has a level, the file and what to do:
   service of macOS, or when `codesign` gives no answer in two minutes.
 - **Other programs in a macOS app:** the kind of the certificate, the time stamp and the Hardened Runtime are read
   only from the main program. A helper with no signature or with another team gives no line of its own. For each of
-  them, use `codesign -dvv <file>`. All answers are for the processor type of this Mac.
+  them, use `codesign -dvv <file>`. The Dart code of another app inside the app is not compared with the team: check
+  that app alone. All answers are for the processor type of this Mac.
 - **MSIX:** the command reads `AppxManifest.xml` in the folder of the build. It does not open an `.msix` file, and it
-  does not test if Windows accepts the manifest.
+  does not test if Windows accepts the manifest. A correct manifest in UTF-16, or with another prefix than `uap10`, also
+  gives the `INFO` line.
 - **Notarization:** the command prints the test for you and does not run it. It is useful only after
   the notarization.
 - **Linux and phones:** there is no part for these builds.
