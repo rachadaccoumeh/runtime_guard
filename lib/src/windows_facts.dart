@@ -80,7 +80,11 @@ bool? _isAntivirusActive() => withMemory((memory) {
     });
 
 /// The status 1 means that the service does not run. Its [health] then always says "poor".
-bool? isAntivirusGood(int status, int health) => status == 0 ? health == 0 : null;
+bool? isAntivirusGood(int status, int health) => switch ((status, health)) {
+      (0, 0) => true,
+      (0, 2) || (0, 3) => false, // poor, and a pause of the protection
+      _ => null, // 1 is "not monitored"
+    };
 
 /// Only the list of this user: Windows keeps the ones of the computer with its own.
 int? _countUserRoots() => withMemory((memory) {

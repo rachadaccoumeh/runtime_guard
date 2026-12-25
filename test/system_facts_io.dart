@@ -88,9 +88,10 @@ void _windows() {
 
   test('the answer about the antivirus', () {
     expect(isAntivirusGood(0, 0), isTrue);
-    for (final health in [1, 2, 3]) {
-      expect(isAntivirusGood(0, health), isFalse);
-    }
+    expect(isAntivirusGood(0, 2), isFalse);
+    expect(isAntivirusGood(0, 3), isFalse);
+    // Windows does not look at the antivirus.
+    expect(isAntivirusGood(0, 1), isNull);
     // The service does not run, and then Windows always says "poor".
     expect(isAntivirusGood(1, 2), isNull);
     expect(isAntivirusGood(-1, 0), isNull);
