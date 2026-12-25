@@ -31,26 +31,24 @@ ThreatResult judgeResult(
   );
 }
 
-/// A detected result with no reason left after the removal is clean, or unknown when a part
-/// of the check was not readable.
+/// A detected result with no reason left after the removal has the answer that the check gives
+/// with no sign: often clean, but unknown when a part of it was not readable.
 CheckResultMessage _withoutIgnoredReasons(CheckResultMessage message, RuntimeGuardConfig config) {
   if (message.state != CheckState.detected) return message;
-  final unread = [
-    for (final reason in message.reasons)
-      if (reason.startsWith(unreadMark)) reason.substring(unreadMark.length),
-  ];
   final kept = [
     for (final reason in message.reasons)
-      if (!reason.startsWith(unreadMark) && !config.ignoredReasons.contains(reasonKey(reason))) reason,
+      if (!restMarks.values.any(reason.startsWith) && !config.ignoredReasons.contains(reasonKey(reason))) reason,
   ];
   if (kept.length == message.reasons.length) return message;
-  final CheckState state;
-  if (kept.isNotEmpty) {
-    state = CheckState.detected;
-  } else {
-    state = unread.isEmpty ? CheckState.clean : CheckState.unknown;
+  if (kept.isNotEmpty) return CheckResultMessage(threat: message.threat, state: CheckState.detected, reasons: kept);
+  for (final MapEntry(key: state, value: mark) in restMarks.entries) {
+    final rest = [
+      for (final reason in message.reasons)
+        if (reason.startsWith(mark)) reason.substring(mark.length),
+    ];
+    if (rest.isNotEmpty) return CheckResultMessage(threat: message.threat, state: state, reasons: rest);
   }
-  return CheckResultMessage(threat: message.threat, state: state, reasons: kept.isEmpty ? unread : kept);
+  return CheckResultMessage(threat: message.threat, state: CheckState.clean, reasons: const []);
 }
 
 /// A detected result is a threat when the check is strict, when it gives

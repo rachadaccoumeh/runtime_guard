@@ -22,9 +22,12 @@ SystemAnswer checkMacPrivileges(MacPrivileges read) {
     if (protection != null && protection & _allowsDebugger != 0) 'mac_sip_debug_off',
     if (protection != null && protection & _otherParts != 0) 'mac_sip_partial',
   ];
-  return signs.isEmpty && bootArguments != null && protection == null
-      ? (state: CheckState.clean, reasons: const ['mac_sip_not_checked'])
-      : answerOf(signs, unread: [if (bootArguments == null) 'mac_boot_arguments_unreadable']);
+  return withSigns(
+    signs,
+    bootArguments == null
+        ? (state: CheckState.unknown, reasons: const ['mac_boot_arguments_unreadable'])
+        : (state: CheckState.clean, reasons: [if (protection == null) 'mac_sip_not_checked']),
+  );
 }
 
 /// They turn off the test of signatures. `cs_debug` only changes a log.

@@ -13,9 +13,6 @@ import 'system_fact.dart';
 import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
 import 'trusted_time_range.dart';
 
-/// The reason of each check that this package does not have on the platform.
-const String platformNotSupported = 'platform_not_supported';
-
 /// The platform side for the platform that the app runs on. A test gives
 /// [system].
 ///

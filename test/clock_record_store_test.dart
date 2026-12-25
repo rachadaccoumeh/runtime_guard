@@ -6,6 +6,7 @@ import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 import 'package:runtime_guard/src/clock_rule.dart';
 import 'package:runtime_guard/src/sha256.dart';
+import 'package:runtime_guard/src/system_checks.dart';
 import 'package:runtime_guard/src/unsupported_host.dart';
 
 const _second = 1000;

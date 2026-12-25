@@ -8,19 +8,33 @@ import 'system_fact.dart';
 /// system, and a detected answer has one or more reasons.
 typedef SystemAnswer = ({CheckState state, List<String> reasons});
 
+/// The reason of each check that this package does not have on the platform.
+const String platformNotSupported = 'platform_not_supported';
+
 /// The longest wait of a call that reads the signature or the source of the app.
 const Duration slowCallLimit = Duration(seconds: 15);
 
-/// The start of a reason in a detected answer that names a failed read of another part.
-/// `judgeResult` takes it away, so the app never sees one. But when the app ignores each
-/// sign of the answer, the check is then unknown and not clean.
-const String unreadMark = '?';
+/// The start of a reason that a detected answer keeps for the case that the app ignores each
+/// sign: the check then has this state and not always clean. The first one wins.
+/// `judgeResult` takes these reasons away, so the app never sees a mark.
+const Map<CheckState, String> restMarks = {
+  CheckState.unknown: '?',
+  CheckState.notSupported: '~',
+  CheckState.clean: '+',
+};
+
+/// The answer for the [signs] of a check. [rest] is its answer with no sign.
+SystemAnswer withSigns(List<String> signs, SystemAnswer rest) => signs.isEmpty
+    ? rest
+    : (
+        state: CheckState.detected,
+        reasons: [...signs, for (final reason in rest.reasons) '${restMarks[rest.state]}$reason'],
+      );
 
 /// The answer for the [signs] of a check, and for the reasons of its parts that were not
 /// readable: detected wins, then unknown, then clean.
-SystemAnswer answerOf(List<String> signs, {List<String> unread = const []}) => signs.isNotEmpty
-    ? (state: CheckState.detected, reasons: [...signs, for (final reason in unread) '$unreadMark$reason'])
-    : (state: unread.isEmpty ? CheckState.clean : CheckState.unknown, reasons: unread);
+SystemAnswer answerOf(List<String> signs, {List<String> unread = const []}) =>
+    withSigns(signs, (state: unread.isEmpty ? CheckState.clean : CheckState.unknown, reasons: unread));
 
 /// One answer for the parts of one check.
 SystemAnswer joinAnswers(List<SystemAnswer> answers) {

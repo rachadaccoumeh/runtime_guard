@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/messages.g.dart';
+import 'package:runtime_guard/src/system_checks.dart';
 import 'package:runtime_guard/src/unsupported_host.dart';
 
 void main() {

@@ -12,7 +12,8 @@ String? originOf(String address) {
   final uri = Uri.tryParse(address);
   if (uri == null || !(uri.isScheme('https') || uri.isScheme('http'))) return null;
   // Dart does not change other letters to the xn-- form of a browser.
-  return uri.host.isEmpty || uri.host.contains('%') ? null : uri.origin;
+  // No page has an address with a wildcard.
+  return uri.host.isEmpty || uri.host.contains(RegExp('[%*]')) ? null : uri.origin;
 }
 
 /// Compares the address of the [page] with [allowed]. [security] is the address
@@ -69,20 +70,24 @@ SystemAnswer checkAutomation({required bool? driver, required String? userAgent,
     if (hasDriverNames) 'web_driver_names',
     if (userAgent?.contains('HeadlessChrome/') ?? false) 'web_headless',
   ];
-  final isUnreadable = driver == null || userAgent == null;
-  return reasons.isEmpty && !isUnreadable
-      ? (state: CheckState.notSupported, reasons: const ['web_automation_not_proved'])
-      : answerOf(reasons, unread: [if (isUnreadable) 'web_automation_not_readable']);
+  return withSigns(
+    reasons,
+    driver == null || userAgent == null
+        ? _unknown('web_automation_not_readable')
+        : (state: CheckState.notSupported, reasons: const ['web_automation_not_proved']),
+  );
 }
+
+const SystemAnswer _neverClean = (state: CheckState.notSupported, reasons: [platformNotSupported]);
 
 /// Null for a release build: a page cannot see the developer tools of the browser.
 SystemAnswer? checkDebugBuild({required bool isRelease}) =>
-    isRelease ? null : (state: CheckState.detected, reasons: const ['web_debug_build']);
+    isRelease ? null : withSigns(const ['web_debug_build'], _neverClean);
 
 /// Looks at the [name] of a class in this build. Null for a short name: that is not
 /// obfuscation.
 SystemAnswer? checkNames(String name) =>
-    name.startsWith('minified:') ? null : (state: CheckState.detected, reasons: const ['web_names_readable']);
+    name.startsWith('minified:') ? null : withSigns(const ['web_names_readable'], _neverClean);
 
 /// The [address] for the close action, or null when the page must not open it. An
 /// address in the folder of the app would start the app again, without end. [base]

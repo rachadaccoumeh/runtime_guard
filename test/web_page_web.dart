@@ -50,8 +50,8 @@ void main() {
 
     test('see that this is no release build', () async {
       const web = WebGuardConfig(checks: {Threat.debug, Threat.obfuscationIssues, Threat.hooks});
-      expect((await _check(Threat.debug, web)).reasons, ['web_debug_build']);
-      expect((await _check(Threat.obfuscationIssues, web)).reasons, ['web_names_readable']);
+      expect((await _check(Threat.debug, web)).reasons, ['web_debug_build', '~platform_not_supported']);
+      expect((await _check(Threat.obfuscationIssues, web)).reasons, ['web_names_readable', '~platform_not_supported']);
       expect((await _check(Threat.hooks, web)).reasons, ['platform_not_supported']);
     });
 

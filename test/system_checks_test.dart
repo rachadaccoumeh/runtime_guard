@@ -262,6 +262,16 @@ void main() {
       expect(ignored.reasons, ['mac_trust_unavailable']);
       expect(judge([sign, clean], const {'mac_library_validation_off'}).state, CheckState.clean);
     });
+
+    test('that the app ignores gives the state of the check with no sign', () {
+      for (final state in [CheckState.unknown, CheckState.notSupported, CheckState.clean]) {
+        final answer = withSigns(const ['mac_library_validation_off'], (state: state, reasons: const ['why']));
+        final result = judge([answer], const {'mac_library_validation_off'});
+        expect(result.state, state);
+        expect(result.reasons, ['why']);
+        expect(judge([answer], const {}).reasons, ['mac_library_validation_off']);
+      }
+    });
   });
 
   group('a failed check', () {

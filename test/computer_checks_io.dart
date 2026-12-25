@@ -222,7 +222,7 @@ void _linux() {
     );
     expect(check((names: const [], hasFolder: true, release: none.release, isSnap: true)), 'notSupported linux_sandbox');
     for (final release in ['Linux 5.15.153.1-microsoft-standard-WSL2 #1', 'Linux 4.4.0-19041-Microsoft #1']) {
-      expect(check((names: const [], hasFolder: false, release: release, isSnap: false)), 'detected linux_wsl');
+      expect(check((names: const [], hasFolder: false, release: release, isSnap: false)), 'detected linux_wsl ~linux_no_dmi');
     }
   });
 
@@ -282,15 +282,15 @@ void _macos() {
         textOf(checkMacPrivileges((isRoot: isRoot, bootArguments: arguments, protection: protection)));
     expect(check(), 'clean mac_sip_not_checked');
     expect(check(arguments: '-v keepsyms=1 debug=0x100 cs_debug=1'), 'clean mac_sip_not_checked');
-    expect(check(isRoot: true), 'detected mac_running_as_root');
+    expect(check(isRoot: true), 'detected mac_running_as_root +mac_sip_not_checked');
     expect(check(isRoot: true, arguments: null), 'detected mac_running_as_root ?mac_boot_arguments_unreadable');
     expect(check(arguments: null), 'unknown mac_boot_arguments_unreadable');
     for (final name in [
       'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //
     ]) {
-      expect(check(arguments: '-v $name=1'), 'detected mac_boot_argument:$name');
-      expect(check(arguments: '$name=0x1  -v'), 'detected mac_boot_argument:$name');
-      expect(check(arguments: name), 'detected mac_boot_argument:$name');
+      expect(check(arguments: '-v $name=1'), 'detected mac_boot_argument:$name +mac_sip_not_checked');
+      expect(check(arguments: '$name=0x1  -v'), 'detected mac_boot_argument:$name +mac_sip_not_checked');
+      expect(check(arguments: name), 'detected mac_boot_argument:$name +mac_sip_not_checked');
       for (final off in ['$name=0', '$name=0x0', 'x$name=1', '${name}x=1']) {
         expect(check(arguments: off), 'clean mac_sip_not_checked', reason: off);
       }

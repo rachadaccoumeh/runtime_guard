@@ -19,7 +19,7 @@ action, for example a sign-in or a payment.
 - `results` has each check that your app selected, also with the state `unknown` or `notSupported`. `screenshot`,
   `screenRecording` and `ongoingCall` are never in it: they are events, and a scan does not read them.
 - The text follows the configuration of your app. A reason in `ignoredReasons` is not in it, and `state` is `clean`
-  when no other reason is left, or `unknown` when a part of the check could not be read. With `unknownIsThreat`, also `unknown` has `isThreat: true`.
+  when no other reason is left, or on desktop and web the state that the check has without it. With `unknownIsThreat`, also `unknown` has `isThreat: true`.
 - `reasons` has the keys only. [Reasons](reasons.md) tells what each one means.
 
 ## In the app

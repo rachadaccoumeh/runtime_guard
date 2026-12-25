@@ -44,7 +44,7 @@ void main() {
     });
 
     test('a wrong entry of the list is no alarm, and it does not hide a right one', () {
-      for (final entry in ['shop.example', 'ftp://shop.example', 'https://', 'https://bücher.example', '', '*', 'https://%']) {
+      for (final entry in ['shop.example', 'ftp://shop.example', 'https://', 'https://bücher.example', '', '*', 'https://*.shop.example', 'https://%']) {
         expect(check([entry], _shop), _is(CheckState.unknown, ['web_bad_address_configuration']), reason: entry);
         expect(check([entry, _shop], _shop), _is(CheckState.clean), reason: entry);
       }
@@ -119,9 +119,9 @@ void main() {
     const chrome = 'Mozilla/5.0 Chrome/150.0.0.0 Safari/537.36';
     const headless = 'Mozilla/5.0 HeadlessChrome/150.0.0.0 Safari/537.36';
     for (final (driver, agent, state, reasons) in [
-      (true, chrome, CheckState.detected, ['web_driver']),
-      (false, headless, CheckState.detected, ['web_headless']),
-      (true, headless, CheckState.detected, ['web_driver', 'web_headless']),
+      (true, chrome, CheckState.detected, ['web_driver', '~web_automation_not_proved']),
+      (false, headless, CheckState.detected, ['web_headless', '~web_automation_not_proved']),
+      (true, headless, CheckState.detected, ['web_driver', 'web_headless', '~web_automation_not_proved']),
       (null, headless, CheckState.detected, ['web_headless', '?web_automation_not_readable']),
       (true, null, CheckState.detected, ['web_driver', '?web_automation_not_readable']),
       (null, chrome, CheckState.unknown, ['web_automation_not_readable']),
@@ -131,13 +131,13 @@ void main() {
       expect(checkAutomation(driver: driver, userAgent: agent), _is(state, reasons));
     }
     expect(checkAutomation(driver: false, userAgent: chrome, hasDriverNames: true),
-        _is(CheckState.detected, ['web_driver_names']));
+        _is(CheckState.detected, ['web_driver_names', '~web_automation_not_proved']));
   });
 
   test('a release mistake is detected, and a good build is not called clean', () {
-    expect(checkDebugBuild(isRelease: false), _is(CheckState.detected, ['web_debug_build']));
+    expect(checkDebugBuild(isRelease: false), _is(CheckState.detected, ['web_debug_build', '~platform_not_supported']));
     expect(checkDebugBuild(isRelease: true), isNull);
-    expect(checkNames('_ObfuscationCanary'), _is(CheckState.detected, ['web_names_readable']));
+    expect(checkNames('_ObfuscationCanary'), _is(CheckState.detected, ['web_names_readable', '~platform_not_supported']));
     expect(checkNames('minified:bI'), isNull);
     expect(checkNames('minified:Class155'), isNull);
   });
