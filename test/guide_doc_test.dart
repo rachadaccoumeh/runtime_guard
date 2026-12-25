@@ -62,15 +62,19 @@ void main() {
     addTearDown(() => server.close(force: true));
     server.defaultResponseHeaders.clear();
     var isGood = true;
+    var hasOldCode = false;
     server.listen((request) {
       final response = request.response;
-      final isKnown = const {'/', '/index.html', '/login'}.contains(request.uri.path);
+      final isKnown = const {'/', '/flutter_bootstrap.js', '/main.dart.js', '/login'}.contains(request.uri.path);
       if (isGood) {
         response.headers
           ..set('Content-Security-Policy', "default-src 'self'")
           ..set('Strict-Transport-Security', 'max-age=300')
           ..set('X-Content-Type-Options', 'nosniff')
           ..set('Cache-Control', 'no-cache');
+        if (hasOldCode && request.uri.path == '/main.dart.js') {
+          response.headers.set('Cache-Control', 'max-age=3600');
+        }
         if (!isKnown) response.statusCode = 404;
       }
       if (request.uri.path == '/login') {
@@ -95,10 +99,12 @@ void main() {
       "content-security-policy: default-src 'self'",
       'strict-transport-security: max-age=300',
       'x-content-type-options: nosniff',
-      'cache-control: no-cache',
+      for (var i = 0; i < 3; i++) 'cache-control: no-cache',
       '404',
       'set-cookie: id=1; httponly; secure; samesite=lax',
     ]));
+    hasOldCode = true;
+    expect(await run(), contains('cache-control: max-age=3600'), reason: 'a visitor keeps the old code');
     isGood = false;
     expect(await run(), unorderedEquals(['200', 'set-cookie: id=1']));
   }, testOn: '!windows');

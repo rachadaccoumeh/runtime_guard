@@ -160,7 +160,7 @@ State on 2026-12-25, for [Desktop and web apps](desktop-and-web.md). "This Mac" 
 | The clipboard at the exit | A widget test asks the app to exit and looks for the text | A real window that closes, on each system |
 | The question at each return | Widget tests: yes, no network, no. In Brave 159 on this Mac, a small Flutter release build as JavaScript came back with the back button: the same page with its memory, and `resumed` came before `pageshow` | Chrome, Edge, Firefox, Safari, a phone, WebAssembly. How long the old picture can be seen |
 | Sign out in all tabs | In a Chromium browser, a message to another channel and one from it. In Brave 159, a page that waited for the back button did not come back when it had got a message: the browser loaded it new | Two real tabs, Firefox and Safari |
-| The `curl` lines | A local server with the headers and one without them, on this Mac | A real server with `https` |
+| The `curl` lines | A local server on this Mac: with the headers, with a long cache time for `main.dart.js`, and without the headers | A real server with `https` |
 | Links between the documents | A test looks for each file and title | Links to other sites. The ones of the guide answered one time on this day |
 | The lines for MSIX | `check_build` on this Mac reads the manifest text of `msix` 3.18.0: with the lines its message goes away | The tool `msix`, and a start of a changed package. Nothing ran on Windows |
 | One copy of the app, the rights of Flatpak and Snap, the packages that the page names | Nothing ran. The text comes from the official documents and the code of Flutter, GTK and the tools | **All of it** |
