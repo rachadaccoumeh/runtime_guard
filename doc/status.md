@@ -57,12 +57,13 @@ while the app is in the background.
 
 ## Desktop and web
 
-Windows, macOS and Linux have 4 system checks: `appIntegrity` and `unofficialStore`, see
-[the own copy](#who-signed-the-app-and-where-it-is-from), and
-[`debug` and `hooks`](#debugger-and-hook-tools-on-desktop). [Web](#web) has 4 too. The desktop also has the time check and the
+Windows, macOS and Linux have these system checks: `appIntegrity` and `unofficialStore`, see
+[the own copy](#who-signed-the-app-and-where-it-is-from),
+[`debug` and `hooks`](#debugger-and-hook-tools-on-desktop), and
+[the computer and its network](#computer-and-network-on-desktop). [Web](#web) has 4 too. The desktop also has the time check and the
 [protections](#protections-on-desktop-and-web).
 "The GitHub runners" are `macos-26`, `windows-2025` (x64), `windows-11-arm` and `ubuntu-24.04`. All jobs passed there on
-2026-12-25 at commit `bc7d173`, **which is older than `debug` and `hooks` on desktop**. A runner is no normal computer: it
+2026-12-25 at commit `bc7d173`, **which is older than `debug`, `hooks` and the checks of the computer and its network on desktop**. A runner is no normal computer: it
 has an administrator and no person at its screen.
 
 | Part | Tested | Not tested |
@@ -124,6 +125,28 @@ for Windows and Linux did not run on Windows or Linux yet.** The CI job has case
 | Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
 | Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` none of `mac_hook_tool`, `mac_was_debugged`, `proc_pidinfo` and `frida`, also when the app names both checks for phones. With it they are there. Never a name of Windows or Linux | A Windows and a Linux build |
 | `toolCheck` of the hidden values | Unit tests with false checks: a weak reason leaves the values open, a raised one closes them | A release build with a real tool |
+
+### Computer and network on desktop
+
+State on 2026-12-25. `privilegedAccess`, `simulator`, `bootloader`, `passcode`, `malware`, `systemVPN`, `proxy` and
+`unsecureWifi` on a desktop. "This Mac" is one Mac with Apple silicon and macOS 27.3, with Wi-Fi, a password and no VPN.
+**The code for Windows and Linux did not run on Windows or Linux yet.** The CI job has cases for the 3 systems
+(`computer_*` in `tool/start_app`), but it did not run with this code.
+
+| Part | Tested | Not tested |
+|---|---|---|
+| The rule for each answer of a system, and a failed read is never `clean` | Unit tests on this Mac, for the 3 systems | - |
+| macOS: a clean start | Release builds on this Mac, with the App Sandbox and without it. The answers are the same as the ones of `sysctl`, `scutil` and `csrutil`. `unsecureWifi` in the App Sandbox is `unknown` without the right `com.apple.security.network.client` and `clean` with it | An Intel Mac, macOS 26 and earlier. A Mac with no network |
+| macOS: `malware` | The same builds: the Finder is found when it is in the list, and an identifier that does not run is not | A real remote control tool |
+| macOS: `RUNTIME_GUARD_SIP` | Builds on this Mac with it have the name `csr_get_active_config`, and builds without it do not. The answer with the protection on is `clean`, as `csrutil status` says | The alarm: a Mac with the protection off |
+| macOS: `mac_running_as_root`, `mac_virtual_machine`, `mac_http_proxy` | Unit tests. The CI job has a case for each one | **Each run** |
+| macOS: `mac_vpn_route`, `mac_open_network`, `mac_wep_network`, `mac_no_password`, `mac_boot_argument`, `mac_socks_proxy`, `mac_automatic_proxy` | **Read tested, alarm not tested.** The rules have unit tests | A real VPN, a company proxy, an open Wi-Fi, an account with no password, changed start arguments |
+| Windows: all | Unit tests of the rules on this Mac. The calls were compared with the official documents, and the sizes of the structures with a test | **Each run on Windows.** The CI job has a start with and without administrator rights, the hardware name, `bcdedit`, a renamed `ping.exe` in the list and each kind of a proxy. It has no case for the alarm of a VPN, a company proxy, a test signature, the Windows Sandbox and an AppContainer |
+| Linux: all | Unit tests on this Mac with texts and files made for the test | **Each run on Linux.** The CI job has `sudo`, a container, `systemd-detect-virt`, a TUN and a TAP interface with and without a route, and a proxy in the environment. WireGuard, WSL, a Snap, a Flatpak and a computer with an ARM processor are not in it |
+| Each call fails one by one | On this Mac, for the calls of macOS: unknown or an error that becomes unknown | The calls of Windows and Linux: the tests need these systems |
+| Time | This Mac, all checks of the desktop: `start()` took 56 and 72 ms, and 1,000 scans 10 s with the App Sandbox and 29 s without it, with the same answers | Windows and Linux |
+| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
+| Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` none of 14 names of these checks, also when the app names all checks for phones. With it they are there. Never a name of Windows or Linux | A Windows and a Linux build |
 
 ### Web
 
