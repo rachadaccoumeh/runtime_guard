@@ -188,6 +188,14 @@ void main() {
     bytes();
   });
 
+  test('a reset while the disk gives an error keeps the record', () async {
+    final id = (await _deviceId(_record(folder.path))).value;
+    Process.runSync('chmod', ['000', file.path]);
+    await expectLater(_record(folder.path).reset(limit: _limit), throwsA(isA<FileSystemException>()));
+    Process.runSync('chmod', ['600', file.path]);
+    expect((await _deviceId(_record(folder.path))).value, id);
+  }, skip: Platform.isWindows ? 'needs chmod' : false);
+
   test('a reset with no record makes none', () async {
     await _record(folder.path).reset(limit: _limit);
     expect(folder.listSync(), isEmpty);

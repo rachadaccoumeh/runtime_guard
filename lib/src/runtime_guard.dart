@@ -315,7 +315,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// The next scan records this device.
   ///
   /// On Windows, macOS and Linux it accepts this computer and keeps the value of
-  /// [deviceId]. A record that cannot be read is deleted. When the identifier of the
+  /// [deviceId]. A damaged record is deleted. When the identifier of the
   /// computer or the disk gives an error, nothing changes and the next scan gives the
   /// same answer.
   Future<void> resetDeviceBinding() => _host.resetDeviceBinding();

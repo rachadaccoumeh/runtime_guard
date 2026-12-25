@@ -78,7 +78,9 @@ abstract class DeviceRecord with AppFiles {
     final String id;
     try {
       id = _read(file).id;
-    } on Object {
+    } on Object catch (error) {
+      // The content of the file has no such number. A disk that fails now can work again.
+      if (error is FileSystemException && error.osError != null) rethrow;
       file.deleteSync();
       return;
     }
