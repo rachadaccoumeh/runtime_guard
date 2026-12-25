@@ -83,20 +83,30 @@ Start-App 'one written byte of the code'
 Remove-Item env:START_APP_CHANGE
 if (-not (Select-String $log -Pattern '"changedAppCode","value":["flutter_windows.dll"]' -SimpleMatch -Quiet)) { throw 'the written byte is not found' }
 
-# Windows asks the user before it adds a certificate here, so the script writes the value of
-# the registry: the number of the property (32, the certificate), 1, the length, the bytes.
+# Windows asks the user before it adds a certificate here, and it ignores one that a program
+# writes in the registry. So the script presses "Yes" in the question of this CI computer.
 $certificate = New-SelfSignedCertificate -Subject 'CN=runtime_guard test' -CertStoreLocation Cert:\CurrentUser\My
+$file = Join-Path $folder 'root.cer'
+Export-Certificate $certificate -FilePath $file | Out-Null
 $target = "$certificates\Root\Certificates\$($certificate.Thumbprint)"
+$adder = Start-Process certutil.exe @('-user', '-addstore', 'Root', $file) -PassThru
 try {
-  if (-not (Test-Path "$certificates\Root\Certificates")) { New-Item "$certificates\Root\Certificates" -Force | Out-Null }
-  $bytes = $certificate.RawData
-  $blob = [byte[]]([BitConverter]::GetBytes(32) + [BitConverter]::GetBytes(1) + [BitConverter]::GetBytes($bytes.Length) + $bytes)
-  New-Item $target -Force | Out-Null
-  New-ItemProperty $target -Name Blob -PropertyType Binary -Value $blob | Out-Null
-  Start-App 'one more root certificate of this user'
-  Assert-Fact 'addedRootCertificates' ([int]$roots + 1)
+  $keys = New-Object -ComObject WScript.Shell
+  for ($second = 0; $second -lt 60 -and -not $adder.HasExited; $second++) {
+    Start-Sleep 1
+    if ($keys.AppActivate('Security Warning')) { Start-Sleep -Milliseconds 300; $keys.SendKeys('%y') }
+  }
+  if (Test-Path $target) {
+    Start-App 'one more root certificate of this user'
+    Assert-Fact 'addedRootCertificates' ([int]$roots + 1)
+    Write-Host 'ROOT_CERTIFICATE_OK'
+  } else {
+    Get-Process | Where-Object MainWindowTitle | Select-Object Id, ProcessName, MainWindowTitle | Out-Host
+    Write-Host '::warning::Windows did not add the root certificate, so its count is not tested'
+  }
 } finally {
-  Remove-Item $target -ErrorAction SilentlyContinue
+  if (-not $adder.HasExited) { $adder.Kill() }
+  Remove-Item $target -Recurse -ErrorAction SilentlyContinue
   Remove-Item "Cert:\CurrentUser\My\$($certificate.Thumbprint)"
 }
 
