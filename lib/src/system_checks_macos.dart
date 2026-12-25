@@ -31,7 +31,8 @@ class MacosChecks extends SystemChecks {
 
   Future<SystemAnswer> _checkIntegrity(Duration limit) async => joinAnswers([
         await _checkSigner(limit),
-        if (_config.checkFiles) ?await _checkFiles(limit),
+        // The scan ends at [limit], and the answer about the signer must be there before.
+        if (_config.checkFiles) ?await _checkFiles(limit ~/ 2),
       ]);
 
   Future<SystemAnswer> _checkSigner(Duration limit) async {
@@ -45,12 +46,10 @@ class MacosChecks extends SystemChecks {
     );
   }
 
-  /// An error must not take the answer about the signer.
+  /// An error or a slow disk must not take the answer about the signer.
   static Future<SystemAnswer?> _checkFiles(Duration limit) async {
     try {
       return await _files.check(limit);
-    } on TimeoutException {
-      rethrow;
     } on Object {
       return (state: CheckState.unknown, reasons: const ['mac_files_unreadable']);
     }

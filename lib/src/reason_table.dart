@@ -263,7 +263,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.appIntegrity, 'mac_file_check_again', _macos, _unknown, 'Only with `checkFiles`: the first look found a difference. A scan one minute later or more decides.'),
   ReasonInfo(Threat.appIntegrity, 'mac_trust_unavailable', _macos, _unknown, 'Only with `checkFiles`: macOS could not check the signature of the program, so its answer about the files proves nothing.'),
   ReasonInfo(Threat.appIntegrity, 'mac_files_store_copy', _macos, _unknown, 'Only with `checkFiles`: a copy from the App Store or TestFlight. The package does not check its files, because no such copy was tested.'),
-  ReasonInfo(Threat.appIntegrity, 'mac_files_unreadable', _macos, _unknown, 'Only with `checkFiles`: the files could not be compared, or a new file is there. The part after `:` is the number of macOS.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_files_unreadable', _macos, _unknown, 'Only with `checkFiles`: the files could not be compared in half of `scanTimeout`, or a new file is there. The part after `:` is the number of macOS.'),
   ReasonInfo(Threat.appIntegrity, 'web_other_address', _web, _detected, 'The address of the page is not in `allowedOrigins`. The part after `:` is the address.'),
   ReasonInfo(Threat.appIntegrity, 'web_translated_page', _web, _detected, 'Google Translate shows the page under its own address.'),
   ReasonInfo(Threat.appIntegrity, 'web_company_proxy', _web, _detected, 'Microsoft Defender for Cloud Apps shows the page under its own address. A company sets this for its workers.'),

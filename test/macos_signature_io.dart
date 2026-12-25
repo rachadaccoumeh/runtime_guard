@@ -1,11 +1,15 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:runtime_guard/src/guard_config.dart';
 import 'package:runtime_guard/src/macos_signature.dart';
 import 'package:runtime_guard/src/macos_signature_rules.dart';
 import 'package:runtime_guard/src/messages.g.dart';
+import 'package:runtime_guard/src/slow_reads.dart';
 import 'package:runtime_guard/src/system_call.dart';
+import 'package:runtime_guard/src/system_checks_macos.dart';
 
 import 'answer_text.dart';
 
@@ -45,6 +49,8 @@ MacSignature _source(Set<MacRequirement> met, {int? validity = 0, MacSigningInfo
       },
       info: info ?? _info(),
     );
+
+void _sleep() => sleep(const Duration(seconds: 5));
 
 void main() {
   tearDown(() => failingSystemCall = null);
@@ -263,6 +269,25 @@ void main() {
       expect(isQuarantined(bundle), isFalse);
       failingSystemCall = 'sysctlbyname';
       expect(() => readMacOrigin(bundle, macSourceRequirements), returnsNormally);
+    });
+
+    test('a slow read of the files does not take the answer about the signer', () async {
+      final checks = MacosChecks(const MacosGuardConfig(
+        checks: {Threat.appIntegrity},
+        teamIds: [_team],
+        checkFiles: true,
+      ));
+      const limit = Duration(seconds: 4);
+      Future<String> check() async => textOf(await checks.check(Threat.appIntegrity, limit: limit).timeout(limit));
+
+      final blocks = SlowReads.shared.run('block', _sleep, limit: const Duration(seconds: 10));
+      await expectLater(check(), throwsA(isA<TimeoutException>()), reason: 'the signer is not known yet');
+      await blocks;
+      // Now the signer is known, and the scan has its answer before the end of its time.
+      expect(await check(), 'detected mac_signature_mismatch');
+      final blocksAgain = SlowReads.shared.run('block', _sleep, limit: const Duration(seconds: 10));
+      expect(await check(), 'detected mac_signature_mismatch');
+      await blocksAgain;
     });
 
     test('the mark of a download is read', () {

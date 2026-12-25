@@ -154,7 +154,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `mac_file_check_again` | macOS | unknown |  | Only with `checkFiles`: the first look found a difference. A scan one minute later or more decides. |
 | `mac_trust_unavailable` | macOS | unknown |  | Only with `checkFiles`: macOS could not check the signature of the program, so its answer about the files proves nothing. |
 | `mac_files_store_copy` | macOS | unknown |  | Only with `checkFiles`: a copy from the App Store or TestFlight. The package does not check its files, because no such copy was tested. |
-| `mac_files_unreadable` | macOS | unknown |  | Only with `checkFiles`: the files could not be compared, or a new file is there. The part after `:` is the number of macOS. |
+| `mac_files_unreadable` | macOS | unknown |  | Only with `checkFiles`: the files could not be compared in half of `scanTimeout`, or a new file is there. The part after `:` is the number of macOS. |
 | `web_other_address` | web | detected | weak | The address of the page is not in `allowedOrigins`. The part after `:` is the address. |
 | `web_translated_page` | web | detected | weak | Google Translate shows the page under its own address. |
 | `web_company_proxy` | web | detected | weak | Microsoft Defender for Cloud Apps shows the page under its own address. A company sets this for its workers. |
