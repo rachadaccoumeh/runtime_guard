@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:ffi';
+import 'dart:typed_data';
 
 import 'linux_macos_native.dart';
 import 'system_call.dart';
@@ -122,6 +123,17 @@ Pointer<Void> macValue(Pointer<Void> dictionary, String key) => _hasType(diction
       )
     : nullptr;
 
+/// The value of the system with this [name], at most 64 bytes. Throws a [StateError]
+/// when macOS does not have it.
+Uint8List macSystemValue(String name) {
+  final value = Uint8List(64);
+  final size = Uint64List(1)..[0] = value.length;
+  final key = Uint8List.fromList([...ascii.encode(name), 0]);
+  final error = systemCall('sysctlbyname', -1, () => _sysctl(key.address, value.address, size.address, nullptr, 0));
+  if (error != 0) throw StateError('$name failed');
+  return Uint8List.sublistView(value, 0, size[0]);
+}
+
 /// The Objective-C class with this name, or a null pointer. Open its framework first.
 Pointer<Void> macClass(String name) =>
     withMacMemory((memory) => systemCall('objc_getClass', nullptr, () => _class(memory.cText(name))));
@@ -199,6 +211,12 @@ external Pointer<Void> _pushPool();
 
 @Native<Void Function(Pointer<Void>)>(symbol: 'objc_autoreleasePoolPop')
 external void _popPool(Pointer<Void> pool);
+
+@Native<Int Function(Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint64>, Pointer<Void>, Size)>(
+  symbol: 'sysctlbyname',
+  isLeaf: true,
+)
+external int _sysctl(Pointer<Uint8> name, Pointer<Uint8> value, Pointer<Uint64> size, Pointer<Void> next, int nextSize);
 
 @Native<Int Function()>(symbol: 'pthread_main_np')
 external int _isMainThread();

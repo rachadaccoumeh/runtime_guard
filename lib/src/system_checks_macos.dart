@@ -1,19 +1,98 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'exit_app.dart';
 import 'guard_config.dart';
 import 'linux_macos_native.dart';
 import 'macos_protections.dart';
+import 'macos_signature.dart';
+import 'macos_signature_rules.dart';
+import 'messages.g.dart';
+import 'slow_reads.dart';
 import 'system_checks.dart';
 
-/// The checks of macOS. This version has none yet.
+/// The checks of macOS. The rules are in `macos_signature_rules.dart`.
 class MacosChecks extends SystemChecks {
-  /// Creates the checks that [config] selects.
-  MacosChecks(MacosGuardConfig config) : super(config.checks, closesApp: config.closeApp);
+  /// Creates the checks that the configuration selects.
+  MacosChecks(this._config) : super(_config.checks, closesApp: _config.closeApp);
+
+  final MacosGuardConfig _config;
+
+  /// One for the app, because a check needs its first look at the next scan.
+  static final MacFileCheck _files = MacFileCheck(_readFiles, () => _time.elapsed);
+  static final Stopwatch _time = Stopwatch()..start();
+
+  @override
+  Future<SystemAnswer?> check(Threat threat, {required Duration limit}) async => switch (threat) {
+        Threat.appIntegrity => await _checkIntegrity(limit),
+        Threat.unofficialStore => await _checkSource(limit),
+        _ => null,
+      };
+
+  Future<SystemAnswer> _checkIntegrity(Duration limit) async => joinAnswers([
+        await _checkSigner(limit),
+        if (_config.checkFiles) ?await _checkFiles(limit),
+      ]);
+
+  Future<SystemAnswer> _checkSigner(Duration limit) async {
+    final (teams, bundles) = (_config.teamIds, _config.bundleIds);
+    if (teams.isEmpty) return (state: CheckState.notSupported, reasons: const ['mac_not_configured']);
+    final requirements = macSignerRequirements(teams, bundles);
+    if (requirements == null) return (state: CheckState.unknown, reasons: const ['mac_bad_configuration']);
+    return firstAnswer(
+      'signer $teams $bundles',
+      () async => checkMacSigner(await _readSignature(requirements, limit), teams),
+    );
+  }
+
+  /// An error must not take the answer about the signer.
+  static Future<SystemAnswer?> _checkFiles(Duration limit) async {
+    try {
+      return await _files.check(limit);
+    } on TimeoutException {
+      rethrow;
+    } on Object {
+      return (state: CheckState.unknown, reasons: const ['mac_files_unreadable']);
+    }
+  }
+
+  Future<SystemAnswer> _checkSource(Duration limit) async {
+    final allowed = _config.allowedSources;
+    if (allowed.isEmpty) return (state: CheckState.notSupported, reasons: const ['mac_not_configured']);
+    return sourceAnswer(
+      (await _readSource(limit)).kind,
+      allowed,
+      notAllowed: 'mac_source_not_allowed',
+      unreadable: 'mac_source_unreadable',
+    );
+  }
 
   @override
   Future<void> closeApp() => closeFlutterApp();
 }
+
+Future<MacSignature> _readSignature(Map<MacRequirement, String> requirements, Duration limit) =>
+    SlowReads.shared.run('mac signature $requirements', () => readMacSignature(requirements), limit: limit);
+
+/// The first known source. After an update of the files, macOS gives no answer.
+InstallSourceMessage? _source;
+
+Future<InstallSourceMessage> _readSource(Duration limit) async {
+  final known = _source;
+  if (known != null) return known;
+  final source = await SlowReads.shared.run(_readSourceNow, _readSourceNow, limit: limit);
+  if (source.kind != InstallSourceKind.unknown) _source = source;
+  return source;
+}
+
+InstallSourceMessage _readSourceNow() {
+  final bundle = macBundleOf(Platform.resolvedExecutable);
+  return macInstallSource(readMacOrigin(bundle, macSourceRequirements), bundle);
+}
+
+Future<MacFiles> _readFiles(Duration limit) => SlowReads.shared.run(_readFilesNow, _readFilesNow, limit: limit);
+
+MacFiles _readFilesNow() => readMacFiles(macBundleOf(Platform.resolvedExecutable));
 
 /// The calls of macOS.
 class MacosCalls extends SystemCalls {
@@ -29,6 +108,12 @@ class MacosCalls extends SystemCalls {
 
   @override
   bool setKeyboardProtected(bool isOn) => (_keyboard ??= MacKeyboard()).set(isOn: isOn);
+
+  @override
+  Future<InstallSourceMessage> installSource() => _readSource(slowCallLimit);
+
+  @override
+  Future<List<String>> appSigners() async => macSigners(await _readSignature(macTeamRequirements, slowCallLimit));
 
   @override
   Future<bool> protectFile(String path) => protectFileOfUser(path);

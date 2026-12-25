@@ -129,6 +129,7 @@ const _android = {ReasonSource.android};
 const _ios = {ReasonSource.ios};
 const _both = {ReasonSource.android, ReasonSource.ios};
 const _dart = {ReasonSource.dart};
+const _macos = {ReasonSource.macos};
 const _web = {ReasonSource.web};
 const _desktopAndWeb = {ReasonSource.desktopAndWeb};
 const _allClocks = {..._both, ..._desktopAndWeb};
@@ -232,6 +233,24 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.appIntegrity, 'bad_team_id_configuration', _ios, _unknown, 'A value of `teamIds` does not have the form of a Team ID.'),
   ReasonInfo(Threat.appIntegrity, 'team_identifier_unavailable', _ios, _unknown, 'The Team ID of the app could not be read.'),
   ReasonInfo(Threat.appIntegrity, 'not_configured', _both, _unknown, 'The configuration has no expected value to compare with.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_signature_mismatch', _macos, _detected, 'Another team signed the app, or it has no signature of Apple, or its identifier is not in `bundleIds`. A build on your own computer also gives it.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_development_build', _macos, _detected, 'A permitted team signed the app, but with a certificate for development.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_code_invalid', _macos, _detected, 'macOS says that the running code is no longer valid.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_debug_entitlement', _macos, _detected, 'The entitlement `com.apple.security.get-task-allow` permits a debugger. A mistake of the release.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_library_validation_off', _macos, _detected, 'The entitlement `com.apple.security.cs.disable-library-validation` permits libraries of other teams. An app with foreign plugins needs it: then put this key in `ignoredReasons`.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_hardened_runtime_off', _macos, _detected, 'The app has a Developer ID signature with no Hardened Runtime. A mistake of the release.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_files_changed', _macos, _detected, 'Only with `checkFiles`: the Dart code or an asset is not as signed, two times with one minute or more between. The app files are damaged or changed.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_not_configured', _macos, _notSupported, '`teamIds` is empty, so there is nothing to compare.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_bad_configuration', _macos, _unknown, 'A value of `teamIds` or `bundleIds` has a wrong form.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_changed_while_running', _macos, _unknown, 'The files of the app are not the ones of the running program, for example after an update.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_code_not_found', _macos, _unknown, 'macOS did not find the code of the app.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_signing_info_unreadable', _macos, _unknown, 'The settings of the signature could not be read.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_team_unavailable', _macos, _unknown, 'Apple signed this copy for its store, and the signature does not name the team.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_signature_status', _macos, _unknown, 'macOS gave a status that proves nothing. The part after `:` is its number.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_file_check_again', _macos, _unknown, 'Only with `checkFiles`: the first look found a difference. A scan one minute later or more decides.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_trust_unavailable', _macos, _unknown, 'Only with `checkFiles`: macOS could not check the signature of the program, so its answer about the files proves nothing.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_files_store_copy', _macos, _unknown, 'Only with `checkFiles`: a copy from the App Store or TestFlight. The package does not check its files, because no such copy was tested.'),
+  ReasonInfo(Threat.appIntegrity, 'mac_files_unreadable', _macos, _unknown, 'Only with `checkFiles`: the files could not be compared, or a new file is there. The part after `:` is the number of macOS.'),
   ReasonInfo(Threat.appIntegrity, 'web_other_address', _web, _detected, 'The address of the page is not in `allowedOrigins`. The part after `:` is the address.'),
   ReasonInfo(Threat.appIntegrity, 'web_translated_page', _web, _detected, 'Google Translate shows the page under its own address.'),
   ReasonInfo(Threat.appIntegrity, 'web_company_proxy', _web, _detected, 'Microsoft Defender for Cloud Apps shows the page under its own address. A company sets this for its workers.'),
@@ -257,6 +276,9 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.unofficialStore, 'distributor_error', _ios, _unknown, 'The system gave an error for the question about the source.'),
   ReasonInfo(Threat.unofficialStore, 'no_answer', _ios, _unknown, 'The system did not answer the question about the source in time.'),
   ReasonInfo(Threat.unofficialStore, 'needs_ios_17_4', _ios, _unknown, 'The system tells the source only from iOS 17.4.'),
+  ReasonInfo(Threat.unofficialStore, 'mac_source_not_allowed', _macos, _detected, 'The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`.'),
+  ReasonInfo(Threat.unofficialStore, 'mac_not_configured', _macos, _notSupported, '`allowedSources` is empty, so there is nothing to compare.'),
+  ReasonInfo(Threat.unofficialStore, 'mac_source_unreadable', _macos, _unknown, 'The kind of `installSource()` is `unknown`.'),
 
   ReasonInfo(Threat.obfuscationIssues, 'android_not_obfuscated', _android, _detected, 'The Kotlin and Java code of the build is not obfuscated.'),
   ReasonInfo(Threat.obfuscationIssues, 'dart_not_obfuscated', _dart, _detected, 'The Dart code of the build is not obfuscated.'),

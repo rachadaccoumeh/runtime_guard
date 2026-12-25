@@ -29,6 +29,9 @@ the function. "Each call that needs a window" means `copySensitive()`,
 `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` and `closeApp: true`. The names of the functions for
 `lockWithSystem: true` can be in each Windows app that uses `RuntimeGuardIdleTimeout`.
 
+"The own signature" means: `appIntegrity` or `unofficialStore` in the `checks` of the desktop configuration, or your app
+calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `binding` calls `appSigners()` too.
+
 "No check in this version" is code for later checks.
 
 ### Windows
@@ -79,31 +82,40 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `clock_gettime_nsec_np` | macOS | The time since the start of the computer | The time check |
-| `sysctlbyname` | macOS | The identifier of this run of macOS (`kern.bootsessionuuid`) and a counter that goes on over a restart (`kern.monotonicclock_usecs`) | The time check |
+| `sysctlbyname` | macOS | The identifier of this run of macOS (`kern.bootsessionuuid`) and a counter that goes on over a restart (`kern.monotonicclock_usecs`). `installSource()` in an app for Intel: tells if Rosetta runs it | The time check, `installSource()` |
 | `gethostuuid` | macOS | The identifier of the computer, only as a salted hash in the record | The time check |
 | `CFBundleGetMainBundle` | macOS | The bundle of this app | The time check |
 | `CFBundleGetIdentifier` | macOS | The bundle identifier, for the name of the record | The time check |
-| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check |
-| `CFStringGetTypeID` | macOS | The same, for a text | The time check |
-| `CFStringGetLength` | macOS | The length of a text | The time check |
-| `CFStringGetCString` | macOS | Reads a text | The time check |
-| `CFRelease` | macOS | Releases an object of the package | `copySensitive()` |
-| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()` |
-| `CFNumberGetTypeID` | macOS | The type of a number | No check in this version |
-| `CFNumberGetValue` | macOS | Reads a number | No check in this version |
-| `CFBooleanGetTypeID` | macOS | The type of a yes or no value | No check in this version |
-| `CFBooleanGetValue` | macOS | Reads a yes or no value | No check in this version |
+| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the own signature |
+| `CFStringGetTypeID` | macOS | The same, for a text | The time check, the own signature |
+| `CFStringGetLength` | macOS | The length of a text | The time check, the own signature |
+| `CFStringGetCString` | macOS | Reads a text | The time check, the own signature |
+| `CFRelease` | macOS | Releases an object of the package | `copySensitive()`, the own signature |
+| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()`, the own signature |
+| `CFNumberGetTypeID` | macOS | The type of a number | The own signature |
+| `CFNumberGetValue` | macOS | Reads a number | The own signature |
+| `CFBooleanGetTypeID` | macOS | The type of a yes or no value | The own signature |
+| `CFBooleanGetValue` | macOS | Reads a yes or no value | The own signature |
 | `CFArrayGetTypeID` | macOS | The type of a list | No check in this version |
 | `CFArrayGetCount` | macOS | The size of a list | No check in this version |
-| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | No check in this version |
-| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | No check in this version |
+| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | The own signature |
+| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | The own signature |
+| `SecCodeCopySelf` | macOS | The code object of this app | The own signature |
+| `SecCodeCheckValidity` | macOS | Tests the signature of the running app, with no request to a server | The own signature |
+| `SecRequirementCreateWithString` | macOS | Makes the question for this test, for example "a Developer ID certificate" | The own signature |
+| `SecCodeCopySigningInformation` | macOS | Reads the team, the flags and the entitlements of this app | The own signature |
+| `getxattr` | macOS | Tells if the folder of this app has the mark of a download | `installSource()`, `unofficialStore` |
+| `SecStaticCodeCreateWithPath` | macOS | The files of this app | `checkFiles: true` |
+| `SecStaticCodeCheckValidityWithErrors` | macOS | Compares the program and `App.framework` with their signature | `checkFiles: true` |
+| `CFURLCreateWithFileSystemPath` | macOS | The path of these files | `checkFiles: true` |
+| `CFErrorCopyUserInfo` | macOS | Tells if a file was changed or only added | `checkFiles: true` |
 | `objc_msgSend` | macOS | Calls the clipboard of macOS (`NSPasteboard`) to write a text with its mark, to read the count of changes and to empty it. The package never reads the text | `copySensitive()` |
 | `EnableSecureEventInput` | macOS | Hides the keys from other programs | `RuntimeGuardProtectedKeyboard` |
 | `DisableSecureEventInput` | macOS | Ends this | `RuntimeGuardProtectedKeyboard` |
 | `objc_getClass` | macOS | Finds a class of macOS | `copySensitive()` |
 | `sel_registerName` | macOS | Finds a function of a class | `copySensitive()` |
-| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()` |
-| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()` |
+| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()`, the own signature |
+| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()`, the own signature |
 | `pthread_main_np` | macOS | Tells if this is the main thread | `copySensitive()`, `RuntimeGuardProtectedKeyboard` |
 
 ### Linux
@@ -123,8 +135,8 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `chmod` | Linux, macOS | Closes a file of the app for other users | `protectFile()`, on Linux also the time check |
-| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check |
-| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check |
+| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, on macOS also the own signature |
+| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, on macOS also the own signature |
 
 ### Web
 

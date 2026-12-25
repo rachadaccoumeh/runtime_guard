@@ -126,6 +126,24 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `bad_team_id_configuration` | iOS | unknown |  | A value of `teamIds` does not have the form of a Team ID. |
 | `team_identifier_unavailable` | iOS | unknown |  | The Team ID of the app could not be read. |
 | `not_configured` | Android, iOS | unknown |  | The configuration has no expected value to compare with. |
+| `mac_signature_mismatch` | macOS | detected | weak | Another team signed the app, or it has no signature of Apple, or its identifier is not in `bundleIds`. A build on your own computer also gives it. |
+| `mac_development_build` | macOS | detected | weak | A permitted team signed the app, but with a certificate for development. |
+| `mac_code_invalid` | macOS | detected | weak | macOS says that the running code is no longer valid. |
+| `mac_debug_entitlement` | macOS | detected | weak | The entitlement `com.apple.security.get-task-allow` permits a debugger. A mistake of the release. |
+| `mac_library_validation_off` | macOS | detected | weak | The entitlement `com.apple.security.cs.disable-library-validation` permits libraries of other teams. An app with foreign plugins needs it: then put this key in `ignoredReasons`. |
+| `mac_hardened_runtime_off` | macOS | detected | weak | The app has a Developer ID signature with no Hardened Runtime. A mistake of the release. |
+| `mac_files_changed` | macOS | detected | weak | Only with `checkFiles`: the Dart code or an asset is not as signed, two times with one minute or more between. The app files are damaged or changed. |
+| `mac_not_configured` | macOS | notSupported |  | `teamIds` is empty, so there is nothing to compare. |
+| `mac_bad_configuration` | macOS | unknown |  | A value of `teamIds` or `bundleIds` has a wrong form. |
+| `mac_changed_while_running` | macOS | unknown |  | The files of the app are not the ones of the running program, for example after an update. |
+| `mac_code_not_found` | macOS | unknown |  | macOS did not find the code of the app. |
+| `mac_signing_info_unreadable` | macOS | unknown |  | The settings of the signature could not be read. |
+| `mac_team_unavailable` | macOS | unknown |  | Apple signed this copy for its store, and the signature does not name the team. |
+| `mac_signature_status` | macOS | unknown |  | macOS gave a status that proves nothing. The part after `:` is its number. |
+| `mac_file_check_again` | macOS | unknown |  | Only with `checkFiles`: the first look found a difference. A scan one minute later or more decides. |
+| `mac_trust_unavailable` | macOS | unknown |  | Only with `checkFiles`: macOS could not check the signature of the program, so its answer about the files proves nothing. |
+| `mac_files_store_copy` | macOS | unknown |  | Only with `checkFiles`: a copy from the App Store or TestFlight. The package does not check its files, because no such copy was tested. |
+| `mac_files_unreadable` | macOS | unknown |  | Only with `checkFiles`: the files could not be compared, or a new file is there. The part after `:` is the number of macOS. |
 | `web_other_address` | web | detected | weak | The address of the page is not in `allowedOrigins`. The part after `:` is the address. |
 | `web_translated_page` | web | detected | weak | Google Translate shows the page under its own address. |
 | `web_company_proxy` | web | detected | weak | Microsoft Defender for Cloud Apps shows the page under its own address. A company sets this for its workers. |
@@ -155,6 +173,9 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `distributor_error` | iOS | unknown |  | The system gave an error for the question about the source. |
 | `no_answer` | iOS | unknown |  | The system did not answer the question about the source in time. |
 | `needs_ios_17_4` | iOS | unknown |  | The system tells the source only from iOS 17.4. |
+| `mac_source_not_allowed` | macOS | detected | weak | The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`. |
+| `mac_not_configured` | macOS | notSupported |  | `allowedSources` is empty, so there is nothing to compare. |
+| `mac_source_unreadable` | macOS | unknown |  | The kind of `installSource()` is `unknown`. |
 
 ## `obfuscationIssues`
 

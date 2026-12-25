@@ -60,7 +60,9 @@ const _notReasons = {
   ReasonSource.windows: <String>{},
   ReasonSource.macos: {
     // System functions.
-    'calloc', 'free', 'chmod', 'pthread_main_np', 'new',
+    'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctlbyname', 'notarized', //
+    // Signals of installSource().
+    'mac_notarized', 'mac_quarantined', 'mac_translocated', 'mac_outside_applications', 'mac_rosetta',
   },
   ReasonSource.linux: {
     // System functions.

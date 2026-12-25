@@ -7,6 +7,46 @@ import 'system_fact.dart';
 /// system, and a detected answer has one or more reasons.
 typedef SystemAnswer = ({CheckState state, List<String> reasons});
 
+/// The longest wait of a call that reads the signature or the source of the app.
+const Duration slowCallLimit = Duration(seconds: 15);
+
+/// One answer for the parts of one check: detected wins, then unknown, then clean.
+SystemAnswer joinAnswers(List<SystemAnswer> answers) {
+  for (final state in const [CheckState.detected, CheckState.unknown, CheckState.clean]) {
+    final same = answers.where((answer) => answer.state == state);
+    if (same.isNotEmpty) return (state: state, reasons: [for (final answer in same) ...answer.reasons]);
+  }
+  return answers.first;
+}
+
+/// The answer of [Threat.unofficialStore] on a desktop. Each system gives its own
+/// reasons. A source that could not be read is never clean, also when
+/// [InstallSourceKind.unknown] is in [allowed].
+SystemAnswer sourceAnswer(
+  InstallSourceKind kind,
+  Set<InstallSourceKind> allowed, {
+  required String notAllowed,
+  required String unreadable,
+}) =>
+    switch (kind) {
+      InstallSourceKind.unknown => (state: CheckState.unknown, reasons: [unreadable]),
+      _ when allowed.contains(kind) => (state: CheckState.clean, reasons: const []),
+      _ => (state: CheckState.detected, reasons: ['$notAllowed:${kind.name}']),
+    };
+
+final Map<String, SystemAnswer> _known = {};
+
+/// Runs [read] until it gives an answer that is not unknown, and then keeps that one
+/// until the app ends. The running program does not change, but an update can replace
+/// its files. [key] names the check and the values that the app gave for it.
+Future<SystemAnswer> firstAnswer(String key, Future<SystemAnswer> Function() read) async {
+  final known = _known[key];
+  if (known != null) return known;
+  final answer = await read();
+  if (answer.state != CheckState.unknown) _known[key] = answer;
+  return answer;
+}
+
 /// The checks of one desktop system or of the browser. Only the configuration
 /// class of that system makes this object, so an app with no such configuration
 /// does not have the code of the checks, their system calls or their names.

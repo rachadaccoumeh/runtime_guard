@@ -61,15 +61,6 @@ SystemAnswer checkFrames(List<String> allowed, {required String? own, required P
   return (state: CheckState.detected, reasons: [for (final parent in foreign) 'web_framed:$parent']);
 }
 
-/// One answer for the checks of one threat: detected wins, then unknown, then clean.
-SystemAnswer joinAnswers(List<SystemAnswer> answers) {
-  for (final state in const [CheckState.detected, CheckState.unknown, CheckState.clean]) {
-    final same = answers.where((answer) => answer.state == state);
-    if (same.isNotEmpty) return (state: state, reasons: [for (final answer in same) ...answer.reasons]);
-  }
-  return answers.first;
-}
-
 /// Looks at what the browser says about itself. Never clean: a tool can hide.
 SystemAnswer checkAutomation({required bool? driver, required String? userAgent}) {
   final reasons = [

@@ -26,7 +26,7 @@ class MacosClockDevice extends ClockFileDevice {
   int? counter() {
     final Uint8List bytes;
     try {
-      bytes = _system('kern.monotonicclock_usecs');
+      bytes = macSystemValue('kern.monotonicclock_usecs');
     } on StateError {
       // A virtual machine can have none.
       return null;
@@ -37,7 +37,7 @@ class MacosClockDevice extends ClockFileDevice {
   }
 
   @override
-  String bootId() => _text(_system('kern.bootsessionuuid'));
+  String bootId() => _text(macSystemValue('kern.bootsessionuuid'));
 
   @override
   String deviceId() => withMacMemory((memory) {
@@ -63,27 +63,11 @@ class MacosClockDevice extends ClockFileDevice {
     return macText(systemCall('CFBundleGetIdentifier', nullptr, () => _bundleIdentifier(bundle)));
   }
 
-  static Uint8List _system(String name) {
-    final value = Uint8List(64);
-    final size = Uint64List(1)..[0] = value.length;
-    final key = Uint8List.fromList([...ascii.encode(name), 0]);
-    final error =
-        systemCall('sysctlbyname', -1, () => _sysctl(key.address, value.address, size.address, nullptr, 0));
-    if (error != 0) throw StateError('$name failed');
-    return Uint8List.sublistView(value, 0, size[0]);
-  }
-
   static String _text(Uint8List bytes) => ascii.decode(bytes.takeWhile((byte) => byte != 0).toList());
 }
 
 @Native<Uint64 Function(UnsignedInt)>(symbol: 'clock_gettime_nsec_np', isLeaf: true)
 external int _clockGettimeNanoseconds(int clock);
-
-@Native<Int Function(Pointer<Uint8>, Pointer<Uint8>, Pointer<Uint64>, Pointer<Void>, Size)>(
-  symbol: 'sysctlbyname',
-  isLeaf: true,
-)
-external int _sysctl(Pointer<Uint8> name, Pointer<Uint8> value, Pointer<Uint64> size, Pointer<Void> next, int nextSize);
 
 // Not a leaf call, because it can wait.
 @Native<Int Function(Pointer<Uint8>, Pointer<Int64>)>(symbol: 'gethostuuid')

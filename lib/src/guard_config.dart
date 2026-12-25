@@ -291,8 +291,13 @@ class WindowsGuardConfig {
 
 /// Checks and expected values for macOS.
 ///
-/// **This version has no check for it yet**, so each threat in [checks] still
-/// gives [CheckState.notSupported]. Only [closeApp] has an effect.
+/// It has [Threat.appIntegrity] (the signer of the app, and its files with
+/// [checkFiles]) and [Threat.unofficialStore]. Each other threat in [checks] gives
+/// [CheckState.notSupported], and [watchedPrograms] and [allowedLibraries] have no
+/// effect in this version.
+///
+/// A person who changes the app can also remove the checks. The Hardened Runtime and
+/// the notarization of Apple protect more, see `doc/platform-setup.md`.
 ///
 /// Each reason of a system check starts with `mac_` and is weak: it is reported,
 /// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
@@ -325,15 +330,23 @@ class MacosGuardConfig {
   /// seconds, its process ends.
   final bool closeApp;
 
-  /// The sources that are permitted. Used by [Threat.unofficialStore].
+  /// The sources that are permitted. Used by [Threat.unofficialStore]. macOS has
+  /// [InstallSourceKind.appStore], [InstallSourceKind.testFlight],
+  /// [InstallSourceKind.developerId], [InstallSourceKind.development] and
+  /// [InstallSourceKind.localBuild]. Empty means no check, and
+  /// [InstallSourceKind.unknown] has no effect here.
   final Set<InstallSourceKind> allowedSources;
 
   /// The Apple Team IDs that can sign the app, 10 characters each. Used by
-  /// [Threat.appIntegrity].
+  /// [Threat.appIntegrity]. Empty means no check of the signer, also when
+  /// [bundleIds] has values: each person can use your identifier.
+  ///
+  /// The values are in [RuntimeGuard.appSigners] of a signed build. A copy from the App
+  /// Store or TestFlight was not tested.
   final List<String> teamIds;
 
   /// The bundle identifiers that the app can have. Used by
-  /// [Threat.appIntegrity].
+  /// [Threat.appIntegrity]. Empty permits each app of [teamIds].
   final List<String> bundleIds;
 
   /// Bundle identifiers of programs that the app wants to know about, for
@@ -348,8 +361,19 @@ class MacosGuardConfig {
   /// [Threat.hooks].
   final List<String> allowedLibraries;
 
-  /// When true, [Threat.appIntegrity] also compares the files of the app with
-  /// its signature. That reads each file, so it is slow for a large app.
+  /// When true, [Threat.appIntegrity] also compares the Dart code and the assets of
+  /// the app (`App.framework`) with their signature. The signer must be the team of the
+  /// app itself, so an app with no Apple team has no such check.
+  ///
+  /// One difference is only [CheckState.unknown], because an update can run. **A scan
+  /// one minute later or more decides**, so also use
+  /// [RuntimeGuardConfig.rescanInterval] or `scan()`. The check reads the files until it
+  /// has an answer, and then never again before the app ends.
+  ///
+  /// It finds damaged and changed files, and does not see the plugins, the Flutter
+  /// engine, a file that somebody only added, or older files of your own team. A copy
+  /// from the App Store or TestFlight stays [CheckState.unknown]: leave it false in a
+  /// build for the store.
   final bool checkFiles;
 
   /// Makes the checks of this system. Null on each other system.

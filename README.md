@@ -367,8 +367,8 @@ example with `false`. A test compares this table with the code. It does not say 
 | `hooks` | yes | yes | no | no | no | no |
 | `debug` | yes | yes | no | no | no | debug build |
 | `simulator` | yes | yes | no | no | no | no |
-| `appIntegrity` | yes | yes | no | no | no | address, frame |
-| `unofficialStore` | yes | yes | no | no | no | no |
+| `appIntegrity` | yes | yes | no | `teamIds` | no | address, frame |
+| `unofficialStore` | yes | yes | no | `allowedSources` | no | no |
 | `obfuscationIssues` | yes | Dart only | yes | yes | yes | readable names |
 | `deviceBinding` | yes | yes | no | no | no | no |
 | `secureHardwareNotAvailable` | yes | yes | no | no | no | no |
@@ -405,9 +405,9 @@ example with `false`. A test compares this table with the code. It does not say 
 | `systemFacts()` | no | no | no | no | no | yes |
 | `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | `closeAddress` |
 | `trustedNow()` | no | no | yes | yes | yes | partly |
-| `installSource()` | yes | yes | no | no | no | no |
+| `installSource()` | yes | yes | no | yes | no | no |
 | `deviceId()` | yes | yes | no | no | no | no |
-| `appSigners()` | yes | yes | no | no | no | no |
+| `appSigners()` | yes | yes | no | yes | no | no |
 | `resetDeviceBinding()` | yes | yes | no | no | no | no |
 | `installedApp()` | yes | no | no | no | no | no |
 
