@@ -466,7 +466,20 @@ class _Browser {
       _driver?.kill();
       _alone?.kill();
       await _alone?.exitCode;
-      _profile?.deleteSync(recursive: true);
+      await _deleteProfile();
+    }
+  }
+
+  /// The helper processes of Chrome can write there for a moment after its end.
+  Future<void> _deleteProfile() async {
+    for (var i = 0;; i++) {
+      try {
+        _profile?.deleteSync(recursive: true);
+        return;
+      } on FileSystemException {
+        if (i == 25) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 200));
+      }
     }
   }
 }
