@@ -85,9 +85,10 @@ administrator and no person at its screen.
 ### Web
 
 State on 2026-12-25. `tool/start_web` is a small app in a release build, and its driver opens it in a browser and
-compares each answer. **It ran in one browser only: a Chromium 159 browser (Brave) with no window on one Mac,** as
-JavaScript and as WebAssembly, with Flutter 3.50.3. **It did not run in Chrome, Edge, Firefox or Safari.** The CI jobs
-have these browsers, but they did not run with this code.
+compares each answer, with Flutter 3.50.3. All cases passed in Chrome 158 on Linux and in a Chromium 159 browser (Brave)
+on a Mac, as JavaScript and as WebAssembly, and in Safari 27.2 on macOS as JavaScript. In Firefox 161 on Linux, as
+JavaScript, one case gave another answer than the test expected: in a `sandbox` frame, `serviceWorker` is empty there and
+null in Chromium. **Edge did not run yet.** The CI has a job for each of these browsers. No browser on a phone ran.
 
 | Part | Tested | Not tested |
 |---|---|---|

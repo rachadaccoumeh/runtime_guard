@@ -112,8 +112,9 @@ jobs:
         include:
           - browser: chrome
             runner: ubuntu-24.04
+          # On the Linux runner, Edge ends before the driver can use it.
           - browser: edge
-            runner: ubuntu-24.04
+            runner: windows-2025
           - browser: firefox
             runner: ubuntu-24.04
           - browser: safari

@@ -134,7 +134,9 @@ class _Cases {
         await _open('sandbox', {'origins': _own, 'facts': facts.join(',')}, frames: ['${site.second}/sandbox']);
     _expectAnswer('sandbox', result, 'appIntegrity', ['unknown', 'web_address_hidden']);
     final values = result['facts'] as Map<String, Object?>? ?? const {};
-    _expect('sandbox, facts with no throw', values.length == facts.length && values['serviceWorker'] == null, values);
+    // Chromium refuses the question about the service worker here. Firefox answers that there is none.
+    final hasNoWorker = values['serviceWorker'] == null || values['serviceWorker'] == '';
+    _expect('sandbox, facts with no throw', values.length == facts.length && hasNoWorker, values);
     site.hasWorkerSettings = true;
   }
 
@@ -205,7 +207,9 @@ class _Cases {
   }
 
   static Map<String, String> _headersOfDocument() {
-    final block = File('doc/web.md').readAsStringSync().split('<!-- tested by tool/start_web -->\n```\n')[1].split('\n```').first;
+    // Git can write the lines of Windows.
+    final text = File('doc/web.md').readAsStringSync().replaceAll('\r\n', '\n');
+    final block = text.split('<!-- tested by tool/start_web -->\n```\n')[1].split('\n```').first;
     return {
       for (final line in block.split('\n')) line.split(': ').first: line.substring(line.indexOf(': ') + 2),
     };
