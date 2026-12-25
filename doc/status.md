@@ -60,10 +60,11 @@ while the app is in the background.
 Windows, macOS and Linux have these system checks: `appIntegrity` and `unofficialStore`, see
 [the own copy](#who-signed-the-app-and-where-it-is-from),
 [`debug` and `hooks`](#debugger-and-hook-tools-on-desktop), and
-[the computer and its network](#computer-and-network-on-desktop). [Web](#web) has 4 too. The desktop also has the time check and the
+[the computer and its network](#computer-and-network-on-desktop), and
+[`deviceBinding`](#device-id-and-copied-app-data-on-desktop) with `deviceId()`. [Web](#web) has 4 too. The desktop also has the time check and the
 [protections](#protections-on-desktop-and-web).
 "The GitHub runners" are `macos-26`, `windows-2025` (x64), `windows-11-arm` and `ubuntu-24.04`. All jobs passed there on
-2026-12-25 at commit `bc7d173`, **which is older than `debug`, `hooks` and the checks of the computer and its network on desktop**. A runner is no normal computer: it
+2026-12-25 at commit `bc7d173`, **which is older than `debug`, `hooks`, the checks of the computer and its network, and the device record on desktop**. A runner is no normal computer: it
 has an administrator and no person at its screen.
 
 | Part | Tested | Not tested |
@@ -147,6 +148,24 @@ State on 2026-12-25. `privilegedAccess`, `simulator`, `bootloader`, `passcode`, 
 | Time | This Mac, all checks of the desktop: `start()` took 56 and 72 ms, and 1,000 scans 10 s with the App Sandbox and 29 s without it, with the same answers | Windows and Linux |
 | Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
 | Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` none of 14 names of these checks, also when the app names all checks for phones. With it they are there. Never a name of Windows or Linux | A Windows and a Linux build |
+
+### Device id and copied app data on desktop
+
+State on 2026-12-25. `deviceId()`, `deviceBinding` and `resetDeviceBinding()` on a desktop. "This Mac" is one Mac with
+Apple silicon and macOS 27.3. **The code for Windows and Linux did not run on Windows or Linux yet.** The CI job has cases
+for the 3 systems (`device_*` in `tool/start_app`), but it did not run with this code.
+
+| Part | Tested | Not tested |
+|---|---|---|
+| The answer for each state of the record: missing, from this computer, from another one, not readable, no identifier of the computer, no folder | Unit tests on this Mac with a test folder and a false identifier, also with the file cut at many places. The file of another computer and an unreadable file stay as they are | - |
+| Several first calls at the same time | Unit tests on this Mac: 4 calls of one app, and 20 times 6 isolates that each act as an own process. Each time one identifier. With a normal rename in place of the present code, this test fails | Several real processes. A disk that permits no second name for a file: only with a planted error |
+| `existingId` | Unit tests: stored, different, empty, 128 and 129 characters | - |
+| macOS, a real app | Release builds on this Mac, with the App Sandbox and without it: two starts give the same identifier. A changed hash gives `mac_data_from_other_device`, and the reset gives `clean` with the same identifier. Half a file is `unknown` and stays until the reset. Only the user can open the file. A scan that does not select the check makes no file. 1,000 scans gave the same answers | A move to another Mac, Migration Assistant, a new logic board, an Intel Mac, macOS 26 and earlier, a second user |
+| Windows | The calls were compared with the official documents | **Each run on Windows.** The CI job has the same cases, a second user with no administrator rights, a copy of the record for that user, and an MSIX app that is removed and installed again |
+| Linux | Unit tests on this Mac for the form of `machine-id` and for the folder | **Each run on Linux.** The CI job has the same cases and a second user with a copy of the record. A Flatpak and a Snap are not in it |
+| The identifier of the computer is not in the file | Unit test, also for its plain hash. The start app compares the file with the real value | - |
+| Loop of 10,000 calls (`tool/soak --calls`) with 1,000 reads of the record | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
+| Code that the app does not use | Release builds for macOS on this Mac: with no configuration and no call, the name of the record and its reasons are not there. `deviceId()` adds only its own signals and not the reasons of the check | A Windows and a Linux build |
 
 ### Web
 

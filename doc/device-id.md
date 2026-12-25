@@ -129,6 +129,8 @@ State on 2026-12-09, example app:
 In a cloud test lab on 2026-12-13 (see [Status](status.md)), a real phone with Android 11 gave the kind
 `androidId`, and a real iPhone gave the kind `keychain` with `new_identifier`.
 
+On a desktop, see [Status](status.md#device-id-and-copied-app-data-on-desktop).
+
 Not tested: a second install on a real phone, a factory reset, a restore of a backup to a different
 device, the Keychain before the first unlock, an iPhone app on a Mac, a second user or a work
 profile. The step that stores `existingId` on iOS has unit tests only.
