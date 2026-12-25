@@ -35,6 +35,7 @@ echo "systemd-detect-virt: $machine"
 case $machine in
   none) hardware=clean ;;
   microsoft) hardware='detected linux_virtual_machine:hyper_v' ;;
+  amazon | google | alibaba) hardware='detected linux_virtual_machine:cloud' ;;
   *) hardware="detected linux_virtual_machine:$machine" ;;
 esac
 start 'as it is' xvfb-run -a "$program"
