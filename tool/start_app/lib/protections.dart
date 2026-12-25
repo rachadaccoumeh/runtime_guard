@@ -145,15 +145,21 @@ Future<bool> copiesSensitive(void Function(String name, Object? value) report) a
   const expiry = Duration(seconds: 20);
   Future<bool> copy(String text) => _until(() => _guard.copySensitive(text, expiry: expiry));
   if (Platform.isLinux) return !await _guard.copySensitive('a');
-  // Its first start can take longer than the expiry.
-  if (Platform.isWindows) await _powershell("'ready'");
-
-  final isCopied = await copy('runtime_guard_a');
-  final text = await _paste();
-  final formats = Platform.isWindows
+  Future<String?> readFormats() async => Platform.isWindows
       ? await _powershell('Add-Type -AssemblyName System.Windows.Forms; '
           "[System.Windows.Forms.Clipboard]::GetDataObject().GetFormats() -join ' '")
       : null;
+  final time = Stopwatch()..start();
+  // The first time, each command can take longer than the expiry.
+  await _copyOutside();
+  final before = [await _paste(), await readFormats(), time.elapsedMilliseconds];
+  time.reset();
+
+  final isCopied = await copy('runtime_guard_a');
+  final copyTime = time.elapsedMilliseconds;
+  final text = await _paste();
+  final textTime = time.elapsedMilliseconds;
+  final formats = await readFormats();
   await Future<void>.delayed(expiry + const Duration(seconds: 2));
   final afterExpiry = await _paste();
 
@@ -167,7 +173,9 @@ Future<bool> copiesSensitive(void Function(String name, Object? value) report) a
   final isCleared = await _guard.clearSensitiveCopy();
   final afterClear = await _paste();
   report('copySensitive', {
+    'before': before,
     'text': [isCopied, text],
+    'milliseconds of the copy and of the read': [copyTime, textTime],
     'formats': formats,
     'after its time': afterExpiry,
     'later copy of another program': [other, removesOther],
