@@ -483,6 +483,7 @@ ones of a page, see [Web](web.md).
 - **`systemVPN` on a desktop asks only for the main way to the internet.** It does not find a VPN that takes only a part of
   the traffic (split tunnel), IPsec with no interface of its own, a VPN in the router, or a VPN inside one program, as a
   browser has it. On macOS a VPN that adds its own routes and leaves the main interface as it is can also be missing.
+  On Linux it knows only WireGuard and TUN, so a VPN with PPP (L2TP, PPTP) is not found.
   On Windows, a PPPoE connection at home looks like a VPN. A computer with no network is `unknown`.
 - **`proxy` on Windows and macOS reads the setting, and Dart does not use it.** `HttpClient` of `dart:io` reads only
   environment variables. So the sign says something about a browser and native plugins, and a tool that changes the
