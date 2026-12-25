@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/messages.g.dart';
@@ -341,6 +342,18 @@ void main() {
       addTearDown(guard.stop);
       await guard.start(_strictest());
       await guard.scan();
+      expect(calls.renewed, 2);
+    });
+
+    test('a window that gets the focus again has the capture block, also with no scan', () async {
+      final calls = _RenewedCalls();
+      final guard = RuntimeGuard.withHost(UnsupportedHost(calls: calls));
+      addTearDown(guard.stop);
+      await guard.start(const RuntimeGuardConfig(checks: {}, enforce: false));
+      expect(calls.renewed, 1);
+      guard
+        ..didChangeAppLifecycleState(AppLifecycleState.inactive)
+        ..didChangeAppLifecycleState(AppLifecycleState.resumed);
       expect(calls.renewed, 2);
     });
 

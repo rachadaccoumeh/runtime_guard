@@ -728,6 +728,9 @@ class RuntimeGuard with WidgetsBindingObserver {
       if (config.rescanOnResume &&
           (isReturn || _blockingThreats.value.isNotEmpty || _sinceScan.elapsed >= _focusScanInterval)) {
         unawaited(scanAgain());
+      } else {
+        // A window that opened before the app came to the front has no block yet.
+        _renewCaptureBlock();
       }
     }
     // The time check saves how long the device was on. Flutter gives "paused"
@@ -963,7 +966,7 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// check loses only its own result, not the results of the others. On a
   /// desktop the reads wait for each other, see `SlowReads`.
   Future<List<ThreatResult>> _scan(RuntimeGuardConfig config, {required bool again}) async {
-    if (_host case final UnsupportedHost host) unawaited(host.renewCaptureBlock());
+    _renewCaptureBlock();
     final run = _run;
     final threats = config.checks.keys.where((t) => !_liveOnlyThreats.contains(t));
     _sinceScan
@@ -982,6 +985,10 @@ class RuntimeGuard with WidgetsBindingObserver {
       for (final result in results)
         ?result,
     ];
+  }
+
+  void _renewCaptureBlock() {
+    if (_host case final UnsupportedHost host) unawaited(host.renewCaptureBlock());
   }
 
   Future<ThreatResult?> _openCheck(Threat threat, RuntimeGuardConfig config) {

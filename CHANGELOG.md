@@ -1,3 +1,7 @@
+## Unreleased
+
+- **Fix:** `setScreenCaptureBlocked(true)` on Windows: a new window gets the block each time the app comes back to the front. In 0.4.0 this did not happen when the last scan started less than 30 seconds ago, so the window stayed open for a capture until the next scan.
+
 ## 0.4.0
 
 **Read this first.** These changes can alter who is blocked. An action runs only with `enforce: true` and `blockScreen` or `close`. The full list with all details is below. Before you block, use `report` again for the checks that you use from this list, see `doc/rollout.md`.
