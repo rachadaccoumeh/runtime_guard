@@ -225,7 +225,8 @@ MaterialApp(
 - A touch, a key of a hardware keyboard, the mouse wheel, the trackpad and a mouse movement start the
   time again. The time in the background and in the sleep of the device counts. After a sleep, the call can come
   up to 15 seconds late.
-- Text from the keyboard on the screen is not such an action. Call
+- An action with a screen reader counts too. Text from the keyboard on the screen is not such an action, and on Windows
+  also not text from an input method (for example Chinese, Japanese or Korean). Call
   `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
 - On web, an action inside a frame of the page (iframe), for example a payment form, does not count: see
   [Web](doc/web.md#idle-time-and-printed-pages).

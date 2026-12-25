@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -36,7 +37,10 @@ import 'runtime_guard.dart';
 /// timers of a hidden app, the call can come late. After [onTimeout], the time
 /// starts again with the next action.
 ///
-/// Text from the keyboard on the screen is not such an action. Call
+/// An action with a screen reader counts too, also when it only reads.
+///
+/// Text from the keyboard on the screen is not such an action, and on Windows also not text
+/// from an input method (for example Chinese, Japanese or Korean). Call
 /// [reset] for it, for example in `TextField.onChanged`. The same is true on web for
 /// a frame of another page (iframe), for example a payment form: the browser gives its
 /// actions only to the frame.
@@ -120,6 +124,7 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKey);
+    SemanticsBinding.instance.addSemanticsActionListener(_onSemanticsAction);
     _restart();
     _watchLock();
   }
@@ -135,6 +140,7 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
+    SemanticsBinding.instance.removeSemanticsActionListener(_onSemanticsAction);
     _timer?.cancel();
     _lockTimer?.cancel();
     super.dispose();
@@ -228,6 +234,12 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     // Flutter makes a synthesized event itself, to correct its key state.
     if (event is KeyDownEvent && !event.synthesized) _onAction();
     return false;
+  }
+
+  /// A screen reader gives no key and no touch to the app.
+  void _onSemanticsAction(SemanticsActionEvent event) {
+    // It comes together with the gain of the focus, or when the system takes it away.
+    if (event.type != SemanticsAction.didLoseAccessibilityFocus) _onAction();
   }
 
   void _onHover(PointerHoverEvent event) {

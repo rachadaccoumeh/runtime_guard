@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,24 @@ void main() {
 
     await tester.pump(const Duration(minutes: 1));
     expect(timeouts, 1);
+  });
+
+  testWidgets('an action with a screen reader starts the time again', (tester) async {
+    void act(SemanticsAction action) => tester.binding.platformDispatcher.onSemanticsActionEvent!(
+          SemanticsActionEvent(type: action, viewId: tester.view.viewId, nodeId: 0),
+        );
+    await tester.pumpWidget(app());
+    for (final action in [SemanticsAction.tap, SemanticsAction.didGainAccessibilityFocus]) {
+      await tester.pump(const Duration(minutes: 4));
+      act(action);
+    }
+    await tester.pump(const Duration(minutes: 4));
+    expect(timeouts, 0);
+    act(SemanticsAction.didLoseAccessibilityFocus);
+    await tester.pump(const Duration(minutes: 1));
+    expect(timeouts, 1);
+    await tester.pumpWidget(const SizedBox());
+    act(SemanticsAction.tap);
   });
 
   testWidgets('the time in the background counts', (tester) async {
