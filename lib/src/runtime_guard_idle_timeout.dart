@@ -65,13 +65,14 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
   final bool lockWithSystem;
 
   /// Web: an action in another tab of the app also counts, so the app does not lock a
-  /// user who works in the other tab. Set it in each tab.
+  /// user who works in the other tab. Set it in each tab, with the same [timeout].
   ///
   /// Each tab saves the time of its last action in `localStorage`, at most one time in
-  /// 5 seconds, so [onTimeout] can come up to 5 seconds early. A time in the future and
-  /// a browser with the storage turned off give no more time. The user can change this
-  /// value: the time limit of the session on your server is the real one. On each other
-  /// system it does nothing.
+  /// 5 seconds, so [onTimeout] can come up to 5 seconds early. When nobody used any tab
+  /// for [timeout], a later action in one tab does not keep the others open. A time in
+  /// the future and a browser with the storage turned off give no more time. The user
+  /// can change this value: the time limit of the session on your server is the real
+  /// one. On each other system it does nothing.
   final bool acrossTabs;
 
   /// Counts as an action of the user and starts the time again. When
@@ -178,19 +179,34 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
   void _share() {
     if (!widget.acrossTabs || _lastShared != null && _lastAction.difference(_lastShared!).abs() < _shareStep) return;
     _lastShared = _lastAction;
+    final time = _lastAction.millisecondsSinceEpoch;
+    final tabs = _readTabs();
+    final start = tabs == null || time - tabs.last >= widget.timeout.inMilliseconds ? time : tabs.start;
     try {
-      writePageValue('active', '${_lastAction.millisecondsSinceEpoch}');
+      writePageValue('active', '$start,$time');
     } on Object {
       // With no storage, each tab counts alone.
     }
   }
 
-  /// True when another tab saved a newer action. A time in the future counts for nothing.
+  /// The last action in any tab, and the start of the use: the first action with no pause
+  /// of [RuntimeGuardIdleTimeout.timeout] after it. A time in the future counts for nothing.
+  ({int start, int last})? _readTabs() {
+    final value = widget.acrossTabs ? readPageValue('active') : null;
+    final now = RuntimeGuardIdleTimeout.debugNow().millisecondsSinceEpoch;
+    return switch (value?.split(',').map(int.tryParse).toList()) {
+      [final int start, final int last] when start <= last && last <= now => (start: start, last: last),
+      _ => null,
+    };
+  }
+
+  /// True when another tab saved a newer action. The browser can stop the timer of this
+  /// tab, so an action that came after the timeout does not count.
   bool _takeOtherTab() {
-    final time = widget.acrossTabs ? int.tryParse(readPageValue('active') ?? '') : null;
-    if (time == null || time <= _lastAction.millisecondsSinceEpoch) return false;
-    if (time > RuntimeGuardIdleTimeout.debugNow().millisecondsSinceEpoch) return false;
-    _lastAction = DateTime.fromMillisecondsSinceEpoch(time);
+    final tabs = _readTabs();
+    final own = _lastAction.millisecondsSinceEpoch;
+    if (tabs == null || tabs.last <= own || tabs.start - own >= widget.timeout.inMilliseconds) return false;
+    _lastAction = DateTime.fromMillisecondsSinceEpoch(tabs.last);
     return true;
   }
 

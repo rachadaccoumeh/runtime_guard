@@ -184,7 +184,9 @@ void main() {
       return tester.pump(time);
     }
 
-    void otherTab(DateTime time) => writePageValue('active', '${time.millisecondsSinceEpoch}');
+    /// The user works in another tab since [start], with the last action at [last].
+    void otherTab(DateTime last, {DateTime? start}) =>
+        writePageValue('active', '${(start ?? last).millisecondsSinceEpoch},${last.millisecondsSinceEpoch}');
 
     testWidgets('an action in another tab gives the time that is left', (tester) async {
       await open(tester);
@@ -201,15 +203,43 @@ void main() {
     testWidgets('the first action after a long time in another tab does not end the session', (tester) async {
       await open(tester);
       // The browser stopped the timer of this tab.
+      final start = now.add(minute * 4);
       now = now.add(minute * 10);
-      otherTab(now.subtract(minute));
+      otherTab(now.subtract(minute), start: start);
       await tester.tap(find.text('app content'));
       expect(timeouts, 0);
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('an action after the timeout in another tab does not keep this tab open', (tester) async {
+      final ended = <String>[];
+      await tester.pumpWidget(Directionality(
+        textDirection: TextDirection.ltr,
+        child: Column(children: [
+          for (final tab in ['first', 'second'])
+            RuntimeGuardIdleTimeout(
+              timeout: minute * 5,
+              onTimeout: () => ended.add(tab),
+              acrossTabs: true,
+              child: Text(tab),
+            ),
+        ]),
+      ));
+      await tester.tap(find.text('first'));
+      // The computer sleeps, or the browser stops the timers of both tabs.
+      now = now.add(minute * 10);
+      await tester.tap(find.text('second'));
+      expect(ended, ['second']);
+      // A touch on the lock screen of the second tab.
+      await tester.tap(find.text('second'));
+      await tester.tap(find.text('first'));
+      expect(ended, ['second', 'first']);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     testWidgets('an old value, a time in the future and a text that is no time give no more time', (tester) async {
-      for (final value in ['1', '${DateTime(2027).millisecondsSinceEpoch}', '9' * 30, 'Infinity', 'a']) {
+      final future = DateTime(2027).millisecondsSinceEpoch;
+      for (final value in ['1,1', '1,$future', '1,${'9' * 30}', '1,Infinity', 'a', '1', '1,2,3', '$future,1', ',']) {
         timeouts = 0;
         await open(tester);
         writePageValue('active', value);
@@ -226,10 +256,10 @@ void main() {
       await tester.tap(find.text('app content'));
       now = now.add(const Duration(seconds: 4));
       await tester.tap(find.text('app content'));
-      expect(readPageValue('active'), '${first.millisecondsSinceEpoch}');
+      expect(readPageValue('active'), '${first.millisecondsSinceEpoch},${first.millisecondsSinceEpoch}');
       now = now.add(const Duration(seconds: 1));
       await tester.tap(find.text('app content'));
-      expect(readPageValue('active'), '${now.millisecondsSinceEpoch}');
+      expect(readPageValue('active'), '${first.millisecondsSinceEpoch},${now.millisecondsSinceEpoch}');
       await tester.pumpWidget(const SizedBox());
     });
 

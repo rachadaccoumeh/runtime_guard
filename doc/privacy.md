@@ -62,7 +62,7 @@ the page, and do not send or save them together.
 | macOS, Linux | A file with the trusted time, the time since the start of the device, and salted hashes of the boot identifier and of the computer identifier. macOS also: a system counter that goes on over a restart | `updateTrustedTime()` or `setTrustedTime()` | The user deletes the file |
 | Windows | An encrypted file with the same data, but with a hash of the computer name. Also a random value in the registry | `updateTrustedTime()` or `setTrustedTime()` | The user deletes the file. The registry value goes away at sign-out |
 | Web | One item in `localStorage`: the trusted time, the time since the page opened, and hashes of a random value | `updateTrustedTime()` or `setTrustedTime()` | The user clears the site data |
-| Web | One item in `localStorage`: the time of the last action of the user in any tab, one number | `RuntimeGuardIdleTimeout(acrossTabs: true)` | The user clears the site data |
+| Web | One item in `localStorage`: the time of the last action of the user in any tab, and the start of this use: two numbers | `RuntimeGuardIdleTimeout(acrossTabs: true)` | The user clears the site data |
 
 - `updateTrustedTime()` and `setTrustedTime()` store the value also when `timeSpoofing` is not selected. The request of
   `updateTrustedTime()` is code of your app: the package makes none.

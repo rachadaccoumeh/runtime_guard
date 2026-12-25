@@ -77,8 +77,9 @@ web: WebGuardConfig(
 ## Idle time and printed pages
 
 - **`RuntimeGuardIdleTimeout(acrossTabs: true)`** also counts the actions in the other tabs of the app. Each tab calls
-  `onTimeout` itself. The tabs share one time in `localStorage`, and any script of the site can change it. So your
-  server must end the session too.
+  `onTimeout` itself. When nobody used any tab for that time, each tab ends, also when somebody then uses one of them.
+  The tabs share the time in `localStorage`, and any script of the site can change it. So your server must end the
+  session too.
 - **`setPrintHidden(true)`** hides the page when the visitor prints it or saves it as a PDF. It stops no screenshot,
   and a visitor can remove it with the developer tools. It returns `false` in a browser with no
   `adoptedStyleSheets`, for example Safari before 16.4.
