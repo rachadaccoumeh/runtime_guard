@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/src/app_files.dart';
 import 'package:runtime_guard/src/clock_device_linux.dart';
 import 'package:runtime_guard/src/device_record.dart';
 import 'package:runtime_guard/src/device_record_linux.dart';
@@ -214,7 +215,8 @@ void main() {
 
   // Each isolate has its own queue, as each process of the app.
   test('first calls of several processes give one identifier', () async {
-    for (var i = 0; i < 20; i++) {
+    // Windows refuses a file that another process moves, so it gets more rounds.
+    for (var i = 0; i < (Platform.isWindows ? 200 : 20); i++) {
       final path = folder.path;
       final answers = await Future.wait([
         for (var process = 0; process < 6; process++) Isolate.run(() => _record(path).openNow(null)),
@@ -224,6 +226,24 @@ void main() {
       bytes();
       file.deleteSync();
     }
+  });
+
+  test('a busy file is tried again, and another error is not', () {
+    int calls(int code, int failures) {
+      var count = 0;
+      try {
+        AppFiles.whenFree(() {
+          if (++count <= failures) throw FileSystemException('', '', OSError('', code));
+        });
+      } on FileSystemException {
+        return -count;
+      }
+      return count;
+    }
+
+    expect(calls(32, 2), 3);
+    expect(calls(2, 2), -1);
+    expect(calls(5, 1000), -15);
   });
 
   test('a disk that cannot make a second name for a file still gets the record', () async {

@@ -101,7 +101,7 @@ abstract class DeviceRecord with AppFiles {
   static Uint8List _encode(_Record record) => utf8.encode(jsonEncode([_format, record.id, record.salt, record.hash]));
 
   /// It throws for each other form, also for the one of a later version.
-  static _Record _read(File file) => switch (jsonDecode(file.readAsStringSync())) {
+  static _Record _read(File file) => switch (jsonDecode(AppFiles.whenFree(file.readAsStringSync))) {
         [_format, final String id, final String salt, final String hash]
             when id.isNotEmpty && _isHex(salt, 32) && _isHex(hash, 64) =>
           (id: id, salt: salt, hash: hash),

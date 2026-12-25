@@ -33,6 +33,22 @@ mixin AppFiles {
   /// Closes the new, empty [file] for other users.
   void protect(File file) {}
 
+  /// Runs [action] again for a short time when the file is busy. Windows refuses a file while
+  /// another process moves or examines it. It sleeps, so call it only in the helper isolate.
+  static T whenFree<T>(T Function() action) {
+    for (var tries = 1;; tries++) {
+      try {
+        return action();
+      } on FileSystemException catch (error) {
+        // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION.
+        if (tries == _maxTries || !const {5, 32, 33}.contains(error.osError?.errorCode)) rethrow;
+        sleep(const Duration(milliseconds: 20));
+      }
+    }
+  }
+
+  static const int _maxTries = 15;
+
   /// Writes a new file and renames it, so a process that stops leaves no half record.
   ///
   /// With [moveNew], a [file] that another process makes at the same time stays. It gives
@@ -46,9 +62,9 @@ mixin AppFiles {
       temporary.writeAsBytesSync(bytes(), flush: moveNew != null);
       // Some disks cannot do it, for example one with no second name for a file.
       if (moveNew == null || !moveNew(temporary.path, file.path) && !file.existsSync()) {
-        temporary.renameSync(file.path);
+        whenFree(() => temporary.renameSync(file.path));
       } else if (temporary.existsSync()) {
-        temporary.deleteSync();
+        whenFree(temporary.deleteSync);
       }
     } on Object {
       if (temporary.existsSync()) temporary.deleteSync();

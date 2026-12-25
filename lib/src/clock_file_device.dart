@@ -28,7 +28,7 @@ abstract class ClockFileDevice extends ClockDevice with AppFiles {
   String? read() {
     final file = this.file;
     if (file == null || !file.existsSync()) return null;
-    return utf8.decode(unseal(file.readAsBytesSync()), allowMalformed: true);
+    return utf8.decode(unseal(AppFiles.whenFree(file.readAsBytesSync)), allowMalformed: true);
   }
 
   @override
