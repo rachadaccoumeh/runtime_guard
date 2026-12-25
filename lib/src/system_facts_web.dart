@@ -56,14 +56,10 @@ List<String> _contactedHosts() => {
     }.toList();
 
 /// The script writes its own name when it runs. The browser runs it at once or never.
+/// Trusted Types refuse the text, and this throws: they do not stop a script that is
+/// already in the HTML, so that is no answer.
 bool _isInlineScriptBlocked() {
-  final script = _createElement('script');
-  try {
-    script.textContent = "document.currentScript.id='ran'";
-  } on Object {
-    // Trusted Types refuse the text.
-    return true;
-  }
+  final script = _createElement('script')..textContent = "document.currentScript.id='ran'";
   _head.append(script);
   script.remove();
   return script.id != 'ran';

@@ -98,7 +98,8 @@ if (facts[SystemFact.passkeyDevice] == true) {
 
 - **Three facts test your policy:** `inlineScriptBlocked`, `evalBlocked` and `trustedTypesRequired`. When the policy
   works, each one writes a line in the console and sends one report to your report address. So ask for them in a test
-  after a release, and not for each visitor.
+  after a release, and not for each visitor. With Trusted Types, `inlineScriptBlocked` is null: they stop the test
+  itself, and that does not show if the policy stops a script in the HTML.
 - `contactedHosts` has the addresses of the servers and never the path. A server that you do not know can be a script
   that somebody added. A browser extension can also cause it.
 - Do not send many facts together. Together they can recognise a visitor, see [Privacy](privacy.md).

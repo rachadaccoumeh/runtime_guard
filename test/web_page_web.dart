@@ -128,6 +128,16 @@ void main() {
       expect(await read(SystemFact.contactedHosts), ['https://a.example', 'http://b.example:8080']);
     });
 
+    test('a test script that Trusted Types refuse says nothing about a script in the page', () async {
+      _run("window.textBefore = Object.getOwnPropertyDescriptor(HTMLScriptElement.prototype, 'textContent');"
+          "Object.defineProperty(HTMLScriptElement.prototype, 'textContent', "
+          "{configurable: true, set() { throw new TypeError('This document requires TrustedScript'); }})");
+      addTearDown(() => _run("if (window.textBefore) {"
+          "Object.defineProperty(HTMLScriptElement.prototype, 'textContent', window.textBefore); }"
+          "else { delete HTMLScriptElement.prototype.textContent; }"));
+      expect(await read(SystemFact.inlineScriptBlocked), isNull);
+    });
+
     test('a read that throws gives null and never false', () async {
       for (final (owner, name, fact) in [
         ('navigator', 'storage', SystemFact.storagePersistent),

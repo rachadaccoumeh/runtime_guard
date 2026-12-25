@@ -171,7 +171,9 @@ class _Cases {
       ('no policy', null, '', [false, false, false]),
       ('strict policy', 'Content-Security-Policy', strict, [true, true, false]),
       ('policy with Trusted Types', 'Content-Security-Policy', "$strict; require-trusted-types-for 'script'",
-        [true, true, true]),
+        [null, true, true]),
+      // They do not stop a script that is already in the HTML, so the first fact is not true.
+      ('Trusted Types alone', 'Content-Security-Policy', "require-trusted-types-for 'script'", [null, true, true]),
       ('policy that only reports', 'Content-Security-Policy-Report-Only', strict, [false, false, false]),
     ]) {
       site.headers = {?header: policy};

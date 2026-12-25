@@ -44,7 +44,8 @@ enum SystemFact {
   /// Web, `bool`: the `Content-Security-Policy` of the page stops a script inside the
   /// page. The package tries one harmless script. **When the policy works, the browser
   /// writes one line in its console and sends one report to your report address.** So
-  /// ask for it one time after a release, not at each start.
+  /// ask for it one time after a release, not at each start. Null when the policy
+  /// requires Trusted Types, because they stop this test itself.
   inlineScriptBlocked,
 
   /// Web, `bool`: the policy stops code that is made from a text (`eval`). It costs one
