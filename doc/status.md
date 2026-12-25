@@ -62,8 +62,8 @@ Windows, macOS and Linux have 4 system checks: `appIntegrity` and `unofficialSto
 [`debug` and `hooks`](#debugger-and-hook-tools-on-desktop). [Web](#web) has 4 too. The desktop also has the time check and the
 [protections](#protections-on-desktop-and-web).
 "The GitHub runners" are `macos-26`, `windows-2025` (x64), `windows-11-arm` and `ubuntu-24.04`. All jobs passed there on
-2026-12-24 at commit `2d09f5a`, **which is older than the protections**. A runner is no normal computer: it has an
-administrator and no person at its screen.
+2026-12-25 at commit `bc7d173`, **which is older than `debug` and `hooks` on desktop**. A runner is no normal computer: it
+has an administrator and no person at its screen.
 
 | Part | Tested | Not tested |
 |---|---|---|
@@ -79,16 +79,16 @@ administrator and no person at its screen.
 | Loop of 10,000 scans with counts (`tool/soak`, a program with no Flutter) | The same Mac: no new open file. With no helper isolate the private memory grew by less than 0.1 MiB. With helper isolates it grew by 9 MiB, because Dart frees their objects late: with a heap limit of 12 MiB 60,000 scans also ended with a growth of 12 MiB. The loop finds a planted leak. It passed on the 4 GitHub runners, at most 4 more handles and 9 MiB with helper isolates, less than 0.1 MiB without them | - |
 | Memory tools with 200 scans, each also with a planted error | The same Mac: `leaks` found nothing, Guard Malloc found nothing, and both found their planted error. On the GitHub runners also AddressSanitizer (Linux) and page heap (Windows x64), with the same result | Page heap on Windows Arm64 |
 | Scan by an antivirus product | The command line scan of Microsoft Defender ended with 0, no finding, for the start app on both Windows runners. We do not know which of its protections are on there | A normal computer, the online protection, each other product. See [False alarms](false-alarms.md) |
-| `platform` in `serverReport()` | macOS: `macos` in a release build with the App Sandbox on the same Mac. The other names: unit tests. A Chromium browser: `web`, as JavaScript and as WebAssembly | Windows and Linux: the CI job has it, but it did not run with this code. Android, iOS and other systems, for example tvOS |
-| Line of `start()` with the checks of this system | A debug build for macOS on the same Mac printed it. A release build did not, and its files do not have the text | A look at a build for each other system. The CI job looks at the output of the release builds, but it did not run with this code |
+| `platform` in `serverReport()` | macOS: `macos` in a release build with the App Sandbox on the same Mac. `windows` and `linux` on the GitHub runners. The other names: unit tests. A Chromium browser: `web`, as JavaScript and as WebAssembly | Android, iOS and other systems, for example tvOS |
+| Line of `start()` with the checks of this system | A debug build for macOS on the same Mac printed it. A release build did not, and its files do not have the text. The release builds on the GitHub runners did not print it | A debug build for Windows and Linux |
 | [What works where](../README.md#what-works-where) | A test compares it with the code. It reads the code and does not run it on each system | - |
 | Block texts for desktop and web | Unit tests | A look at a real screen |
 
 ### Who signed the app and where it is from
 
 State on 2026-12-25. `appIntegrity`, `unofficialStore`, `appSigners()` and `installSource()` on a desktop. "This Mac" is
-one Mac with Apple silicon and macOS 27.3. **The code for Windows and Linux did not run on Windows or Linux yet.** The CI
-job has cases for both (`own_copy_*` in `tool/start_app`), but it did not run with this code.
+one Mac with Apple silicon and macOS 27.3. **The code for Windows and Linux ran only on the
+GitHub runners**, at commit `bc7d173` (`own_copy_*` in `tool/start_app`).
 
 | Part | Tested | Not tested |
 |---|---|---|
@@ -98,10 +98,10 @@ job has cases for both (`own_copy_*` in `tool/start_app`), but it did not run wi
 | macOS: `mac_debug_entitlement`, `mac_library_validation_off`, `mac_hardened_runtime_off` | Unit tests. `mac_library_validation_off` also with the Dart VM | An app with one of these mistakes |
 | macOS: `checkFiles` | The read, on this Mac: a small framework with an ad hoc signature as it is, with an added, a changed and a missing file, with another signer and with no framework. Two installed Flutter apps with a Developer ID are equal to their seal, in 40 to 98 ms. The rule with the second look: unit tests. A read that waits too long does not take the answer about the signer | The whole check in an app with a team: we have no such certificate for the test. A real update, a broken disk, a store copy |
 | macOS: `mac_translocated`, `mac_rosetta` | Unit tests | A real case |
-| Windows: signer, MSIX package, source | Unit tests of the rules on this Mac. The calls were compared with the official documents | **Each run on Windows.** A copy from the Microsoft Store, a company installation, a real certificate with an end date |
-| Linux: Flatpak, Snap, AppImage, package of the system | Unit tests on this Mac with files made for the test | **Each run on Linux.** A copy from Flathub or the Snap Store, a real AppImage, a deb and an rpm file |
-| Each call fails one by one | On this Mac, for the calls of macOS and for `access`: unknown, an error that becomes unknown, or no signer, and never a permitted one | The calls of Windows: the tests need Windows |
-| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc. 1,000 seals of an installed Flutter app: no new open file and no growth | Windows and Linux |
+| Windows: signer, MSIX package, source | Unit tests of the rules on this Mac. The calls were compared with the official documents. On the Windows runners, copies of a release build: with no signature, with two certificates that we made, trusted and not trusted, with one changed byte, as an MSIX file and as a folder with a manifest | A normal Windows computer. A copy from the Microsoft Store, a company installation, a real certificate with an end date |
+| Linux: Flatpak, Snap, AppImage, package of the system | Unit tests on this Mac with files made for the test. On the Linux runner, a release build in a plain folder, in `/opt`, as a local Snap and with the two values of an AppImage | A normal Linux computer. A Flatpak, a copy from the Snap Store, a real AppImage, a deb and an rpm file |
+| Each call fails one by one | On this Mac, for the calls of macOS and for `access`: unknown, an error that becomes unknown, or no signer, and never a permitted one. The calls of Windows on the Windows runners | - |
+| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc. 1,000 seals of an installed Flutter app: no new open file and no growth. The loop passed on the 4 GitHub runners, also with a growth below 1 MiB | - |
 | Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` and without the two calls, none of the names `mac_signature_mismatch`, `mac_source_not_allowed`, `mac_notarized` and `SecCodeCopySelf`. With it they are there, and the ones of `checkFiles` only with `checkFiles: true`. Never a name of Windows or Linux | A Windows and a Linux build |
 | The binding of the hidden values | Unit tests with false checks: a weak reason leaves the values open, a raised one closes them | A release build with a real signature |
 
@@ -115,7 +115,7 @@ for Windows and Linux did not run on Windows or Linux yet.** The CI job has case
 |---|---|---|
 | The rule for each answer of a system, and a failed read is never `clean` | Unit tests on this Mac, for the 3 systems | - |
 | macOS: `debug` | A release build on this Mac, with the App Sandbox and without it: `clean`, then `mac_traced` and `mac_was_debugged` while `lldb` is attached, then only `mac_was_debugged`. The app permitted the debugger (`get-task-allow`) | Another debugger, Instruments, an Intel Mac, macOS 26 and earlier |
-| macOS: `hooks`, names and foreign libraries | The same builds, with small libraries that we made: `mac_hook_tool` for one with the name of Frida, inside the app and from outside. `mac_library_outside_app` and `mac_library_insert_variable` with `DYLD_INSERT_LIBRARIES`. `allowedLibraries` permits one. The path stays right after somebody moves or deletes the file of a library | **The real Frida.** An audio plug-in, an input method, a printer driver, a tool of a company. An app with the Hardened Runtime |
+| macOS: `hooks`, names and foreign libraries | The same builds, with small libraries that we made: `mac_hook_tool` for one with the name of Frida, inside the app and from outside. `mac_library_outside_app` and `mac_library_insert_variable` with `DYLD_INSERT_LIBRARIES`. `allowedLibraries` permits one. The path stays right after somebody moves or deletes the file of a library. `hooks` stays `clean` when the running app is deleted, replaced or moved | **The real Frida.** An audio plug-in, an input method, a printer driver, a tool of a company. An app with the Hardened Runtime |
 | macOS: `mac_unnamed_executable_memory` | The same builds: found for a library that asks for such memory, and not there for the app for Intel with Rosetta | An app with its own script compiler, a web view, an Intel Mac |
 | macOS: a clean start | 3 starts of each of the 2 builds and 1,000 scans: `clean`. With Rosetta also `clean` | An app with many plugins |
 | Windows: `debug`, `hooks` | Unit tests of the rules on this Mac. The calls were compared with the official documents | **Each run on Windows.** The CI job has a debugger, a harmless library with the name of Frida, 3 clean starts and, on x64, the real Frida 17.32.3 |
@@ -145,29 +145,28 @@ Chromium. The CI has a job for each of these browsers. No browser on a phone ran
 | `systemFacts` | All 11 facts gave an answer. The 3 policy facts were right with no policy, with a strict policy and with a policy that only reports. With Trusted Types, `inlineScriptBlocked` is null and the other two are right | An installed web app, a real service worker, a passkey |
 | Header template of [Web](web.md) | The first frame came, with 0 violations, and a planted violation was found | An app with payment, maps or fonts of Google. A page with `https`. nginx, Caddy, Firebase and Cloudflare |
 | Code of a check that the app does not configure | A JavaScript release build with no `WebGuardConfig` has none of the names `web_other_address`, `web_framed`, `web_driver`, `web_names_readable`, and no code for print, facts and `closeAddress` | The same search in a WebAssembly build |
-| `live.sh` of [Web](web.md#compare-the-live-files-with-your-build) | `test/live_files_test.dart` takes the two scripts from the document and starts a local server. On this Mac: 0 for equal files, also with a space, `%`, `#`, `?` and `[` in a name and a server that sends `/index.html` to `/`. 1 for a changed file. 2 for a missing file, a server that stopped, and a list that is missing, empty, a folder or not readable | A real content network, a page with `https`. The Dart job of the CI runs the test on Linux, but it did not run with this code |
+| `live.sh` of [Web](web.md#compare-the-live-files-with-your-build) | `test/live_files_test.dart` takes the two scripts from the document and starts a local server. On this Mac: 0 for equal files, also with a space, `%`, `#`, `?` and `[` in a name and a server that sends `/index.html` to `/`. 1 for a changed file. 2 for a missing file, a server that stopped, and a list that is missing, empty, a folder or not readable. The same test passed on Linux, on a GitHub runner | A real content network, a page with `https` |
 
 Safari on an iPhone has no automatic test.
 
 ### Protections on desktop and web
 
-State on 2026-12-25. "This Mac" is one Mac with Apple silicon and macOS 27.3. **No protection ran on Windows or Linux
-yet:** the CI job has cases for `closeApp`, the sensitive copy, the capture block, `hardenProcess()` and
-`protectFile()`, but it did not run with this code.
+State on 2026-12-25. "This Mac" is one Mac with Apple silicon and macOS 27.3. **On Windows and Linux the protections ran
+only on the GitHub runners**, in the start app at commit `bc7d173`.
 
 | Part | Tested | Not tested |
 |---|---|---|
-| `closeApp: true` | macOS: a release build on this Mac, with the App Sandbox and without it, ended in less than 1.8 seconds with the exit code 0, also when the app refuses to close. The order of the calls and the time limits: unit tests | Windows and Linux. An app with two windows |
-| `copySensitive`, `clearSensitiveCopy` on macOS | Unit tests with a real clipboard of its own name on this Mac: text, mark, removal, a later text stays | The clipboard of the user in a real app: the CI job has it. Universal Clipboard, clipboard programs |
-| `copySensitive`, `clearSensitiveCopy` on Windows | Unit tests with a false Windows: the order of the calls, each failed call, a later text stays | Each run on Windows. The clipboard history (Windows+V) and the cloud clipboard cannot be tested on a runner |
-| `setScreenCaptureBlocked` on Windows, `RuntimeGuardCaptureBlock` | Unit tests with a false Windows, widget tests for the count of the pages | Each run on Windows. The picture in the taskbar and in Alt+Tab, screen sharing, remote support |
-| `RuntimeGuardProtectedKeyboard` | Widget tests for the focus, two fields and an app that is not active | The call of macOS in a real app: another program had the protected input on, on this Mac. The CI job has it, and it prints "not tested" when that is so there too. A real key logger |
-| `hardenProcess()` | The calls were compared with the official documents. They do not say what Windows gives for the crash report flags before the first change, so the code goes on after an error there. macOS answers `false` | Each run on Windows and Linux. Plugins with their own libraries. Windows on a company computer |
-| `protectFile()` | Unit tests on this Mac with the rights of a file, a folder and a link, and a release build with the App Sandbox and without it | Linux. A network folder |
+| `closeApp: true` | macOS: a release build on this Mac, with the App Sandbox and without it, ended in less than 1.8 seconds with the exit code 0, also when the app refuses to close. The same two cases passed on the GitHub runners for Windows, macOS and Linux. The order of the calls and the time limits: unit tests | A normal computer with Windows or Linux. An app with two windows |
+| `copySensitive`, `clearSensitiveCopy` on macOS | Unit tests with a real clipboard of its own name on this Mac: text, mark, removal, a later text stays. The clipboard of the computer in the start app on the macOS runner | Universal Clipboard, clipboard programs |
+| `copySensitive`, `clearSensitiveCopy` on Windows | Unit tests with a false Windows: the order of the calls, each failed call, a later text stays. On the Windows runners, the real clipboard: the text and its 3 marks, the removal after the time and by the call, a later text of another program stays | The clipboard history (Windows+V) and the cloud clipboard cannot be tested on a runner |
+| `setScreenCaptureBlocked` on Windows, `RuntimeGuardCaptureBlock` | Unit tests with a false Windows, widget tests for the count of the pages. On the Windows runners the call and its end worked, and on x64 a picture of the screen had no window in it. The Arm64 runner did not show the window | The picture in the taskbar and in Alt+Tab, screen sharing, remote support |
+| `RuntimeGuardProtectedKeyboard` | Widget tests for the focus, two fields and an app that is not active | The call of macOS in a real app: another program had the protected input on, on this Mac. On the macOS runner the window was not active, so only the call was tested: on and off. A real key logger |
+| `hardenProcess()` | The calls were compared with the official documents. They do not say what Windows gives for the crash report flags before the first change, so the code goes on after an error there. macOS answers `false`. On the Windows runners a library in the current folder is found before the call and not after it. On the Linux runner a crash gives a memory image without the call and none with it | Plugins with their own libraries. Windows on a company computer |
+| `protectFile()` | Unit tests on this Mac with the rights of a file, a folder and a link, and a release build with the App Sandbox and without it. The start app on the Linux runner | A network folder |
 | `coverWhenInactive` | Widget tests in the Dart VM, and in a Chromium browser as JavaScript and as WebAssembly with a real frame that has the focus | A look at a real window, the picture of the window on each system, Safari and Firefox |
 | `RuntimeGuardIdleTimeout` after a sleep | Widget tests with a false clock: 8 hours pass while the timer stops, and a clock that goes back | A real sleep on each system. The energy of one short wake each 15 seconds |
-| `lockWithSystem` | Widget tests with false answers: unlocked, locked, failed | Each run on Windows, and a real lock of the screen |
-| Loop of 10,000 calls (`tool/soak --calls`) | This Mac, for the clipboard with its own name and for `protectFile()`: no new open file, growth below 1 MiB, also after 50,000 calls. `leaks` finds the same 6 objects of AppKit after 1 and after 2,000 calls. Guard Malloc found nothing | Windows and Linux |
+| `lockWithSystem` | Widget tests with false answers: unlocked, locked, failed. On the Windows runners the read gives "not locked" | A real lock of the screen |
+| Loop of 10,000 calls (`tool/soak --calls`) | This Mac, for the clipboard with its own name and for `protectFile()`: no new open file, growth below 1 MiB, also after 50,000 calls. `leaks` finds the same 6 objects of AppKit after 1 and after 2,000 calls. Guard Malloc found nothing. The loop passed on the 4 GitHub runners, page heap on Windows x64 and AddressSanitizer on Linux found nothing | - |
 | Code of another system | A release build for macOS has no name of the Windows and Linux functions | A Windows and a Linux build |
 
 ### Guide for desktop and web
