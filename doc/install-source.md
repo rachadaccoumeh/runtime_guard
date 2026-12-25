@@ -12,21 +12,23 @@ final isTestBuild = source.kind == InstallSourceKind.testFlight ||
 
 | Kind | Platform | Meaning |
 |---|---|---|
-| `appStore` | iOS | The App Store. |
-| `testFlight` | iOS | TestFlight. App Review can give the same answer, see the limits. |
+| `appStore` | iOS, macOS | The App Store. |
+| `testFlight` | iOS, macOS | TestFlight. App Review can give the same answer, see the limits. |
 | `marketplace` | iOS | An alternative marketplace. `installer` is its identifier. |
 | `web` | iOS | The web site of the developer (iOS 17.5 and later). |
 | `adHoc` | iOS | A build for a list of registered devices. |
-| `enterprise` | iOS | An in-house build of an enterprise account. |
+| `enterprise` | iOS, Windows | iOS: an in-house build of an enterprise account. Windows: an MSIX package that a company installed. |
 | `googlePlay` | Android | Google Play. |
 | `otherStore` | Android | A store app that is not Google Play. `installer` is its package name. |
-| `packageFile` | Android | The user opened a package file. |
+| `packageFile` | Android, Windows | The user opened a package file. Windows: an MSIX file with a signature that is not from the store. |
 | `otherInstaller` | Android | An app that is not a known store did the install, for example a tester app. `installer` is its package name. |
-| `development` | both | `adb` (Android 11 and later), an Xcode development build, or a simulator. On Android it can be wrong when the store app was removed later, see the limits. |
-| `unknown` | both | The platform gives no answer. |
-
-The kinds `microsoftStore`, `flatpak`, `snap`, `appImage`, `systemPackage`, `developerId` and `localBuild` are for
-desktop. No call gives them in this version.
+| `development` | all but web | `adb` (Android 11 and later), an Xcode development build, or a simulator. Windows: an MSIX package with no signature. Linux: a Snap from a local file. On Android it can be wrong when the store app was removed later, see the limits. |
+| `microsoftStore` | Windows | The Microsoft Store. |
+| `developerId` | macOS | A Developer ID certificate of Apple. **It is not a place:** a copy from another website has it too. |
+| `localBuild` | macOS | No certificate of Apple, as after `flutter build macos`. |
+| `flatpak`, `snap`, `appImage` | Linux | The app runs from such a package. |
+| `systemPackage` | Linux | The program is in `/usr` or `/opt`, and this user cannot write it, as after the install of a deb or rpm file. An app that runs as root never gets it. |
+| `unknown` | all | The platform gives no answer. On Windows also an app that is not an MSIX package, and on Linux an app in another folder. |
 
 `signals` explains the kind. Send the signals to your server or your log.
 
@@ -47,7 +49,17 @@ desktop. No call gives them in this version.
 | `simulator` | iOS | The app runs on a simulator. |
 | `platform_error` | both | The platform side failed. |
 | `native_side_missing` | both | The native code of the package did not answer. |
-| `platform_not_supported` | other | The system is not Android or iOS, for example web or desktop. The kind is `unknown`. |
+| `win_no_package` | Windows | The app is not an MSIX package, so Windows does not know the source. |
+| `win_origin:<number>` | Windows | Windows gave a source with no kind. 2 is an app that came with Windows. |
+| `mac_notarized` | macOS | Apple notarized the app. |
+| `mac_quarantined` | macOS | The app has the mark of a download. It goes away in many honest ways. |
+| `mac_translocated` | macOS | macOS runs the app from a temporary folder, because the user did not move it out of the download. |
+| `mac_outside_applications` | macOS | The app is not in an `Applications` folder. |
+| `mac_rosetta` | macOS | The app is for Intel and runs on Apple silicon. |
+| `mac_code_not_found`, `mac_signature_status:<number>` | macOS | macOS gave no kind of certificate. For example, an update replaced the files of the running app. |
+| `linux_snap_local` | Linux | The Snap is from a local file. |
+| `linux_no_package` | Linux | The app is in none of these packages. |
+| `platform_not_supported` | other | The system has no such information, for example web. The kind is `unknown`. |
 
 How it reads:
 

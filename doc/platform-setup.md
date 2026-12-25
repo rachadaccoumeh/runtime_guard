@@ -151,6 +151,60 @@ Before you publish, run `dart run runtime_guard:check_build <path>` on the finis
 signature, a Hardened Runtime that is off (the Flutter template does not turn it on), a debug build, public source maps
 and files with keys. [Check a finished build](build-check.md) also has the steps to sign a macOS app and a Windows app.
 
+### Who signed the app
+
+`appIntegrity` on Windows and macOS needs your values. Read them one time from the build that you give to your users:
+
+```dart
+debugPrint('${await RuntimeGuard.instance.appSigners()}');
+debugPrint('${await RuntimeGuard.instance.installSource()}');
+```
+
+A build of `flutter build` has no signature, so sign it first: see [Check a finished build](build-check.md).
+
+| System | Value | Field |
+|---|---|---|
+| Windows, `.exe` with a signature | `CN=Example Ltd; O=Example Ltd` | `WindowsGuardConfig.signers` |
+| Windows, MSIX package | The package family name, for example `Example.App_8wekyb3d8bbwe` | `WindowsGuardConfig.signers` |
+| macOS | The Team ID, for example `ABCDE12345` | `MacosGuardConfig.teamIds` |
+| Linux | The Flatpak identifier or the Snap name, as you gave it to the store. No call reads it | `LinuxGuardConfig.packageNames` |
+
+- **Start with `report`.** When the reports of your real users show no problem, raise a key with `reasonStrengths`, for
+  example `win_other_signer` or `mac_signature_mismatch`.
+- **A new certificate with the same name** needs no change. When your company gets a new name, add the new text in an
+  update before you sign with the new certificate, and keep the old one for the copies that are out there.
+- **The Microsoft Store signs a package again,** but the family name stays. Read it from an install of the store.
+- `allowedSources` is for an app that comes only from a store or a package. On Windows, each copy that is not an MSIX
+  package is then a sign.
+
+### Protect the files of the app
+
+A check inside the app cannot protect the files of the app: who can change them can also change the check. The system can.
+
+- **Windows:** without MSIX, install the app in a folder that a normal user cannot write, such as `C:\Program Files`.
+  With MSIX, `AppxManifest.xml` can ask Windows to compare the files with their signature at each start:
+
+  ```xml
+  <Package xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+      IgnorableNamespaces="uap10">
+    <Properties>
+      <uap10:PackageIntegrity>
+        <uap10:Content Enforcement="on" />
+      </uap10:PackageIntegrity>
+    </Properties>
+  </Package>
+  ```
+
+  It needs [Windows 10 2004](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-uap10-packageintegrity).
+  Without the `Content` element Windows enforces nothing, and the Flutter tool `msix` 3.18.0 does not write it. For a
+  changed file Windows can refuse the start and offer a repair. We did not test it.
+- **macOS:** the Hardened Runtime and the notarization of Apple, see [Check a finished build](build-check.md). macOS
+  compares all files of the app at the first start of a download, and not at each later one. `checkFiles: true` finds a
+  damaged Dart file later.
+- **Linux:** give the app as a Flatpak, a Snap or a package of the system. The user then cannot write its files with no
+  administrator right.
+- **All:** compare the files with your release from outside the app when you must know that nobody changed them.
+
 ### Limit the process
 
 `hardenProcess()` works on Windows and Linux. Call it before all other code, because it changes nothing that already

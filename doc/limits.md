@@ -419,8 +419,8 @@ Android and iOS it is always empty in this version.
 
 ## Checks for desktop and web
 
-The rules for the checks of `WindowsGuardConfig`, `MacosGuardConfig`, `LinuxGuardConfig` and `WebGuardConfig`. This
-version has such checks for web only. [Web](web.md) tells what each one finds.
+The rules for the checks of `WindowsGuardConfig`, `MacosGuardConfig`, `LinuxGuardConfig` and `WebGuardConfig`. For the
+ones of a page, see [Web](web.md).
 
 - **Nothing blocks before you raise a key.** Each reason that starts with `win_`, `mac_`, `linux_` or `web_` is
   weak, `strictThreats` does not count for it, and an `unknown` result does not block.
@@ -435,6 +435,22 @@ version has such checks for web only. [Web](web.md) tells what each one finds.
   start the same read again while it still runs.
 - `FakeRuntimeGuard` for your tests uses the rules of a phone, also in a test for desktop: `unknownIsThreat` counts
   for each check there.
+- **A person with your files can remove a check from them.** `appIntegrity` on a desktop finds a copy that somebody
+  signed again or damaged, and not a skilled attacker.
+- **`appIntegrity` on Windows, for an app that is not an MSIX package,** checks only the `.exe`. Your Dart code
+  (`data\app.so`), the libraries and the assets have no such seal: a clean result says it with `win_only_exe_checked`. It
+  compares the name in the certificate and not the certificate. It asks no server, so a certificate that was withdrawn
+  is not found. A computer that does not trust the certificate gives `unknown` for your own name.
+- **`unofficialStore` on Windows** reports each copy that is not an MSIX package (`win_source_not_allowed:no_package`),
+  because you gave a list of sources.
+- **`appIntegrity` on macOS** compares the certificate of the running program. It asks no server. `developerId` as the
+  source says who signed the app and not where the user got it.
+- **`checkFiles` on macOS** compares only `App.framework`: the Dart code and the assets. It does not see the Flutter
+  engine, the plugins, a file that somebody only added, or older files of your own team. It says "changed" only after a
+  second scan one minute later or more, and then keeps the answer. An app with no Apple team has nothing to compare, and
+  a copy from the App Store or TestFlight stays `unknown`.
+- **`appIntegrity` and `unofficialStore` on Linux** read values that the user can change, and a copy that keeps the name of
+  the package is clean. Linux has no signature of a running app.
 - **On web the visitor can change each answer.** Only `appIntegrity` can be `clean`, and an attacker who prepares a copy
   of your site can remove the check from it. `automation`, `debug` and `obfuscationIssues` tell what they see and never
   say that all is good.

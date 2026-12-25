@@ -106,9 +106,26 @@ Rules that keep honest users safe:
 - Start with `report`. When your reports show no problem, change to `enforce`.
 
 **On Windows, macOS and Linux**, `load()` also takes `windows`, `macos` and `linux`, the same objects as in
-`RuntimeGuardConfig`. This version has no check of the signature or of tools there, so the binding and the tool
-check are `notSupported` and the values open. The reasons of the later checks are weak. So
-`SecretsCheck.enforce` closes the values on a desktop only for a key that you raise with `reasonStrengths`.
+`RuntimeGuardConfig`, with `Threat.appIntegrity` in `checks`. With no such object the binding is `notSupported` and the
+values open. Each reason there is weak, so `SecretsCheck.enforce` closes the values only for a key that you raise:
+
+```dart
+final secrets = await RuntimeGuardSecrets.load(
+  binding: SecretsCheck.enforce,
+  android: android,
+  ios: ios,
+  windows: const WindowsGuardConfig(checks: {Threat.appIntegrity}, signers: ['CN=Example Ltd; O=Example Ltd']),
+  macos: const MacosGuardConfig(checks: {Threat.appIntegrity}, teamIds: ['ABCDE12345']),
+  reasonStrengths: const {
+    'win_other_signer': ReasonStrength.strong,
+    'win_not_signed': ReasonStrength.strong,
+    'mac_signature_mismatch': ReasonStrength.strong,
+  },
+);
+```
+
+Do this only when each copy that you give to a user has your signature. On Linux the binding compares only the name of
+the Flatpak or the Snap (`linux_other_package`), and a copy can keep it. This version has no tool check on a desktop.
 
 If a key is lost or changes:
 

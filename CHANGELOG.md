@@ -32,11 +32,13 @@ Blocks fewer users:
 - `RuntimeGuardSecrets` with a binding: only a strong sign closes the values.
 - New lists for apps and systems that you permit: `acceptedApps` and `trustedBootKeys`.
 
-Changes for nobody: the new fields `windows`, `macos`, `linux` and `web`. Without them no app blocks a user that it did not block before. With `WebGuardConfig`, 4 checks report on web, and they block only after you raise a key in `reasonStrengths`.
+Changes for nobody: the new fields `windows`, `macos`, `linux` and `web`. Without them no app blocks a user that it did not block before. With them, new checks report on that system, and they block only after you raise a key in `reasonStrengths`.
 
 All changes:
 
 - **Fix:** `timeSpoofing` on desktop: one failed read of the identifier of the computer reduced the saved trusted time for good, and the check then stayed `unknown` until the next `setTrustedTime`. Now the same boot identifier is enough.
+- **Change:** `installSource()` answers on Windows, macOS and Linux, and `appSigners()` on Windows and macOS, **with no configuration**. Before, they gave `unknown` and an empty list there. The new kinds are in `doc/install-source.md`. An app that compares the kind or the list on a desktop can now go another way.
+- **New checks on Windows, macOS and Linux**, only with `WindowsGuardConfig`, `MacosGuardConfig` or `LinuxGuardConfig` and `checks: {...}`. All reasons are weak. `appIntegrity` compares who signed the app with `signers` or `teamIds`, and on Linux the name of the Flatpak or the Snap with `packageNames`. On macOS it also reports an entitlement for a debugger, a Hardened Runtime that is off, and with `checkFiles: true` changed Dart code or assets. `unofficialStore` compares the source with `allowedSources`. On Windows only the `.exe` is checked, and not the Dart code. See `doc/platform-setup.md` and `doc/limits.md`. `RuntimeGuardSecrets.load` with `binding` uses the same check: it closes the values on a desktop only after you raise a key.
 - **New checks on web**, only with `WebGuardConfig(checks: {...})`. All reasons are weak and start with `web_`. `appIntegrity` compares the address of the page with `allowedOrigins`, and the site that shows it in a frame with `allowedFrameOrigins`. `automation` reports `web_driver` and `web_headless`. `debug` reports a debug or profile build, and `obfuscationIssues` a build with the real names of your classes: these three are never `clean`. See [Web](doc/web.md), also for a tested header template.
 - `ThreatAction.close` now works on web with `WebGuardConfig.closeAddress`: after `beforeClose` the page goes to this address. Without it, the block screen stays, as before.
 - `RuntimeGuardIdleTimeout(acrossTabs: true)` also counts the actions in the other tabs of a web app. It saves the time of the last action in `localStorage`.

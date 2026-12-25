@@ -43,7 +43,7 @@ class SecretsStatus {
   final bool isOpen;
 
   /// [CheckState.clean]: a permitted certificate or Team ID signed the
-  /// app. [CheckState.detected]: an other one signed it, or the check
+  /// app, or on Linux the name of its package is permitted. [CheckState.detected]: an other one signed it, or the check
   /// found an other sign, see [reasons]. Only a strong sign closes the values.
   /// [CheckState.unknown]: the binding is off, the build is not a release
   /// build, or the signer could not be read. An unknown result never
@@ -55,8 +55,8 @@ class SecretsStatus {
   /// example `signing_certificate`.
   final List<String> reasons;
 
-  /// The certificate hashes (Android) or the Team ID (iOS) that the app
-  /// has now, from [RuntimeGuard.appSigners]. Empty when the binding is
+  /// The certificate hashes (Android), the Team ID (iOS, macOS) or the signer
+  /// (Windows) that the app has now, from [RuntimeGuard.appSigners]. Empty when the binding is
   /// off. Compare them with your lists when [binding] is
   /// [CheckState.detected].
   final List<String> appSigners;
@@ -123,7 +123,9 @@ class RuntimeGuardSecrets {
   /// does not have the threat, the check is [CheckState.notSupported] and the
   /// values open. **Each reason is weak on desktop, so
   /// [SecretsCheck.enforce] closes the values there only for a key that you
-  /// raise with [reasonStrengths].** This version has no such check on desktop yet.
+  /// raise with [reasonStrengths]**, for example `win_other_signer`,
+  /// `mac_signature_mismatch` or `linux_other_package`. This version has no
+  /// [toolCheck] there.
   static Future<RuntimeGuardSecrets> load({
     String asset = 'secrets.env',
     SecretsCheck binding = SecretsCheck.off,

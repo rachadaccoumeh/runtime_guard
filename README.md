@@ -161,8 +161,9 @@ reason `web_or_new_distribution` is not such a check. It is strong.)
 ### Desktop and web
 
 `RuntimeGuardConfig` has the fields `windows`, `macos`, `linux` and `web`. All are null by default.
-**This version has such checks for web only.** On Windows, macOS and Linux each check that needs the field still gives
-`notSupported`. These fields exist now because their rules must be fixed before the first check comes:
+On Windows, macOS and Linux this version has two such checks. `appIntegrity` compares who signed the app, and on Linux the
+name of the Flatpak or the Snap. `unofficialStore` compares the source with `allowedSources`. Each other check that needs
+the field gives `notSupported`:
 
 ```dart
 RuntimeGuardConfig(
@@ -181,6 +182,8 @@ RuntimeGuardConfig(
 - An app that does not create such a configuration does not have the code of the system checks in its release
   file.
 - `timeSpoofing` needs no entry, and on a desktop `obfuscationIssues` neither. They work as before.
+- [Platform setup](doc/platform-setup.md#who-signed-the-app) tells how to get the values, and
+  [Limits](doc/limits.md#checks-for-desktop-and-web) what these checks do not see.
 - [Web](doc/web.md) has the checks of a browser page, the headers for your server and what a page cannot do.
 
 ### Block screen
@@ -367,8 +370,8 @@ example with `false`. A test compares this table with the code. It does not say 
 | `hooks` | yes | yes | no | no | no | no |
 | `debug` | yes | yes | no | no | no | debug build |
 | `simulator` | yes | yes | no | no | no | no |
-| `appIntegrity` | yes | yes | `signers` | `teamIds` | no | address, frame |
-| `unofficialStore` | yes | yes | `allowedSources` | `allowedSources` | no | no |
+| `appIntegrity` | yes | yes | `signers` | `teamIds` | Flatpak, Snap | address, frame |
+| `unofficialStore` | yes | yes | `allowedSources` | `allowedSources` | `allowedSources` | no |
 | `obfuscationIssues` | yes | Dart only | yes | yes | yes | readable names |
 | `deviceBinding` | yes | yes | no | no | no | no |
 | `secureHardwareNotAvailable` | yes | yes | no | no | no | no |
@@ -405,7 +408,7 @@ example with `false`. A test compares this table with the code. It does not say 
 | `systemFacts()` | no | no | no | no | no | yes |
 | `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | `closeAddress` |
 | `trustedNow()` | no | no | yes | yes | yes | partly |
-| `installSource()` | yes | yes | MSIX only | yes | no | no |
+| `installSource()` | yes | yes | MSIX only | yes | yes | no |
 | `deviceId()` | yes | yes | no | no | no | no |
 | `appSigners()` | yes | yes | yes | yes | no | no |
 | `resetDeviceBinding()` | yes | yes | no | no | no | no |
@@ -413,6 +416,8 @@ example with `false`. A test compares this table with the code. It does not say 
 
 - **Desktop and web:** `timeSpoofing` starts after the first trusted time. The web never finds a clock that is ahead.
   There, `trustedNow()` gives only the earliest time.
+- **Windows, macOS and Linux:** `appIntegrity` and `unofficialStore` need the configuration of that system. The table
+  names the value that each one compares.
 - **Web:** the 4 other checks need `WebGuardConfig`. Only `appIntegrity` can be `clean`: the others tell what they see
   and never say that all is good. See [Web](doc/web.md).
 - Each other call works on each system, for example `scan()`, `serverReport()`, the block screen and the idle timeout.

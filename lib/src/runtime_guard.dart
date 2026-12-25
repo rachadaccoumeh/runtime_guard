@@ -318,6 +318,12 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// package file or a developer tool. The guard does not need to be
   /// started. The answer does not change while the app runs.
   ///
+  /// Windows knows only the source of an MSIX package. macOS reads the kind of the
+  /// certificate, so a copy on another website also gives
+  /// [InstallSourceKind.developerId]. On Linux the user can change the values that it
+  /// reads. An app in a folder of the user is [InstallSourceKind.unknown] on Windows and
+  /// Linux. On web it is always [InstallSourceKind.unknown].
+  ///
   /// It does not throw when the platform side fails: the kind is then
   /// [InstallSourceKind.unknown].
   Future<InstallSource> installSource() async {
@@ -380,6 +386,11 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [IosGuardConfig.teamIds]: run a build from the store test track and
   /// read the result. With Play App Signing, that build has the key of
   /// Google Play.
+  ///
+  /// macOS: the Team ID, for [MacosGuardConfig.teamIds]. Windows: the owner of the
+  /// certificate in the `.exe` as `CN=<name>; O=<organization>`, or the package family name
+  /// of an MSIX app, for [WindowsGuardConfig.signers]. Only when the system trusts the
+  /// signature, so a build of `flutter build` has none. Linux and web: always empty.
   ///
   /// The guard does not need to be started. Empty when the system gives
   /// no value, for example in an iOS simulator, and when the platform

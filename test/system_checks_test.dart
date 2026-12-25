@@ -395,6 +395,27 @@ void main() {
         }
       }
     });
+
+    test('close for another signer or package only when the app raises the key', () async {
+      _Check gives(String reason) => (_) => (state: CheckState.detected, reasons: [reason]);
+      const checks = {Threat.appIntegrity};
+      for (final (key, windows, macos, linux) in [
+        ('win_other_signer', _FakeWindows(gives('win_other_signer'), checks: checks), null, null),
+        ('mac_signature_mismatch', null, _FakeMacos(gives('mac_signature_mismatch'), checks: checks), null),
+        ('linux_other_package', null, null, _FakeLinux(gives('linux_other_package'), checks: checks)),
+      ]) {
+        for (final raised in [false, true]) {
+          final secrets = await load(
+            windows: windows,
+            macos: macos,
+            linux: linux,
+            reasonStrengths: {if (raised) key: ReasonStrength.strong},
+          );
+          expect(secrets.status.reasons, [key]);
+          expect(secrets.read('KEY'), raised ? isNull : 'abc');
+        }
+      }
+    });
   });
 }
 
