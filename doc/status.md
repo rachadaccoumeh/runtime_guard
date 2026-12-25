@@ -181,7 +181,7 @@ State on 2026-12-25. The 18 facts of `systemFacts()` for a desktop. "This Mac" i
 | Windows: all | Unit tests of the rules on this Mac | **Each run on Windows.** The CI job compares with the tools of Windows, also as a user with no administrator rights. It has no locked screen, antivirus product, remote desktop, AppContainer or MSIX app |
 | Windows: `changedAppCode` | Unit tests of the comparison | **Each run on Windows.** The CI job needs an empty list in clean starts on x64, on Arm64 and for the x64 app on Arm64, and it changes one byte. If a clean start gives a value, this fact goes away before a release |
 | Linux: all | Unit tests on this Mac with texts and files made for the test | **Each run on Linux.** The CI job has X11, a library from outside, a folder that is not writable, an encrypted disk and a removed program. It has no Wayland, Flatpak, Snap or container |
-| Time | This Mac: all facts together 90 to 130 ms, and 312 ms with Rosetta | Windows and Linux |
+| Time | This Mac: all facts together 90 to 171 ms, and 315 ms with Rosetta | Windows and Linux |
 | Loop of 10,000 calls (`tool/soak --calls`) with 1,100 reads of each fact | This Mac: no new open file, growth 48 KiB. In a loop of 1,000 calls the program used at most 31.7 MB, and `leaks` found the same 6 objects of AppKit as with 1 call. Guard Malloc found nothing in 200 calls | Windows and Linux, page heap, AddressSanitizer |
 | Code that the app does not use | Release builds for macOS on this Mac: an app that does not call `systemFacts` has none of 4 names of these functions | A Windows and a Linux build |
 
