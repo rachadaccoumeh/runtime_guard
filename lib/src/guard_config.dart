@@ -630,8 +630,9 @@ class RuntimeGuardConfig {
   final Map<String, ReasonStrength> reasonStrengths;
 
   /// Reason keys that are removed from each detected result. A detected
-  /// result that has no other reason becomes [CheckState.clean]. In a debug
-  /// build, a key that no check gives prints a message.
+  /// result that has no other reason becomes [CheckState.clean]. On a desktop
+  /// or on the web it becomes [CheckState.unknown] when a part of the check
+  /// could not be read. In a debug build, a key that no check gives prints a message.
   final Set<String> ignoredReasons;
 
   /// Threats for which a weak reason also counts as a threat. For all

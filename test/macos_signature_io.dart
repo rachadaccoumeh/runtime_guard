@@ -284,9 +284,9 @@ void main() {
       await expectLater(check(), throwsA(isA<TimeoutException>()), reason: 'the signer is not known yet');
       await blocks;
       // Now the signer is known, and the scan has its answer before the end of its time.
-      expect(await check(), 'detected mac_signature_mismatch');
+      expect(await check(), startsWith('detected mac_signature_mismatch'));
       final blocksAgain = SlowReads.shared.run('block', _sleep, limit: const Duration(seconds: 10));
-      expect(await check(), 'detected mac_signature_mismatch');
+      expect(await check(), startsWith('detected mac_signature_mismatch'));
       await blocksAgain;
     });
 

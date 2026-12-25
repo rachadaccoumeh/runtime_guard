@@ -4,6 +4,7 @@ import 'guard_config.dart';
 import 'messages.g.dart';
 import 'obfuscation_canary.dart';
 import 'reason_strength.dart';
+import 'system_checks.dart';
 import 'threat_result.dart';
 
 /// Turns one native result into the result that the app gets: it adds the
@@ -30,16 +31,26 @@ ThreatResult judgeResult(
   );
 }
 
-/// A detected result with no reason left after the removal is clean.
+/// A detected result with no reason left after the removal is clean, or unknown when a part
+/// of the check was not readable.
 CheckResultMessage _withoutIgnoredReasons(CheckResultMessage message, RuntimeGuardConfig config) {
-  if (message.state != CheckState.detected || config.ignoredReasons.isEmpty) return message;
-  final kept = message.reasons.where((r) => !config.ignoredReasons.contains(reasonKey(r))).toList();
+  if (message.state != CheckState.detected) return message;
+  final unread = [
+    for (final reason in message.reasons)
+      if (reason.startsWith(unreadMark)) reason.substring(unreadMark.length),
+  ];
+  final kept = [
+    for (final reason in message.reasons)
+      if (!reason.startsWith(unreadMark) && !config.ignoredReasons.contains(reasonKey(reason))) reason,
+  ];
   if (kept.length == message.reasons.length) return message;
-  return CheckResultMessage(
-    threat: message.threat,
-    state: kept.isEmpty ? CheckState.clean : CheckState.detected,
-    reasons: kept,
-  );
+  final CheckState state;
+  if (kept.isNotEmpty) {
+    state = CheckState.detected;
+  } else {
+    state = unread.isEmpty ? CheckState.clean : CheckState.unknown;
+  }
+  return CheckResultMessage(threat: message.threat, state: state, reasons: kept.isEmpty ? unread : kept);
 }
 
 /// A detected result is a threat when the check is strict, when it gives

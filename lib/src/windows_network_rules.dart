@@ -1,4 +1,3 @@
-import 'messages.g.dart';
 import 'network_route.dart';
 import 'network_rules.dart';
 import 'system_checks.dart';
@@ -51,8 +50,5 @@ SystemAnswer checkWindowsProxy(WindowsProxy read, Map<String, String> environmen
     if (isComputerSet ?? false) 'win_machine_proxy',
     if (hasProxyVariable(environment)) 'win_proxy_variable',
   ];
-  if (signs.isNotEmpty) return (state: CheckState.detected, reasons: signs);
-  return isComputerSet == null
-      ? (state: CheckState.unknown, reasons: const ['win_proxy_unreadable'])
-      : (state: CheckState.clean, reasons: const []);
+  return answerOf(signs, unread: [if (isComputerSet == null) 'win_proxy_unreadable']);
 }

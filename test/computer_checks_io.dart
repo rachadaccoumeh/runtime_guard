@@ -80,7 +80,8 @@ void _windows() {
     expect(check('Microsoft Corporation', 'Surface Laptop'), 'clean');
     expect(check('LENOVO', '20XW', firmware: 'LENOVO'), 'clean');
     expect(check('Amazon EC2', 't3.large'), 'detected win_virtual_machine:cloud');
-    expect(check(null, null, firmware: 'innotek GmbH'), 'detected win_virtual_machine:virtualbox');
+    expect(check(null, null, firmware: 'innotek GmbH'),
+        'detected win_virtual_machine:virtualbox ?win_hardware_name_unreadable');
     expect(check('Microsoft Corporation', null), 'unknown win_hardware_name_unreadable');
     expect(check(null, 'Virtual Machine'), 'unknown win_hardware_name_unreadable');
     expect(check(null, null), 'unknown win_hardware_name_unreadable');
@@ -88,7 +89,8 @@ void _windows() {
       check('Microsoft Corporation', 'Virtual Machine', user: 'WDAGUtilityAccount'),
       'detected win_virtual_machine:hyper_v win_windows_sandbox',
     );
-    expect(check(null, null, user: 'WDAGUtilityAccount'), 'detected win_windows_sandbox');
+    expect(check(null, null, user: 'WDAGUtilityAccount'),
+        'detected win_windows_sandbox ?win_hardware_name_unreadable');
     expect(check('LENOVO', '20XW', user: null), 'clean');
   });
 
@@ -216,7 +218,7 @@ void _linux() {
     );
     expect(
       check((names: ['QEMU', null], hasFolder: true, release: none.release, isSnap: false)),
-      'detected linux_virtual_machine:qemu',
+      'detected linux_virtual_machine:qemu ?linux_dmi_unreadable',
     );
     expect(check((names: const [], hasFolder: true, release: none.release, isSnap: true)), 'notSupported linux_sandbox');
     for (final release in ['Linux 5.15.153.1-microsoft-standard-WSL2 #1', 'Linux 4.4.0-19041-Microsoft #1']) {
@@ -281,7 +283,7 @@ void _macos() {
     expect(check(), 'clean mac_sip_not_checked');
     expect(check(arguments: '-v keepsyms=1 debug=0x100 cs_debug=1'), 'clean mac_sip_not_checked');
     expect(check(isRoot: true), 'detected mac_running_as_root');
-    expect(check(isRoot: true, arguments: null), 'detected mac_running_as_root');
+    expect(check(isRoot: true, arguments: null), 'detected mac_running_as_root ?mac_boot_arguments_unreadable');
     expect(check(arguments: null), 'unknown mac_boot_arguments_unreadable');
     for (final name in [
       'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //

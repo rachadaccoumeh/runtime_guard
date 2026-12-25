@@ -35,11 +35,8 @@ SystemAnswer checkWindowsHardware(WindowsHardware hardware, {required String? us
     if (machine != null) 'win_virtual_machine:$machine',
     if (user == 'WDAGUtilityAccount') 'win_windows_sandbox',
   ];
-  if (signs.isNotEmpty) return (state: CheckState.detected, reasons: signs);
   // Hyper-V needs both names, so with only one of them nobody knows the answer.
-  return hardware.maker == null || hardware.product == null
-      ? (state: CheckState.unknown, reasons: const ['win_hardware_name_unreadable'])
-      : (state: CheckState.clean, reasons: const []);
+  return answerOf(signs, unread: [if (hardware.maker == null || hardware.product == null) 'win_hardware_name_unreadable']);
 }
 
 /// Reports the programs of the own list [watched] that run. [programs] is null when the

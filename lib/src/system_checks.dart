@@ -11,13 +11,29 @@ typedef SystemAnswer = ({CheckState state, List<String> reasons});
 /// The longest wait of a call that reads the signature or the source of the app.
 const Duration slowCallLimit = Duration(seconds: 15);
 
-/// One answer for the parts of one check: detected wins, then unknown, then clean.
+/// The start of a reason in a detected answer that names a failed read of another part.
+/// `judgeResult` takes it away, so the app never sees one. But when the app ignores each
+/// sign of the answer, the check is then unknown and not clean.
+const String unreadMark = '?';
+
+/// The answer for the [signs] of a check, and for the reasons of its parts that were not
+/// readable: detected wins, then unknown, then clean.
+SystemAnswer answerOf(List<String> signs, {List<String> unread = const []}) => signs.isNotEmpty
+    ? (state: CheckState.detected, reasons: [...signs, for (final reason in unread) '$unreadMark$reason'])
+    : (state: unread.isEmpty ? CheckState.clean : CheckState.unknown, reasons: unread);
+
+/// One answer for the parts of one check.
 SystemAnswer joinAnswers(List<SystemAnswer> answers) {
-  for (final state in const [CheckState.detected, CheckState.unknown, CheckState.clean]) {
-    final same = answers.where((answer) => answer.state == state);
-    if (same.isNotEmpty) return (state: state, reasons: [for (final answer in same) ...answer.reasons]);
-  }
-  return answers.first;
+  List<String> reasonsOf(CheckState state) => [
+        for (final answer in answers)
+          if (answer.state == state) ...answer.reasons,
+      ];
+  final signs = reasonsOf(CheckState.detected);
+  final unread = reasonsOf(CheckState.unknown);
+  if (signs.isNotEmpty || unread.isNotEmpty) return answerOf(signs, unread: unread);
+  return answers.any((answer) => answer.state == CheckState.clean)
+      ? (state: CheckState.clean, reasons: reasonsOf(CheckState.clean))
+      : answers.first;
 }
 
 /// The answer of [Threat.unofficialStore] on a desktop. Each system gives its own

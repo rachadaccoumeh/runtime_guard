@@ -1,5 +1,4 @@
 import 'macos_process.dart';
-import 'messages.g.dart';
 import 'system_checks.dart';
 import 'tool_library.dart';
 
@@ -10,10 +9,7 @@ import 'tool_library.dart';
 SystemAnswer checkMacDebugger(MacDebugger read) {
   final (:isTraced, :wasDebugged) = read;
   final signs = [if (isTraced ?? false) 'mac_traced', if (wasDebugged ?? false) 'mac_was_debugged'];
-  if (signs.isNotEmpty) return (state: CheckState.detected, reasons: signs);
-  return isTraced == null || wasDebugged == null
-      ? (state: CheckState.unknown, reasons: const ['mac_process_info_unavailable'])
-      : (state: CheckState.clean, reasons: const []);
+  return answerOf(signs, unread: [if (isTraced == null || wasDebugged == null) 'mac_process_info_unavailable']);
 }
 
 /// Looks for code that is not from the app and not from the system. [program] is the file
@@ -43,8 +39,5 @@ SystemAnswer checkMacCode(
     if (checksMemory && (code?.hasUnnamed ?? false)) 'mac_unnamed_executable_memory',
     if (hasInsertVariable) 'mac_library_insert_variable',
   ];
-  if (signs.isNotEmpty) return (state: CheckState.detected, reasons: signs);
-  return foreign == null
-      ? (state: CheckState.unknown, reasons: const ['mac_library_list_unreadable'])
-      : (state: CheckState.clean, reasons: const []);
+  return answerOf(signs, unread: [if (foreign == null) 'mac_library_list_unreadable']);
 }

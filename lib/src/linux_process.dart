@@ -53,13 +53,14 @@ LinuxSandbox linuxSandboxOf(
             ? LinuxSandbox.snap
             : LinuxSandbox.none;
 
-/// The process that traces a thread in [threads], or 0. A thread can end after the list.
-int _threadTracer(String threads) {
-  for (final thread in _orNull(Directory(threads).listSync) ?? const <FileSystemEntity>[]) {
-    final tracer = linuxTracerOf(readLinuxText('${thread.path}/status') ?? '') ?? 0;
-    if (tracer != 0) return tracer;
-  }
-  return 0;
+/// The process that traces a thread in [threads], or 0. A thread can end after the list, but
+/// null when no thread was readable.
+int? _threadTracer(String threads) {
+  final tracers = [
+    for (final thread in _orNull(Directory(threads).listSync) ?? const <FileSystemEntity>[])
+      ?linuxTracerOf(readLinuxText('${thread.path}/status') ?? ''),
+  ];
+  return tracers.where((tracer) => tracer != 0).firstOrNull ?? tracers.firstOrNull;
 }
 
 /// The number in the line `TracerPid` of [status], or null.

@@ -69,9 +69,10 @@ SystemAnswer checkAutomation({required bool? driver, required String? userAgent,
     if (hasDriverNames) 'web_driver_names',
     if (userAgent?.contains('HeadlessChrome/') ?? false) 'web_headless',
   ];
-  if (reasons.isNotEmpty) return (state: CheckState.detected, reasons: reasons);
-  if (driver == null || userAgent == null) return _unknown('web_automation_not_readable');
-  return (state: CheckState.notSupported, reasons: const ['web_automation_not_proved']);
+  final isUnreadable = driver == null || userAgent == null;
+  return reasons.isEmpty && !isUnreadable
+      ? (state: CheckState.notSupported, reasons: const ['web_automation_not_proved'])
+      : answerOf(reasons, unread: [if (isUnreadable) 'web_automation_not_readable']);
 }
 
 /// Null for a release build: a page cannot see the developer tools of the browser.

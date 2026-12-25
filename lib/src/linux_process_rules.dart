@@ -41,10 +41,11 @@ SystemAnswer checkLinuxHooks(LinuxCode code) {
     for (final name in threads ?? const <String>{})
       if (name == 'gum-js-loop' || name.startsWith('frida-')) 'linux_hook_thread:$name',
   ];
-  if (tools.isNotEmpty) return (state: CheckState.detected, reasons: [...tools.take(maxNames)]);
-  final failed = [
-    if (libraries == null) 'linux_maps_unreadable',
-    if (threads == null) 'linux_threads_unreadable',
-  ];
-  return (state: failed.isEmpty ? CheckState.clean : CheckState.unknown, reasons: failed);
+  return answerOf(
+    [...tools.take(maxNames)],
+    unread: [
+      if (libraries == null) 'linux_maps_unreadable',
+      if (threads == null) 'linux_threads_unreadable',
+    ],
+  );
 }

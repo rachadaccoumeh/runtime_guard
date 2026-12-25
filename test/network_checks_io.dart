@@ -34,7 +34,7 @@ void main() {
       (none, none, 'unknown none'),
       (none, failed, 'unknown failed'),
       (failed, failed, 'unknown failed'),
-      for (final other in NetworkRoute.values) (vpn, other, 'detected vpn'),
+      for (final other in NetworkRoute.values) (vpn, other, other == failed ? 'detected vpn ?failed' : 'detected vpn'),
     ]) {
       for (final routes in [[first, second], [second, first]]) {
         expect(textOf(checkRoutes(routes, vpn: 'vpn', none: 'none', unreadable: 'failed')), answer, reason: '$routes');
@@ -112,7 +112,7 @@ void _windows() {
     expect(check(user: (isSet: true, isAutomatic: false)), 'detected win_user_proxy');
     expect(check(user: (isSet: false, isAutomatic: true)), 'detected win_automatic_proxy');
     expect(check(computer: true), 'detected win_machine_proxy');
-    expect(check(computer: null, environment: {'https_proxy': 'a'}), 'detected win_proxy_variable');
+    expect(check(computer: null, environment: {'https_proxy': 'a'}), 'detected win_proxy_variable ?win_proxy_unreadable');
     expect(
       check(user: (isSet: true, isAutomatic: true), computer: true, environment: {'HTTP_PROXY': 'http://secret'}),
       'detected win_user_proxy win_automatic_proxy win_machine_proxy win_proxy_variable',

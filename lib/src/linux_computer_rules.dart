@@ -27,10 +27,9 @@ SystemAnswer checkLinuxHardware(LinuxHardware read) {
     if (machine != null) 'linux_virtual_machine:$machine',
     if (read.release.toLowerCase().contains('microsoft')) 'linux_wsl',
   ];
-  if (signs.isNotEmpty) return (state: CheckState.detected, reasons: signs);
-  if (read.names.isNotEmpty && !read.names.contains(null)) return (state: CheckState.clean, reasons: const []);
-  if (!read.hasFolder) return (state: CheckState.notSupported, reasons: const ['linux_no_dmi']);
-  return read.isSnap
-      ? (state: CheckState.notSupported, reasons: const ['linux_sandbox'])
-      : (state: CheckState.unknown, reasons: const ['linux_dmi_unreadable']);
+  final isRead = read.names.isNotEmpty && !read.names.contains(null);
+  if (signs.isEmpty && !isRead && (!read.hasFolder || read.isSnap)) {
+    return (state: CheckState.notSupported, reasons: [read.hasFolder ? 'linux_sandbox' : 'linux_no_dmi']);
+  }
+  return answerOf(signs, unread: [if (!isRead && read.hasFolder && !read.isSnap) 'linux_dmi_unreadable']);
 }

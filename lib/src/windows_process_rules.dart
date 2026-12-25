@@ -18,8 +18,5 @@ SystemAnswer checkWindowsHooks(List<String>? libraries, List<String>? unlisted) 
       if (isToolLibrary(name)) 'win_tool_library:$name',
     for (final name in unlisted ?? const <String>[]) name.isEmpty ? 'win_unlisted_library' : 'win_unlisted_library:$name',
   };
-  if (signs.isNotEmpty) return (state: CheckState.detected, reasons: [...signs.take(maxNames)]);
-  return libraries == null || unlisted == null
-      ? (state: CheckState.unknown, reasons: const ['win_library_list_unreadable'])
-      : (state: CheckState.clean, reasons: const []);
+  return answerOf([...signs.take(maxNames)], unread: [if (libraries == null || unlisted == null) 'win_library_list_unreadable']);
 }

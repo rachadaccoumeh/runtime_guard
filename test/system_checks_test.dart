@@ -238,6 +238,32 @@ void main() {
     });
   });
 
+  group('a sign next to a part that is not readable', () {
+    const sign = (state: CheckState.detected, reasons: ['mac_library_validation_off:a']);
+    const unread = (state: CheckState.unknown, reasons: ['mac_trust_unavailable']);
+    const clean = (state: CheckState.clean, reasons: <String>[]);
+
+    ThreatResult judge(List<SystemAnswer> parts, Set<String> ignored) {
+      final (:state, :reasons) = joinAnswers(parts);
+      return judgeResult(
+        CheckResultMessage(threat: Threat.appIntegrity, state: state, reasons: reasons),
+        RuntimeGuardConfig(checks: const {}, enforce: false, ignoredReasons: ignored),
+        ThreatAction.report,
+        isDartHost: true,
+      );
+    }
+
+    test('shows only the sign, and an ignored sign gives unknown and not clean', () {
+      final seen = judge([sign, unread], const {});
+      expect((seen.state, seen.isThreat), (CheckState.detected, false));
+      expect(seen.reasons, ['mac_library_validation_off:a']);
+      final ignored = judge([sign, unread], const {'mac_library_validation_off'});
+      expect(ignored.state, CheckState.unknown);
+      expect(ignored.reasons, ['mac_trust_unavailable']);
+      expect(judge([sign, clean], const {'mac_library_validation_off'}).state, CheckState.clean);
+    });
+  });
+
   group('a failed check', () {
     test('gives unknown, and the other checks keep their results', () async {
       for (final error in [ArgumentError('no such symbol'), const OutOfMemoryError(), StateError('a'), 'text']) {

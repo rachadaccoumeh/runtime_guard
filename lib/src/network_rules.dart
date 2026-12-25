@@ -1,4 +1,3 @@
-import 'messages.g.dart';
 import 'network_route.dart';
 import 'system_checks.dart';
 
@@ -12,11 +11,14 @@ SystemAnswer checkRoutes(
   required String none,
   required String unreadable,
 }) {
-  if (routes.contains(NetworkRoute.vpn)) return (state: CheckState.detected, reasons: [vpn]);
-  if (routes.contains(NetworkRoute.unreadable)) return (state: CheckState.unknown, reasons: [unreadable]);
-  return routes.contains(NetworkRoute.direct)
-      ? (state: CheckState.clean, reasons: const [])
-      : (state: CheckState.unknown, reasons: [none]);
+  final isUnreadable = routes.contains(NetworkRoute.unreadable);
+  return answerOf(
+    [if (routes.contains(NetworkRoute.vpn)) vpn],
+    unread: [
+      if (isUnreadable) unreadable,
+      if (!isUnreadable && routes.every((route) => route == NetworkRoute.none)) none,
+    ],
+  );
 }
 
 /// True when [environment] has a proxy for web traffic. The web client of `dart:io` uses some of

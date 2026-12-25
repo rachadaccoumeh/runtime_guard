@@ -66,8 +66,9 @@ void _windows() {
     String check(List<String>? names, List<String>? unlisted) => textOf(checkWindowsHooks(names, unlisted));
     expect(check(['app.exe'], ['']), 'detected win_unlisted_library');
     expect(check(['app.exe'], ['other.dll']), 'detected win_unlisted_library:other.dll');
-    expect(check(null, ['frida-agent.dll']), 'detected win_tool_library:frida-agent.dll win_unlisted_library:frida-agent.dll');
-    expect(check(['frida-agent.dll'], null), 'detected win_tool_library:frida-agent.dll');
+    expect(check(null, ['frida-agent.dll']),
+        'detected win_tool_library:frida-agent.dll win_unlisted_library:frida-agent.dll ?win_library_list_unreadable');
+    expect(check(['frida-agent.dll'], null), 'detected win_tool_library:frida-agent.dll ?win_library_list_unreadable');
     expect(check(['app.exe'], null), 'unknown win_library_list_unreadable');
   });
 
@@ -232,8 +233,8 @@ void _linux() {
     expect(check([...libraries, 'frida-agent-64.so'], threads), 'detected linux_hook_library:frida-agent-64.so');
     expect(check(libraries, [...threads, 'gum-js-loop']), 'detected linux_hook_thread:gum-js-loop');
     // Linux keeps 15 characters of a name.
-    expect(check(null, ['frida-eternal-a']), 'detected linux_hook_thread:frida-eternal-a');
-    expect(check(['frida-gadget.so'], null), 'detected linux_hook_library:frida-gadget.so');
+    expect(check(null, ['frida-eternal-a']), 'detected linux_hook_thread:frida-eternal-a ?linux_maps_unreadable');
+    expect(check(['frida-gadget.so'], null), 'detected linux_hook_library:frida-gadget.so ?linux_threads_unreadable');
     expect(check(null, threads), 'unknown linux_maps_unreadable');
     expect(check(libraries, null), 'unknown linux_threads_unreadable');
     expect(check(null, null), 'unknown linux_maps_unreadable linux_threads_unreadable');
@@ -265,13 +266,15 @@ void _linux() {
       expect(read(), (tracer: null, namespace: null, sandbox: LinuxSandbox.none));
       status.writeAsStringSync(_status(0));
       namespace.createSync(_first);
-      expect(read(), (tracer: 0, namespace: _first, sandbox: LinuxSandbox.none));
-      // A tool can trace one thread, and a thread can end after the list.
+      // The list of the threads is not readable, or no thread of it.
+      expect(read(), (tracer: null, namespace: _first, sandbox: LinuxSandbox.none));
       Directory('${folder.path}/task/9').createSync(recursive: true);
+      expect(read().tracer, isNull);
+      // A tool can trace one thread, and a thread can end after the list.
       File('${folder.path}/task/12/status')
         ..createSync(recursive: true)
         ..writeAsStringSync(_status(0));
-      expect(read().tracer, 0);
+      expect(read(), (tracer: 0, namespace: _first, sandbox: LinuxSandbox.none));
       File('${folder.path}/task/13/status')
         ..createSync(recursive: true)
         ..writeAsStringSync(_status(4711));
@@ -356,9 +359,9 @@ void _macos() {
         textOf(checkMacDebugger((isTraced: isTraced, wasDebugged: wasDebugged)));
     expect(check(false, false), 'clean');
     expect(check(true, true), 'detected mac_traced mac_was_debugged');
-    expect(check(true, null), 'detected mac_traced');
+    expect(check(true, null), 'detected mac_traced ?mac_process_info_unavailable');
     expect(check(false, true), 'detected mac_was_debugged');
-    expect(check(null, true), 'detected mac_was_debugged');
+    expect(check(null, true), 'detected mac_was_debugged ?mac_process_info_unavailable');
     expect(check(null, false), 'unknown mac_process_info_unavailable');
     expect(check(false, null), 'unknown mac_process_info_unavailable');
     expect(check(null, null), 'unknown mac_process_info_unavailable');
@@ -446,7 +449,8 @@ void _macos() {
 
     test('that could not be read is unknown, but the variable still counts', () {
       expect(check(null), 'unknown mac_library_list_unreadable');
-      expect(check(null, hasInsertVariable: true), 'detected mac_library_insert_variable');
+      expect(check(null, hasInsertVariable: true),
+          'detected mac_library_insert_variable ?mac_library_list_unreadable');
       expect(check([], hasInsertVariable: true), 'detected mac_library_insert_variable');
     });
 
@@ -459,7 +463,8 @@ void _macos() {
             checksMemory: true,
           ));
       expect(unknown(['/tmp/other.dylib']), 'unknown mac_library_list_unreadable');
-      expect(unknown(['/tmp/frida-agent.dylib']), 'detected mac_hook_tool:frida-agent.dylib');
+      expect(unknown(['/tmp/frida-agent.dylib']),
+          'detected mac_hook_tool:frida-agent.dylib ?mac_library_list_unreadable');
     });
 
     test('of an app that somebody moved while it runs is still its own', () {

@@ -109,7 +109,7 @@ void main() {
     const unknown = (state: CheckState.unknown, reasons: ['web_address_hidden']);
     const none = (state: CheckState.notSupported, reasons: ['web_not_configured']);
     expect(joinAnswers([address, frame]), _is(CheckState.detected, ['web_translated_page', 'web_framed']));
-    expect(joinAnswers([unknown, frame]), _is(CheckState.detected, ['web_framed']));
+    expect(joinAnswers([unknown, frame]), _is(CheckState.detected, ['web_framed', '?web_address_hidden']));
     expect(joinAnswers([_clean, unknown]), _is(CheckState.unknown, ['web_address_hidden']));
     expect(joinAnswers([none, _clean]), _is(CheckState.clean));
     expect(joinAnswers([none]), _is(CheckState.notSupported, ['web_not_configured']));
@@ -122,8 +122,8 @@ void main() {
       (true, chrome, CheckState.detected, ['web_driver']),
       (false, headless, CheckState.detected, ['web_headless']),
       (true, headless, CheckState.detected, ['web_driver', 'web_headless']),
-      (null, headless, CheckState.detected, ['web_headless']),
-      (true, null, CheckState.detected, ['web_driver']),
+      (null, headless, CheckState.detected, ['web_headless', '?web_automation_not_readable']),
+      (true, null, CheckState.detected, ['web_driver', '?web_automation_not_readable']),
       (null, chrome, CheckState.unknown, ['web_automation_not_readable']),
       (false, null, CheckState.unknown, ['web_automation_not_readable']),
       (false, chrome, CheckState.notSupported, ['web_automation_not_proved']),
