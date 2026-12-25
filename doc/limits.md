@@ -468,6 +468,13 @@ version has no such check yet.
   of other apps, while the field has the focus. Use it only around password fields.
 - **`closeApp: true` on a desktop** ends the app also when the user has data that is not saved. Save it in `beforeClose`,
   or use `blockScreen`.
+- **`hardenProcess()` on Windows** cannot be undone. A plugin that finds its library through `PATH` or in the current folder
+  stops to work. A library in the folder of the app still loads, so a user must not be able to write in that folder. The
+  libraries that Windows opened before `main()` are not checked again. A crash report has less data for your own search.
+- **`hardenProcess()` on Linux** only asks the system to keep no memory image after a crash. A crash program can ignore the
+  limit, and the administrator can still read the memory of the app. Programs that the app starts get the limit too.
+- **`protectFile()`** does not encrypt. Each program of the same user and the administrator can still read the file. A copy
+  of the file gets its own rights. On Windows it does nothing and returns `false`.
 - **`coverWhenInactive`** is not a lock, and it does not stop a screenshot of the active window. The system can take its
   picture of a window or a tab before the cover shows. It also comes for an honest user who reads the app next to another
   window, and during a file dialog. On web it does not come when the user clicks into a frame of the page, for example a

@@ -54,15 +54,18 @@ const _notReasons = {
   },
   ReasonSource.desktopAndWeb: {
     // System functions and our own values.
-    'clock_gettime', 'clock_gettime_nsec_np', 'chmod', 'sysctlbyname', 'gethostuuid', //
+    'clock_gettime', 'clock_gettime_nsec_np', 'sysctlbyname', 'gethostuuid', //
     'g_application_get_default', 'g_application_get_application_id', 'session', 'sealed', 'runtime_guard_', 'runtime_guard_clock',
   },
   ReasonSource.windows: <String>{},
   ReasonSource.macos: {
     // System functions.
-    'calloc', 'free', 'pthread_main_np', 'new',
+    'calloc', 'free', 'chmod', 'pthread_main_np', 'new',
   },
-  ReasonSource.linux: <String>{},
+  ReasonSource.linux: {
+    // System functions.
+    'getrlimit', 'setrlimit',
+  },
   // The name of the system.
   ReasonSource.web: {'web'},
 };

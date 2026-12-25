@@ -136,6 +136,8 @@ All changes:
 - New widget `RuntimeGuardCaptureBlock`: keeps the app out of screenshots and recordings while a page with a secret is open (Android and Windows). It counts the open pages, so the block ends only after the last one closes, and `onResult` tells when the system has no such block.
 - `FakeRuntimeGuard.appliesProtections` in `testing.dart`: set it to false to test a system with no protection.
 - New widget `RuntimeGuardProtectedKeyboard`: on macOS, other programs cannot read the keys while a field in it has the focus.
+- New call `RuntimeGuard.hardenProcess()`: Windows then takes a library that has only a name from the folder of the app or from the system folder, and keeps the heap out of crash reports. Linux is asked to keep no memory image after a crash. Nothing changes for an app that does not call it. It cannot be undone on Windows, and a plugin that finds its library through `PATH` stops to work. Not tested on Windows and Linux yet: the CI job does it.
+- New call `RuntimeGuard.protectFile(path)`: on Linux and macOS, only the user can then open the file or the folder.
 - New option `RuntimeGuardScope(coverWhenInactive: true)`: on desktop and web, a plain color covers the app while its window is not active. Off by default.
 
 ## 0.3.0

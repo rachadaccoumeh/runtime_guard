@@ -49,7 +49,7 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `IsWindowVisible` | Windows | Leaves out the windows that nobody sees | Each call that needs a window |
 | `PostMessageW` | Windows | Asks a window of this app to close | `closeApp: true` |
 | `TerminateProcess` | Windows | Ends this app, never another one | `closeApp: true` |
-| `GetCurrentProcess` | Windows | This app, for the call before | `closeApp: true` |
+| `GetCurrentProcess` | Windows | This app, for the calls that need it | `closeApp: true`, `hardenProcess()` |
 | `SetWindowDisplayAffinity` | Windows | Hides the windows of this app in screenshots and recordings | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` |
 | `GetWindowDisplayAffinity` | Windows | Reads this setting back | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` |
 | `OpenClipboard` | Windows | Opens the clipboard to write or to empty it. The package never reads it | `copySensitive()` |
@@ -63,6 +63,11 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `GlobalLock` | Windows | Gives the address of this memory | `copySensitive()` |
 | `GlobalUnlock` | Windows | Gives it back to Windows | `copySensitive()` |
 | `GlobalFree` | Windows | Frees it when the copy failed | `copySensitive()` |
+| `SetDefaultDllDirectories` | Windows | Takes a library that has only a name from the folder of this app or from the system folder | `hardenProcess()` |
+| `SetProcessMitigationPolicy` | Windows | Prefers the libraries of the system and refuses one that a program with low rights wrote | `hardenProcess()` |
+| `GetProcessMitigationPolicy` | Windows | Reads this setting back | `hardenProcess()` |
+| `WerSetFlags` | Windows | Keeps the heap out of the crash reports of this app | `hardenProcess()` |
+| `WerGetFlags` | Windows | Reads this setting back | `hardenProcess()` |
 | `LocalAlloc` | Windows | Memory for these calls | Each call of this table |
 | `LocalFree` | Windows | Frees this memory | Each call of this table |
 
@@ -79,8 +84,6 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `CFStringGetTypeID` | macOS | The same, for a text | The time check |
 | `CFStringGetLength` | macOS | The length of a text | The time check |
 | `CFStringGetCString` | macOS | Reads a text | The time check |
-| `calloc` | macOS | Memory for these calls | The time check, `copySensitive()` |
-| `free` | macOS | Frees this memory | The time check, `copySensitive()` |
 | `CFRelease` | macOS | Releases an object of the package | `copySensitive()` |
 | `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()` |
 | `CFNumberGetTypeID` | macOS | The type of a number | No check in this version |
@@ -109,7 +112,16 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `/etc/machine-id` | Linux | The identifier of the computer, only as a salted hash in the record | The time check |
 | `g_application_get_default` | Linux | The GTK app | The time check |
 | `g_application_get_application_id` | Linux | The identifier of the GTK app, for the name of the record | The time check |
-| `chmod` | Linux | Closes the record for other users | The time check |
+| `getrlimit` | Linux | Reads the limit of the memory image after a crash | `hardenProcess()` |
+| `setrlimit` | Linux | Sets this limit | `hardenProcess()` |
+
+### Linux and macOS
+
+| Function or file | System | What the package uses it for | Setting |
+|---|---|---|---|
+| `chmod` | Linux, macOS | Closes a file of the app for other users | `protectFile()`, on Linux also the time check |
+| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check |
+| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check |
 
 ### Web
 

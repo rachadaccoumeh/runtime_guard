@@ -107,6 +107,11 @@ void main() {
     expect(await guard.clearSensitiveCopy(), isFalse);
   });
 
+  test('a system with no such function limits nothing and protects no file', () async {
+    expect(await guard.hardenProcess(), isFalse);
+    expect(await guard.protectFile('a'), isFalse);
+  });
+
   test('the tool check of the hidden values is not clean', () async {
     RuntimeGuardSecrets.debugReleaseMode = true;
     addTearDown(() => RuntimeGuardSecrets.debugReleaseMode = kReleaseMode);

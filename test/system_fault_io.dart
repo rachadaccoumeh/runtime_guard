@@ -49,7 +49,7 @@ final Map<String, String> _nextStart = switch (Platform.operatingSystem) {
 /// does. The answer stays right.
 final Set<String> _notNeeded = switch (Platform.operatingSystem) {
   'windows' => {'CryptProtectData', 'RegSetValueExW', 'GetCurrentPackageFamilyName'},
-  'linux' => {'chmod', 'g_application_get_default', 'g_application_get_application_id'},
+  'linux' => {'chmod', 'calloc', 'g_application_get_default', 'g_application_get_application_id'},
   _ => {'gethostuuid', 'calloc', 'CFBundleGetMainBundle', 'CFBundleGetIdentifier', 'CFStringGetCString'},
 };
 

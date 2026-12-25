@@ -70,6 +70,13 @@ class FakeRuntimeGuard extends RuntimeGuard {
     return hasCopy;
   }
 
+  @override
+  Future<bool> hardenProcess() async => appliesProtections;
+
+  /// Changes no file.
+  @override
+  Future<bool> protectFile(String path) async => appliesProtections;
+
   /// Sets what the next scans give for [threat].
   ///
   /// `doc/reasons.md` lists the [reasons] of the real checks. Without

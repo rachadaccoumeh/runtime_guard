@@ -90,7 +90,11 @@ void main() {
 
   test('the protection calls can answer as a system with no protection', () async {
     expect(await guard.setScreenCaptureBlocked(true), isTrue);
+    expect(await guard.hardenProcess(), isTrue);
+    expect(await guard.protectFile('/missing'), isTrue);
     guard.appliesProtections = false;
+    expect(await guard.hardenProcess(), isFalse);
+    expect(await guard.protectFile('/missing'), isFalse);
     expect(await guard.setScreenCaptureBlocked(true), isFalse);
     expect(await guard.copySensitive('1234'), isFalse);
     expect(await guard.clearSensitiveCopy(), isFalse);

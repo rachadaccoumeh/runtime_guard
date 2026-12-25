@@ -262,6 +262,8 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | `setAppSwitcherCovered(bool)` | Covers the app with a blur while it is not active, so the app switcher picture shows no data (iOS). The cover also shows for a short time when the user opens Control Center or the notifications, and during a Face ID prompt. On Android use `setScreenCaptureBlocked`. |
 | `copySensitive(text)` | Copies a secret. Android 13+ hides it in the copy preview, and has no expiry. iOS keeps it on this device and removes it after `expiry` (2 minutes by default). Windows keeps it out of the clipboard history and of other devices, macOS keeps it on this Mac and marks it as a secret, and the app removes it after `expiry`. On Linux and web it copies nothing and returns `false`. |
 | `clearSensitiveCopy()` | Windows and macOS: removes that text now, for example at a sign-out. A text that came later stays. The close action does it too. |
+| `hardenProcess()` | Windows and Linux: limits the process of your app, for the rest of its life. Windows then takes a library that has only a name from the folder of the app or from the system folder, and keeps the heap out of crash reports. Linux is asked to keep no memory image after a crash. Call it as the first line of `main()`, and test each plugin with it: see [Platform setup](doc/platform-setup.md#limit-the-process). |
+| `protectFile(path)` | Linux and macOS: closes a file or a folder for the other users of the computer. It does not encrypt. |
 
 Each protection call returns `false` when the device has no such protection. Only `copySensitive` on Android 12 and earlier copies the text and returns `true`: these versions do not use the mark.
 

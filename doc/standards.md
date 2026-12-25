@@ -20,7 +20,7 @@ So start with `report`, see [Rollout](rollout.md).
 | [RESILIENCE-3](https://github.com/OWASP/masvs/blob/master/controls/MASVS-RESILIENCE-3.md): protection against static analysis | `obfuscationIssues` only reports a build with no obfuscation. [Hidden values](hidden-values.md) hides the values of one file from a text search | Build with `--obfuscate` and code shrinking | Keep real secrets here |
 | [RESILIENCE-4](https://github.com/OWASP/masvs/blob/master/controls/MASVS-RESILIENCE-4.md): protection against dynamic analysis | `hooks`, `debug`, `automation`, `denyDebugger` (iOS) | Select the actions | - |
 | [PLATFORM-3](https://github.com/OWASP/masvs/blob/master/controls/MASVS-PLATFORM-3.md): secure use of the screen | `setScreenCaptureBlocked`, `setOverlayWindowsBlocked`, `setScreenControlBlocked` (Android), `setAppSwitcherCovered` (iOS), `coverWhenInactive` (desktop and web) | Text field settings, short notifications | - |
-| [STORAGE-2](https://github.com/OWASP/masvs/blob/master/controls/MASVS-STORAGE-2.md): no leak of data | `copySensitive` for the clipboard | Logs, backups | - |
+| [STORAGE-2](https://github.com/OWASP/masvs/blob/master/controls/MASVS-STORAGE-2.md): no leak of data | `copySensitive` for the clipboard, `protectFile` and `hardenProcess` on some desktops | Logs, backups | - |
 | [NETWORK-2](https://github.com/OWASP/masvs/blob/master/controls/MASVS-NETWORK-2.md): pinning | Nothing. `proxy` only reports a sign | Pinning, see [Network and storage](network-and-storage.md) | Plan each change of a certificate |
 | [CODE-1](https://github.com/OWASP/masvs/blob/master/controls/MASVS-CODE-1.md): an up-to-date system | Nothing | The lowest system version of the app | - |
 

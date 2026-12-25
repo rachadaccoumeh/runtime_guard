@@ -14,8 +14,10 @@ Map<String, String> systemFunctions() => {
 
 String _systemOf(File file) {
   final name = file.uri.pathSegments.last;
-  return const {'windows': 'Windows', 'macos': 'macOS', 'linux': 'Linux', 'web': 'Web'}
-      .entries
-      .firstWhere((system) => name.contains(system.key), orElse: () => throw StateError('no system in $name'))
-      .value;
+  final systems = [
+    for (final MapEntry(:key, :value)
+        in const {'windows': 'Windows', 'linux': 'Linux', 'macos': 'macOS', 'web': 'Web'}.entries)
+      if (name.contains(key)) value,
+  ];
+  return systems.isEmpty ? throw StateError('no system in $name') : systems.join(', ');
 }

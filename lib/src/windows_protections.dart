@@ -199,6 +199,38 @@ Future<void> closeWindowsApp([WindowsDesktop desktop = const WindowsDesktop()]) 
   desktop.endProcess();
 }
 
+/// Limits this process. True only when Windows has each part. It cannot be undone.
+bool hardenWindowsProcess() => withMemory((memory) {
+      // Each part runs, also when another one failed.
+      final folders = systemCall('SetDefaultDllDirectories', 0, () => _setLibraryFolders(_defaultFolders)) != 0;
+      final images = _limitImages(memory<Uint32>(sizeOf<Uint32>()));
+      final report = _limitCrashReport(memory<Uint32>(sizeOf<Uint32>()));
+      return folders && images && report;
+    });
+
+/// Refuses a library that a program with low rights wrote, and takes a library with
+/// the name of a system library from the system folder.
+bool _limitImages(Pointer<Uint32> flags) {
+  bool read() =>
+      systemCall('GetProcessMitigationPolicy', 0, () => _getPolicy(_currentProcess(), _imageLoad, flags, 4)) != 0;
+  if (!read()) return false;
+  flags.value |= _imageFlags;
+  if (systemCall('SetProcessMitigationPolicy', 0, () => _setPolicy(_imageLoad, flags, 4)) == 0) return false;
+  return read() && flags.value & _imageFlags == _imageFlags;
+}
+
+/// Keeps the heap out of the crash reports of Windows.
+bool _limitCrashReport(Pointer<Uint32> flags) {
+  bool read() => systemCall('WerGetFlags', -1, () => _getReportFlags(_currentProcess(), flags)) == 0;
+  if (!read()) return false;
+  if (systemCall('WerSetFlags', -1, () => _setReportFlags(flags.value | _noHeap)) != 0) return false;
+  return read() && flags.value & _noHeap != 0;
+}
+
+const int _defaultFolders = 0x1000; // LOAD_LIBRARY_SEARCH_DEFAULT_DIRS
+const int _imageLoad = 10; // ProcessImageLoadPolicy
+const int _imageFlags = 0x2 | 0x4; // NoLowMandatoryLabelImages, PreferSystem32Images
+const int _noHeap = 1; // WER_FAULT_REPORTING_FLAG_NOHEAP
 const int _close = 0x0010; // WM_CLOSE
 const int _moveable = 0x0002; // GMEM_MOVEABLE
 
@@ -247,3 +279,13 @@ final _globalLock =
 final _globalUnlock = kernel32.lookupFunction<Int32 Function(Pointer<Void>), int Function(Pointer<Void>)>('GlobalUnlock');
 final _globalFree =
     kernel32.lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('GlobalFree');
+
+final _setLibraryFolders =
+    kernel32.lookupFunction<Int32 Function(Uint32), int Function(int)>('SetDefaultDllDirectories');
+final _setPolicy = kernel32.lookupFunction<Int32 Function(Int32, Pointer<Uint32>, Size),
+    int Function(int, Pointer<Uint32>, int)>('SetProcessMitigationPolicy');
+final _getPolicy = kernel32.lookupFunction<Int32 Function(IntPtr, Int32, Pointer<Uint32>, Size),
+    int Function(int, int, Pointer<Uint32>, int)>('GetProcessMitigationPolicy');
+final _setReportFlags = kernel32.lookupFunction<Int32 Function(Uint32), int Function(int)>('WerSetFlags');
+final _getReportFlags = kernel32
+    .lookupFunction<Int32 Function(IntPtr, Pointer<Uint32>), int Function(int, Pointer<Uint32>)>('WerGetFlags');

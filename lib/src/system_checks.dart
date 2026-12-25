@@ -58,6 +58,12 @@ class SystemCalls {
   /// True when the system hides the keys from other programs, or shows them again.
   FutureOr<bool> setKeyboardProtected(bool isOn) => false;
 
+  /// True when each limit for this process is set.
+  bool hardenProcess() => false;
+
+  /// True when only the user can open the file or the folder at [path].
+  FutureOr<bool> protectFile(String path) => false;
+
   /// Null when the system has no such information.
   FutureOr<InstallSourceMessage?> installSource() => null;
 

@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'clock_file_device.dart';
+import 'linux_macos_native.dart';
 import 'system_call.dart';
 
 /// The clocks of Linux.
@@ -56,10 +56,7 @@ class LinuxClockDevice extends ClockFileDevice {
 
   @override
   void protect(File file) {
-    final path = Uint8List.fromList([...utf8.encode(file.path), 0]);
-    if (systemCall('chmod', -1, () => _chmod(path.address, _ownerOnly)) != 0) {
-      throw FileSystemException('chmod failed', file.path);
-    }
+    if (!setFileMode(file.path, _ownerOnly)) throw FileSystemException('chmod failed', file.path);
   }
 }
 
@@ -73,9 +70,6 @@ final class _Timespec extends Struct {
 
 @Native<Int Function(Int, Pointer<_Timespec>)>(symbol: 'clock_gettime', isLeaf: true)
 external int _clockGettime(int clock, Pointer<_Timespec> time);
-
-@Native<Int Function(Pointer<Uint8>, Uint32)>(symbol: 'chmod', isLeaf: true)
-external int _chmod(Pointer<Uint8> path, int mode);
 
 @Native<Pointer<Void> Function()>(symbol: 'g_application_get_default')
 external Pointer<Void> _applicationDefault();

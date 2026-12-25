@@ -4,11 +4,14 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:runtime_guard/src/linux_macos_native.dart';
+import 'package:runtime_guard/src/linux_protections.dart';
 import 'package:runtime_guard/src/macos_native.dart';
 import 'package:runtime_guard/src/macos_protections.dart';
 import 'package:runtime_guard/src/slow_reads.dart';
 import 'package:runtime_guard/src/system_call.dart';
 import 'package:runtime_guard/src/windows_native.dart';
+import 'package:runtime_guard/src/windows_protections.dart';
 
 const _limit = Duration(seconds: 20);
 
@@ -22,7 +25,78 @@ void main() {
     test('the text for a call ends with a zero', () {
       withMemory((memory) => expect(memory.wide('aé').asTypedList(3), [0x61, 0xe9, 0]));
     });
+
+    // It cannot be undone, so it is the last test of this group.
+    test('the limits of the process are there after the call, and a failure of one part gives false', () {
+      addTearDown(() => failingSystemCall = null);
+      for (final name in [
+        'SetDefaultDllDirectories', 'SetProcessMitigationPolicy', 'GetProcessMitigationPolicy', 'WerSetFlags', //
+        'WerGetFlags',
+      ]) {
+        failingSystemCall = name;
+        expect(hardenWindowsProcess(), isFalse, reason: name);
+      }
+      failingSystemCall = null;
+      expect(hardenWindowsProcess(), isTrue);
+      expect(hardenWindowsProcess(), isTrue, reason: 'a second call');
+      expect(openSystemLibrary('crypt32.dll').providesSymbol('CryptProtectData'), isTrue);
+    });
   }, skip: !Platform.isWindows);
+
+  test('Linux: the limit of the core file changes, and the highest limit stays', () {
+    addTearDown(() => failingSystemCall = null);
+    List<String> limits() => File('/proc/self/limits')
+        .readAsLinesSync()
+        .singleWhere((line) => line.startsWith('Max core file size'))
+        .substring('Max core file size'.length)
+        .trim()
+        .split(RegExp(r'\s+'));
+    final before = limits();
+    for (final name in ['getrlimit', 'setrlimit']) {
+      failingSystemCall = name;
+      expect(limitLinuxCoreFile(), isFalse);
+      expect(limits(), before);
+    }
+    failingSystemCall = null;
+    // With 0 as the highest limit, Linux refuses 1.
+    final canSet = before[1] != '0';
+    expect(limitLinuxCoreFile(), canSet);
+    expect(limits(), canSet ? ['1', ...before.skip(1)] : before);
+  }, skip: !Platform.isLinux);
+
+  group('protectFile on Linux and macOS', () {
+    late Directory folder;
+    setUp(() => folder = Directory.systemTemp.createTempSync('runtime_guard_protect_file'));
+    tearDown(() => folder.deleteSync(recursive: true));
+    int modeOf(String path) => FileStat.statSync(path).mode & 0x1ff;
+
+    test('only the user can open the file or the folder', () async {
+      final file = File('${folder.path}/Grüße')..writeAsStringSync('a');
+      final open = Directory('${folder.path}/open')..createSync();
+      expect(setFileMode(file.path, 0x1b6), isTrue); // 0666
+      expect(setFileMode(open.path, 0x1ff), isTrue); // 0777
+      final link = Link('${folder.path}/link')..createSync(file.path);
+
+      expect(await protectFileOfUser(link.path), isTrue);
+      expect(modeOf(file.path), 0x180); // 0600
+      expect(await protectFileOfUser(open.path), isTrue);
+      expect(modeOf(open.path), 0x1c0); // 0700
+    });
+
+    test('a missing file, a wrong path and a failed call give false', () async {
+      addTearDown(() => failingSystemCall = null);
+      final file = File('${folder.path}/a')..writeAsStringSync('a');
+      expect(setFileMode(file.path, 0x1b6), isTrue);
+      expect(await protectFileOfUser('${folder.path}/missing'), isFalse);
+      expect(setFileMode('${file.path}\x00b', 0x180), isFalse, reason: 'the system would read only the first part');
+      // A helper isolate does not get the failure.
+      for (final name in ['calloc', 'chmod']) {
+        failingSystemCall = name;
+        expect(setFileMode(file.path, 0x180), isFalse, reason: name);
+      }
+      expect(modeOf(file.path), 0x1b6);
+    });
+  }, skip: Platform.isWindows);
 
   group('macOS', () {
     test('a value is read only when its type is correct', () {

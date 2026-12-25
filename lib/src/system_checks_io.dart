@@ -24,6 +24,7 @@ SystemCalls systemCalls() {
   if (_isTest) return const SystemCalls();
   if (Platform.isWindows) return WindowsCalls();
   if (Platform.isMacOS) return MacosCalls();
+  if (Platform.isLinux) return LinuxCalls();
   return const SystemCalls();
 }
 

@@ -39,4 +39,7 @@ class WindowsCalls extends SystemCalls {
 
   @override
   FutureOr<bool> clearSensitiveCopy() => _clipboard?.clear() ?? false;
+
+  @override
+  bool hardenProcess() => hardenWindowsProcess();
 }

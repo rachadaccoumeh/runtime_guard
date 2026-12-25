@@ -496,6 +496,38 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// each other system.
   Future<bool> clearSensitiveCopy() => _systemProtection((calls) => calls.clearSensitiveCopy());
 
+  /// Windows and Linux: limits what this process does, for the rest of its life.
+  /// Call it as the first line of `main()`. The guard does not need to be started.
+  ///
+  /// Windows: a library that a plugin opens by its name comes only from the folder
+  /// of the app or from the system folder, one with the name of a system library
+  /// comes from the system folder, one that a program with low rights wrote does
+  /// not load, and a crash report to Microsoft has no heap. The libraries that
+  /// Windows opened before `main()` are not checked again. **It cannot be undone,
+  /// and a plugin that finds its library through `PATH` or in the current folder
+  /// stops to work.** So test each plugin of your app with it.
+  ///
+  /// Linux: asks the system to keep no memory image after a crash, so you also get
+  /// none for your own search. A crash program can ignore it. Each program that the
+  /// app starts gets the same limit.
+  ///
+  /// Returns true only when each part works. False can mean that some parts
+  /// work. Always false on each other system.
+  Future<bool> hardenProcess() => _systemProtection((calls) => calls.hardenProcess());
+
+  /// Linux and macOS: closes the file or the folder at [path] for the other users
+  /// of the computer. Dart makes a file that they can often read.
+  ///
+  /// A file gets the rights 0600 and a folder 0700. A link changes its target. What
+  /// is in a folder keeps its own rights, but no other user can open the folder.
+  /// It does not encrypt, and it does not stop another program of the same user
+  /// or an administrator. Call it before you write the secret.
+  ///
+  /// Returns false when nothing is there, when the system refuses it or needs more
+  /// than 5 seconds, and always on each other system: in the data folder of the
+  /// user, Windows already closes a new file for other users.
+  Future<bool> protectFile(String path) => _systemProtection((calls) => calls.protectFile(path));
+
   /// For `RuntimeGuardProtectedKeyboard`, which counts the fields.
   @internal
   Future<bool> setKeyboardProtected(bool isOn) => _systemProtection((calls) => calls.setKeyboardProtected(isOn));

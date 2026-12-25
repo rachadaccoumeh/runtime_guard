@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'exit_app.dart';
 import 'guard_config.dart';
+import 'linux_macos_native.dart';
 import 'macos_protections.dart';
 import 'system_checks.dart';
 
@@ -28,4 +29,7 @@ class MacosCalls extends SystemCalls {
 
   @override
   bool setKeyboardProtected(bool isOn) => (_keyboard ??= MacKeyboard()).set(isOn: isOn);
+
+  @override
+  Future<bool> protectFile(String path) => protectFileOfUser(path);
 }

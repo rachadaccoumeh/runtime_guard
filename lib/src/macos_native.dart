@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ffi';
 
+import 'linux_macos_native.dart';
 import 'system_call.dart';
 
 // What the macOS code needs for each native call: memory, frameworks, and the
@@ -26,7 +27,7 @@ class MacMemory {
 
   /// Gives a new block of [bytes].
   Pointer<T> call<T extends NativeType>(int bytes) {
-    final block = systemCall('calloc', nullptr, () => _calloc(1, bytes));
+    final block = systemCall('calloc', nullptr, () => allocateZeros(1, bytes));
     if (block == nullptr) throw const OutOfMemoryError();
     _blocks.add(block);
     return block.cast();
@@ -58,7 +59,7 @@ class MacMemory {
   void _end() {
     _objects.forEach(_release);
     _objects.clear();
-    _blocks.forEach(_free);
+    _blocks.forEach(freeMemory);
     _blocks.clear();
   }
 }
@@ -144,12 +145,6 @@ T withAutoreleasePool<T>(T Function() action) {
 bool isMacMainThread() => _isMainThread() == 1;
 
 bool _hasType(Pointer<Void> object, int Function() type) => object != nullptr && _typeOf(object) == type();
-
-@Native<Pointer<Void> Function(Size, Size)>(symbol: 'calloc')
-external Pointer<Void> _calloc(int count, int bytes);
-
-@Native<Void Function(Pointer<Void>)>(symbol: 'free')
-external void _free(Pointer<Void> block);
 
 @Native<Void Function(Pointer<Void>)>(symbol: 'CFRelease')
 external void _release(Pointer<Void> object);

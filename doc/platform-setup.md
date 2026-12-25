@@ -148,3 +148,31 @@ Apple deprecated the call that reads them in iOS 27.
 Before you publish, run `dart run runtime_guard:check_build <path>` on the finished build. It finds a missing
 signature, a Hardened Runtime that is off (the Flutter template does not turn it on), a debug build, public source maps
 and files with keys. [Check a finished build](build-check.md) also has the steps to sign a macOS app and a Windows app.
+
+### Limit the process
+
+`hardenProcess()` works on Windows and Linux. Call it before all other code, because it changes nothing that already
+loaded:
+
+```dart
+Future<void> main() async {
+  await RuntimeGuard.instance.hardenProcess();
+  runApp(const MyApp());
+}
+```
+
+- It returns `false` on each other system, and when one part did not work. Do not stop the app for it.
+- **Windows:** start each function of your app that uses a plugin with a library, one time, before you release. A plugin
+  that finds its library through `PATH` or in the current folder stops to work, and nothing can undo that while the app
+  runs. Install the app in a folder that a normal user cannot write: this call does not protect the folder of the app.
+- **Linux:** the soft limit of the core file becomes 1. You also get no memory image for your own search of an error.
+
+### Close a file for other users
+
+On Linux and macOS, a new file of an app can often be read by each user of the computer. Close it before you write the
+secret:
+
+```dart
+final file = await File(path).create(recursive: true);
+if (await RuntimeGuard.instance.protectFile(path) || Platform.isWindows) await file.writeAsString(text);
+```
