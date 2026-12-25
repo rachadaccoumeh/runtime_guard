@@ -216,6 +216,8 @@ MaterialApp(
 - Text from the keyboard on the screen is not such an action. Call
   `RuntimeGuardIdleTimeout.reset(context)` for it, for example in `TextField.onChanged`.
 - It works alone: `RuntimeGuard.start` is not necessary for it.
+- `lockWithSystem: true` also calls `onTimeout` a few seconds after the user locks a Windows computer. macOS and Linux do
+  nothing with it.
 
 ### Secret pages
 

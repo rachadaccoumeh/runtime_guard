@@ -110,6 +110,7 @@ void main() {
   test('a system with no such function limits nothing and protects no file', () async {
     expect(await guard.hardenProcess(), isFalse);
     expect(await guard.protectFile('a'), isFalse);
+    expect(await guard.isSystemLocked(), isNull);
   });
 
   test('the tool check of the hidden values is not clean', () async {

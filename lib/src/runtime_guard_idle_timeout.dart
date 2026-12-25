@@ -1,7 +1,10 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
+import 'runtime_guard.dart';
 
 /// Calls [onTimeout] when the user does not use the app for [timeout].
 ///
@@ -37,6 +40,7 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
     required this.timeout,
     required this.onTimeout,
     required this.child,
+    this.lockWithSystem = false,
   });
 
   /// The time with no action of the user.
@@ -48,6 +52,16 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
   /// The app content.
   final Widget child;
 
+  /// Windows: also calls [onTimeout] when the user locks the computer. The package
+  /// asks Windows each 2 seconds, so the call can come a few seconds later. It
+  /// comes one time for each lock, never after a read that failed, and not when
+  /// [timeout] passed and the user did nothing after it.
+  ///
+  /// macOS and Linux do nothing: macOS has no documented call for it, and on Linux
+  /// each desktop has its own service, with answers that can be wrong. There the
+  /// app still gets the [timeout].
+  final bool lockWithSystem;
+
   /// Counts as an action of the user and starts the time again. When
   /// [timeout] already passed, for example in the sleep of the device, it
   /// calls [onTimeout].
@@ -58,12 +72,22 @@ class RuntimeGuardIdleTimeout extends StatefulWidget {
   @visibleForTesting
   static DateTime Function() debugNow = DateTime.now;
 
+  /// Reads if the user locked the computer. A test replaces it.
+  @visibleForTesting
+  static Future<bool?> Function() debugIsLocked = _isLocked;
+
+  static Future<bool?> _isLocked() => RuntimeGuard.instance.isSystemLocked();
+
   @override
   State<RuntimeGuardIdleTimeout> createState() => _RuntimeGuardIdleTimeoutState();
 }
 
 class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with WidgetsBindingObserver {
   Timer? _timer;
+  Timer? _lockTimer;
+
+  /// The user starts the app in a session that is not locked.
+  bool _wasLocked = false;
   late DateTime _lastAction;
 
   @override
@@ -72,11 +96,13 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     WidgetsBinding.instance.addObserver(this);
     HardwareKeyboard.instance.addHandler(_onKey);
     _restart();
+    _watchLock();
   }
 
   @override
   void didUpdateWidget(RuntimeGuardIdleTimeout oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.lockWithSystem != widget.lockWithSystem) _watchLock();
     if (oldWidget.timeout != widget.timeout) _restart();
   }
 
@@ -85,7 +111,22 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKey);
     _timer?.cancel();
+    _lockTimer?.cancel();
     super.dispose();
+  }
+
+  void _watchLock() {
+    _lockTimer?.cancel();
+    _wasLocked = false;
+    if (!widget.lockWithSystem || kIsWeb || defaultTargetPlatform != TargetPlatform.windows) return;
+    _lockTimer = Timer.periodic(const Duration(seconds: 2), (_) => unawaited(_readLock()));
+  }
+
+  Future<void> _readLock() async {
+    final isLocked = await RuntimeGuardIdleTimeout.debugIsLocked();
+    if (isLocked == null || isLocked == _wasLocked || !mounted || !widget.lockWithSystem) return;
+    _wasLocked = isLocked;
+    if (isLocked && _timer != null) _expire();
   }
 
   @override

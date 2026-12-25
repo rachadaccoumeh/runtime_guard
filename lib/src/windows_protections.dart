@@ -227,10 +227,36 @@ bool _limitCrashReport(Pointer<Uint32> flags) {
   return read() && flags.value & _noHeap != 0;
 }
 
+/// True when the user locked Windows, and null when Windows does not tell it. It
+/// asks a service, so it can wait.
+bool? isWindowsLocked() => withMemory((memory) {
+      final buffer = memory<Pointer<Uint32>>(sizeOf<Pointer<Uint32>>());
+      final size = memory<Uint32>(sizeOf<Uint32>());
+      final answer = systemCall(
+        'WTSQuerySessionInformationW',
+        0,
+        () => _sessionInformation(0, _currentSession, _sessionInfoEx, buffer, size),
+      );
+      if (answer == 0 || buffer.value == nullptr) return null;
+      try {
+        // `WTSINFOEXW`: the level, 4 empty bytes, then the session, its state and its flags.
+        if (size.value < 20 || buffer.value[0] != 1) return null;
+        return switch (buffer.value[4]) {
+          0 => true, // WTS_SESSIONSTATE_LOCK
+          1 => false, // WTS_SESSIONSTATE_UNLOCK
+          _ => null,
+        };
+      } finally {
+        _freeSessionInformation(buffer.value.cast());
+      }
+    });
+
 const int _defaultFolders = 0x1000; // LOAD_LIBRARY_SEARCH_DEFAULT_DIRS
 const int _imageLoad = 10; // ProcessImageLoadPolicy
 const int _imageFlags = 0x2 | 0x4; // NoLowMandatoryLabelImages, PreferSystem32Images
 const int _noHeap = 1; // WER_FAULT_REPORTING_FLAG_NOHEAP
+const int _currentSession = 0xffffffff; // WTS_CURRENT_SESSION
+const int _sessionInfoEx = 25; // WTSSessionInfoEx
 const int _close = 0x0010; // WM_CLOSE
 const int _moveable = 0x0002; // GMEM_MOVEABLE
 
@@ -289,3 +315,10 @@ final _getPolicy = kernel32.lookupFunction<Int32 Function(IntPtr, Int32, Pointer
 final _setReportFlags = kernel32.lookupFunction<Int32 Function(Uint32), int Function(int)>('WerSetFlags');
 final _getReportFlags = kernel32
     .lookupFunction<Int32 Function(IntPtr, Pointer<Uint32>), int Function(int, Pointer<Uint32>)>('WerGetFlags');
+
+final DynamicLibrary _wtsapi32 = openSystemLibrary('wtsapi32.dll');
+final _sessionInformation = _wtsapi32.lookupFunction<
+    Int32 Function(IntPtr, Uint32, Int32, Pointer<Pointer<Uint32>>, Pointer<Uint32>),
+    int Function(int, int, int, Pointer<Pointer<Uint32>>, Pointer<Uint32>)>('WTSQuerySessionInformationW');
+final _freeSessionInformation =
+    _wtsapi32.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('WTSFreeMemory');

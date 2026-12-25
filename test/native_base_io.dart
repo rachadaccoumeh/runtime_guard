@@ -26,6 +26,29 @@ void main() {
       withMemory((memory) => expect(memory.wide('aé').asTypedList(3), [0x61, 0xe9, 0]));
     });
 
+    test('the lock state of Windows is read, and a failed read is null', () {
+      addTearDown(() => failingSystemCall = null);
+      // A runner can have no user at its screen, so each answer is right.
+      expect(isWindowsLocked, returnsNormally);
+      failingSystemCall = 'WTSQuerySessionInformationW';
+      expect(isWindowsLocked(), isNull);
+    });
+
+    test('the session is at byte 8 of the answer, so the lock state is at byte 16', () {
+      final query = openSystemLibrary('wtsapi32.dll').lookupFunction<
+          Int32 Function(IntPtr, Uint32, Int32, Pointer<Pointer<Uint32>>, Pointer<Uint32>),
+          int Function(int, int, int, Pointer<Pointer<Uint32>>, Pointer<Uint32>)>('WTSQuerySessionInformationW');
+      final sessionOf = kernel32.lookupFunction<Int32 Function(Uint32, Pointer<Uint32>),
+          int Function(int, Pointer<Uint32>)>('ProcessIdToSessionId');
+      withMemory((memory) {
+        final session = memory<Uint32>(4);
+        final answer = memory<Pointer<Uint32>>(8);
+        expect(sessionOf(pid, session), isNot(0));
+        expect(query(0, 0xffffffff, 25, answer, memory<Uint32>(4)), isNot(0));
+        expect((answer.value[0], answer.value[2]), (1, session.value));
+      });
+    });
+
     // It cannot be undone, so it is the last test of this group.
     test('the limits of the process are there after the call, and a failure of one part gives false', () {
       addTearDown(() => failingSystemCall = null);

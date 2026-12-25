@@ -64,6 +64,9 @@ class SystemCalls {
   /// True when only the user can open the file or the folder at [path].
   FutureOr<bool> protectFile(String path) => false;
 
+  /// True when the user locked the computer. Null when nobody knows it.
+  FutureOr<bool?> isLocked() => null;
+
   /// Null when the system has no such information.
   FutureOr<InstallSourceMessage?> installSource() => null;
 

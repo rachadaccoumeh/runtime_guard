@@ -528,6 +528,14 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// user, Windows already closes a new file for other users.
   Future<bool> protectFile(String path) => _systemProtection((calls) => calls.protectFile(path));
 
+  /// Windows: true when the user locked the computer. Null when nobody knows it. For
+  /// `RuntimeGuardIdleTimeout`.
+  @internal
+  Future<bool?> isSystemLocked() async => switch (_host) {
+        final UnsupportedHost host => await host.isLocked(),
+        _ => null,
+      };
+
   /// For `RuntimeGuardProtectedKeyboard`, which counts the fields.
   @internal
   Future<bool> setKeyboardProtected(bool isOn) => _systemProtection((calls) => calls.setKeyboardProtected(isOn));

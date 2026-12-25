@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -136,5 +139,107 @@ void main() {
     // A timer that starts here fails the test.
     await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
     expect(timeouts, 0);
+  });
+
+  group('lockWithSystem', () {
+    bool? isLocked;
+    var reads = 0;
+    const step = Duration(seconds: 2);
+
+    setUp(() {
+      isLocked = false;
+      reads = 0;
+      final real = RuntimeGuardIdleTimeout.debugIsLocked;
+      RuntimeGuardIdleTimeout.debugIsLocked = () async {
+        reads++;
+        return isLocked;
+      };
+      addTearDown(() => RuntimeGuardIdleTimeout.debugIsLocked = real);
+    });
+
+    Widget lockingApp({bool lockWithSystem = true}) => RuntimeGuardIdleTimeout(
+          timeout: const Duration(minutes: 5),
+          lockWithSystem: lockWithSystem,
+          onTimeout: () => timeouts++,
+          child: const SizedBox.expand(),
+        );
+
+    const windows = TargetPlatformVariant({TargetPlatform.windows});
+
+    testWidgets('calls the app one time when the user locks the computer', variant: windows, (tester) async {
+      await tester.pumpWidget(lockingApp());
+      await tester.pump(step);
+      expect((reads, timeouts), (1, 0));
+
+      isLocked = true;
+      await tester.pump(step);
+      await tester.pump(step);
+      expect(timeouts, 1);
+
+      isLocked = false;
+      await tester.pump(step);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+      isLocked = true;
+      await tester.pump(step);
+      expect(timeouts, 2);
+    }, skip: kIsWeb);
+
+    testWidgets('a failed read calls nothing and forgets nothing', variant: windows, (tester) async {
+      await tester.pumpWidget(lockingApp());
+      for (final (answer, expected) in [(null, 0), (true, 1), (null, 1), (true, 1), (false, 1)]) {
+        isLocked = answer;
+        await tester.pump(step);
+        expect(timeouts, expected);
+      }
+    }, skip: kIsWeb);
+
+    testWidgets('a lock after the timeout calls nothing, because the app is locked already', variant: windows,
+        (tester) async {
+      await tester.pumpWidget(lockingApp());
+      await tester.pump(const Duration(minutes: 5));
+      isLocked = true;
+      await tester.pump(step);
+      expect(timeouts, 1);
+    }, skip: kIsWeb);
+
+    testWidgets('stops when the option or the widget goes away', variant: windows, (tester) async {
+      await tester.pumpWidget(lockingApp());
+      await tester.pumpWidget(lockingApp(lockWithSystem: false));
+      await tester.pump(step);
+      expect(reads, 0);
+      await tester.pumpWidget(lockingApp());
+      await tester.pump(step);
+      expect(reads, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(step);
+      expect(reads, 1);
+    }, skip: kIsWeb);
+
+    testWidgets('an answer after the end of the widget calls nothing', variant: windows, (tester) async {
+      final answer = Completer<bool?>();
+      RuntimeGuardIdleTimeout.debugIsLocked = () => answer.future;
+      await tester.pumpWidget(lockingApp());
+      await tester.pump(step);
+      await tester.pumpWidget(const SizedBox());
+      answer.complete(true);
+      await tester.pump();
+      expect(timeouts, 0);
+    }, skip: kIsWeb);
+
+    testWidgets(
+      'asks nothing on each other system',
+      variant: TargetPlatformVariant({...TargetPlatform.values}..remove(TargetPlatform.windows)),
+      (tester) async {
+        await tester.pumpWidget(lockingApp());
+        await tester.pump(step);
+        expect(reads, 0);
+      },
+    );
+
+    testWidgets('asks nothing in a browser on Windows', variant: windows, (tester) async {
+      await tester.pumpWidget(lockingApp());
+      await tester.pump(step);
+      expect(reads, 0);
+    }, skip: !kIsWeb);
   });
 }

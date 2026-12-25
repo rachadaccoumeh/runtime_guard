@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import 'guard_config.dart';
+import 'slow_reads.dart';
 import 'system_checks.dart';
 import 'windows_protections.dart';
 
@@ -42,4 +43,8 @@ class WindowsCalls extends SystemCalls {
 
   @override
   bool hardenProcess() => hardenWindowsProcess();
+
+  @override
+  Future<bool?> isLocked() =>
+      SlowReads.shared.run(isWindowsLocked, isWindowsLocked, limit: const Duration(seconds: 5));
 }

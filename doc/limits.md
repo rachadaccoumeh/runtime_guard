@@ -479,5 +479,7 @@ version has no such check yet.
   picture of a window or a tab before the cover shows. It also comes for an honest user who reads the app next to another
   window, and during a file dialog. On web it does not come when the user clicks into a frame of the page, for example a
   payment form, also when the user then goes to another window.
+- **`lockWithSystem`** works only on Windows. The package asks Windows each 2 seconds, so the app can be open for a few
+  seconds after the lock. Use it together with `timeout`, because Windows can give no answer.
 - **`RuntimeGuardSecrets`:** the key of the hidden values is in the same file. `binding` and `toolCheck`
   protect the use of the values in the app, not the file. See [Hidden values](hidden-values.md).

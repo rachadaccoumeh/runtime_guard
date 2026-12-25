@@ -26,7 +26,8 @@ it.
 
 Each other row names the call or the option of your app that needs the function. Without it, the package does not call
 the function. "Each call that needs a window" means `copySensitive()`,
-`setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` and `closeApp: true`.
+`setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` and `closeApp: true`. The names of the functions for
+`lockWithSystem: true` can be in each Windows app that uses `RuntimeGuardIdleTimeout`.
 
 "No check in this version" is code for later checks.
 
@@ -68,6 +69,8 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `GetProcessMitigationPolicy` | Windows | Reads this setting back | `hardenProcess()` |
 | `WerSetFlags` | Windows | Keeps the heap out of the crash reports of this app | `hardenProcess()` |
 | `WerGetFlags` | Windows | Reads this setting back | `hardenProcess()` |
+| `WTSQuerySessionInformationW` | Windows | Asks each 2 seconds if the user locked the computer | `RuntimeGuardIdleTimeout(lockWithSystem: true)` |
+| `WTSFreeMemory` | Windows | Frees the answer | `RuntimeGuardIdleTimeout(lockWithSystem: true)` |
 | `LocalAlloc` | Windows | Memory for these calls | Each call of this table |
 | `LocalFree` | Windows | Frees this memory | Each call of this table |
 
