@@ -105,8 +105,8 @@ if ($Frida) {
   Start-App 'Frida that comes and goes'
   & "$python\Scripts\python.exe" (Join-Path $PSScriptRoot 'attach_frida.py') $app.Id
   if ($LASTEXITCODE -ne 0) { throw 'Frida did not attach' }
-  # Frida copies its library into the app, so the list of Windows does not have it.
-  Wait-Line '"hooks","value":"detected win_tool_library:frida-agent.dll win_unlisted_library:frida-agent.dll"'
+  # Frida copies three libraries into the app, so the list of Windows does not have them.
+  Wait-Line '"hooks","value":"detected win_tool_library:libfrida-agent-raw.dll win_unlisted_library:dbghelp.dll'
   Wait-End
   # Frida decides if its library goes away. Both answers are honest.
   $last = @(Select-String $log -Pattern '"hooks","value":"([^"]+)"')[-1].Matches[0].Groups[1].Value

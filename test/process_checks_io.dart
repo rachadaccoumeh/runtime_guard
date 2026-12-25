@@ -29,7 +29,7 @@ void main() {
 
   test('only the full known form of a file name is a tool', () {
     for (final name in [
-      'frida-agent.dll', 'FRIDA-Agent.DLL', 'frida-gadget-17.10.1-windows-x86_64.dll', 'frida-agent-64.so', //
+      'frida-agent.dll', 'FRIDA-Agent.DLL', 'libfrida-agent-raw.dll', 'libfrida-gadget.so', 'frida-gadget-17.10.1-windows-x86_64.dll', 'frida-agent-64.so', //
       'frida-gadget.so', 'frida-agent.dylib', 'frida-agent-test.dylib', 'FridaGadget.dylib',
     ]) {
       expect(isToolLibrary(name), isTrue, reason: name);
