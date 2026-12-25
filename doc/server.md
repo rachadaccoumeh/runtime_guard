@@ -49,7 +49,7 @@ the device proof: use the service of Google or a library for that, and do it fir
 
 1. **Challenge:** a new random value for one user and one action, for 2 minutes and one use. Save the action
    with it, for example the payment and its amount, and do only that action. A scan can take 15 seconds
-   (`scanTimeout`), and 30 when another scan runs.
+   (`scanTimeout`), and up to 45 when other scans run or wait.
 2. **Hash the received bytes before you read them,** and compare the hash with the verified proof.
 3. **Delete the challenge in one step** when you read it. Then a replay finds nothing.
 4. **List the checks that must answer,** one list for each system. A missing check is no good report. Leave out

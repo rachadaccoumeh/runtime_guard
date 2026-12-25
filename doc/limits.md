@@ -56,7 +56,8 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   These cases do not:
   - `hooks` on Android: memory that the system does not let the package read counts as memory with no sign.
     The search for the texts of Frida also reads 96 MB at most, and no single part above 64 MB. In a very
-    large app it can leave out a file or a part of the memory.
+    large app it can leave out a file or a part of the memory. A file of the app that was read one time with no such
+    text is not read again while it stays in the same place, so a later change of its memory is not found.
   - `privilegedAccess` on Android: when only one of the 2 mount tables can be read, some signs did not run.
     From Android 14, a normal phone also closes the values of `ro_debuggable` and `ro_secure_off`
     [to normal apps](https://android.googlesource.com/platform/system/sepolicy/+/refs/heads/android17-release/private/property_contexts),
@@ -65,7 +66,14 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
     `clean` from the system values alone. After a failure the attestation waits before it tries again (60 times
     as long as the failure took, one hour at most), so the scans in that time also use only the system values.
   - `hooks` and `privilegedAccess` on iOS: a failed read counts as no sign.
-  - A `detected` result, also with only a weak reason, does not name the sources that were not read.
+  - A `detected` result, also with only a weak reason, does not name the sources that were not read. So when
+    `ignoredReasons` removes each reason of it, the result is `clean`, also when no location or no trusted time was
+    read. Example: with `mock_app_selected` in `ignoredReasons` and no location permission, a phone with a selected
+    mock app gives `clean`, and a phone with none gives `unknown`. To keep such a user in your records, make the
+    reason weak and do not ignore it.
+  - `malware` and `locationSpoofing` on Android 13 and earlier: the system can cut a long app list with no error.
+    The package reads the names one more time and each missing app alone. When the system also cuts the short list,
+    the last apps are absent.
 - **Each check of a scan has a time limit** (`scanTimeout`, 15 seconds by default). A check that is not
   ready after it reports `unknown` with the reason `scan_timeout`. The other checks keep their results.
 - **`unofficialStore`** on iOS: a development, ad hoc or enterprise build has a provisioning
@@ -166,7 +174,9 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   no signature gives `unknown` when `teamIds` is set. A value in `teamIds` with a wrong form gives
   `unknown` (`bad_team_id_configuration`).
 - **`appReinstalled`:** a development install can also change the identifier. The user gets a new
-  identifier only when no other app of the same vendor stays on the device.
+  identifier only when no other app of the same vendor stays on the device. A developer
+  [reported on iOS 11](https://openradar.appspot.com/35746735) that a restore of the same iPhone from its own backup,
+  and a change between a TestFlight and an App Store build, also change it. Not tested here.
 - **`hooks`** on Android: the default port, the thread names and the socket name of an
   instrumentation server are weak signs. Its changed builds give them other names, and a thread
   name such as `gmain` is also in apps that use the same base library. So the package uses the
@@ -198,7 +208,9 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 - **`devMode`** on iOS: a computer mounts the developer disk image before it can debug an app or
   simulate a location, and a restart of the device removes it. A developer or a tester has the image
   for an honest reason, so use `report`. A system that does not show the folders gives `unknown`
-  (`developer_image_unreadable`) or `clean`. Real iPhones with iOS 18 and 26 show the mounted image (see
+  (`developer_image_unreadable`) or `clean`. On iOS 17 and later, a computer tool can also send a false location with
+  Developer Mode on and [no mounted image](https://doronz88.github.io/pymobiledevice3/guides/cli-recipes/) (from the
+  guide of the tool, not tested), so `clean` does not prove that no computer changes the location. Real iPhones with iOS 18 and 26 show the mounted image (see
   [Status](status.md)); other versions are not tested.
 - **`proxy`:** some mobile carriers, companies and schools set a proxy for their network. That also
   reports `detected`, and the reason is strong. `dart:io` does not use this setting by default.
@@ -211,6 +223,9 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   identifier in it. A DNS change in the router or inside a VPN is not visible.
 - **`ongoingCall`:** a voice or video call inside your own app also reports `detected`. On Android, a
   call that the phone answers for the user to filter it (call screening) is not reported.
+- **`ongoingCall`** on Android: `audio_mode` also comes when another app holds the call mode with no call. On Android 11
+  and earlier the mode stays until that app resets it or its process ends. On Android 12 and later the other app
+  must really play or record sound, for example the voice chat of a game.
 - **`ongoingCall`** on iOS uses CallKit, and the iOS part of the package always links it, also when you do
   not select the check. This is a risk for an app in the China store: a developer of another app
   [reports a rejection](https://github.com/getdictus/dictus-ios/issues/916) for the same read-only use, with
@@ -246,6 +261,8 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   missing, or when they are hashes of different kinds, there is no sign and no error. A tool that writes the
   correct hash into the system values passes. Some root tools start only after the system, on a locked phone
   (KernelSU has such a mode): then the boot state is good and `bootloader` can be clean.
+- **`privilegedAccess`:** `ro_debuggable` also comes on a custom system with no root, for example LineageOS on Android
+  13 or earlier. Such a build permits root through `adb`. `trustedBootKeys` changes only the `bootloader` check.
 - **`privilegedAccess`:** the names of the root manager apps are a fixed list. A person can build most of these
   tools with another name, so a clean result never proves that there is no root.
 - **`bootloader`:** a locked phone with a system of another maker, for example GrapheneOS, is reported
@@ -258,6 +275,7 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   Android 7 to 11 have no such declaration. So an honest screen reader from a store is reported
   there, and an honest password manager on each version. Permit them with `acceptedApps`. An entry
   with no certificate hash also permits an app that only copies the package name.
+  A service that only gets other events, for example the name of the app in front, is not reported.
 - **`malware`:** `watched_app` for a network capture app shows only that the app is installed, not that
   it reads your traffic. Certificate pinning in your app protects the traffic.
 - **`malware`:** the check sees only the apps that Android shows to your app. A name of
@@ -319,7 +337,8 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 - **`hooks`:** `system_code_changed` compares the code of `libart.so` and `libc.so` in memory with the files of
   the system. It is weak, because no data from many phone models exists yet, and an app with its own hook
   engine has it too. After a time in `report` with no such reason, make it strong:
-  `reasonStrengths: {'system_code_changed': ReasonStrength.strong}`. It does not find a hook that changes only
+  `reasonStrengths: {if (defaultTargetPlatform == TargetPlatform.android) 'system_code_changed': ReasonStrength.strong}`.
+  iOS uses the same key, and there the sign was not run on a real iPhone, so keep it weak. It does not find a hook that changes only
   data and no code, or a tool that shows the app a false memory map or false files. Many phones with
   Android 10 do not let an app read this code: then there is no sign and no error. It needs the native
   library of the package.
@@ -371,6 +390,13 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   and a high crash rate makes Google Play show the app less. No document of Apple or Google says
   how the stores count a normal exit that the app makes itself.
 
+- **Window protections in a native app with a Flutter page:** the window of a native activity can stay after the Flutter
+  page is gone. The protections then stay on for the native pages too. Call the function with `false` before you
+  leave the page, or later: it also works on the last window. When the Flutter engine ends, the package removes what
+  it added, and leaves what the native app set itself. The system does not tell everything, so 2 values can go away
+  too: `setHideOverlayWindows`, and an accessibility data value together with a filter for covered touches. Set them again
+  in the native app when you use them there. Not tested on a device.
+
 ## Changed clock
 
 `timeSpoofing` compares the device clock with the last time that your server gave (`setTrustedTime`). The
@@ -388,6 +414,15 @@ clock is wrong when the difference is above `timeTolerance` plus one minute and 
 When Android does not let the app read the boot identifier, a restart of the app gives `unknown` for a right
 clock and for one that is ahead, and `clock_behind` for one that is behind.
 
+**Honest users with a wrong clock:**
+
+- The mobile carrier sends a wrong time. Android 11 and earlier use the time of the carrier before the time from the
+  internet, so the clock can be wrong with automatic time on. When `automatic_time_off` is not in the reasons, do not
+  ask the user for the automatic setting. The user can turn it off and set the right time by hand: the check is then
+  `clean`, because `automatic_time_off` alone is no threat.
+- A user keeps the clock some minutes ahead. The alarm is correct above the limit. Raise `timeTolerance` when you
+  accept this.
+
 ### Desktop and web
 
 On Linux, macOS, Windows and web the check is `notSupported` until the first `setTrustedTime`. After it, each
@@ -400,7 +435,8 @@ reason is weak, because the user can change or delete the saved time. So nothing
 | The app started again, the device stayed on | The same. On Windows only until the user signs out | The same as in the next row, also for a second tab and after a reload |
 | The device started again, no new trusted time | A clock before the earliest possible time is found (`clock_behind`). Each other clock, also a right one, is `unknown` (`not_verified_since_reboot`). A Mac also counts the time when it was off | The same, with no time when the page was closed |
 
-- **When it checks:** at a scan, at `setTrustedTime`, and when the app comes back to the front. There is no live
+- **When it checks:** at a scan, at `setTrustedTime`, and when the app comes back from the background. When its
+  window only lost the focus, it checks only if the app is blocked or the last scan started 30 seconds ago or earlier. There is no live
   listener, and no check on the way to the background as on a phone.
 - **A computer or virtual machine that pauses.** When its timer stops, a right clock looks ahead (`clock_ahead`).
   Windows can also set an old time after a start with no network (`clock_behind`). A new trusted time corrects

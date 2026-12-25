@@ -41,6 +41,10 @@ How to use it:
   app can give `unknown` (`no_location_permission`). Not tested.
 - Satellite data (number of satellites, raw measurements) is not used: current root tools send
   false satellite data too, so it gives no proof.
+- A comparison of the satellite position with cells, Wi-Fi networks or motion sensors is not built in. On real phones
+  under false radio signals, [a comparison with the network position](https://arxiv.org/pdf/2506.12580) found 36 to
+  54 % of the false positions, with 5 to 15 % false alarms. On an honest phone each of these sources can be absent or
+  old. So a missing source means "unknown", and a conflict is a reason for a review on your server and not for a block.
 - Send the location to your server and check it there too, see [Steps on your server](#steps-on-your-server).
 - To let the check see a mock location app that is not in the built-in list, add the launcher
   `<queries>` entry of [Platform setup](platform-setup.md) to your app.

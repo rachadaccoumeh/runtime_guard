@@ -137,6 +137,7 @@ Weak by default:
 | `timeSpoofing` | `clock_behind`, `clock_ahead`, `clock_before_build` | `clock_ahead` is on iOS and desktop only, `clock_before_build` on Android only. Desktop and web have only these weak reasons, never `clock_skew`. The clock is wrong, but the trusted time is from an earlier run of the app or of the device, or there is none, or the user can change it (desktop and web). An empty battery can also cause it. |
 | `timeSpoofing` | `automatic_time_off` | Android: the automatic time is off. It only adds information to a result. |
 | `riskyAccessibilityService` | `service_not_listed:<service>` | Android: the service is on in the system setting, but the system leaves it out of its list. Before Android 14 a service can cause this itself. The setting can also keep the name of a service that was removed. |
+| `riskyAccessibilityService` | `input_service:<service>` | Android: the service gets the pressed keys or the typed text, but it cannot read, picture or control the screen. An honest app that gives keys a new function needs this too. |
 | `malware` | `watched_app:<package>` | Android: an app of `watchedPackageNames` is installed. |
 | `malware` | `risky_permissions:<package>` | Android: the app requests all permissions of a set, but does not have all of them. With all of them, the reason is `risky_permissions_granted:<package>`, which is strong. |
 
@@ -149,12 +150,15 @@ RuntimeGuardConfig(
   enforce: kReleaseMode,
   // By reason key: the part before the first ":".
   reasonStrengths: {'url_scheme': ReasonStrength.strong},
-  // These reasons are removed from the results.
-  ignoredReasons: {'hider_class'},
+  // These reasons are removed from the results. This one only when you publish on Google Play Games for computers.
+  ignoredReasons: {'computer_player_feature'},
   // For these checks, a weak reason is also a threat.
   strictThreats: {Threat.privilegedAccess},
 )
 ```
+
+An ignored key is removed from each check that gives it, and a result with no other reason becomes `clean`.
+So ignore only a reason that you know from your own honest users.
 
 ### Block screen
 
@@ -347,7 +351,7 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 | `passcode` | yes | yes | The device has no screen lock. `notSupported` on a device with Android 10 or later that has no such function, for example many TVs. |
 | `multiInstance` | yes | yes | iOS finds a host app that runs other apps, by the data folder and the header of the program (weak). `notSupported` on the iOS simulator and on a Mac. Android: the app runs in an app-cloning host, in a clone profile or in the private space (the last two from Android 13). A cloning host is found by 6 signals: the data folder, the app file, app code that the process loaded from the data area of an app, a process user id that belongs to a different app, a class of another app that starts the screens, and environment variables of a common host. A user can choose the dual app of the phone or the private space for an honest reason, and the reason `clone_or_private_profile` is strong: see [Limits](doc/limits.md). A work profile and a secondary user are normal. |
 | `malware` | yes | no | Other installed apps that your configuration names as unsafe: by package name, by signing certificate, or by a set of permissions. Needs a manifest entry for each name, see [Platform setup](doc/platform-setup.md). Each reason ends with the package name. |
-| `appReinstalled` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. After you verify the user again, call `resetDeviceBinding()`. |
+| `appReinstalled` | no | yes | The vendor identifier of the device changed since the last run: the app was removed and installed again. A developer reported the same after a restore of the same iPhone. After you verify the user again, call `resetDeviceBinding()`. |
 
 ## Install source
 

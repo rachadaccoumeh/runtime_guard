@@ -42,8 +42,11 @@ These reasons are strong by default, and an honest user can have them:
 | `vpn_transport`, `tunnel_interface` | A user with a VPN. On iOS some system services too | `report`, or make them weak |
 | `installer:<name>` | A user of another store or of a phone transfer tool | `allowedInstallers` |
 | `installer_unknown`, `installer_of_record_only` | A user who removed the store app later, who got the phone with the app on it, or with an install from before Android 11 | `report`, or make them weak. `allowedInstallers` does not permit them |
-| `vendor_identifier_changed` | On iOS, a user who removed all your apps and installed one again | `report`, verify the user again, then call `resetDeviceBinding()` and `scan()`. Never `blockScreen`: it covers the sign-in page |
+| `vendor_identifier_changed` | On iOS, a user who removed all your apps and installed one again. A developer [reported on iOS 11](https://openradar.appspot.com/35746735) that a restore of the same iPhone from its own backup, and a change between a TestFlight and an App Store build, do the same. Not tested here | `report`, verify the user again, then call `resetDeviceBinding()` and `scan()`. Never `blockScreen`: it covers the sign-in page |
 | `device_key_missing` | On iOS, a user who restored a backup on a new iPhone | `report`, verify the user again, then call `resetDeviceBinding()` and `scan()` |
+| `ro_debuggable` | A user of a custom system (for example LineageOS or /e/OS) on Android 13 or earlier, also with no root. Such a build permits root through `adb` | `report`, or make it weak when you accept these systems. `trustedBootKeys` changes only the `bootloader` check |
+| `audio_mode` | A user with another app that holds the call mode with no call, see [Limits](limits.md) | `report`, or stop only one action |
+| `clock_skew` | A user whose mobile carrier sends a wrong time, or who keeps the clock some minutes ahead, see [Limits](limits.md#changed-clock) | `report`, or use the server time for the action and do not block |
 | `verified_boot_yellow`, `attested_boot_self_signed` | A user of a locked phone with another system | `trustedBootKeys` |
 | `developer_options`, `usb_debugging` | A developer, or a user who changed a setting one time | `report` |
 | `computer_player_feature` | A user of Google Play Games on a computer | `ignoredReasons`, when you publish there |
