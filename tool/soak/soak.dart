@@ -7,7 +7,11 @@ import 'package:runtime_guard/src/clock_device_windows.dart';
 import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 import 'package:runtime_guard/src/clock_rule.dart';
+import 'package:runtime_guard/src/linux_macos_native.dart';
+import 'package:runtime_guard/src/linux_protections.dart';
+import 'package:runtime_guard/src/macos_protections.dart';
 import 'package:runtime_guard/src/slow_reads.dart';
+import 'package:runtime_guard/src/windows_protections.dart';
 
 import '../../test/process_usage.dart';
 
@@ -23,7 +27,10 @@ const _maxHandles = 20;
 ///
 /// shortcut: a wide limit for Windows and Linux, make it smaller when some CI
 /// runs show their normal growth.
-int _maxMemory({required bool inMain}) => inMain && Platform.isMacOS ? 1 << 20 : 16 << 20;
+int _maxMemory({required bool inMain}) => inMain && Platform.isMacOS ? _maxMacMemory : 16 << 20;
+
+/// AppKit keeps almost 1 MiB for the clipboard of `--calls`, also after 50,000 calls.
+const _maxMacMemory = 4 << 20;
 
 /// The memory and the handles that [_leak] loses.
 const _leakedBytes = 4096;
@@ -39,6 +46,8 @@ const _scansPerHandle = 25;
 /// - `soak 10000 --leak`: loses memory and handles, so this run must fail.
 /// - `soak 200 --in-main`: with no helper isolate, for the memory tools: they
 ///   then see each call in the same thread.
+/// - `soak 10000 --calls`: the protection calls in place of the scans. On Windows it
+///   empties the clipboard.
 /// - `soak --bad-write`: writes one byte behind a block. A memory tool must stop
 ///   it, so the text `BAD_WRITE_NOT_FOUND` must not come.
 Future<void> main(List<String> arguments) async {
@@ -48,7 +57,14 @@ Future<void> main(List<String> arguments) async {
   final folder = Directory.systemTemp.createTempSync('runtime_guard_soak');
   var passed = false;
   try {
-    passed = await _soak(folder.path, scans, inMain: arguments.contains('--in-main'), leaks: leaks);
+    final callsOnly = arguments.contains('--calls');
+    final inMain = arguments.contains('--in-main') || callsOnly;
+    passed = await _soak(
+      callsOnly ? _protections(folder.path) : _scans(folder.path, inMain: inMain),
+      scans,
+      inMain: inMain,
+      leaks: leaks,
+    );
   } finally {
     // A check does not wait for its save, and Windows cannot delete an open file.
     await SlowReads.shared.run('saves', _nothing, limit: const Duration(seconds: 20));
@@ -61,18 +77,58 @@ Future<void> main(List<String> arguments) async {
 
 void _nothing() {}
 
-Future<bool> _soak(String folder, int scans, {required bool inMain, required bool leaks}) async {
-  final device = _device(folder, inMain: inMain);
-  final store = ClockRecordStore(device);
-  Future<bool> scan(int number) async {
+/// Runs one scan, or one call of each protection. False when an answer is wrong.
+typedef _Step = Future<bool> Function(int number);
+
+_Step _scans(String folder, {required bool inMain}) {
+  final store = ClockRecordStore(_device(folder, inMain: inMain));
+  return (number) async {
     if (number % 100 == 0) await store.setTrustedTime(DateTime.now().millisecondsSinceEpoch);
-    if (leaks) _leak(number);
     // The second one reads the file, as the next start of the app.
     final own = await store.check(_tolerance);
     final next = await ClockRecordStore(_device(folder, inMain: inMain)).check(_tolerance);
     if (own?.state == ClockState.clean && next?.state == ClockState.clean) return true;
     stdout.writeln('scan $number: $own $next');
     return false;
+  };
+}
+
+/// Each protection that needs no window.
+_Step _protections(String folder) {
+  final file = File('$folder/file')..createSync();
+  final macClipboard = MacClipboard(name: 'runtime_guard_soak_$pid');
+  const windows = WindowsDesktop();
+  return (number) async {
+    // Each answer is right: a CI computer can have no user at its screen.
+    if (Platform.isWindows) isWindowsLocked();
+    final answers = switch (Platform.operatingSystem) {
+      'windows' => [
+          windows.windows().length < 100,
+          windows.formatOf('CanIncludeInClipboardHistory') != 0,
+          !windows.openClipboard(0) || _emptiesClipboard(windows),
+          hardenWindowsProcess(),
+        ],
+      'macos' => [macClipboard.empty(macClipboard.write('a')!)!, setFileMode(file.path, 0x180)],
+      _ => [limitLinuxCoreFile(), setFileMode(file.path, 0x180)],
+    };
+    if (!answers.contains(false)) return true;
+    stdout.writeln('call $number: $answers');
+    return false;
+  };
+}
+
+bool _emptiesClipboard(WindowsDesktop windows) {
+  final isEmpty = windows.emptyClipboard();
+  // With no window, Windows can refuse the text. Then the memory must go back.
+  windows.putOnClipboard(13, const [0x61, 0, 0, 0]);
+  windows.closeClipboard();
+  return isEmpty;
+}
+
+Future<bool> _soak(_Step step, int scans, {required bool inMain, required bool leaks}) async {
+  Future<bool> scan(int number) {
+    if (leaks) _leak(number);
+    return step(number);
   }
 
   for (var i = 0; i < _warmUp; i++) {

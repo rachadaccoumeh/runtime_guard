@@ -212,12 +212,41 @@ jobs:
         working-directory: tool/start_app
       - &start
         name: Start
-        timeout-minutes: 10
+        timeout-minutes: 15
         run: |
-          for case in '' new raw soak; do
+          for case in '' new raw protect clipboard close close_refused soak; do
             echo "case: ${case:-not set}"
             START_APP_CASE=$case $APP | tee start.log
             grep -q START_APP_OK start.log
+          done
+        env:
+          APP: ${{ matrix.app }}
+        working-directory: tool/start_app
+      # Linux gives the memory image to a program or writes a file. Both must be there
+      # without the limit, and must stay away with it.
+      - name: Crash with and without the limit of the memory image
+        if: matrix.platform == 'linux'
+        run: |
+          images=$(mktemp -d "$RUNNER_TEMP/images.XXXXXX")
+          test -n "$images"
+          printf '#!/bin/sh\ncat > "%s/image.$1"\n' "$images" > "$images/keep"
+          chmod 755 "$images/keep"
+          chmod 777 "$images"
+          ulimit -S -c unlimited
+          for pattern in "|$images/keep %p" "$images/image.%p"; do
+            sudo sysctl -w "kernel.core_pattern=$pattern"
+            for case in crash crash_hardened; do
+              code=0
+              START_APP_CASE=$case $APP > start.log || code=$?
+              cat start.log
+              grep -q START_APP_CRASH start.log
+              test "$code" = 134
+              sleep 3
+              count=$(sudo find "$images" -name 'image.*' -size +0 | wc -l)
+              echo "$pattern, $case: $count"
+              if [ "$case" = crash ]; then test "$count" -gt 0; else test "$count" = 0; fi
+              sudo find "$images" -name 'image.*' -delete
+            done
           done
         env:
           APP: ${{ matrix.app }}
@@ -294,6 +323,7 @@ jobs:
         run: |
           DART_VM_OPTIONS=--old_gen_heap_size=12 $SOAK 10000
           $SOAK 10000 --in-main
+          $SOAK 10000 --calls
           if $SOAK 10000 --leak > soak.log; then exit 1; fi
           grep SOAK_FAILED soak.log
       - name: leaks
@@ -303,13 +333,22 @@ jobs:
           leaks --atExit -- $SOAK 200 --in-main
           if leaks --atExit -- $SOAK 200 --in-main --leak > leaks.log; then exit 1; fi
           grep -E '[1-9][0-9]* leaks for' leaks.log
+          # AppKit keeps the objects of the first copy, so more calls must not lose more.
+          for calls in 1 2000; do
+            leaks --atExit -- $SOAK $calls --calls > leaks.log || true
+            grep SOAK_OK leaks.log
+            grep -oE '[0-9]+ leaks? for .*' leaks.log | tee "leaks_$calls.log"
+          done
+          cmp leaks_1.log leaks_2000.log
       - name: Guard Malloc
         if: runner.os == 'macOS'
         env:
           DYLD: /usr/lib/libgmalloc.dylib
         run: |
-          DYLD_INSERT_LIBRARIES=$DYLD $SOAK 200 --in-main 2>&1 | tee soak.log
-          grep -q 'GuardMalloc.*version' soak.log
+          for calls in --in-main --calls; do
+            DYLD_INSERT_LIBRARIES=$DYLD $SOAK 200 $calls 2>&1 | tee soak.log
+            grep -q 'GuardMalloc.*version' soak.log
+          done
           if DYLD_INSERT_LIBRARIES=$DYLD $SOAK --bad-write > soak.log 2>&1; then exit 1; fi
           grep BAD_WRITE soak.log
           if grep BAD_WRITE_NOT_FOUND soak.log; then exit 1; fi
@@ -330,6 +369,7 @@ jobs:
           "$dart/dart" compile aot-snapshot --target-sanitizer=asan tool/soak/soak.dart -o rg_soak.aot
           "$dart/dartaotruntime_asan" rg_soak.aot 200 --in-main
           "$dart/dartaotruntime_asan" rg_soak.aot 200
+          "$dart/dartaotruntime_asan" rg_soak.aot 200 --calls
           if "$dart/dartaotruntime_asan" rg_soak.aot --bad-write > soak.log 2>&1; then exit 1; fi
           grep 'ERROR: AddressSanitizer: heap-buffer-overflow' soak.log
       - name: Page heap
@@ -340,6 +380,7 @@ jobs:
           "$gflags" /p /enable rg_soak.exe /full
           $SOAK 200 --in-main
           $SOAK 200
+          $SOAK 200 --calls
           if $SOAK --bad-write > soak.log 2>&1; then exit 1; fi
           grep BAD_WRITE soak.log
           if grep BAD_WRITE_NOT_FOUND soak.log; then exit 1; fi

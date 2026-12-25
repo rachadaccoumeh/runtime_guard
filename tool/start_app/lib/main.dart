@@ -8,6 +8,8 @@ import 'package:runtime_guard/src/clock_device_io.dart';
 import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 
+import 'protections.dart';
+
 /// Starts the package on a real desktop system, prints one JSON line for each
 /// result and ends with exit code 0 only when the case passed. The environment
 /// variable `START_APP_CASE` selects the case:
@@ -18,6 +20,13 @@ import 'package:runtime_guard/src/clock_record_store.dart';
 /// - `new`: the same with a filled configuration for the desktop. Nothing blocks.
 /// - `raw`: the values that the package reads, with no rule.
 /// - `soak`: 1,000 scans. Nothing blocks and no answer changes.
+/// - `protect`: `hardenProcess()`, `protectFile()`, the capture block and the
+///   protected keyboard.
+/// - `clipboard`: `copySensitive()`. **It replaces the content of your clipboard.**
+/// - `close`: `ThreatAction.close` ends the app in less than 1.8 seconds.
+/// - `close_refused`: the same with an app that refuses to close. On Windows it ends
+///   after 3 seconds, on macOS and Linux nobody asks it.
+/// - `crash` and `crash_hardened` (Linux): a crash, for a look at the memory image.
 ///
 /// It also prints the time of `start()` and of the 1,000 scans, and fails only at
 /// 20 times the budget, because a CI computer can be slow.
@@ -25,7 +34,10 @@ import 'package:runtime_guard/src/clock_record_store.dart';
 /// Build it with `--obfuscate`: without it, `dart_not_obfuscated` blocks the
 /// app by design.
 Future<void> main() async {
-  runApp(const RuntimeGuardScope(child: SizedBox.expand()));
+  final name = Platform.environment['START_APP_CASE'] ?? '';
+  // It must work before the window is there.
+  final isHard = !const {'protect', 'crash_hardened'}.contains(name) || await hardensProcess(_print);
+  runApp(RuntimeGuardScope(child: name == 'protect' ? const ProtectedPage() : const SizedBox.expand()));
   var passed = false;
   try {
     // An earlier run left a trusted time, and each check must start with none.
@@ -33,16 +45,21 @@ Future<void> main() async {
     if (record.existsSync()) record.deleteSync();
     // The proof that a macOS app runs in the App Sandbox.
     _print('app_sandbox', Platform.environment['APP_SANDBOX_CONTAINER_ID']);
-    passed = await switch (Platform.environment['START_APP_CASE'] ?? '') {
+    passed = await switch (name) {
       '' => _startsAsBefore(),
       'new' => _startsWithNoBlock(_strictest(isFilled: true)),
       'raw' => _printsRawValues(),
       'soak' => _scansOften(),
+      'protect' => protects(_print),
+      'clipboard' => copiesSensitive(_print),
+      'close' || 'close_refused' => closes(_print, refuses: name == 'close_refused'),
+      'crash' || 'crash_hardened' => crashes(),
       final other => throw ArgumentError.value(other, 'START_APP_CASE'),
     };
   } on Object catch (error, stack) {
     stdout.writeln('$error\n$stack');
   }
+  passed = passed && isHard;
   stdout.writeln(passed ? 'START_APP_OK' : 'START_APP_FAILED');
   await stdout.flush();
   exit(passed ? 0 : 1);
@@ -126,6 +143,8 @@ Future<bool> _printsRawValues() async {
   final source = await RuntimeGuard.instance.installSource();
   _print('install_source', source.toJson());
   _print('app_signers', await RuntimeGuard.instance.appSigners());
+  // ignore: invalid_use_of_internal_member
+  _print('locked', await RuntimeGuard.instance.isSystemLocked());
   return true;
 }
 
