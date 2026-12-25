@@ -88,3 +88,16 @@ SystemAnswer? checkDebugBuild({required bool isRelease}) =>
 /// obfuscation.
 SystemAnswer? checkNames(String name) =>
     name.startsWith('minified:') ? null : (state: CheckState.detected, reasons: const ['web_names_readable']);
+
+/// The [address] for the close action, or null when the page must not open it. An
+/// address in the folder of the app would start the app again, without end. [base]
+/// is the `<base href>` of the app as a full address.
+String? closeTarget(String address, String base) {
+  final (target, app) = (Uri.tryParse(address), Uri.tryParse(base));
+  if (target == null || !target.isScheme('https') || originOf(address) == null) return null;
+  if (app == null || originOf(base) == null) return null;
+  // A server can ignore the case, and often sends `/app` to `/app/` or HTTP to HTTPS.
+  final isInApp = target.host == app.host &&
+      '${target.path}/'.toLowerCase().startsWith(app.resolve('.').path.toLowerCase());
+  return isInApp ? null : target.toString();
+}

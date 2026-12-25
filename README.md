@@ -402,7 +402,7 @@ example with `false`. A test compares this table with the code. It does not say 
 | `acrossTabs` of `RuntimeGuardIdleTimeout` | no | no | no | no | no | yes |
 | `setPrintHidden()` | no | no | no | no | no | yes |
 | `systemFacts()` | no | no | no | no | no | yes |
-| `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | no |
+| `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | `closeAddress` |
 | `trustedNow()` | no | no | yes | yes | yes | partly |
 | `installSource()` | yes | yes | no | no | no | no |
 | `deviceId()` | yes | yes | no | no | no | no |

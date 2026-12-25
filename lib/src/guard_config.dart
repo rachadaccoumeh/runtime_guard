@@ -448,6 +448,11 @@ class WebGuardConfig {
 
   /// The full `https` address that the page opens for [ThreatAction.close]. Null
   /// means that the block screen covers the app and the page stays open.
+  ///
+  /// **It must be outside the app**, or the app would start again without end: on
+  /// another host, or outside the folder of `<base href>`. The page does not open an
+  /// address on the same host that is in this folder, or one with no `https`. An
+  /// app in the root folder of its host needs another host.
   final String? closeAddress;
 
   /// Makes the checks of this system. Null on each other system.

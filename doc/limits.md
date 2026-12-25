@@ -474,6 +474,8 @@ version has such checks for web only.
   of other apps, while the field has the focus. Use it only around password fields.
 - **`closeApp: true` on a desktop** ends the app also when the user has data that is not saved. Save it in `beforeClose`,
   or use `blockScreen`.
+- **`closeAddress` on web** leaves the page. It does not end the session on your server, and the visitor can open the app
+  again. An address with no `https` or inside the app is ignored, and the block screen stays.
 - **`setPrintHidden(true)`** is a style rule of the page. It does not stop a screenshot, and a visitor can remove it.
 - **`acrossTabs: true`** trusts a time in `localStorage` that each script of the site and the visitor can change, so it can
   only help an honest user. A time in the future does not count. When the browser refuses the storage, each tab counts

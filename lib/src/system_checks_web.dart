@@ -6,6 +6,7 @@ import 'guard_config.dart';
 import 'messages.g.dart';
 import 'obfuscation_canary.dart';
 import 'page_rules_web.dart';
+import 'page_storage_web.dart';
 import 'system_checks.dart';
 import 'system_fact.dart';
 import 'system_facts_web.dart';
@@ -28,7 +29,7 @@ SystemChecks? webChecks(WebGuardConfig config) => WebChecks(config);
 /// The checks of a browser page. The rules are in `page_rules_web.dart`.
 class WebChecks extends SystemChecks {
   /// Creates the checks that the configuration selects.
-  WebChecks(this._config) : super(_config.checks);
+  WebChecks(this._config) : super(_config.checks, closesApp: _config.closeAddress != null);
 
   final WebGuardConfig _config;
 
@@ -59,6 +60,12 @@ class WebChecks extends SystemChecks {
       // foreign one. The address of a foreign top page also throws.
       isOwnTop: _isSame(_top, _self) || orNull(() => _topOrigin) != null,
     );
+  }
+
+  @override
+  Future<void> closeApp() async {
+    final target = closeTarget(_config.closeAddress!, baseAddress);
+    if (target != null) _replacePage(target);
   }
 }
 
@@ -105,6 +112,9 @@ external bool? get _driver;
 
 @JS('navigator.userAgent')
 external String get _userAgent;
+
+@JS('location.replace')
+external void _replacePage(String address);
 
 @JS('document.adoptedStyleSheets')
 external _Sheets get _sheets;

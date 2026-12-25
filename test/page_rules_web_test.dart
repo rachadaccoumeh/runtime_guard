@@ -132,4 +132,39 @@ void main() {
     expect(checkNames('minified:bI'), isNull);
     expect(checkNames('minified:Class155'), isNull);
   });
+
+  test('the close address is a full https address outside the folder of the app', () {
+    const base = 'https://shop.example/app/';
+    for (final address in [
+      'https://shop.example/closed.html',
+      'https://shop.example/application',
+      'https://shop.example/',
+      'https://other.example/app/',
+    ]) {
+      expect(closeTarget(address, base), address);
+    }
+    for (final address in [
+      'https://shop.example/app/',
+      'https://shop.example/app',
+      'https://shop.example/APP/closed.html',
+      'https://shop.example/app/closed.html',
+      'https://shop.example/app?a=1',
+      'https://shop.example/x/../app/',
+      'https://shop.example/x/%2e%2e/app/',
+      'https://SHOP.example:443/app/#/a',
+      'https://shop.example:8443/app/',
+      'http://shop.example/closed.html',
+      '/closed.html',
+      'https://',
+      'javascript:alert(1)',
+      '',
+    ]) {
+      expect(closeTarget(address, base), isNull, reason: address);
+    }
+    // An app at the root of its site owns each page there.
+    expect(closeTarget('https://shop.example/closed.html', 'https://shop.example/'), isNull);
+    expect(closeTarget('https://shop.example/', 'http://shop.example/'), isNull);
+    expect(closeTarget('https://www.example/', 'https://shop.example/index.html'), 'https://www.example/');
+    expect(closeTarget('https://www.example/', 'no address'), isNull);
+  });
 }

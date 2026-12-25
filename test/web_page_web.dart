@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/page_storage_web.dart';
+import 'package:runtime_guard/src/system_checks_web.dart';
 
 @JS('eval')
 external JSAny? _run(String code);
@@ -52,6 +53,16 @@ void main() {
       expect((await _check(Threat.debug, web)).reasons, ['web_debug_build']);
       expect((await _check(Threat.obfuscationIssues, web)).reasons, ['web_names_readable']);
       expect((await _check(Threat.hooks, web)).reasons, ['platform_not_supported']);
+    });
+
+    test('permit the close action only with a close address', () async {
+      expect(WebChecks(const WebGuardConfig()).closesApp, isFalse);
+      expect(WebChecks(const WebGuardConfig(closeAddress: 'https://a.example')).closesApp, isTrue);
+      // It does nothing: a page that opens itself would do it without end.
+      final before = Uri.base;
+      await WebChecks(WebGuardConfig(closeAddress: '$own/')).closeApp();
+      await pumpEventQueue();
+      expect(Uri.base, before);
     });
   });
 
