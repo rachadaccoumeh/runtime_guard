@@ -216,7 +216,7 @@ RuntimeGuardConfig(
   },
   windows: WindowsGuardConfig(
     checks: {Threat.privilegedAccess, Threat.systemVPN, Threat.malware},
-    watchedPrograms: ['example-remote.exe'], // the file name, as the Task Manager shows it
+    watchedPrograms: ['example-remote.exe'], // the file name with .exe and no path, as in "Details" of the Task Manager
   ),
   macos: MacosGuardConfig(
     checks: {Threat.privilegedAccess, Threat.systemVPN, Threat.malware},

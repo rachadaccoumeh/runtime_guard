@@ -178,7 +178,8 @@ This template ran without a violation, as JavaScript and as WebAssembly, with a 
   it would stop. Use each part of the app: sign-in, payment, maps, video. Then change the name of the header. You get the
   reports of other visitors only with a `report-to` address.
 - **`frame-ancestors` does not work in a `<meta>` tag**, it must be a header. When another site of yours shows the app in
-  a frame, name it there in place of `'none'`, and in `allowedFrameOrigins`.
+  a frame, name it there in place of `'none'`, and in `allowedFrameOrigins`. The header permits a wildcard (`*`),
+  and the package does not: name each address there.
 - **`'wasm-unsafe-eval'`** is necessary for both builds, because the drawing engine is WebAssembly. It does not permit
   `eval` of JavaScript.
 - **`fonts.gstatic.com`** is for the fonts that Flutter loads for letters that your fonts do not have. Without

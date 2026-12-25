@@ -15,7 +15,8 @@ import 'runtime_guard.dart';
 /// ```
 ///
 /// It counts the open secret pages, so the block ends only after the last one
-/// closes. A page under another page is still open. It uses
+/// closes. A page under another page is still open. On Windows, an app with one Flutter
+/// engine for each window must use it only in one of them, see `doc/limits.md`. It uses
 /// [RuntimeGuard.setScreenCaptureBlocked], with the same limits: it works on
 /// Android and Windows, and it hides the full app, not only [child]. On each other
 /// system nothing is hidden and [onResult] gets false.

@@ -432,7 +432,8 @@ ones of a page, see [Web](web.md).
 - **A failed read is `unknown` and never `clean`.** A missing library of the system and a refused read take only the
   result of their own check. But Dart cannot catch a crash in native code.
 - **The time limit ends the wait and not the read.** Dart cannot stop a call of the system. The package does not
-  start the same read again while it still runs.
+  start the same read again while it still runs. When the user closes the app while a read hangs, the window goes away,
+  but the process stays until the system answers. The close action of the package ends the process at once then.
 - **The reads of a desktop wait for each other.** A read that hangs, for example on a network disk that is gone, stops the
   next ones for 5 seconds at most. When four reads hang at the same time, the others give `unknown` (`scan_timeout`) until
   one of them ends.
@@ -507,6 +508,9 @@ ones of a page, see [Web](web.md).
   old home folder, a backup on another computer, a Mac with a new logic board, a new installation of Windows or Linux with
   the old data. So report it, ask the user to sign in again, and then call `resetDeviceBinding()`. A new install of the app
   does not help the user, because the file stays.
+- **When more than one computer uses the same home folder,** for example on the network of a school or a company, the sign
+  of `deviceBinding` comes at each change of the computer, and `resetDeviceBinding()` does not end it. Use only `report`
+  there, and do not ask for a new sign-in each time.
 - **`deviceBinding` on a desktop gives no sign between two users of one computer,** and between computers from one disk
   image with the same identifier. Two containers can have the same one too.
 - **`bootloader` on Windows** reads how Windows tests the signatures of drivers. Secure Boot is not a part of it. A
@@ -538,7 +542,10 @@ ones of a page, see [Web](web.md).
 - **`setScreenCaptureBlocked` on Windows** hides each window of the app also from support staff in a remote session, from
   screen sharing and from a magnifier. So use it only while a secret is on the screen, and give the user a switch to turn
   it off. Microsoft says that the setting [is not a security feature](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity).
-  A new window or a native dialog has no block until the next scan or until the app comes back to the front.
+  A new window or a native dialog has no block until the next scan or until the app comes back to the front. **In an app
+  with one Flutter engine for each window,** for example with `desktop_multi_window`, each engine counts only its own
+  secret pages, but the block is for all windows of the process. So the end of a secret page in one window removes the
+  block of the other windows. Make the calls only in one window of your app.
 - **The back action under the block screen** leaves the app, also when the covered page has a `PopScope` that
   stops it. Android can then end the screen of the app, so the user can lose data that is not saved. Two things
   can still get the back action first: a `WidgetsBindingObserver` that your app added before the

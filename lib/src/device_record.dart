@@ -47,8 +47,8 @@ abstract class DeviceRecord with AppFiles {
     return SlowReads.shared.run(('device record', newId), () => openNow(newId), limit: limit);
   }
 
-  /// Accepts this computer: the identifier stays, and a record that is not readable is deleted.
-  /// It throws, and changes nothing, when the value of the computer cannot be read.
+  /// Accepts this computer: the identifier stays, and a damaged record is deleted. It
+  /// throws, and changes nothing, when the value of the computer or the file cannot be read.
   Future<void> reset({required Duration limit}) {
     file;
     return SlowReads.shared.run('device record reset', resetNow, limit: limit);

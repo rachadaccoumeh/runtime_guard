@@ -84,7 +84,9 @@ also not as a plain hash.
   they also have the same identifier of the computer.
 - **A copy of the app data on another computer** gives the old identifier with the signal `..._from_other_device`. After
   you verified the user, `resetDeviceBinding()` accepts the new computer and keeps the identifier. It deletes a file
-  that is not readable, and the next call then makes a new identifier.
+  with damaged content, and the next call then makes a new identifier. When the disk gives an error, nothing changes. A
+  home folder that more than one computer uses gives this signal at each change of the computer, see
+  [Limits](limits.md#checks-for-desktop-and-web).
 - **The check `deviceBinding` uses the same file and also makes it.** Then a later `deviceId()` gives the value with no
   `new_identifier`, and it does not store your `existingId`. So call `deviceId()` before the first `start()` with this
   check when your app uses `isNew` or `existingId`. See also [Limits](limits.md#checks-for-desktop-and-web).

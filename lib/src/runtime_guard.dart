@@ -703,7 +703,11 @@ class RuntimeGuard with WidgetsBindingObserver {
     assert(
       [...?config.web?.allowedOrigins, ...?config.web?.allowedFrameOrigins].every((entry) => originOf(entry) != null),
       'allowedOrigins and allowedFrameOrigins must be full addresses, for example https://app.example.com. '
-      'Write a name with other letters in its xn-- form.',
+      'Write a name with other letters in its xn-- form. A wildcard is not supported: name each address.',
+    );
+    assert(
+      !(config.windows?.watchedPrograms ?? const []).any((name) => !name.contains('.') || name.contains(RegExp(r'[\\/]'))),
+      'watchedPrograms of WindowsGuardConfig must be file names with no path, for example example.exe.',
     );
     assert(debugCheckReasonKeys([...config.reasonStrengths.keys, ...config.ignoredReasons]));
     // Not for the guard of a test.
