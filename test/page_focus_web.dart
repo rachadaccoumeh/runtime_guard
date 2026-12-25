@@ -32,6 +32,15 @@ void main() {
     await tester.pump();
     expect(find.text('app content').hitTestable(), findsOneWidget);
 
+    // A browser can tell the page first and give the focus to the frame after it.
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    _run("document.getElementById('pay').blur()");
+    await tester.pump();
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    _run("document.getElementById('pay').focus()");
+    await tester.pump();
+    expect(find.text('app content').hitTestable(), findsOneWidget);
+
     // Another tab: the page is not on the screen.
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);

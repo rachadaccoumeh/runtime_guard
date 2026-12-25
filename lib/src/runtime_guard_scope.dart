@@ -121,7 +121,9 @@ class _InactiveCover extends StatefulWidget {
 }
 
 class _InactiveCoverState extends State<_InactiveCover> with WidgetsBindingObserver {
-  late bool _covers = _isNeeded(WidgetsBinding.instance.lifecycleState);
+  /// Null until the next frame: a browser can report the lost focus of the page
+  /// before it gives the focus to a frame of the page.
+  bool? _covers;
 
   @override
   void initState() {
@@ -137,9 +139,9 @@ class _InactiveCoverState extends State<_InactiveCover> with WidgetsBindingObser
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    setState(() => _covers = _isNeeded(state));
+    setState(() => _covers = null);
     // Flutter draws no normal frame for a hidden window, and the system can still show its picture.
-    if (_covers) WidgetsBinding.instance.scheduleForcedFrame();
+    if (_isNeeded(state)) WidgetsBinding.instance.scheduleForcedFrame();
   }
 
   static bool _isNeeded(AppLifecycleState? state) => switch (state) {
@@ -150,7 +152,7 @@ class _InactiveCoverState extends State<_InactiveCover> with WidgetsBindingObser
       };
 
   @override
-  Widget build(BuildContext context) => _covers
+  Widget build(BuildContext context) => (_covers ??= _isNeeded(WidgetsBinding.instance.lifecycleState))
       ? ColoredBox(color: _BlockColors.of(context).background)
       : const SizedBox.shrink();
 }
