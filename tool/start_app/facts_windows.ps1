@@ -91,11 +91,12 @@ $options = @{ Credential = [pscredential]::new(".\$user", $password) }
 try {
   Add-LocalGroupMember -SID S-1-5-32-545 -Member $user
   Invoke-Tool icacls @($logs, '/grant', "${user}:(OI)(CI)F", '/Q')
-  Invoke-Tool icacls @($copy, '/inheritance:r', '/grant', '*S-1-5-32-544:(OI)(CI)F', '/grant', "${user}:(OI)(CI)RX", '/T', '/Q')
+  # Only the folder: the files take the rights from it.
+  Invoke-Tool icacls @($copy, '/inheritance:r', '/grant', '*S-1-5-32-544:(OI)(CI)F', '/grant', "${user}:(OI)(CI)RX", '/Q')
   Start-App 'a normal user who cannot write the folder' $options
   Assert-Computer
   Assert-Fact 'appFolderWritable' $false
-  Invoke-Tool icacls @($copy, '/grant', "${user}:(OI)(CI)F", '/T', '/Q')
+  Invoke-Tool icacls @($copy, '/grant', "${user}:(OI)(CI)F", '/Q')
   Start-App 'a normal user who can write the folder' $options
   Assert-Fact 'appFolderWritable' $true
 } finally {
