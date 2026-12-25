@@ -113,6 +113,24 @@ void main() {
     });
   }
 
+  for (final kind in [PointerDeviceKind.mouse, PointerDeviceKind.touch]) {
+    testWidgets('a long movement with a pressed ${kind.name} is an action, and its end too', (tester) async {
+      await tester.pumpWidget(app());
+      final gesture = await tester.startGesture(const Offset(100, 100), kind: kind);
+      for (var minute = 1; minute < 8; minute++) {
+        await tester.pump(const Duration(minutes: 1));
+        await gesture.moveBy(const Offset(5, 0));
+      }
+      await tester.pump(const Duration(minutes: 4));
+      await gesture.up();
+      await tester.pump(const Duration(minutes: 4));
+      expect(timeouts, 0);
+
+      await tester.pump(const Duration(minutes: 1));
+      expect(timeouts, 1);
+    });
+  }
+
   testWidgets('a mouse that does not move is not an action', (tester) async {
     await tester.pumpWidget(app());
 

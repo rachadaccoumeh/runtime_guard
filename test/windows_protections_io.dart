@@ -130,17 +130,22 @@ void main() {
       expect(codes, [0]);
     });
 
-    test('is immediate when a read hangs, because Dart would wait for it', () async {
+    test('waits one second at most for a read, because Dart would wait for it with no limit', () async {
       final reads = SlowReads();
       final codes = <int>[];
-      final read = reads.run('hangs', () => sleep(const Duration(seconds: 2)), limit: const Duration(seconds: 9));
-      expect(reads.isHanging, isFalse);
-      await Future<void>.delayed(const Duration(milliseconds: 1500));
+      expect(await reads.isHanging(), isFalse);
+      await reads.run('short', () => sleep(const Duration(milliseconds: 100)), limit: const Duration(seconds: 9));
+      expect(await reads.isHanging(), isFalse);
+      final read = reads.run('hangs', () => sleep(const Duration(seconds: 3)), limit: const Duration(seconds: 9));
+      final watch = Stopwatch()..start();
+      // The first one starts together with the read, the second one when the read is old.
       await closeWindowsApp(desktop, reads);
+      expect(watch.elapsedMilliseconds, lessThan(2500));
       await closeFlutterApp(end: codes.add, reads: reads);
       expect((desktop.calls.single, codes.single), ('end', 0));
+      expect(watch.elapsedMilliseconds, lessThan(2800));
       await read;
-      expect(reads.isHanging, isFalse);
+      expect(await reads.isHanging(), isFalse);
     });
   });
 

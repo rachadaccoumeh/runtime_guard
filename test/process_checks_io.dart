@@ -11,6 +11,7 @@ import 'package:runtime_guard/src/macos_process.dart';
 import 'package:runtime_guard/src/macos_process_rules.dart';
 import 'package:runtime_guard/src/messages.g.dart';
 import 'package:runtime_guard/src/system_call.dart';
+import 'package:runtime_guard/src/system_checks.dart';
 import 'package:runtime_guard/src/system_checks_linux.dart';
 import 'package:runtime_guard/src/system_checks_macos.dart';
 import 'package:runtime_guard/src/system_checks_windows.dart';
@@ -193,7 +194,10 @@ void _linux() {
         textOf(checkLinuxTracer((tracer: tracer, namespace: namespace, sandbox: sandbox)));
     for (final sandbox in LinuxSandbox.values) {
       for (final namespace in [_first, 'pid:[4026532555]', null]) {
-        expect(check(7, namespace, sandbox), 'detected linux_tracer');
+        // An ignored tracer gives the answer of the same app with no tracer.
+        final (:state, :reasons) = checkLinuxTracer((tracer: 0, namespace: namespace, sandbox: sandbox));
+        expect(check(7, namespace, sandbox),
+            ['detected linux_tracer', for (final reason in reasons) '${restMarks[state]}$reason'].join(' '));
         expect(check(null, namespace, sandbox), 'unknown linux_status_unreadable');
       }
       expect(check(0, 'pid:[4026532555]', sandbox), 'notSupported linux_tracer_hidden_by_sandbox');

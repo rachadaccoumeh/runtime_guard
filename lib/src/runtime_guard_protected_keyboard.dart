@@ -42,6 +42,7 @@ class _RuntimeGuardProtectedKeyboardState extends State<RuntimeGuardProtectedKey
   /// the first one starts it and the last one ends it.
   static int _owners = 0;
 
+  final FocusNode _node = FocusNode();
   bool _isOwner = false;
   bool _hasFocus = false;
 
@@ -53,13 +54,26 @@ class _RuntimeGuardProtectedKeyboardState extends State<RuntimeGuardProtectedKey
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _readFocusLater();
   }
+
+  @override
+  void didUpdateWidget(RuntimeGuardProtectedKeyboard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _readFocusLater();
+  }
+
+  /// A field that already has the focus can move into this widget, and Flutter does not report it.
+  void _readFocusLater() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _onFocus(_node.hasFocus);
+      });
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _hasFocus = false;
     _update();
+    _node.dispose();
     super.dispose();
   }
 
@@ -84,6 +98,7 @@ class _RuntimeGuardProtectedKeyboardState extends State<RuntimeGuardProtectedKey
 
   @override
   Widget build(BuildContext context) => Focus(
+        focusNode: _node,
         canRequestFocus: false,
         skipTraversal: true,
         includeSemantics: false,

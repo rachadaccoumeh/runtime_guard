@@ -74,7 +74,7 @@ class _Device extends ClockDevice {
 
 extension on ClockRecordStore {
   Future<(ClockState, String?)?> get result async => switch (await check(_tolerance)) {
-        (:final state, :final reason, record: _) => (state, reason),
+        (:final state, :final reason, rest: _, record: _) => (state, reason),
         null => null,
       };
 }

@@ -11,25 +11,15 @@ import 'tool_library.dart';
 const String _firstNamespace = 'pid:[4026531836]';
 
 /// Clean means "no debugger now", and only where the app could see it.
-SystemAnswer checkLinuxTracer(LinuxTracer read) => switch (read) {
-      (tracer: null, namespace: _, sandbox: _) => (
-          state: CheckState.unknown,
-          reasons: const ['linux_status_unreadable'],
-        ),
-      (:final tracer?, namespace: _, sandbox: _) when tracer != 0 => (
-          state: CheckState.detected,
-          reasons: const ['linux_tracer'],
-        ),
-      (tracer: _, namespace: _firstNamespace, sandbox: LinuxSandbox.snap || LinuxSandbox.none) => (
-          state: CheckState.clean,
-          reasons: const [],
-        ),
-      (tracer: _, namespace: null, sandbox: LinuxSandbox.none) => (
-          state: CheckState.unknown,
-          reasons: const ['linux_namespace_unreadable'],
-        ),
-      _ => (state: CheckState.notSupported, reasons: const ['linux_tracer_hidden_by_sandbox']),
-    };
+SystemAnswer checkLinuxTracer(LinuxTracer read) {
+  final (:tracer, :namespace, :sandbox) = read;
+  if (tracer == null) return (state: CheckState.unknown, reasons: const ['linux_status_unreadable']);
+  return withSigns([if (tracer != 0) 'linux_tracer'], switch ((namespace, sandbox)) {
+    (_firstNamespace, LinuxSandbox.snap || LinuxSandbox.none) => (state: CheckState.clean, reasons: const []),
+    (null, LinuxSandbox.none) => (state: CheckState.unknown, reasons: const ['linux_namespace_unreadable']),
+    _ => (state: CheckState.notSupported, reasons: const ['linux_tracer_hidden_by_sandbox']),
+  });
+}
 
 /// Looks for the names of a known tool. Clean means only that no known name is there: the
 /// tool can hide its threads, so the libraries are the main read.

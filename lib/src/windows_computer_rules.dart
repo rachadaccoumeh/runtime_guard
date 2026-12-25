@@ -29,8 +29,7 @@ SystemAnswer checkWindowsBoot(int? options) {
 /// always the same in the Windows Sandbox.
 SystemAnswer checkWindowsHardware(WindowsHardware hardware, {required String? user}) {
   final values = [?hardware.maker, ?hardware.product, ?hardware.firmware];
-  final machine =
-      virtualMachineIn(values) ?? (values.any((value) => value.startsWith('Amazon EC2')) ? 'cloud' : null);
+  final machine = virtualMachineIn(values);
   final signs = [
     if (machine != null) 'win_virtual_machine:$machine',
     if (user == 'WDAGUtilityAccount') 'win_windows_sandbox',

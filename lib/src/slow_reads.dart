@@ -35,9 +35,18 @@ class SlowReads {
   /// Ends when the last read of the queue ended or had its [turn].
   Future<void> _last = Future.value();
 
-  /// True when a read needs more than one second. The end of the app then waits for it with no
-  /// limit, because Dart cannot stop a native call: only `exit` ends the process at once.
-  bool get isHanging => _active.values.any((read) => read.age.elapsed > const Duration(seconds: 1));
+  /// Gives false when no read runs, and true when one still runs after one second. The end of the
+  /// app then waits for it with no limit, because Dart cannot stop a native call: only `exit`
+  /// ends the process at once.
+  Future<bool> isHanging() async {
+    const limit = Duration(seconds: 1);
+    final waited = Stopwatch()..start();
+    while (_active.isNotEmpty) {
+      if (waited.elapsed > limit || _active.values.any((read) => read.age.elapsed > limit)) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+    return false;
+  }
 
   /// Gives the answer of [read]. When a read with the same [key] did not end
   /// yet, gives the answer of that one: a read that depends on a value of the

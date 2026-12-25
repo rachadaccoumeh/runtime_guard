@@ -147,6 +147,10 @@ This package does not give you the certificate chain. When another package does,
 - **Read the first attestation extension from the root side.** An attacker can add more certificates at the other end.
 - **Save the type of the key:** from the factory, or from remote key provisioning (RKP). An expired factory
   certificate below the old Google root is still good. An expired RKP certificate is not.
+- **Check the boot state.** Read `rootOfTrust` only from the list that the hardware enforces. Accept `deviceLocked` true
+  with `verifiedBootState` Verified, or SelfSigned with a boot key that you permit. `attestationSecurityLevel` must be
+  TrustedEnvironment or StrongBox. On a phone with an open bootloader, a changed system can put any app name and signing
+  certificate into the attestation.
 - **Compare the challenge, the app name and the signing certificate** inside the attestation with your own values.
 
 ## Privacy

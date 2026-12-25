@@ -180,6 +180,12 @@ class MacFileCheck {
     return _answer = _judge(await _read(limit));
   }
 
+  /// Equal files alone prove nothing, so an app that ignores the sign of [files] gets [signer].
+  static SystemAnswer join(SystemAnswer signer, SystemAnswer? files) =>
+      files?.state == CheckState.detected && signer.state != CheckState.detected
+          ? withSigns(files!.reasons, signer)
+          : joinAnswers([signer, ?files]);
+
   SystemAnswer? _judge(MacFiles files) {
     final (:signature, :seal) = files;
     if (signature.validity == null) return _unknown('mac_code_not_found');

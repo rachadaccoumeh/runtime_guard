@@ -80,7 +80,7 @@ const _notReasons = {
     'acl_get_file', 'acl_init', 'acl_set_file', 'acl_free', //
     'link', 'gethostuuid', 'geteuid', 'csr_get_active_config', 'interface', 'security', 'code', 'runtime_guard', //
     // The start arguments behind the key.
-    'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //
+    'amfi', 'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //
     // Signals of installSource().
     'mac_notarized', 'mac_quarantined', 'mac_translocated', 'mac_outside_applications', 'mac_rosetta', //
     // Signals of deviceId().

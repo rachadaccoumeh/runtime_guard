@@ -433,7 +433,8 @@ ones of a page, see [Web](web.md).
   result of their own check. But Dart cannot catch a crash in native code.
 - **The time limit ends the wait and not the read.** Dart cannot stop a call of the system. The package does not
   start the same read again while it still runs. When the user closes the app while a read hangs, the window goes away,
-  but the process stays until the system answers. The close action of the package ends the process at once then.
+  but the process stays until the system answers. The close action of the package waits one second for the read and then
+  ends the process.
 - **The reads of a desktop wait for each other.** A read that hangs, for example on a network disk that is gone, stops the
   next ones for 5 seconds at most. When four reads hang at the same time, the others give `unknown` (`scan_timeout`) until
   one of them ends.
@@ -485,12 +486,15 @@ ones of a page, see [Web](web.md).
   administrator rights. The user can still be an administrator, and most are. On macOS it does not read if System
   Integrity Protection is on, and a clean result says it with `mac_sip_not_checked`.
 - **Never block for `simulator` alone on a desktop.** Cloud computers, Windows on a Mac and the computers of many
-  companies are virtual machines. A virtual machine that hides its name is not found. Many Linux computers with an ARM
+  companies are virtual machines. A virtual machine that hides its name is not found, and
+  also not one of Oracle Cloud, because Oracle uses the same name for real servers. Many Linux computers with an ARM
   processor have no name of the hardware, and there the answer is `notSupported`.
 - **`systemVPN` on a desktop asks only for the main way to the internet.** It does not find a VPN that takes only a part of
   the traffic (split tunnel), IPsec with no interface of its own, a VPN in the router, or a VPN inside one program, as a
   browser has it. On macOS a VPN that adds its own routes and leaves the main interface as it is can also be missing.
   On Linux it knows only WireGuard and TUN, so a VPN with PPP (L2TP, PPTP) is not found.
+  **On Windows, a VPN program whose adapter has the type Ethernet, for example Cisco AnyConnect or GlobalProtect, is not
+  found, and the answer is `clean`.** Normal network cards and Hyper-V have the same type.
   On Windows, a PPPoE connection at home looks like a VPN. A computer with no network is `unknown`.
 - **`proxy` on Windows and macOS reads the setting, and Dart does not use it.** `HttpClient` of `dart:io` reads only
   environment variables. So the sign says something about a browser and native plugins, and a tool that changes the
@@ -546,6 +550,9 @@ ones of a page, see [Web](web.md).
   with one Flutter engine for each window,** for example with `desktop_multi_window`, each engine counts only its own
   secret pages, but the block is for all windows of the process. So the end of a secret page in one window removes the
   block of the other windows. Make the calls only in one window of your app.
+- **Keys under the block screen.** The covered page gets no key, also not for the shortcut of a menu. What is above
+  `RuntimeGuardScope` still gets them: `MaterialApp.shortcuts`, a handler of `HardwareKeyboard` and a
+  `PlatformMenuBar`. Let that code look at `blockingThreats` first.
 - **The back action under the block screen** leaves the app, also when the covered page has a `PopScope` that
   stops it. Android can then end the screen of the app, so the user can lose data that is not saved. Two things
   can still get the back action first: a `WidgetsBindingObserver` that your app added before the

@@ -41,6 +41,9 @@ void main() {
       (['Example', 'Virtual Machine'], null),
       // These two also sell real servers with their name.
       (['Amazon EC2', 'm5.metal'], null),
+      (['Amazon EC2', 'm7i.metal-24xl'], null),
+      (['Amazon EC2'], null),
+      (['Amazon EC2', 't3.large'], 'cloud'),
       (['Oracle Corporation', 'ORACLE SERVER X8-2'], null),
       (['LENOVO', 'ThinkPad with VMware sticker', 'qemu'], null),
       (<String>[], null),
@@ -286,7 +289,7 @@ void _macos() {
     expect(check(isRoot: true, arguments: null), 'detected mac_running_as_root ?mac_boot_arguments_unreadable');
     expect(check(arguments: null), 'unknown mac_boot_arguments_unreadable');
     for (final name in [
-      'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //
+      'amfi', 'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //
     ]) {
       expect(check(arguments: '-v $name=1'), 'detected mac_boot_argument:$name +mac_sip_not_checked');
       expect(check(arguments: '$name=0x1  -v'), 'detected mac_boot_argument:$name +mac_sip_not_checked');

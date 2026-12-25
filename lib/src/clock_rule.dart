@@ -137,7 +137,9 @@ enum ClockState {
 }
 
 /// The answer of the rule. [record] is the record to save, null when there is none.
-typedef ClockAnswer = ({ClockState state, String? reason, ClockRecord? record});
+/// [rest] is for a detected answer: the reason why the check could not be clean here,
+/// also with a right clock. Null when it could.
+typedef ClockAnswer = ({ClockState state, String? reason, String? rest, ClockRecord? record});
 
 /// Two reads can come in the wrong order, so a tick that is a little lower proves nothing.
 const int _tickMargin = 5000;
@@ -150,7 +152,7 @@ const int _tickMargin = 5000;
 /// tick can stop while the device sleeps: a clock that is ahead then proves
 /// nothing.
 ClockAnswer assessClock(ClockRecord? saved, ClockReading now, int tolerance, {bool countsSleep = true}) {
-  if (saved == null) return (state: ClockState.unknown, reason: 'no_trusted_time', record: null);
+  if (saved == null) return (state: ClockState.unknown, reason: 'no_trusted_time', rest: null, record: null);
 
   final record = _prepare(saved, now);
   final isSameBoot = _isSameBoot(record, now);
@@ -161,27 +163,29 @@ ClockAnswer assessClock(ClockRecord? saved, ClockReading now, int tolerance, {bo
 
   if (record.isExact && isSameBoot) {
     return switch ((isBehind, isAhead)) {
-      (true, _) => (state: ClockState.detected, reason: 'clock_behind', record: moved),
-      (_, false) => (state: ClockState.clean, reason: null, record: moved),
-      _ when countsSleep => (state: ClockState.detected, reason: 'clock_ahead', record: moved),
-      _ => (state: ClockState.unknown, reason: 'clock_ahead_not_proved', record: moved),
+      (true, _) => (state: ClockState.detected, reason: 'clock_behind', rest: null, record: moved),
+      (_, false) => (state: ClockState.clean, reason: null, rest: null, record: moved),
+      _ when countsSleep => (state: ClockState.detected, reason: 'clock_ahead', rest: null, record: moved),
+      _ => (state: ClockState.unknown, reason: 'clock_ahead_not_proved', rest: null, record: moved),
     };
   }
   // An exact record with no proof of the same run stays as it is.
   final next = record.isExact ? record : moved;
   final counterFloor = record.floorOfCounter(now.counter);
+  final unproved = record.isExact && !isAhead ? 'same_boot_not_proved' : 'not_verified_since_reboot';
   if (isBehind || (counterFloor != null && now.wall < counterFloor - tolerance)) {
-    return (state: ClockState.detected, reason: 'clock_behind', record: next);
+    return (state: ClockState.detected, reason: 'clock_behind', rest: unproved, record: next);
   }
   if (record.isExact && !isAhead) {
     return (
       state: ClockState.unknown,
-      reason: 'same_boot_not_proved',
+      reason: unproved,
+      rest: null,
       // A new run can look like this one when the trusted time came soon after a start.
       record: record.trustedTick > 2 * (tolerance + error) ? moved : record,
     );
   }
-  return (state: ClockState.unknown, reason: 'not_verified_since_reboot', record: next);
+  return (state: ClockState.unknown, reason: unproved, rest: null, record: next);
 }
 
 /// The earliest and the latest possible real time. [record] is the record that

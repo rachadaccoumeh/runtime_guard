@@ -152,7 +152,7 @@ class ClockRecordStore {
   /// known. It also saves the tick, as [check] does.
   Future<TrustedTimeRange> trustedNow(int tolerance, {Duration limit = checkLimit}) async {
     try {
-      if (await _check(tolerance, limit) case (answer: (record: final record?, state: _, reason: _), now: final now?)) {
+      if (await _check(tolerance, limit) case (answer: (record: final record?, state: _, reason: _, rest: _), now: final now?)) {
         final (:earliest, :latest) = rangeOf(record, now, countsSleep: _device.countsSleep);
         return TrustedTimeRange(earliest: _utc(earliest), latest: latest == null ? null : _utc(latest));
       }
@@ -202,7 +202,7 @@ class ClockRecordStore {
   }
 
   static _Checked _unknown(String reason) =>
-      (answer: (state: ClockState.unknown, reason: reason, record: null), now: null);
+      (answer: (state: ClockState.unknown, reason: reason, rest: null, record: null), now: null);
 
   /// True when another process saved a newer trusted time. The boot
   /// identifier proves that the ticks fit together.

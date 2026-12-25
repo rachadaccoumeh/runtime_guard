@@ -31,7 +31,10 @@ typedef RuntimeGuardBlockBuilder = Widget Function(
 ///
 /// [child] keeps its state while the block screen shows. It loses the
 /// keyboard focus and gets no key input, and its animations stop. The focus
-/// comes back when the block screen goes away.
+/// comes back when the block screen goes away. What the app puts above this
+/// widget still gets keys: `MaterialApp.shortcuts`, a handler of
+/// `HardwareKeyboard` and a `PlatformMenuBar`. Let it look at
+/// [RuntimeGuard.blockingThreats] first.
 ///
 /// The Android back action does not reach [child] while the block screen shows,
 /// also with your own [blockBuilder]. It leaves the app, as on the first page
@@ -266,7 +269,8 @@ class _CoverableAppState extends State<_CoverableApp> with WidgetsBindingObserve
           descendantsAreFocusable: !widget.covered,
           child: NotificationListener<NavigationNotification>(
             onNotification: _onNavigation,
-            child: widget.child,
+            // The app widget has one above the block screen, so a menu shortcut of a page would still run.
+            child: ShortcutRegistrar(child: widget.child),
           ),
         ),
       ),

@@ -242,7 +242,7 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     if (event.type != SemanticsAction.didLoseAccessibilityFocus) _onAction();
   }
 
-  void _onHover(PointerHoverEvent event) {
+  void _onMove(PointerEvent event) {
     // A window that opens under a still mouse gives an event with no movement.
     if (!event.synthesized && event.delta != Offset.zero) _onAction();
   }
@@ -286,9 +286,12 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
     return Listener(
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _onAction(),
+      // A movement with a pressed button is no hover.
+      onPointerMove: _onMove,
+      onPointerUp: (_) => _onAction(),
       onPointerSignal: (_) => _onAction(),
       onPointerPanZoomStart: (_) => _onAction(),
-      onPointerHover: _onHover,
+      onPointerHover: _onMove,
       child: widget.child,
     );
   }

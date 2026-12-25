@@ -199,10 +199,10 @@ class WindowsClipboard extends SensitiveClipboard {
 }
 
 /// Asks the windows of the app to close. An app can refuse it, for example to ask
-/// about a file that is not saved. So the process ends after 3 seconds in any case,
-/// and at once when one of the [reads] hangs.
+/// about a file that is not saved. So the process ends after 3 seconds in any case. One
+/// of the [reads] that runs gets one second, and then the end comes at once.
 Future<void> closeWindowsApp([WindowsDesktop desktop = const WindowsDesktop(), SlowReads? reads]) async {
-  if ((reads ?? SlowReads.shared).isHanging) {
+  if (await (reads ?? SlowReads.shared).isHanging()) {
     desktop.endProcess();
     return;
   }

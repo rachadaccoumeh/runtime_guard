@@ -60,11 +60,11 @@ class MacosChecks extends SystemChecks {
         _ => null,
       };
 
-  Future<SystemAnswer> _checkIntegrity(Duration limit) async => joinAnswers([
+  Future<SystemAnswer> _checkIntegrity(Duration limit) async => MacFileCheck.join(
         await _checkSigner(limit),
         // The scan ends at [limit], and the answer about the signer must be there before.
-        if (_config.checkFiles) ?await _checkFiles(limit ~/ 2),
-      ]);
+        _config.checkFiles ? await _checkFiles(limit ~/ 2) : null,
+      );
 
   Future<SystemAnswer> _checkSigner(Duration limit) async {
     final (teams, bundles) = (_config.teamIds, _config.bundleIds);

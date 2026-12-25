@@ -191,8 +191,20 @@ void main() {
     expect(_assess(_hour, _t + 40 * _hour, boot: 'other', counter: 5).result, _notVerified);
   });
 
+  test('a wrong clock with no proof of the same run keeps the reason why a right one is not clean', () {
+    String? restOf(int wall, {String boot = 'boot', String device = 'device'}) =>
+        _assess(13 * _hour, wall, boot: boot, device: device).rest;
+    expect(restOf(_t), isNull);
+    for (final (boot, device) in [('other', 'device'), ('', '')]) {
+      final right = _assess(13 * _hour, _t + 3 * _hour, boot: boot, device: device);
+      expect(right.state, ClockState.unknown);
+      expect(_assess(13 * _hour, _t - 24 * _hour, boot: boot, device: device).result, _behind);
+      expect(restOf(_t - 24 * _hour, boot: boot, device: device), right.reason);
+    }
+  });
+
   test('with no record there is no trusted time', () {
     const now = ClockReading(tick: _hour, wall: _t, boot: 'boot', device: 'device', isSameProcess: false);
-    expect(assessClock(null, now, _tolerance), (state: ClockState.unknown, reason: 'no_trusted_time', record: null));
+    expect(assessClock(null, now, _tolerance), (state: ClockState.unknown, reason: 'no_trusted_time', rest: null, record: null));
   });
 }

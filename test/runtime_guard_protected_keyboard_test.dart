@@ -61,6 +61,23 @@ void main() {
     expect(calls.last, isFalse);
   });
 
+  testWidgets('starts when a field that has the focus moves into it, and ends when it moves out', (tester) async {
+    final key = GlobalKey();
+    Widget app({required bool isSecret}) {
+      final child = KeyedSubtree(key: key, child: field(first));
+      return isSecret ? RuntimeGuardProtectedKeyboard(child: child) : SizedBox(child: child);
+    }
+
+    await tester.pumpWidget(app(isSecret: false));
+    await focus(tester, first);
+    expect(calls, isEmpty);
+    await tester.pumpWidget(app(isSecret: true));
+    expect((first.hasFocus, calls.join()), (true, 'true'));
+    await tester.pumpWidget(app(isSecret: false));
+    await tester.pump();
+    expect((first.hasFocus, calls.join(' ')), (true, 'true false'));
+  });
+
   testWidgets('ends when the field goes away with the focus', (tester) async {
     await tester.pumpWidget(app());
     await focus(tester, first);

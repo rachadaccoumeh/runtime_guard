@@ -186,6 +186,17 @@ void main() {
       expect((await look(), await look(), reads), ('none', 'none', 1));
     });
 
+    test('its sign that the app ignores leaves the answer about the signer', () {
+      const changed = (state: CheckState.detected, reasons: ['mac_files_changed']);
+      const none = (state: CheckState.notSupported, reasons: ['mac_not_configured']);
+      const mismatch = (state: CheckState.detected, reasons: ['mac_signature_mismatch']);
+      expect(MacFileCheck.join(none, null), none);
+      expect(textOf(MacFileCheck.join(none, changed)), 'detected mac_files_changed ~mac_not_configured');
+      expect(textOf(MacFileCheck.join(mismatch, changed)), 'detected mac_signature_mismatch mac_files_changed');
+      expect(textOf(MacFileCheck.join(none, (state: CheckState.unknown, reasons: ['mac_files_unreadable']))),
+          'unknown mac_files_unreadable');
+    });
+
     test('a difference counts only when it is there one minute later too', () async {
       for (final (status, altered) in [(-67054, true), (-67061, false), (-67050, false)]) {
         now = Duration.zero;

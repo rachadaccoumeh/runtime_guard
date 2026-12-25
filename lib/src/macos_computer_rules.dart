@@ -32,6 +32,7 @@ SystemAnswer checkMacPrivileges(MacPrivileges read) {
 
 /// They turn off the test of signatures. `cs_debug` only changes a log.
 const List<String> _dangerousArguments = [
+  'amfi',
   'amfi_get_out_of_my_way',
   'amfi_allow_any_signature',
   'amfi_unrestrict_task_for_pid',
