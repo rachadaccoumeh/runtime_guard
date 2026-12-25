@@ -20,8 +20,14 @@ const _rowNames = {
   'setKeyboardProtected': 'RuntimeGuardProtectedKeyboard',
 };
 
-/// The calls of [RuntimeGuard] that work on each system.
-const _everywhere = {'start', 'stop', 'scan', 'serverReport', 'setTrustedTime', 'updateTrustedTime', 'dismiss'};
+/// The calls and the getters of [RuntimeGuard] that work on each system.
+const _everywhere = {
+  'start', 'stop', 'scan', 'serverReport', 'setTrustedTime', 'updateTrustedTime', 'dismiss', //
+  'results', 'blockingThreats', 'latestResults', 'isStarted', //
+};
+
+/// The name of a public method or getter in the body of a class, with each type of answer.
+const _member = r'^  (?![ /@]|const )[^=\n]*? (?:get (?=\w+ )|(?=\w+\())([a-z]\w*)';
 
 String _read(String path) => File(path).readAsStringSync();
 
@@ -48,8 +54,8 @@ Set<String> _callsOf(String system) => switch (system) {
 /// Each row that the table must have, with the systems where the code has it.
 Map<String, Set<String>> _rowsOfCode() {
   final calls = {
-    ..._names(_classBody('pigeon/messages.dart', 'abstract class RuntimeGuardHostApi {'), r'^  [\w<>?]+ (\w+)\('),
-    ..._names(_classBody('lib/src/system_checks.dart', 'class SystemCalls {'), r'^  (?!const )[\w<>?]+ (\w+)\('),
+    ..._names(_classBody('pigeon/messages.dart', 'abstract class RuntimeGuardHostApi {'), _member),
+    ..._names(_classBody('lib/src/system_checks.dart', 'class SystemCalls {'), _member),
   }.difference(_noRow);
   final window = _read('lib/src/runtime_guard_scope.dart').split('_hasWindow =>')[1].split(';').first.toLowerCase();
   Set<String> where(bool Function(String system) has) => _systems.where(has).toSet();
@@ -62,10 +68,10 @@ Map<String, Set<String>> _rowsOfCode() {
 }
 
 void main() {
-  test('each public call of RuntimeGuard has a row or works on each system', () {
+  test('each public call and getter of RuntimeGuard has a row or works on each system', () {
     final code = _classBody('lib/src/runtime_guard.dart', 'class RuntimeGuard with WidgetsBindingObserver {')
         .replaceAll(RegExp(r'^  @(?:internal|override|visibleForTesting)\n  .*$', multiLine: true), '');
-    final calls = _names(code, r'^  (?!static |return )[\w<>?]+ ([a-z]\w*)\(');
+    final calls = _names(code, _member);
     expect(calls, containsAll([..._everywhere, 'trustedNow', 'protectFile']));
     expect(calls.difference(_everywhere).difference(_rowsOfCode().keys.toSet()), isEmpty);
   });
