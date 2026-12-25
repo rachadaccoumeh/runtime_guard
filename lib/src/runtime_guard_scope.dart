@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'messages.g.dart';
+import 'page_focus_io.dart' if (dart.library.js_interop) 'page_focus_web.dart';
 import 'runtime_guard.dart';
 import 'runtime_guard_messages.dart';
 import 'threat_result.dart';
@@ -30,7 +32,15 @@ typedef RuntimeGuardBlockBuilder = Widget Function(
 ///
 /// [child] keeps its state while the block screen shows. It loses the
 /// keyboard focus and gets no key input, and its animations stop. The focus
-/// comes back when the block screen goes away.
+/// comes back when the block screen goes away. What the app puts above this
+/// widget still gets keys: `MaterialApp.shortcuts`, a handler of
+/// `HardwareKeyboard` and a `PlatformMenuBar`. Let it look at
+/// [RuntimeGuard.blockingThreats] first.
+///
+/// A dialog that your app opens in `AppLifecycleListener.onExitRequested` is
+/// under the block screen, so nobody can answer it and the window does not
+/// close. While something blocks, save a draft and return
+/// `AppExitResponse.exit` with no dialog.
 ///
 /// The Android back action does not reach [child] while the block screen shows,
 /// also with your own [blockBuilder]. It leaves the app, as on the first page
@@ -46,6 +56,7 @@ class RuntimeGuardScope extends StatelessWidget {
     this.guard,
     this.blockBuilder,
     this.messages = const RuntimeGuardMessages(),
+    this.coverWhenInactive = false,
   });
 
   /// The app content.
@@ -60,6 +71,24 @@ class RuntimeGuardScope extends StatelessWidget {
 
   /// The texts of the default block screen.
   final RuntimeGuardMessages messages;
+
+  /// Desktop and web: covers [child] with a plain color while the window is not
+  /// active, so nobody reads it behind another window. It needs no started guard.
+  ///
+  /// It is not a lock: the cover goes away when the user comes back, and [child]
+  /// keeps its state and its focus. It also comes for an honest user who reads the
+  /// app next to another window, and for a file dialog of the system.
+  ///
+  /// The system can take its picture of a window or a tab before the cover shows. On
+  /// web the cover does not come when the user clicks into a frame of the page, for
+  /// example a payment form, also when the user then goes to another window. On a
+  /// phone it does nothing: use [RuntimeGuard.setAppSwitcherCovered] (iOS) or
+  /// [RuntimeGuard.setScreenCaptureBlocked] (Android).
+  final bool coverWhenInactive;
+
+  static bool get _hasWindow =>
+      kIsWeb ||
+      const {TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux}.contains(defaultTargetPlatform);
 
   @override
   Widget build(BuildContext context) {
@@ -81,7 +110,9 @@ class RuntimeGuardScope extends StatelessWidget {
                       threats: threats,
                       messages: messages,
                       onCheckAgain: () => _checkAgain(activeGuard),
-                    ),
+                    )
+              else if (coverWhenInactive && _hasWindow)
+                const _InactiveCover(),
             ],
           ),
         );
@@ -94,6 +125,51 @@ class RuntimeGuardScope extends StatelessWidget {
     guard.dismiss(Threat.screenshot);
     await guard.scanAgain();
   }
+}
+
+/// Hides what is below it while the window is not active.
+class _InactiveCover extends StatefulWidget {
+  const _InactiveCover();
+
+  @override
+  State<_InactiveCover> createState() => _InactiveCoverState();
+}
+
+class _InactiveCoverState extends State<_InactiveCover> with WidgetsBindingObserver {
+  /// Null until the next frame: a browser can report the lost focus of the page
+  /// before it gives the focus to a frame of the page.
+  bool? _covers;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    setState(() => _covers = null);
+    // Flutter draws no normal frame for a hidden window, and the system can still show its picture.
+    if (_isNeeded(state)) WidgetsBinding.instance.scheduleForcedFrame();
+  }
+
+  static bool _isNeeded(AppLifecycleState? state) => switch (state) {
+        AppLifecycleState.inactive => !isFrameFocused,
+        AppLifecycleState.hidden || AppLifecycleState.paused => true,
+        // Null: the system did not report a state yet.
+        AppLifecycleState.resumed || AppLifecycleState.detached || null => false,
+      };
+
+  @override
+  Widget build(BuildContext context) => (_covers ??= _isNeeded(WidgetsBinding.instance.lifecycleState))
+      ? ColoredBox(color: _BlockColors.of(context).background)
+      : const SizedBox.shrink();
 }
 
 /// The app under the block screen.
@@ -205,7 +281,8 @@ class _CoverableAppState extends State<_CoverableApp> with WidgetsBindingObserve
           descendantsAreFocusable: !widget.covered,
           child: NotificationListener<NavigationNotification>(
             onNotification: _onNavigation,
-            child: widget.child,
+            // The app widget has one above the block screen, so a menu shortcut of a page would still run.
+            child: ShortcutRegistrar(child: widget.child),
           ),
         ),
       ),
@@ -236,8 +313,7 @@ class RuntimeGuardBlockScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark;
-    final colors = dark ? _BlockColors.dark : _BlockColors.light;
+    final colors = _BlockColors.of(context);
     // A screen reader announces the name of a new route, on each platform.
     return Semantics(
       scopesRoute: true,
@@ -306,6 +382,9 @@ class _BlockColors {
     required this.onAccent,
     required this.badge,
   });
+
+  static _BlockColors of(BuildContext context) =>
+      MediaQuery.maybePlatformBrightnessOf(context) == Brightness.dark ? dark : light;
 
   final Color background;
   final Color title;

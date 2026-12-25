@@ -18,7 +18,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `platform_error` | all | unknown |  | The call to the platform side failed, or its answer cannot be read. |
 | `native_side_missing` | all | unknown |  | The native code of the package did not answer. A tool removed it, or the Flutter engine has no registered plugins, or the call came too early or too late. |
 | `scan_timeout` | all | unknown |  | The check was not ready after `scanTimeout`. |
-| `platform_not_supported` | all | notSupported |  | The package has no such check on a system other than Android and iOS. There, `timeSpoofing` gives it until the first `setTrustedTime`. |
+| `platform_not_supported` | all | notSupported |  | The package has no such check on this system, or the configuration of the system does not select it. Not on Android and iOS. `timeSpoofing` gives it until the first trusted time. |
 | `not_available` | Android, iOS | notSupported |  | The package has no such check on this platform. |
 | `live_event_only` | Android, iOS | notSupported |  | A scan cannot read this threat. Only a live listener reports it. |
 | `no_live_listener` | Android | notSupported |  | The package has no live listener for this threat. |
@@ -48,6 +48,16 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `rootless_link` | iOS | detected | weak | The link `/var/jb` exists. It can stay after a jailbreak is removed. |
 | `simulator` | iOS | notSupported |  | A simulator shows the files of the Mac, so the check does not run. |
 | `ios_app_on_mac` | iOS | notSupported |  | The app runs on a Mac, so the check does not run. |
+| `win_process_elevated` | Windows | detected | weak | The app runs with administrator rights. Somebody started it with "Run as administrator", or the account always gives these rights. |
+| `win_token_unreadable` | Windows | unknown |  | Windows did not tell the rights of the app. |
+| `mac_running_as_root` | macOS | detected | weak | The app runs as the root user. |
+| `mac_boot_argument` | macOS | detected | weak | macOS started with an argument that turns off a test of signatures. The part after `:` is its name. |
+| `mac_sip_debug_off` | macOS | detected | weak | Only in a build with `RUNTIME_GUARD_SIP`: System Integrity Protection permits a debugger in each program. |
+| `mac_sip_partial` | macOS | detected | weak | Only in a build with `RUNTIME_GUARD_SIP`: another part of System Integrity Protection is off. |
+| `mac_sip_not_checked` | macOS | each | weak | Information in a `clean` result: the package did not read if System Integrity Protection is on. Apple has no public function for it. |
+| `mac_boot_arguments_unreadable` | macOS | unknown |  | macOS did not tell its start arguments. |
+| `linux_runs_as_root` | Linux | detected | weak | The app runs as the root user of the computer, for example with `sudo`. |
+| `linux_status_unreadable` | Linux | unknown |  | The user of the app could not be read. |
 
 ## `hooks`
 
@@ -76,6 +86,18 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `untrusted_location` | iOS | detected | strong | A loaded library is not from the system and not from the app. The part after `:` is its file name. |
 | `loose_library` | iOS | detected | weak | A loaded library of the app is not in a framework, as a tool that changes an app adds it. The part after `:` is its file name. |
 | `security_function_replaced` | iOS | detected | weak | A call of a security function does not go to the system. The part after `:` is the name of the function. Release builds only. |
+| `win_tool_library` | Windows | detected | weak | A library in the app has a file name of Frida. The part after `:` is this name. |
+| `win_unlisted_library` | Windows | detected | weak | The memory of the app has code with the header of a Windows library that Windows did not load. Frida enters a running app this way. The part after `:` is the name in the library, when it has one. A security program or a copy protection can be the honest cause. |
+| `win_library_list_unreadable` | Windows | unknown |  | Windows did not give the list of the libraries or of the memory of the app. |
+| `mac_hook_tool` | macOS | detected | weak | A library in the app has a file name of Frida. The part after `:` is this name. `allowedLibraries` does not permit it. |
+| `mac_library_outside_app` | macOS | detected | weak | A library in the app is not from the app, not from macOS and not in `allowedLibraries`. The part after `:` is its file name. An audio plug-in, an input method or a printer driver can be the honest cause. |
+| `mac_unnamed_executable_memory` | macOS | detected | weak | The app has code in its memory that belongs to no file. Only in a release build on Apple silicon. An app with its own script compiler also has it. |
+| `mac_library_insert_variable` | macOS | detected | weak | Somebody started the app with `DYLD_INSERT_LIBRARIES`, which puts a library into it. With the Hardened Runtime, macOS ignores and removes this value. |
+| `mac_library_list_unreadable` | macOS | unknown |  | macOS did not give the full list of the code in the memory of the app. |
+| `linux_hook_library` | Linux | detected | weak | A library in the app has a file name of Frida. The part after `:` is this name. |
+| `linux_hook_thread` | Linux | detected | weak | A thread of the app has a name that Frida uses. The part after `:` is this name. |
+| `linux_maps_unreadable` | Linux | unknown |  | The list of the libraries in the app could not be read. |
+| `linux_threads_unreadable` | Linux | unknown |  | The threads of the app could not be read. |
 
 ## `debug`
 
@@ -87,6 +109,15 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `process_status_unreadable` | Android | unknown |  | The process status of the app could not be read. |
 | `traced` | iOS | detected | strong | A debugger traces the app. |
 | `process_info_unavailable` | iOS | unknown |  | The system gave no process information. |
+| `win_debugger` | Windows | detected | weak | A debugger is attached to the app. |
+| `mac_traced` | macOS | detected | weak | A debugger is attached to the app. |
+| `mac_was_debugged` | macOS | detected | weak | A debugger was attached to this run of the app. The mark stays until the app ends. An app that itself debugs another program also gets it. |
+| `mac_process_info_unavailable` | macOS | unknown |  | macOS did not tell if a debugger is or was attached. |
+| `linux_tracer` | Linux | detected | weak | Another process traces the app, for example a debugger. |
+| `linux_tracer_hidden_by_sandbox` | Linux | notSupported |  | A Flatpak, a container or a Snap does not show the app who traces it. |
+| `linux_status_unreadable` | Linux | unknown |  | The process status of the app could not be read. |
+| `linux_namespace_unreadable` | Linux | unknown |  | No tracer was found, but the app could not read if a container hides it. |
+| `web_debug_build` | web | detected | weak | The page is a debug or profile build. The check cannot see the developer tools of a browser, so a release build gives `notSupported`. |
 
 ## `simulator`
 
@@ -107,6 +138,16 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `generic_fingerprint` | Android | detected | strong | The build fingerprint starts with "generic". It does not decide alone. |
 | `test_keys` | Android | detected | strong | The system is signed with test keys. It does not decide alone. |
 | `simulator` | iOS | detected | strong | The app runs in the iOS simulator. |
+| `win_virtual_machine` | Windows | detected | weak | The hardware has the name of a virtual machine. The part after `:` tells which one, for example `hyper_v` or `cloud`. Many honest users have one: a cloud computer, or Windows on a Mac. |
+| `win_windows_sandbox` | Windows | detected | weak | The account has the name that only the Windows Sandbox uses. |
+| `win_hardware_name_unreadable` | Windows | unknown |  | Windows did not give the names of the maker and of the computer. |
+| `mac_virtual_machine` | macOS | detected | weak | macOS says that it runs in a virtual machine. |
+| `mac_vm_state_unavailable` | macOS | unknown |  | macOS did not tell if it runs in a virtual machine. |
+| `linux_virtual_machine` | Linux | detected | weak | The hardware has the name of a virtual machine. The part after `:` tells which one, for example `kvm` or `cloud`. |
+| `linux_wsl` | Linux | detected | weak | The app runs in the Linux of Windows (WSL). |
+| `linux_no_dmi` | Linux | notSupported |  | The computer has no names of its hardware, as many computers with an ARM processor. |
+| `linux_sandbox` | Linux | notSupported |  | The Snap has no right to read the names of the hardware. |
+| `linux_dmi_unreadable` | Linux | unknown |  | The names of the hardware could not be read. |
 
 ## `appIntegrity`
 
@@ -126,6 +167,44 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `bad_team_id_configuration` | iOS | unknown |  | A value of `teamIds` does not have the form of a Team ID. |
 | `team_identifier_unavailable` | iOS | unknown |  | The Team ID of the app could not be read. |
 | `not_configured` | Android, iOS | unknown |  | The configuration has no expected value to compare with. |
+| `win_other_signer` | Windows | detected | weak | The program has a signature of a name that is not in `signers`. |
+| `win_other_package` | Windows | detected | weak | The app is an MSIX package, and its family name is not in `signers`. |
+| `win_not_signed` | Windows | detected | weak | The program has no signature. Each app has none after `flutter build windows`. |
+| `win_signature_broken` | Windows | detected | weak | The program is not as signed: it is damaged or changed. |
+| `win_only_exe_checked` | Windows | each | weak | Information in a `clean` result: only the `.exe` was checked. The signature does not cover your Dart code (`data\app.so`), the libraries and the assets. |
+| `win_not_configured` | Windows | notSupported |  | `signers` is empty, so there is nothing to compare. |
+| `win_root_missing` | Windows | unknown |  | This computer does not trust the certificate, so the name in it proves nothing. The name is a permitted one, or could not be read. |
+| `win_signer_unreadable` | Windows | unknown |  | Windows gave another status, for example for a certificate that ended and has no time stamp. Or the app is an MSIX package, and its program is not in the folder of the package. |
+| `linux_other_package` | Linux | detected | weak | The name of the Flatpak or of the Snap is not in `packageNames`. |
+| `linux_not_configured` | Linux | notSupported |  | `packageNames` is empty, or the app is not a Flatpak or a Snap. |
+| `linux_package_unreadable` | Linux | unknown |  | The app is a Flatpak or a Snap, but its name could not be read. |
+| `mac_signature_mismatch` | macOS | detected | weak | Another team signed the app, or it has no signature of Apple, or its identifier is not in `bundleIds`. A build on your own computer also gives it. |
+| `mac_development_build` | macOS | detected | weak | A permitted team signed the app, but with a certificate for development. |
+| `mac_code_invalid` | macOS | detected | weak | macOS says that the running code is no longer valid. |
+| `mac_debug_entitlement` | macOS | detected | weak | The entitlement `com.apple.security.get-task-allow` permits a debugger. A mistake of the release. |
+| `mac_library_validation_off` | macOS | detected | weak | The entitlement `com.apple.security.cs.disable-library-validation` permits libraries of other teams. An app with foreign plugins needs it: then put this key in `ignoredReasons`. |
+| `mac_hardened_runtime_off` | macOS | detected | weak | The app has a Developer ID signature with no Hardened Runtime. A mistake of the release. |
+| `mac_files_changed` | macOS | detected | weak | Only with `checkFiles`: the Dart code or an asset is not as signed, two times with one minute or more between. The app files are damaged or changed. |
+| `mac_not_configured` | macOS | notSupported |  | `teamIds` is empty, so there is nothing to compare. |
+| `mac_bad_configuration` | macOS | unknown |  | A value of `teamIds` or `bundleIds` has a wrong form. |
+| `mac_changed_while_running` | macOS | unknown |  | The files of the app are not the ones of the running program, for example after an update. |
+| `mac_code_not_found` | macOS | unknown |  | macOS did not find the code of the app. |
+| `mac_signing_info_unreadable` | macOS | unknown |  | The settings of the signature could not be read. |
+| `mac_team_unavailable` | macOS | unknown |  | Apple signed this copy for its store, and the signature does not name the team. |
+| `mac_signature_status` | macOS | unknown |  | macOS gave a status that proves nothing. The part after `:` is its number. |
+| `mac_file_check_again` | macOS | unknown |  | Only with `checkFiles`: the first look found a difference. A scan one minute later or more decides. |
+| `mac_trust_unavailable` | macOS | unknown |  | Only with `checkFiles`: macOS could not check the signature of the program, so its answer about the files proves nothing. |
+| `mac_files_store_copy` | macOS | unknown |  | Only with `checkFiles`: a copy from the App Store or TestFlight. The package does not check its files, because no such copy was tested. |
+| `mac_files_unreadable` | macOS | unknown |  | Only with `checkFiles`: the files could not be compared in half of `scanTimeout`, or a new file is there. The part after `:` is the number of macOS. |
+| `web_other_address` | web | detected | weak | The address of the page is not in `allowedOrigins`. The part after `:` is the address. |
+| `web_translated_page` | web | detected | weak | Google Translate shows the page under its own address. |
+| `web_company_proxy` | web | detected | weak | Microsoft Defender for Cloud Apps shows the page under its own address. A company sets this for its workers. |
+| `web_framed` | web | detected | weak | A site that is not in `allowedFrameOrigins` shows the page in a frame. The part after `:` is its address, `null` when it hides it. An old browser gives no address. |
+| `web_not_configured` | web | notSupported |  | `allowedOrigins` is empty and `allowedFrameOrigins` is null, so there is nothing to compare. |
+| `web_page_not_readable` | web | unknown |  | The browser gave no address of the page. |
+| `web_address_hidden` | web | unknown |  | The page has no web address of its own, for example in a frame with the `sandbox` attribute. |
+| `web_bad_address_configuration` | web | unknown |  | A value of `allowedOrigins` or `allowedFrameOrigins` is not a full address, for example `https://app.example.com`. |
+| `web_frame_not_readable` | web | unknown |  | The browser did not tell which site shows the page in a frame. |
 
 ## `unofficialStore`
 
@@ -146,6 +225,15 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `distributor_error` | iOS | unknown |  | The system gave an error for the question about the source. |
 | `no_answer` | iOS | unknown |  | The system did not answer the question about the source in time. |
 | `needs_ios_17_4` | iOS | unknown |  | The system tells the source only from iOS 17.4. |
+| `win_source_not_allowed` | Windows | detected | weak | The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`, or `no_package` for an app that is not an MSIX package. |
+| `win_not_configured` | Windows | notSupported |  | `allowedSources` is empty, so there is nothing to compare. |
+| `win_source_unreadable` | Windows | unknown |  | Windows gave a source that the package does not know. |
+| `mac_source_not_allowed` | macOS | detected | weak | The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`. |
+| `mac_not_configured` | macOS | notSupported |  | `allowedSources` is empty, so there is nothing to compare. |
+| `mac_source_unreadable` | macOS | unknown |  | The kind of `installSource()` is `unknown`. |
+| `linux_source_not_allowed` | Linux | detected | weak | The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`. |
+| `linux_not_configured` | Linux | notSupported |  | `allowedSources` is empty, so there is nothing to compare. |
+| `linux_source_unreadable` | Linux | unknown |  | The app is in none of the known packages, for example in a folder of the user. |
 
 ## `obfuscationIssues`
 
@@ -153,6 +241,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 |---|---|---|---|---|
 | `android_not_obfuscated` | Android | detected | strong | The Kotlin and Java code of the build is not obfuscated. |
 | `dart_not_obfuscated` | all | detected | strong | The Dart code of the build is not obfuscated. |
+| `web_names_readable` | web | detected | weak | The build has the real names of the classes in your code. A build with short names gives `notSupported`: that is not obfuscation. |
 
 ## `deviceBinding`
 
@@ -164,6 +253,12 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `marker_folder_unavailable` | iOS | unknown |  | The folder for the marker of the package is not available. |
 | `marker_unreadable` | iOS | unknown |  | The marker of the package could not be read. |
 | `marker_not_written` | iOS | unknown |  | The marker of the package could not be written. |
+| `win_data_from_other_device` | Windows | detected | weak | The record in the app data is from another computer. |
+| `win_device_record_unreadable` | Windows | unknown |  | The record, its folder or the identifier of the computer could not be read, or the record could not be written. |
+| `mac_data_from_other_device` | macOS | detected | weak | The record in the app data is from another computer. |
+| `mac_device_record_unreadable` | macOS | unknown |  | The record, its folder or the identifier of the computer could not be read, or the record could not be written. |
+| `linux_data_from_other_device` | Linux | detected | weak | The record in the app data is from another computer. |
+| `linux_device_record_unreadable` | Linux | unknown |  | The record, its folder or the identifier of the computer could not be read, or the record could not be written. |
 
 ## `secureHardwareNotAvailable`
 
@@ -182,6 +277,15 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `network_details_unavailable` | Android | unknown |  | The system gave no details of the network. |
 | `tunnel_interface` | iOS | detected | strong | The network settings have a tunnel. Some system services that are not a VPN also add one. |
 | `proxy_settings_unavailable` | iOS | unknown |  | The system gave no network settings. |
+| `win_vpn_route` | Windows | detected | weak | The traffic to the internet goes through the adapter of a VPN. A PPPoE connection at home also gives it. |
+| `win_no_route` | Windows | unknown |  | The computer has no way to the internet. |
+| `win_route_unreadable` | Windows | unknown |  | Windows did not tell which adapter the traffic uses. |
+| `mac_vpn_route` | macOS | detected | weak | The main network interface is a tunnel. |
+| `mac_no_route` | macOS | unknown |  | The Mac has no main network interface, for example with no network. |
+| `mac_route_unreadable` | macOS | unknown |  | macOS did not tell the main network interface. |
+| `linux_vpn_route` | Linux | detected | weak | The traffic to the internet goes through WireGuard or a TUN interface. |
+| `linux_no_route` | Linux | unknown |  | The computer has no way to the internet, or Linux refused the question. |
+| `linux_route_unreadable` | Linux | unknown |  | The app could not find out which interface the traffic uses. |
 
 ## `proxy`
 
@@ -196,6 +300,16 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `socks_proxy` | iOS | detected | strong | The network has a SOCKS proxy. |
 | `automatic_proxy` | iOS | detected | strong | The network has a proxy configuration file. |
 | `proxy_settings_unavailable` | iOS | unknown |  | The system gave no proxy settings. |
+| `win_user_proxy` | Windows | detected | weak | The user has a proxy in the settings of Windows. The web client of `dart:io` does not use it. |
+| `win_automatic_proxy` | Windows | detected | weak | The settings of the user have the address of a proxy script. |
+| `win_machine_proxy` | Windows | detected | weak | The computer has a proxy for system services (`netsh winhttp`). |
+| `win_proxy_variable` | Windows | detected | weak | An environment variable such as `HTTPS_PROXY` has a proxy. The web client of `dart:io` can use it. |
+| `win_proxy_unreadable` | Windows | unknown |  | Windows did not give the proxy of the computer. |
+| `mac_http_proxy` | macOS | detected | weak | The network settings have a proxy for HTTP or HTTPS. |
+| `mac_socks_proxy` | macOS | detected | weak | The network settings have a SOCKS proxy. |
+| `mac_automatic_proxy` | macOS | detected | weak | The network settings have a proxy script or search for one. |
+| `mac_proxy_unreadable` | macOS | unknown |  | macOS gave no proxy settings. |
+| `linux_proxy_variable` | Linux | detected | weak | An environment variable such as `https_proxy` has a proxy. The proxy setting of the desktop is not read. |
 
 ## `unsecureWifi`
 
@@ -208,6 +322,9 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `needs_android_12` | Android | notSupported |  | The system tells the security of a network only from Android 12. |
 | `wifi_details_unavailable` | iOS | unknown |  | The app has no right to read the Wi-Fi details, or the system gave none. |
 | `needs_ios_15` | iOS | notSupported |  | The system tells the security of a network only from iOS 15. |
+| `mac_open_network` | macOS | detected | weak | The Wi-Fi network has no encryption. |
+| `mac_wep_network` | macOS | detected | weak | The Wi-Fi network uses WEP, which is broken. |
+| `mac_wifi_unavailable` | macOS | unknown |  | macOS shows no Wi-Fi interface or no network. In the App Sandbox it needs the right `com.apple.security.network.client`. |
 
 ## `devMode`
 
@@ -261,7 +378,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `clock_behind` | Android, iOS, desktop, web | detected | weak | The device or the app started again after the last trusted time, and the clock is before the earliest time that is possible. An empty battery can also cause it. On desktop and web also with no new start. |
 | `clock_ahead` | iOS, desktop, web | detected | weak | iOS: the app started again after the last trusted time, and the clock is too late for the same run of the device and too early for a new one. An empty battery can also cause it. Linux, macOS, Windows: the clock is later than the trusted time and the time since it. Not on web. |
 | `clock_before_build` | Android | detected | weak | There is no trusted time, and the clock is more than one day before the build date of the system. An empty battery can also cause it. |
-| `no_trusted_time` | Android, iOS, desktop, web | unknown |  | There is no trusted time: the app never called `setTrustedTime`, or the saved time was lost. |
+| `no_trusted_time` | Android, iOS, desktop, web | unknown |  | There is no trusted time: the app never called `updateTrustedTime` or `setTrustedTime`, or the saved time was lost. |
 | `same_boot_not_proved` | Android, iOS, desktop, web | unknown |  | The clock fits the trusted time, but the check cannot prove that the device did not start again. On iOS this is the normal answer after a restart of the app. On the other systems it needs a boot identifier that the app cannot read. |
 | `not_verified_since_reboot` | Android, iOS, desktop, web | unknown |  | The device, or on web the page, started again after the last trusted time, or the check cannot prove that it did not, and the clock is not surely wrong. A right clock and a changed one can then look the same. |
 | `state_not_readable` | Android, iOS, desktop, web | unknown |  | The saved trusted time could not be read, for example before the first unlock of the device. |
@@ -297,6 +414,11 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `package` | Android | detected | strong | An app of the test tool Appium is installed. The part after `:` is its package name. |
 | `test_configuration` | iOS | detected | strong | The app was started with a test configuration of Xcode. |
 | `test_library` | iOS | detected | strong | A test library of Xcode is loaded in the app. |
+| `web_driver` | web | detected | weak | The browser says that software controls it (`navigator.webdriver`). A test tool can hide this. |
+| `web_driver_names` | web | detected | weak | The page has the names that the test tool ChromeDriver puts in each page. |
+| `web_headless` | web | detected | weak | The browser says that it is Chrome with no window. |
+| `web_automation_not_readable` | web | unknown |  | The browser gave no answer about its automation or its name. |
+| `web_automation_not_proved` | web | notSupported |  | The browser shows no sign. That proves nothing, so the result is not `clean`. |
 
 ## `riskyAccessibilityService`
 
@@ -328,6 +450,10 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `boot_key_unreadable` | Android | unknown |  | The device gave no key attestation to compare with `trustedBootKeys`. |
 | `bad_hash_configuration` | Android | unknown |  | A value of `trustedBootKeys` is not a SHA-256 hash. |
 | `server_side_only` | iOS | notSupported |  | Only a server can verify this on iOS. |
+| `win_test_signing` | Windows | detected | weak | Windows permits drivers with a test signature. A developer of drivers needs it. |
+| `win_kernel_debugger` | Windows | detected | weak | Windows says that a kernel debugger is attached. |
+| `win_code_integrity_off` | Windows | detected | weak | Windows does not test the signatures of drivers. |
+| `win_boot_state_unreadable` | Windows | unknown |  | Windows did not tell how it tests signatures. |
 
 ## `passcode`
 
@@ -338,6 +464,8 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `no_secure_lock_screen_feature` | Android | notSupported |  | The device has no screen lock function, for example a TV. |
 | `no_passcode` | iOS | detected | strong | The device has no passcode. |
 | `passcode_state_unavailable` | iOS | unknown |  | The system did not tell if the device has a passcode. |
+| `mac_no_password` | macOS | detected | weak | The account of the user has no password. |
+| `mac_password_state_unavailable` | macOS | unknown |  | macOS did not tell if the account has a password. |
 
 ## `appReinstalled`
 
@@ -384,3 +512,10 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `no_visible_apps` | Android | unknown |  | The system shows no other app to your app. |
 | `app_list_unreadable` | Android | unknown |  | The list of the installed apps could not be read. |
 | `app_list_incomplete` | Android | unknown |  | The system did not give all apps of the list. |
+| `win_watched_program` | Windows | detected | weak | A program of `watchedPrograms` runs. The part after `:` is the name in your list. |
+| `win_not_configured` | Windows | notSupported |  | `watchedPrograms` is empty, so there is nothing to look for. |
+| `win_app_container` | Windows | notSupported |  | The app runs in an AppContainer, where Windows does not show the other programs. |
+| `win_program_list_unreadable` | Windows | unknown |  | Windows did not give the full list of the programs. |
+| `mac_watched_program` | macOS | detected | weak | A program of `watchedPrograms` runs. The part after `:` is the identifier in your list. |
+| `mac_not_configured` | macOS | notSupported |  | `watchedPrograms` is empty, so there is nothing to look for. |
+| `mac_program_list_unreadable` | macOS | unknown |  | macOS did not tell which programs run. |

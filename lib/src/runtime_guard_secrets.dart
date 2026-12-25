@@ -44,7 +44,7 @@ class SecretsStatus {
   final bool isOpen;
 
   /// [CheckState.clean]: a permitted certificate or Team ID signed the
-  /// app. [CheckState.detected]: an other one signed it, or the check
+  /// app, or on Linux the name of its package is permitted. [CheckState.detected]: an other one signed it, or the check
   /// found an other sign, see [reasons]. Only a strong sign closes the values.
   /// [CheckState.unknown]: the binding is off, the build is not a release
   /// build, or the signer could not be read. An unknown result never
@@ -56,8 +56,8 @@ class SecretsStatus {
   /// example `signing_certificate`.
   final List<String> reasons;
 
-  /// The certificate hashes (Android) or the Team ID (iOS) that the app
-  /// has now, from [RuntimeGuard.appSigners]. Empty when the binding is
+  /// The certificate hashes (Android), the Team ID (iOS, macOS) or the signer
+  /// (Windows) that the app has now, from [RuntimeGuard.appSigners]. Empty when the binding is
   /// off. Compare them with your lists when [binding] is
   /// [CheckState.detected].
   final List<String> appSigners;
@@ -103,8 +103,8 @@ class RuntimeGuardSecrets {
   /// side fails: when the values do not open, [status] tells why and [read]
   /// gives null.
   ///
-  /// With [binding], this call opens the values only in an app that your
-  /// certificate (Android) or your Team ID (iOS) signed. It does not protect
+  /// With [binding] on Android and iOS, this call opens the values only in an app
+  /// that your certificate (Android) or your Team ID (iOS) signed. It does not protect
   /// the file itself. Give the same
   /// lists that you give to [RuntimeGuardConfig]:
   /// [AndroidGuardConfig.signingCertificateHashes] and
@@ -118,6 +118,15 @@ class RuntimeGuardSecrets {
   ///
   /// [reasonStrengths] makes a reason of the two checks weak or strong, as
   /// in [RuntimeGuardConfig.reasonStrengths].
+  ///
+  /// For a desktop system, give the same [windows], [macos] and [linux] as in
+  /// [RuntimeGuardConfig]. With null, or when `checks` of that configuration
+  /// does not have the threat, the check is [CheckState.notSupported] and the
+  /// values open. **Each reason is weak on desktop, so
+  /// [SecretsCheck.enforce] closes the values there only for a key that you
+  /// raise with [reasonStrengths]**, for example `win_other_signer`,
+  /// `mac_signature_mismatch` or `linux_other_package`, and for [toolCheck] for
+  /// example `win_debugger`, `mac_hook_tool` or `linux_tracer`.
   static Future<RuntimeGuardSecrets> load({
     String asset = 'secrets.env',
     SecretsCheck binding = SecretsCheck.off,
@@ -125,6 +134,9 @@ class RuntimeGuardSecrets {
     Map<String, ReasonStrength> reasonStrengths = const {},
     AndroidGuardConfig android = const AndroidGuardConfig(),
     IosGuardConfig ios = const IosGuardConfig(),
+    WindowsGuardConfig? windows,
+    MacosGuardConfig? macos,
+    LinuxGuardConfig? linux,
     AssetBundle? bundle,
     @visibleForTesting RuntimeGuard? guard,
   }) async {
@@ -156,6 +168,9 @@ class RuntimeGuardSecrets {
             reasonStrengths: reasonStrengths,
             android: android,
             ios: ios,
+            windows: windows,
+            macos: macos,
+            linux: linux,
           ),
         );
         state = result.state;
@@ -174,6 +189,9 @@ class RuntimeGuardSecrets {
           checks: const {Threat.hooks: ThreatAction.report, Threat.debug: ThreatAction.report},
           enforce: false,
           reasonStrengths: reasonStrengths,
+          windows: windows,
+          macos: macos,
+          linux: linux,
         );
         final results = [
           for (final threat in const [Threat.hooks, Threat.debug]) await checker.checkOnce(threat, config),

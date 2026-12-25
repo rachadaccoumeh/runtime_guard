@@ -123,6 +123,29 @@ Rules that keep honest users safe:
   read `status.appSigners`, or call `RuntimeGuard.instance.appSigners()`.
 - Start with `report`. When your reports show no problem, change to `enforce`.
 
+**On Windows, macOS and Linux**, `load()` also takes `windows`, `macos` and `linux`, the same objects as in
+`RuntimeGuardConfig`, with `Threat.appIntegrity` in `checks`. With no such object the binding is `notSupported` and the
+values open. Each reason there is weak, so `SecretsCheck.enforce` closes the values only for a key that you raise:
+
+```dart
+final secrets = await RuntimeGuardSecrets.load(
+  binding: SecretsCheck.enforce,
+  android: android,
+  ios: ios,
+  windows: const WindowsGuardConfig(checks: {Threat.appIntegrity}, signers: ['CN=Example Ltd; O=Example Ltd']),
+  macos: const MacosGuardConfig(checks: {Threat.appIntegrity}, teamIds: ['ABCDE12345']),
+  reasonStrengths: const {
+    'win_other_signer': ReasonStrength.strong,
+    'win_not_signed': ReasonStrength.strong,
+    'win_signature_broken': ReasonStrength.strong,
+    'mac_signature_mismatch': ReasonStrength.strong,
+  },
+);
+```
+
+Do this only when each copy that you give to a user has your signature. On Linux the binding compares only the name of
+the Flatpak or the Snap (`linux_other_package`), and a copy can keep it.
+
 If a key is lost or changes:
 
 | Event | Effect on the binding |
@@ -166,6 +189,12 @@ if (secrets.status.tools == CheckState.detected) {
 - To accept a sign that you trust, make it weak: `reasonStrengths: {'unnamed_executable_memory': ReasonStrength.weak}`.
 - Start with `report` and read the reasons from real users before you change to `enforce`. A wrong
   sign on an honest phone closes the values for that user.
+
+**On a desktop,** give the same `windows`, `macos` and `linux` configuration as for `start()`, with `hooks` and `debug` in
+its `checks`. Without it `status.tools` is `notSupported` and the values open. Each sign there is weak, so `enforce`
+closes the values only for a key that you raise, for example
+`reasonStrengths: {'win_debugger': ReasonStrength.strong}`. A clean answer says only that no known sign was found: see
+[Limits](limits.md#checks-for-desktop-and-web).
 
 Tested on a release build (Android 12 emulator): the values open in the clean app, and stay closed in a
 changed copy with Frida Gadget (`frida_thread`, and the text of Frida that now has the name `frida_marker_in_app_file`).

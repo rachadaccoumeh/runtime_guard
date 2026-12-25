@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
 import 'package:runtime_guard/src/messages.g.dart';
+import 'package:runtime_guard/src/system_checks.dart';
 import 'package:runtime_guard/src/unsupported_host.dart';
 
 void main() {
@@ -83,6 +84,8 @@ void main() {
 
   test('the other calls answer and do not throw', () async {
     await guard.setTrustedTime(DateTime.now());
+    expect(await guard.updateTrustedTime(() => throw StateError('no request without a time check')), isFalse);
+    expect((await guard.trustedNow()).earliest, isNull);
     await guard.resetDeviceBinding();
     expect((await guard.installSource()).signals, [platformNotSupported]);
     expect((await guard.deviceId()).signals, [platformNotSupported]);
@@ -102,6 +105,13 @@ void main() {
 
     expect(await guard.copySensitive('1234'), isFalse);
     expect(calls, isEmpty);
+    expect(await guard.clearSensitiveCopy(), isFalse);
+  });
+
+  test('a system with no such function limits nothing and protects no file', () async {
+    expect(await guard.hardenProcess(), isFalse);
+    expect(await guard.protectFile('a'), isFalse);
+    expect(await guard.isSystemLocked(), isNull);
   });
 
   test('the tool check of the hidden values is not clean', () async {

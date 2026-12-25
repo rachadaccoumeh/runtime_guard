@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
@@ -79,6 +81,61 @@ void main() {
       await guard.serverReport('0123456789abcdef'),
       contains('{"threat":"hooks","state":"unknown","isThreat":false,"reasons":["scan_timeout"]}'),
     );
+  });
+
+  test('a sensitive copy can be removed one time', () async {
+    expect(await guard.clearSensitiveCopy(), isFalse);
+    expect(await guard.copySensitive('1234'), isTrue);
+    expect(await guard.clearSensitiveCopy(), isTrue);
+    expect(await guard.clearSensitiveCopy(), isFalse);
+  });
+
+  test('the protection calls can answer as a system with no protection', () async {
+    expect(await guard.setScreenCaptureBlocked(true), isTrue);
+    expect(await guard.hardenProcess(), isTrue);
+    expect(await guard.protectFile('/missing'), isTrue);
+    expect(await guard.setPrintHidden(true), isTrue);
+    guard.appliesProtections = false;
+    expect(await guard.hardenProcess(), isFalse);
+    expect(await guard.protectFile('/missing'), isFalse);
+    expect(await guard.setPrintHidden(true), isFalse);
+    expect(await guard.setScreenCaptureBlocked(true), isFalse);
+    expect(await guard.copySensitive('1234'), isFalse);
+    expect(await guard.clearSensitiveCopy(), isFalse);
+  });
+
+  test('the facts are the ones that the test sets', () async {
+    expect(await guard.systemFacts({SystemFact.timeZone}), isEmpty);
+    guard.facts = {SystemFact.timeZone: 'Asia/Beirut', SystemFact.passkeyDevice: null};
+    expect(await guard.systemFacts({SystemFact.passkeyDevice, SystemFact.secureContext}), {SystemFact.passkeyDevice: null});
+  });
+
+  test('a device key is there only when the test wants it', () async {
+    expect(await guard.deviceKey('session'), isNull);
+    await expectLater(guard.deviceKey('a b'), throwsArgumentError);
+    guard.hasDeviceKeys = true;
+
+    final key = (await guard.deviceKey('session'))!;
+
+    expect(key.isNew, isTrue);
+    expect(key.publicJwk.keys, ['kty', 'crv', 'x', 'y']);
+    expect(await key.sign(Uint8List(3)), hasLength(64));
+    expect((await guard.deviceKey('session'))!.isNew, isFalse);
+    await key.delete();
+    expect((await guard.deviceKey('session'))!.isNew, isTrue);
+  });
+
+  test('the trusted time follows what the test sets', () async {
+    expect(await guard.updateTrustedTime(() async => DateTime.now()), isTrue);
+    expect((await guard.trustedNow()).earliest, isNull);
+
+    guard.acceptsTrustedTime = false;
+    guard.trustedRange = TrustedTimeRange(earliest: DateTime.utc(2027));
+
+    expect(await guard.updateTrustedTime(() async => DateTime.now()), isFalse);
+    await expectLater(guard.updateTrustedTime(() async => throw StateError('offline')), throwsStateError);
+    expect((await guard.trustedNow()).earliest, DateTime.utc(2027));
+    expect((await guard.trustedNow()).isProved, isFalse);
   });
 
   testWidgets('works in a widget test, also with setUp and tearDown', (tester) async {

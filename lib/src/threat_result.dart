@@ -38,7 +38,9 @@ class ThreatResult {
   /// - the state is [CheckState.unknown] and the configuration counts
   ///   unknown as a threat for this check.
   ///
-  /// A detected result that has only weak reasons is not a threat.
+  /// A detected result that has only weak reasons is not a threat. For desktop
+  /// and web see also [RuntimeGuardConfig.strictThreats] and
+  /// [RuntimeGuardConfig.unknownIsThreat].
   final bool isThreat;
 
   /// The action that the configuration gives to this threat.

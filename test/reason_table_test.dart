@@ -19,7 +19,7 @@ const _notReasons = {
     'nox', 'droid4x', 'tiantianvm', 'andy', 'generic', 'genymotion', //
     // Names for the system or for the package itself.
     'get', 'r', 'rw', 'secp256r1', 'runtime_guard', 'runtime_guard_probe', 'runtime_guard_boot_probe', //
-    'runtime_guard_device_key', 'runtime_guard_hardware_key', 'unread', //
+    'runtime_guard_device_key', 'runtime_guard_hardware_key', //
     // The ends of attested_boot_.
     'self_signed', 'unverified', 'failed', 'unknown_state', //
     // Signals of installSource() and deviceId().
@@ -37,48 +37,112 @@ const _notReasons = {
     'utun', 'ipsec', 'ppp', 'tap', 'tun', 'usr', 'embedded', 'mobileprovision', //
     // Names for the system or for the package itself.
     'ptrace', 'probe', 'marker', 'runtime_guard', 'device_marker', 'vendor_identifier', 'install_identifier', //
-    'unread', //
     // Signals of installSource() and deviceId().
     'profile_not_read', 'receipt_name', 'receipt_file_missing', 'new_distribution', 'keychain_unavailable', //
     'existing_id_rejected', 'existing_id_differs', 'existing_id_stored', 'new_identifier',
   },
   ReasonSource.dart: {
-    'unread', // The mark of a source that was not read, only between the platform side and Dart.
     // JSON names and system names.
     'threat', 'state', 'reasons', 'action', 'kind', 'value', 'signals', 'installer', 'android', 'ios', 'web', //
-    'format', 'challenge', 'time', 'results', //
-    // The name of a parameter.
-    'expiry', //
+    'format', 'challenge', 'platform', 'time', 'results', //
+    // The names of two parameters and of a saved value.
+    'expiry', 'name', 'active', //
+    // The names of the virtual machines, behind the key.
+    'kvm', 'openstack', 'kubevirt', 'qemu', 'vmware', 'virtualbox', 'xen', 'bochs', 'parallels', 'bhyve', 'hyper_v', //
+    'apple', 'cloud', //
+    // Environment names.
+    'http_proxy', 'https_proxy', 'all_proxy', //
+    // The start of the name of a folder.
+    'runtime_guard_', //
     // A native check that threw. The key is in the table for the native sides.
     'error', //
+    // Reasons of the Android side that end a block, see _hiddenOffReasons.
+    'developer_options_unreadable', 'usb_debugging_unreadable', 'wireless_debugging_unreadable', //
     // SecretsStatus.
     'runtime_guard', 'binding_off', 'not_release', 'tool_check_off', 'asset_missing', 'asset_unreadable', //
     // Signals of installSource() and deviceId().
-    'ios_app_on_mac', 'keychain_unavailable', 'new_identifier',
+    'ios_app_on_mac', 'keychain_unavailable', 'new_identifier', //
+    'existing_id_rejected', 'existing_id_stored', 'existing_id_differs',
   },
   ReasonSource.desktopAndWeb: {
     // System functions and our own values.
-    'clock_gettime', 'clock_gettime_nsec_np', 'chmod', 'sysctlbyname', 'gethostuuid', //
-    'g_application_get_default', 'g_application_get_application_id', 'session', 'sealed', 'runtime_guard_', 'runtime_guard_clock',
+    'clock_gettime', 'clock_gettime_nsec_np', 'sysctlbyname', 'session', 'sealed', 'runtime_guard_', 'clock',
+  },
+  ReasonSource.windows: {
+    // Signals of installSource().
+    'win_no_package', 'win_origin', //
+    // Signals of deviceId().
+    'win_identifier_from_other_device', 'win_identifier_unreadable', 'win_id_from_path', //
+    // The name of a virtual machine, behind the key.
+    'cloud',
+    // The value of a fact.
+    'appcontainer',
+  },
+  ReasonSource.macos: {
+    // System functions.
+    'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctl', 'sysctlbyname', 'proc_pidinfo', 'notarized', //
+    'acl_get_file', 'acl_init', 'acl_set_file', 'acl_free', //
+    'link', 'gethostuuid', 'geteuid', 'csr_get_active_config', 'interface', 'security', 'code', 'runtime_guard', //
+    // The start arguments behind the key.
+    'amfi', 'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //
+    // Signals of installSource().
+    'mac_notarized', 'mac_quarantined', 'mac_translocated', 'mac_outside_applications', 'mac_rosetta', //
+    // Signals of deviceId().
+    'mac_identifier_from_other_device', 'mac_identifier_unreadable', 'mac_id_from_path', //
+    // The value of a fact, and two codes of the sound system.
+    'app_sandbox', 'gone', 'glob',
+  },
+  ReasonSource.linux: {
+    'btrfs', // the kind of a disk
+    // System functions.
+    'getrlimit', 'setrlimit', 'access', 'socket', 'connect', 'getsockname', 'close', //
+    'g_application_get_default', 'g_application_get_application_id', //
+    // Names of files, and a word in the version of Linux.
+    'product_name', 'sys_vendor', 'board_vendor', 'bios_vendor', 'product_version', 'microsoft', //
+    // Signals of installSource().
+    'linux_snap_local', 'linux_no_package', //
+    // Signals of deviceId().
+    'linux_identifier_from_other_device', 'linux_identifier_unreadable', 'linux_id_from_path', //
+    // The start of the revision of a local Snap, and of a namespace.
+    'x', 'pid', //
+    // System functions and values of the facts.
+    'gdk_display_get_default', 'g_type_name_from_instance', //
+    'flatpak', 'snap', 'podman', 'docker', 'wayland', 'x11',
+  },
+  ReasonSource.web: {
+    // The name of the system and of our values in the storage.
+    'web', 'runtime_guard_', //
+    // Values of the browser.
+    'https', 'http', 'null', 'minified', 'resource', 'script', 'ran', 'div', 'x', //
+    // Words of deviceKey().
+    'sign', 'verify', 'readonly', 'readwrite', 'keys', 'aborted', 'device_key', 'jwk', 'kty', 'crv', 'y',
   },
 };
 
-/// True for a file with the clock check for the systems other than Android and iOS.
-bool _isClockFile(File file) => file.uri.pathSegments.last.startsWith('clock_');
+/// The source of a file in `lib/src`, from its name. The clock check is one check
+/// for all systems other than Android and iOS.
+ReasonSource _sourceOf(File file) => switch (file.uri.pathSegments.last) {
+      final name when name.startsWith('clock_') => ReasonSource.desktopAndWeb,
+      final name when name.contains('windows') => ReasonSource.windows,
+      final name when name.contains('macos') => ReasonSource.macos,
+      final name when name.contains('linux') => ReasonSource.linux,
+      final name when name.contains('_web') => ReasonSource.web,
+      _ => ReasonSource.dart,
+    };
 
 /// A string of one source file that has the form of a reason key.
 typedef _Word = ({ReasonSource source, String file, Set<Threat> threats, String key});
 
-final _folders = {
-  ReasonSource.android: 'android/src/main/kotlin',
-  ReasonSource.ios: 'ios/runtime_guard/Sources',
-  ReasonSource.dart: 'lib/src',
-};
-
 List<_Word> _words() => [
-      for (final MapEntry(key: source, value: folder) in _folders.entries)
-        ..._wordsOf(source, _codeIn(folder, (file) => source != ReasonSource.dart || !_isClockFile(file))),
-      ..._wordsOf(ReasonSource.desktopAndWeb, _codeIn('lib/src', _isClockFile)),
+      for (final source in ReasonSource.values)
+        ..._wordsOf(
+          source,
+          switch (source) {
+            ReasonSource.android => _codeIn('android/src/main/kotlin', (_) => true),
+            ReasonSource.ios => _codeIn('ios/runtime_guard/Sources', (_) => true),
+            _ => _codeIn('lib/src', (file) => _sourceOf(file) == source),
+          },
+        ),
     ];
 
 /// The code of each file, by path, with no comments and no imports.
@@ -194,9 +258,32 @@ void main() {
     };
     final weakInTable = {
       for (final info in reasonTable)
-        if (info.strength == ReasonStrength.weak) (info.threat, info.key),
+        // A key of a system is weak with no line in weakReasonKeys.
+        if (info.strength == ReasonStrength.weak && !isSystemReason(info.key)) (info.threat, info.key),
     };
     expect(weakInTable, weak);
+  });
+
+  test('each reason of a system check, and no other one, starts with the name of its system', () {
+    const starts = {
+      ReasonSource.windows: 'win_',
+      ReasonSource.macos: 'mac_',
+      ReasonSource.linux: 'linux_',
+      ReasonSource.web: 'web_',
+    };
+    for (final info in reasonTable) {
+      for (final source in info.sources) {
+        final start = starts[source];
+        expect(start == null ? !isSystemReason(info.key) : info.key.startsWith(start), isTrue, reason: info.key);
+      }
+    }
+    for (final start in starts.values) {
+      expect(isSystemReason('${start}a:value'), isTrue);
+      expect(reasonStrength(Threat.hooks, '${start}a:value', const {}), ReasonStrength.weak);
+      expect(reasonStrength(Threat.hooks, '${start}a', {'${start}a': ReasonStrength.strong}), ReasonStrength.strong);
+    }
+    expect(isSystemReason('windows'), isFalse);
+    expect(reasonStrength(Threat.unofficialStore, 'web_or_new_distribution', const {}), ReasonStrength.strong);
   });
 
   test('doc/reasons.md is the table', () {

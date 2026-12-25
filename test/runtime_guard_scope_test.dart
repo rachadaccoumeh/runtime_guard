@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -74,9 +75,42 @@ void main() {
         builder: (context, child) =>
             RuntimeGuardScope(guard: guard, blockBuilder: blockBuilder, child: child!),
         pageRouteBuilder: <T>(settings, builder) =>
-            PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, __) => builder(context)),
+            PageRouteBuilder<T>(settings: settings, pageBuilder: (context, _, _) => builder(context)),
         home: page,
       );
+
+  testWidgets('a menu shortcut of the covered page does not run', (tester) async {
+    var saves = 0;
+    final page = GlobalKey();
+    await tester.pumpWidget(pages(Focus(key: page, autofocus: true, child: const Text('page'))));
+    await tester.pump();
+    final entry = ShortcutRegistry.of(page.currentContext!).addAll({
+      const SingleActivator(LogicalKeyboardKey.keyS, control: true): VoidCallbackIntent(() => saves++),
+    });
+    addTearDown(entry.dispose);
+    // The registry tells it after the next frame.
+    tester.binding.scheduleFrame();
+    await tester.pump();
+    Future<void> save() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyS);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    }
+
+    await save();
+    expect(saves, 1);
+    await startBlocked(tester);
+    await tester.pump();
+    await save();
+    expect(saves, 1);
+
+    guard.setResult(Threat.systemVPN, CheckState.clean);
+    await tester.tap(find.text('Check again'));
+    await tester.pumpAndSettle();
+    await save();
+    expect(saves, 2);
+    await tester.runAsync(guard.stop);
+  });
 
   testWidgets('the covered app loses the focus and gets no key', (tester) async {
     final field = FocusNode();
@@ -87,7 +121,7 @@ void main() {
     await tester.pumpWidget(pages(
       Focus(
         canRequestFocus: false,
-        onKeyEvent: (_, __) {
+        onKeyEvent: (_, _) {
           keys++;
           return KeyEventResult.ignored;
         },
@@ -128,7 +162,7 @@ void main() {
 
   for (final (name, blockBuilder) in <(String, RuntimeGuardBlockBuilder?)>[
     ('default', null),
-    ('custom', (_, __) => const Text('custom')),
+    ('custom', (_, _) => const Text('custom')),
   ]) {
     testWidgets('the focus goes back to the app after the $name block screen', (tester) async {
       final field = FocusNode();
@@ -300,6 +334,37 @@ void main() {
       expect(messages.describe(threat), isNot(matches(RegExp('phone|tablet|official store'))));
     }
     expect(messages.describe(Threat.riskyAccessibilityService), isNot(contains('turn')));
+  });
+
+  test('the texts of a desktop and of a browser are not the ones of a phone', () {
+    const messages = RuntimeGuardMessages();
+    String textOn(TargetPlatform platform, Threat threat) {
+      debugDefaultTargetPlatformOverride = platform;
+      try {
+        return messages.describe(threat);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    }
+
+    for (final platform in TargetPlatform.values) {
+      // A phone browser gives the name of a phone.
+      final isPhone = !kIsWeb && (platform == TargetPlatform.android || platform == TargetPlatform.iOS);
+      String text(Threat threat) => textOn(platform, threat);
+      expect(text(Threat.privilegedAccess), contains(isPhone ? 'rooted' : 'administrator'));
+      expect(text(Threat.simulator), contains(isPhone ? 'emulator' : 'virtual machine'));
+      expect(text(Threat.deviceBinding), contains(isPhone ? 'install the app again' : 'sign in again'));
+      expect(text(Threat.appIntegrity), contains(kIsWeb ? 'translated' : 'changed'));
+      expect(text(Threat.automation), contains(kIsWeb ? 'normal browser' : 'this device'));
+      expect(text(Threat.debug), contains(kIsWeb ? 'not ready' : 'developer tool'));
+      // On a desktop it is a program of the own list, and not a harmful one.
+      expect(text(Threat.malware), contains(isPhone ? 'not safe' : 'close it'));
+      if (isPhone) continue;
+      // A computer has no Developer options and no USB debugging.
+      for (final threat in Threat.values.toSet().difference({Threat.devMode, Threat.adbEnabled})) {
+        expect(text(threat), isNot(matches(RegExp('mobile|fingerprint|rooted|in Settings'))), reason: threat.name);
+      }
+    }
   });
 }
 

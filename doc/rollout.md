@@ -47,6 +47,7 @@ These reasons are strong by default, and an honest user can have them:
 | `ro_debuggable` | A user of a custom system (for example LineageOS or /e/OS) on Android 13 or earlier, also with no root. Such a build permits root through `adb` | `report`, or make it weak when you accept these systems. `trustedBootKeys` changes only the `bootloader` check |
 | `audio_mode` | A user with another app that holds the call mode with no call, see [Limits](limits.md) | `report`, or stop only one action |
 | `clock_skew` | A user whose mobile carrier sends a wrong time, or who keeps the clock some minutes ahead, see [Limits](limits.md#changed-clock) | `report`, or use the server time for the action and do not block |
+| `win_data_from_other_device`, `mac_data_from_other_device`, `linux_data_from_other_device` (weak) | A user who moved to a new computer with the old data. With a home folder on a network, each change of the computer | `report`, verify the user again, then call `resetDeviceBinding()` |
 | `verified_boot_yellow`, `attested_boot_self_signed` | A user of a locked phone with another system | `trustedBootKeys` |
 | `developer_options`, `usb_debugging` | A developer, or a user who changed a setting one time | `report` |
 | `computer_player_feature` | A user of Google Play Games on a computer | `ignoredReasons`, when you publish there |
@@ -94,6 +95,24 @@ RuntimeGuardConfig guardConfig({required bool enforce}) => RuntimeGuardConfig(
 await RuntimeGuard.instance.start(guardConfig(enforce: enforceFromYourServer));
 ```
 
+You can also have one switch for each check. Then a bad check goes off and the others stay. This is most
+important for desktop and web, where a new check meets many different computers. Read your switches **before**
+`start()`, from the value that you saved in the last run:
+
+```dart
+/// The names of the checks that your server turned off, for example {'hooks'}.
+RuntimeGuardConfig guardConfig(Set<String> turnedOff) => RuntimeGuardConfig(
+      enforce: false,
+      checks: {
+        for (final threat in const [Threat.hooks, Threat.debug])
+          if (!turnedOff.contains(threat.name)) threat: ThreatAction.report,
+      },
+    );
+```
+
+Call `start()` after `runApp()` on desktop. A native error in a check can end the app, and Dart cannot catch it. Before
+the first frame, the app would then end at each start, and no switch could come from your server.
+
 The switch is not a protection: a person who controls the phone can change it, as each other part of the
 app. A person can also block the request, so plan for no answer:
 
@@ -109,7 +128,10 @@ app. A person can also block the request, so plan for no answer:
 location permission, and `timeSpoofing` before the first `setTrustedTime` and after a restart of the device
 (on iOS also of the app) with no new one.
 
-`unknownIsThreat` is one set for both systems. The configuration holds normal Dart values, so select them
+On desktop and web, `unknownIsThreat` counts only for `timeSpoofing`. An update of the app that runs, a slow computer
+or a read that the system refuses gives `unknown` there and never a block.
+
+`unknownIsThreat` is one set for all systems. The configuration holds normal Dart values, so select them
 for each system:
 
 ```dart

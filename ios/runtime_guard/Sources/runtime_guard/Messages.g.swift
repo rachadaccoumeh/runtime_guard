@@ -190,13 +190,17 @@ private func nilOrValue<T>(_ value: Any?) -> T? {
 
 /// A condition of the device, the app or the session that a check can find.
 enum Threat: Int, CaseIterable {
-  /// Root (Android) or jailbreak (iOS).
+  /// Root (Android) or jailbreak (iOS). Desktop: the app itself runs with
+  /// administrator rights or as root, on macOS also a start with less protection.
   case privilegedAccess = 0
-  /// A hooking framework, for example Frida.
+  /// A hooking framework, for example Frida. A clean result means only that no
+  /// known sign was found: a tool with another name passes.
   case hooks = 1
-  /// A debugger is attached, or the app is debuggable.
+  /// A debugger is attached, or the app is debuggable. On desktop only the first
+  /// one, and a clean result means only that no debugger is seen now.
   case debug = 2
-  /// The app runs on an emulator or a simulator.
+  /// The app runs on an emulator or a simulator. Desktop: in a virtual machine,
+  /// as many honest users do.
   case simulator = 3
   /// The signing certificate or the app identifier is not the expected one.
   case appIntegrity = 4
@@ -208,11 +212,13 @@ enum Threat: Int, CaseIterable {
   case deviceBinding = 7
   /// The device has no hardware-backed key storage.
   case secureHardwareNotAvailable = 8
-  /// A system VPN is active.
+  /// A system VPN is active. Desktop: only when the traffic to the internet goes
+  /// through it.
   case systemVPN = 9
-  /// A system HTTP proxy is set.
+  /// A system HTTP proxy is set. Linux: only in the environment of the app.
   case proxy = 10
-  /// The current Wi-Fi network has no encryption or uses WEP.
+  /// The current Wi-Fi network has no encryption or uses WEP. Not on Windows and
+  /// Linux.
   case unsecureWifi = 11
   /// Developer options are on.
   case devMode = 12
@@ -233,15 +239,17 @@ enum Threat: Int, CaseIterable {
   /// An accessibility service that is not an assistive tool can read or
   /// control the screen.
   case riskyAccessibilityService = 20
-  /// The bootloader is unlocked. Only a server can verify this.
+  /// The bootloader is unlocked. Only a server can verify this. Windows: the start
+  /// options permit test signatures or a kernel debugger.
   case bootloader = 21
-  /// The device has no screen lock.
+  /// The device has no screen lock. macOS: the account has no password.
   case passcode = 22
   /// The device identifier changed.
   case appReinstalled = 23
   /// The app runs in a clone or a second instance.
   case multiInstance = 24
-  /// A known harmful app is installed.
+  /// A known harmful app is installed. Windows and macOS: a program of the own list
+  /// `watchedPrograms` runs, which can be an honest one.
   case malware = 25
 }
 
@@ -260,9 +268,9 @@ enum CheckState: Int, CaseIterable {
 
 /// How the app came to the device.
 enum InstallSourceKind: Int, CaseIterable {
-  /// iOS: the App Store.
+  /// iOS, macOS: the App Store.
   case appStore = 0
-  /// iOS: TestFlight. App Review can give the same answer.
+  /// iOS, macOS: TestFlight. App Review can give the same answer.
   case testFlight = 1
   /// iOS: an alternative app marketplace.
   case marketplace = 2
@@ -272,20 +280,39 @@ enum InstallSourceKind: Int, CaseIterable {
   case googlePlay = 4
   /// Android: a store app that is not Google Play.
   case otherStore = 5
-  /// Android: the user opened a package file.
+  /// Android: the user opened a package file. Windows: an MSIX file that is
+  /// not from the store.
   case packageFile = 6
   /// Android: an app that is not a known store installed the app.
   case otherInstaller = 7
   /// A developer tool installed the app: `adb`, Xcode, or the app runs
   /// on a simulator. Android: also when the app that installed it was
-  /// removed later.
+  /// removed later. macOS: a build with a certificate for development.
+  /// Windows: an MSIX package with no signature. Linux: a Snap from a
+  /// local file.
   case development = 8
   /// iOS: a build for a list of registered devices.
   case adHoc = 9
-  /// iOS: an in-house build of an enterprise account.
+  /// iOS: an in-house build of an enterprise account. Windows: an MSIX
+  /// package that a company installed.
   case enterprise = 10
-  /// The platform gives no answer.
+  /// The platform gives no answer. Desktop: also an app that no store and no
+  /// package system installed.
   case unknown = 11
+  /// Windows: the Microsoft Store.
+  case microsoftStore = 12
+  /// Linux: a Flatpak.
+  case flatpak = 13
+  /// Linux: a Snap.
+  case snap = 14
+  /// Linux: an AppImage file.
+  case appImage = 15
+  /// Linux: a package of the system, for example a deb or rpm file.
+  case systemPackage = 16
+  /// macOS: from outside the App Store, signed with a Developer ID of Apple.
+  case developerId = 17
+  /// macOS: a build with no certificate of Apple, as `flutter build` makes it.
+  case localBuild = 18
 }
 
 /// Where the device identifier comes from.
@@ -297,6 +324,9 @@ enum DeviceIdKind: Int, CaseIterable {
   case keychain = 1
   /// No identifier. The signals give the reason.
   case unknown = 2
+  /// Desktop: a random identifier that the package keeps in a file of the
+  /// user.
+  case localFile = 3
 }
 
 /// Generated class from Pigeon that represents data sent in messages.

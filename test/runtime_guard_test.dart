@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -89,6 +89,10 @@ void main() {
       host.states[Threat.systemVPN] = CheckState.detected;
       await guard.start(config({Threat.systemVPN: ThreatAction.blockScreen}));
       expect(guard.blockingThreats.value.single.threat, Threat.systemVPN);
+
+      host.states[Threat.systemVPN] = CheckState.unknown;
+      await guard.scan();
+      expect(guard.blockingThreats.value, hasLength(1), reason: 'unknown does not say that the threat went away');
 
       host.states[Threat.systemVPN] = CheckState.clean;
       await guard.scan();
@@ -367,7 +371,7 @@ void main() {
       expect(guard.blockingThreats.value.single.threat, Threat.hooks);
     });
 
-    test('a check that gives no answer keeps the block, a normal unknown removes it', () async {
+    test('unknown keeps the block, but not when Android hides that the setting is off', () async {
       host.states[Threat.hooks] = CheckState.detected;
       await guard.start(config(block));
       host.scanError = PlatformException(code: 'broken');
@@ -377,7 +381,17 @@ void main() {
 
       host.scanError = null;
       host.states[Threat.hooks] = CheckState.unknown;
-      host.reasons[Threat.hooks] = ['no_recent_location'];
+      host.reasons[Threat.hooks] = ['memory_map_unreadable'];
+      await guard.scan();
+      expect(guard.blockingThreats.value.single.threat, Threat.hooks);
+
+      await guard.start(config({Threat.adbEnabled: ThreatAction.blockScreen}));
+      guard.debugHandleNativeResult(
+        CheckResultMessage(threat: Threat.adbEnabled, state: CheckState.detected, reasons: ['usb_debugging']),
+      );
+      expect(guard.blockingThreats.value.single.threat, Threat.adbEnabled);
+      host.states[Threat.adbEnabled] = CheckState.unknown;
+      host.reasons[Threat.adbEnabled] = ['usb_debugging_unreadable', 'wireless_debugging_unreadable'];
       await guard.scan();
       expect(guard.blockingThreats.value, isEmpty);
     });
@@ -1003,6 +1017,60 @@ void main() {
     expect(host.trustedTime, 1234567);
   });
 
+  group('updateTrustedTime on Android and iOS', () {
+    final answer = DateTime.fromMillisecondsSinceEpoch(1234567);
+
+    test('gives a fresh answer to the platform and runs the time check', () async {
+      await guard.start(config({Threat.timeSpoofing: ThreatAction.report}));
+      host.scans.clear();
+
+      expect(await guard.updateTrustedTime(() async => answer), isTrue);
+      await pumpEventQueue();
+
+      expect(host.trustedTime, 1234567);
+      expect(host.scannedThreats, [Threat.timeSpoofing]);
+    });
+
+    test('refuses an answer when the device clock moved too far, in both directions', () async {
+      for (final change in const [Duration(milliseconds: 10001), Duration(hours: -1)]) {
+        var now = DateTime(2027);
+        final guard = RuntimeGuard.withHost(host, now: () => now);
+        final isAccepted = await guard.updateTrustedTime(() async {
+          now = now.add(change);
+          return answer;
+        });
+        expect(isAccepted, isFalse);
+      }
+      expect(host.trustedTime, isNull);
+    });
+
+    test('a stop of the app in the last step gives false, and the check does not run with the old answer', () async {
+      var now = DateTime(2027);
+      final host = _SlowClockHost(() => now = now.add(const Duration(hours: 1)));
+      final guard = RuntimeGuard.withHost(host, now: () => now);
+      addTearDown(guard.stop);
+      await guard.start(config({Threat.timeSpoofing: ThreatAction.blockScreen}));
+      host.scans.clear();
+
+      expect(await guard.updateTrustedTime(() async => answer), isFalse);
+      await pumpEventQueue();
+
+      expect(host.trustedTime, 1234567);
+      expect(host.scans, isEmpty);
+    });
+
+    test('an error of the request goes to the app', () async {
+      await expectLater(guard.updateTrustedTime(() async => throw StateError('offline')), throwsStateError);
+      expect(host.trustedTime, isNull);
+    });
+
+    test('trustedNow is empty', () async {
+      await guard.updateTrustedTime(() async => answer);
+      final range = await guard.trustedNow();
+      expect((range.earliest, range.latest, range.isProved), (null, null, false));
+    });
+  });
+
   group('time check after setTrustedTime', () {
     test('runs at once when the check is selected and the guard is started', () async {
       await guard.start(config({Threat.timeSpoofing: ThreatAction.blockScreen, Threat.debug: ThreatAction.report}));
@@ -1080,6 +1148,24 @@ void main() {
     expect(host.bindingResets, 1);
   });
 
+  test('a scan after a device binding reset does not join the scan that read the old record', () async {
+    host
+      ..states[Threat.deviceBinding] = CheckState.detected
+      ..slowThreats.add(Threat.hooks)
+      ..scanDelay = const Duration(milliseconds: 50);
+    await guard.start(config({Threat.deviceBinding: ThreatAction.blockScreen, Threat.hooks: ThreatAction.report}));
+    final before = guard.scan();
+    await pumpEventQueue();
+    await guard.resetDeviceBinding();
+    host.states[Threat.deviceBinding] = CheckState.clean;
+
+    final results = await guard.scan();
+    expect({for (final result in results) result.threat: result.state}[Threat.deviceBinding], CheckState.clean);
+    expect(guard.blockingThreats.value, isEmpty);
+    await before;
+    expect(guard.blockingThreats.value, isEmpty);
+  });
+
   group('install source', () {
     test('the answer of the platform goes to the app, also before start', () async {
       host.installSourceAnswer = InstallSourceMessage(
@@ -1145,6 +1231,7 @@ void main() {
       expect(json, {
         'format': 1,
         'challenge': challenge,
+        'platform': kIsWeb ? 'web' : 'android',
         'results': [
           {'threat': 'malware', 'state': 'detected', 'isThreat': true, 'reasons': ['blocked_app']},
           {'threat': 'hooks', 'state': 'unknown', 'isThreat': false, 'reasons': ['native_side_missing']},
@@ -1152,6 +1239,15 @@ void main() {
           {'threat': 'debug', 'state': 'clean', 'isThreat': false, 'reasons': <Object?>[]},
         ],
       });
+    });
+
+    test('has the system that the app runs on', () async {
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      await guard.start(config({Threat.hooks: ThreatAction.report}));
+      for (final platform in [TargetPlatform.iOS, TargetPlatform.windows, TargetPlatform.macOS, TargetPlatform.linux]) {
+        debugDefaultTargetPlatformOverride = platform;
+        expect((await report())['platform'], kIsWeb ? 'web' : platform.name.toLowerCase());
+      }
     });
 
     test('a check that is too slow stays in the text as unknown', () async {
@@ -1495,11 +1591,11 @@ void main() {
     test('a source that was not read makes the result unknown when each reason is ignored', () async {
       await start(ignoredReasons: {'path'});
 
-      final found = guard.debugHandleNativeResult(root(['sandbox_write', 'unread:mount_tables_unreadable']))!;
+      final found = guard.debugHandleNativeResult(root(['sandbox_write', '?mount_tables_unreadable']))!;
       expect(found.state, CheckState.detected);
       expect(found.reasons, ['sandbox_write']);
 
-      final ignored = guard.debugHandleNativeResult(root(['path:/bin/bash', 'unread:mount_tables_unreadable']))!;
+      final ignored = guard.debugHandleNativeResult(root(['path:/bin/bash', '?mount_tables_unreadable']))!;
       expect(ignored.state, CheckState.unknown);
       expect(ignored.reasons, ['mount_tables_unreadable']);
       expect(ignored.isThreat, isFalse);
@@ -1508,7 +1604,7 @@ void main() {
     test('a source that was not read does not make a weak reason a threat', () async {
       await start();
 
-      final result = guard.debugHandleNativeResult(root(['test_keys', 'unread:mount_tables_unreadable']))!;
+      final result = guard.debugHandleNativeResult(root(['test_keys', '?mount_tables_unreadable']))!;
 
       expect(result.reasons, ['test_keys']);
       expect(result.isThreat, isFalse);
@@ -1718,4 +1814,17 @@ void main() {
     expect(guard.debugHandleNativeResult(malware('risky_permissions_granted:com.a'))!.isThreat, isTrue);
     expect(guard.debugHandleNativeResult(malware('blocked_signer:com.a'))!.isThreat, isTrue);
   });
+}
+
+/// The system stops the app while the platform saves the trusted time.
+class _SlowClockHost extends FakeHost {
+  _SlowClockHost(this._stop);
+
+  final void Function() _stop;
+
+  @override
+  Future<void> setTrustedTime(int serverEpochMilliseconds) async {
+    await super.setTrustedTime(serverEpochMilliseconds);
+    _stop();
+  }
 }

@@ -12,7 +12,7 @@ func verdict(_ threat: Threat, signals: [String]) -> CheckResultMessage {
 /// Marks a source that was not read in a detected result. The Dart side
 /// removes these entries. It needs them when the app ignores each signal:
 /// the result is then unknown, not clean.
-let unreadPrefix = "unread:"
+let unreadPrefix = "?"
 
 /// The result for a check that reads several sources: detected when a
 /// signal exists, unknown when no signal exists and a source could not be

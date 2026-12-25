@@ -6,16 +6,20 @@ import 'package:pigeon/pigeon.dart';
 
 /// A condition of the device, the app or the session that a check can find.
 enum Threat {
-  /// Root (Android) or jailbreak (iOS).
+  /// Root (Android) or jailbreak (iOS). Desktop: the app itself runs with
+  /// administrator rights or as root, on macOS also a start with less protection.
   privilegedAccess,
 
-  /// A hooking framework, for example Frida.
+  /// A hooking framework, for example Frida. A clean result means only that no
+  /// known sign was found: a tool with another name passes.
   hooks,
 
-  /// A debugger is attached, or the app is debuggable.
+  /// A debugger is attached, or the app is debuggable. On desktop only the first
+  /// one, and a clean result means only that no debugger is seen now.
   debug,
 
-  /// The app runs on an emulator or a simulator.
+  /// The app runs on an emulator or a simulator. Desktop: in a virtual machine,
+  /// as many honest users do.
   simulator,
 
   /// The signing certificate or the app identifier is not the expected one.
@@ -33,13 +37,15 @@ enum Threat {
   /// The device has no hardware-backed key storage.
   secureHardwareNotAvailable,
 
-  /// A system VPN is active.
+  /// A system VPN is active. Desktop: only when the traffic to the internet goes
+  /// through it.
   systemVPN,
 
-  /// A system HTTP proxy is set.
+  /// A system HTTP proxy is set. Linux: only in the environment of the app.
   proxy,
 
-  /// The current Wi-Fi network has no encryption or uses WEP.
+  /// The current Wi-Fi network has no encryption or uses WEP. Not on Windows and
+  /// Linux.
   unsecureWifi,
 
   /// Developer options are on.
@@ -70,10 +76,11 @@ enum Threat {
   /// control the screen.
   riskyAccessibilityService,
 
-  /// The bootloader is unlocked. Only a server can verify this.
+  /// The bootloader is unlocked. Only a server can verify this. Windows: the start
+  /// options permit test signatures or a kernel debugger.
   bootloader,
 
-  /// The device has no screen lock.
+  /// The device has no screen lock. macOS: the account has no password.
   passcode,
 
   /// The device identifier changed.
@@ -82,7 +89,8 @@ enum Threat {
   /// The app runs in a clone or a second instance.
   multiInstance,
 
-  /// A known harmful app is installed.
+  /// A known harmful app is installed. Windows and macOS: a program of the own list
+  /// `watchedPrograms` runs, which can be an honest one.
   malware,
 }
 
@@ -118,10 +126,10 @@ class CheckResultMessage {
 
 /// How the app came to the device.
 enum InstallSourceKind {
-  /// iOS: the App Store.
+  /// iOS, macOS: the App Store.
   appStore,
 
-  /// iOS: TestFlight. App Review can give the same answer.
+  /// iOS, macOS: TestFlight. App Review can give the same answer.
   testFlight,
 
   /// iOS: an alternative app marketplace.
@@ -136,7 +144,8 @@ enum InstallSourceKind {
   /// Android: a store app that is not Google Play.
   otherStore,
 
-  /// Android: the user opened a package file.
+  /// Android: the user opened a package file. Windows: an MSIX file that is
+  /// not from the store.
   packageFile,
 
   /// Android: an app that is not a known store installed the app.
@@ -144,17 +153,42 @@ enum InstallSourceKind {
 
   /// A developer tool installed the app: `adb`, Xcode, or the app runs
   /// on a simulator. Android: also when the app that installed it was
-  /// removed later.
+  /// removed later. macOS: a build with a certificate for development.
+  /// Windows: an MSIX package with no signature. Linux: a Snap from a
+  /// local file.
   development,
 
   /// iOS: a build for a list of registered devices.
   adHoc,
 
-  /// iOS: an in-house build of an enterprise account.
+  /// iOS: an in-house build of an enterprise account. Windows: an MSIX
+  /// package that a company installed.
   enterprise,
 
-  /// The platform gives no answer.
+  /// The platform gives no answer. Desktop: also an app that no store and no
+  /// package system installed.
   unknown,
+
+  /// Windows: the Microsoft Store.
+  microsoftStore,
+
+  /// Linux: a Flatpak.
+  flatpak,
+
+  /// Linux: a Snap.
+  snap,
+
+  /// Linux: an AppImage file.
+  appImage,
+
+  /// Linux: a package of the system, for example a deb or rpm file.
+  systemPackage,
+
+  /// macOS: from outside the App Store, signed with a Developer ID of Apple.
+  developerId,
+
+  /// macOS: a build with no certificate of Apple, as `flutter build` makes it.
+  localBuild,
 }
 
 class InstallSourceMessage {
@@ -185,6 +219,10 @@ enum DeviceIdKind {
 
   /// No identifier. The signals give the reason.
   unknown,
+
+  /// Desktop: a random identifier that the package keeps in a file of the
+  /// user.
+  localFile,
 }
 
 class DeviceIdMessage {

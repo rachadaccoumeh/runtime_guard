@@ -1,0 +1,12 @@
+name: start_web
+description: "Starts runtime_guard with the strictest configuration in a browser."
+publish_to: 'none'
+
+environment:
+  sdk: ^3.12.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  runtime_guard:
+    path: ../../

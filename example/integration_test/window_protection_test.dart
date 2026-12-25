@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
@@ -37,6 +38,11 @@ void main() {
   }, skip: !Platform.isAndroid);
 
   testWidgets('a sensitive text is on the clipboard', (tester) async {
+    // Android refuses each read while the window has no focus, for example under the notification shade.
+    for (var i = 0; i < 30 && tester.binding.lifecycleState != AppLifecycleState.resumed; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    expect(tester.binding.lifecycleState, AppLifecycleState.resumed, reason: 'the app must be in front');
     expect(await guard.copySensitive('a secret text'), isTrue);
     final copied = await Clipboard.getData(Clipboard.kTextPlain);
     expect(copied?.text, 'a secret text');

@@ -64,7 +64,7 @@ Uint8List sealSecrets(Map<String, String> values, {Random? random}) {
 /// Decrypts a file from [sealSecrets]. Throws a [FormatException] when
 /// the file is not such a file.
 Map<String, String> openSecrets(Uint8List file) {
-  if (file.length < _headerLength || !_startsWithMagic(file)) {
+  if (file.length < _headerLength || !isSealed(file)) {
     throw const FormatException('Not a runtime_guard secrets file.');
   }
   final nonce = file.sublist(4, 4 + _nonceLength);
@@ -75,7 +75,10 @@ Map<String, String> openSecrets(Uint8List file) {
   return values.map((key, value) => MapEntry(key, value as String));
 }
 
-bool _startsWithMagic(Uint8List file) {
+/// True when [file] starts as a file from [sealSecrets]. The first 4 bytes are
+/// sufficient.
+bool isSealed(Uint8List file) {
+  if (file.length < _magic.length) return false;
   for (var i = 0; i < _magic.length; i++) {
     if (file[i] != _magic[i]) return false;
   }

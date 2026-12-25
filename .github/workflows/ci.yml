@@ -40,11 +40,50 @@ jobs:
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      # Its test is only skipped on the computer of a developer.
+      - &cryptography
+        name: Get the Python package of doc/device_key.py
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-cryptography
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
       - run: flutter test
         working-directory: example
+
+  # The lowest version that pubspec.yaml permits.
+  lowest:
+    name: Dart on the lowest Flutter
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FLUTTER_VERSION: 3.44.0
+      FLUTTER_COMMIT: 559ffa3f75e7402d65a8def9c28389a9b2e6fe42
+    steps:
+      - *checkout
+      - *flutter
+      - *cryptography
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: flutter test
+        working-directory: example
+      # The names in a web build: short in a release build, readable in a profile build.
+      - &page
+        name: Make the page
+        run: |
+          flutter pub get
+          cd tool/start_web
+          flutter create --empty --platforms=web .
+          flutter build web --no-web-resources-cdn --output build/js
+          # It uses the device key. The example does not, see the job "Browser".
+          grep -q generateKey build/js/main.dart.js
+      - name: Open the page in Chrome
+        run: |
+          dart run tool/start_web/drive.dart chrome tool/start_web/build/js js
+          (cd tool/start_web && flutter build web --no-web-resources-cdn --output build/other --profile)
+          dart run tool/start_web/drive.dart chrome tool/start_web/build/other js names debug
 
   web:
     name: Browser
@@ -57,6 +96,68 @@ jobs:
         run: flutter test --platform chrome
       - name: Test as WebAssembly
         run: flutter test --platform chrome --wasm
+      - name: Check a finished build
+        run: |
+          flutter create --platforms=web --project-name runtime_guard_example .
+          flutter build web --release
+          dart run runtime_guard:check_build build/web
+          # An app that does not use the device key must not have its code.
+          test -s build/web/main.dart.js
+          if grep generateKey build/web/main.dart.js; then exit 1; fi
+          flutter build web --release --source-maps
+          code=0
+          dart run runtime_guard:check_build build/web > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'FAIL  main.dart.js.map: ' check.log
+        working-directory: example
+
+  # The checks, the facts, the device key, the close address and the header template of
+  # doc/web.md in real browsers. The cases are in tool/start_web/drive.dart.
+  page:
+    name: Page in ${{ matrix.browser }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chrome
+            runner: ubuntu-24.04
+          # On the Linux runner, Edge ends before the driver can use it.
+          - browser: edge
+            runner: windows-2025
+          - browser: firefox
+            runner: ubuntu-24.04
+          - browser: safari
+            runner: macos-26
+    steps:
+      - *checkout
+      - *flutter
+      - *page
+      - name: Permit the driver of Safari
+        if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
+      - name: JavaScript
+        run: dart run tool/start_web/drive.dart ${{ matrix.browser }} tool/start_web/build/js js
+      - name: WebAssembly, no window and release mistakes
+        if: matrix.browser == 'chrome'
+        run: |
+          build() { (cd tool/start_web && flutter build web --no-web-resources-cdn --output "build/$1" "${@:2}"); }
+          drive() { dart run tool/start_web/drive.dart "$1" "tool/start_web/build/$2" "${@:3}"; }
+          build wasm --wasm
+          drive chrome wasm wasm
+          drive headless js js
+          drive headless wasm wasm
+          build other --no-minify-js
+          drive chrome other js names
+          # Flutter 3.50.3 keeps the names of WebAssembly only with this level.
+          build other --wasm --no-minify-wasm --optimization-level=1
+          drive chrome other wasm names
+          build other --profile
+          drive chrome other js names debug
+          build other --wasm --profile
+          drive chrome other wasm debug
 
   android:
     name: Android
@@ -99,12 +200,13 @@ jobs:
         run: flutter build ios --release --no-codesign
         working-directory: example
 
-  # The package has no native checks here. It must say so and must not block the
-  # app. Then the app compares the real clock with trusted times.
+  # The strictest configuration must not block the app, with and without a
+  # configuration for the system. Then the app compares the real clock with
+  # trusted times. The cases are in tool/start_app/lib/main.dart.
   start:
     name: Start on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -112,14 +214,23 @@ jobs:
           - name: macOS
             runner: macos-26
             platform: macos
-            app: build/macos/Build/Products/Release/start_app.app/Contents/MacOS/start_app
+            app: &macos_app build/macos/Build/Products/Release/start_app.app/Contents/MacOS/start_app
+            # The Flutter template signs a release build with the App Sandbox.
+            sandbox: '"app_sandbox","value":"'
+          - name: macOS with no App Sandbox
+            runner: macos-26
+            platform: macos
+            app: *macos_app
+            sandbox: '"app_sandbox","value":null'
           - name: Windows x64
             runner: windows-2025
             platform: windows
+            architecture: x64
             app: build/windows/x64/runner/Release/start_app.exe
           - name: Windows Arm64
             runner: windows-11-arm
             platform: windows
+            architecture: arm64
             app: build/windows/arm64/runner/Release/start_app.exe
           - name: Linux
             runner: ubuntu-24.04
@@ -132,20 +243,360 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev xvfb
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev xvfb gdb cryptsetup-bin btrfs-progs
+      # Only the files that read real values. The Dart job runs them on Linux. A
+      # document test could fail on Windows because of its line ends.
+      - name: Test the native reads
+        if: matrix.platform != 'linux'
+        run: flutter test test/clock_device_test.dart test/device_record_test.dart test/native_base_test.dart test/system_fault_test.dart test/process_checks_test.dart test/computer_checks_test.dart test/network_checks_test.dart test/system_facts_test.dart test/check_build_test.dart test/macos_signature_test.dart test/windows_signature_test.dart
+      - name: Create the platform folder
+        run: flutter create --empty --platforms=${{ matrix.platform }} .
+        working-directory: tool/start_app
+      - name: Remove the App Sandbox
+        if: endsWith(matrix.sandbox, 'null')
+        run: /usr/libexec/PlistBuddy -c 'Delete :com.apple.security.app-sandbox' macos/Runner/Release.entitlements
+        working-directory: tool/start_app
       - name: Build
+        run: flutter build ${{ matrix.platform }} --release --obfuscate --split-debug-info=build/symbols
+        working-directory: tool/start_app
+      - name: Check the finished macOS build
+        if: matrix.name == 'macOS'
         run: |
-          flutter create --empty --platforms="$PLATFORM" .
-          flutter build "$PLATFORM" --release --obfuscate --split-debug-info=build/symbols
+          code=0
+          dart run runtime_guard:check_build build/macos/Build/Products/Release/start_app.app > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'FAIL  start_app.app: the signature is ad hoc' check.log
+          grep 'WARN  start_app.app: the Hardened Runtime is off' check.log
+          cp -R build/macos/Build/Products/Release/start_app.app signed.app
+          /usr/libexec/PlistBuddy -c 'Add :com.apple.security.get-task-allow bool true' debug.entitlements
+          codesign --force --deep --sign - --options runtime --entitlements debug.entitlements signed.app
+          code=0
+          dart run runtime_guard:check_build signed.app > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'FAIL  signed.app: the entitlement com.apple.security.get-task-allow' check.log
+          if grep -E 'Hardened Runtime is off|does not accept|NOT CHECKED  |security\.cs\.' check.log; then exit 1; fi
+          for right in allow-dyld-environment-variables allow-unsigned-executable-memory allow-jit; do
+            /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.$right bool true" open.entitlements
+          done
+          codesign --force --deep --sign - --options runtime --entitlements open.entitlements signed.app
+          code=0
+          dart run runtime_guard:check_build signed.app > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'WARN  signed.app: the entitlement com.apple.security.cs.allow-dyld-environment-variables' check.log
+          grep 'WARN  signed.app: the entitlement com.apple.security.cs.allow-unsigned-executable-memory' check.log
+          grep 'INFO  signed.app: the entitlement com.apple.security.cs.allow-jit' check.log
+        working-directory: tool/start_app
+      - name: Check the finished Windows build
+        if: matrix.platform == 'windows'
+        run: |
+          dart run runtime_guard:check_build build/windows/*/runner/Release | tee check.log
+          grep 'WARN  start_app.exe: no signature' check.log
+        working-directory: tool/start_app
+      - name: Check the finished Linux build
+        if: matrix.platform == 'linux'
+        run: |
+          dart run runtime_guard:check_build build/linux/x64/release/bundle | tee check.log
+          grep 'check_build: 0 FAIL, 0 WARN, 0 INFO, 0 NOT CHECKED' check.log
+          cp -R build/linux/x64/release/bundle changed
+          rm changed/lib/libapp.so
+          touch changed/data/flutter_assets/kernel_blob.bin changed/data/flutter_assets/app.linux-x64.symbols
+          code=0
+          dart run runtime_guard:check_build changed > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'FAIL  lib/libapp.so: missing' check.log
+          grep 'FAIL  data/flutter_assets/kernel_blob.bin: ' check.log
+          grep 'WARN  data/flutter_assets/app.linux-x64.symbols: ' check.log
+        working-directory: tool/start_app
+      - &start
+        name: Start
+        timeout-minutes: 15
+        run: |
+          for case in '' new raw protect clipboard close close close close close close_refused soak; do
+            echo "case: ${case:-not set}"
+            START_APP_CASE=$case $APP | tee start.log
+            grep -q START_APP_OK start.log
+            # Only a debug build prints this line.
+            if grep 'runtime_guard: your checks' start.log; then exit 1; fi
+          done
         env:
-          PLATFORM: ${{ matrix.platform }}
+          APP: ${{ matrix.app }}
         working-directory: tool/start_app
-      - name: Start
-        timeout-minutes: 2
+      - name: Compare copies with another signature on macOS
+        if: matrix.platform == 'macos'
+        timeout-minutes: 10
+        run: ./own_copy_macos.sh build/macos/Build/Products/Release/start_app.app
+        working-directory: tool/start_app
+      - name: Compare copies with another signature on Windows
+        if: matrix.platform == 'windows'
+        timeout-minutes: 10
+        shell: powershell
+        run: ./own_copy_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release -Architecture ${{ matrix.architecture }}
+        working-directory: tool/start_app
+      - name: Compare copies from other places on Linux
+        if: matrix.platform == 'linux'
+        timeout-minutes: 10
+        run: ./own_copy_linux.sh build/linux/x64/release/bundle
+        working-directory: tool/start_app
+      - name: Attach a debugger and hook libraries on macOS
+        if: matrix.platform == 'macos'
+        timeout-minutes: 10
+        run: ./tools_macos.sh build/macos/Build/Products/Release/start_app.app
+        working-directory: tool/start_app
+      - name: Attach a debugger and hook libraries on Windows
+        if: matrix.platform == 'windows'
+        timeout-minutes: 10
+        shell: powershell
+        run: ./tools_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release -Frida
+        working-directory: tool/start_app
+      - name: Attach a debugger and hook libraries on Linux
+        if: matrix.platform == 'linux'
+        timeout-minutes: 10
+        run: ./tools_linux.sh build/linux/x64/release/bundle
+        working-directory: tool/start_app
+      # A normal build must not have the name of the function for System Integrity
+      # Protection, so this needs a second build.
+      - name: Compare the computer and its network on macOS
+        if: matrix.platform == 'macos'
+        timeout-minutes: 15
         run: |
-          ${{ matrix.app }} | tee start.log
-          grep -q START_APP_OK start.log
+          app=build/macos/Build/Products/Release/start_app.app
+          cp -R "$app" normal.app
+          flutter build macos --release --obfuscate --split-debug-info=build/symbols --dart-define=RUNTIME_GUARD_SIP=true
+          ./computer_macos.sh normal.app "$app"
         working-directory: tool/start_app
+      - name: Compare the computer and its network on Windows
+        if: matrix.platform == 'windows'
+        timeout-minutes: 15
+        shell: powershell
+        run: ./computer_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release
+        working-directory: tool/start_app
+      - name: Compare the computer and its network on Linux
+        if: matrix.platform == 'linux'
+        timeout-minutes: 10
+        run: ./computer_linux.sh build/linux/x64/release/bundle
+        working-directory: tool/start_app
+      - name: Compare the device record on macOS and Linux
+        if: matrix.platform != 'windows'
+        timeout-minutes: 10
+        run: ./device_unix.sh $APP
+        env:
+          APP: ${{ matrix.app }}
+        working-directory: tool/start_app
+      - name: Compare the device record on Windows
+        if: matrix.platform == 'windows'
+        timeout-minutes: 10
+        shell: powershell
+        run: ./device_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release
+        working-directory: tool/start_app
+      - name: Compare the facts on macOS
+        if: matrix.platform == 'macos'
+        timeout-minutes: 10
+        run: ./facts_macos.sh build/macos/Build/Products/Release/start_app.app
+        working-directory: tool/start_app
+      - name: Compare the facts on Windows
+        if: matrix.platform == 'windows'
+        timeout-minutes: 10
+        shell: powershell
+        run: ./facts_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release -Architecture ${{ matrix.architecture }}
+        working-directory: tool/start_app
+      - name: Compare the facts on Linux
+        if: matrix.platform == 'linux'
+        timeout-minutes: 10
+        run: ./facts_linux.sh build/linux/x64/release/bundle
+        working-directory: tool/start_app
+      # Linux gives the memory image to a program or writes a file. Both must be there
+      # without the limit, and must stay away with it.
+      - name: Crash with and without the limit of the memory image
+        if: matrix.platform == 'linux'
+        run: |
+          images=$(mktemp -d "$RUNNER_TEMP/images.XXXXXX")
+          test -n "$images"
+          printf '#!/bin/sh\ncat > "%s/image.$1"\n' "$images" > "$images/keep"
+          chmod 755 "$images/keep"
+          chmod 777 "$images"
+          ulimit -S -c unlimited
+          for pattern in "|$images/keep %p" "$images/image.%p"; do
+            sudo sysctl -w "kernel.core_pattern=$pattern"
+            for case in crash crash_hardened; do
+              code=0
+              START_APP_CASE=$case $APP > start.log || code=$?
+              cat start.log
+              grep -q START_APP_CRASH start.log
+              test "$code" = 134
+              sleep 3
+              count=$(sudo find "$images" -name 'image.*' -size +0 | wc -l)
+              echo "$pattern, $case: $count"
+              if [ "$case" = crash ]; then test "$count" -gt 0; else test "$count" = 0; fi
+              sudo find "$images" -name 'image.*' -delete
+            done
+          done
+        env:
+          APP: ${{ matrix.app }}
+        working-directory: tool/start_app
+      - name: Compare the App Sandbox
+        if: matrix.sandbox
+        run: grep -F "$SANDBOX" start.log
+        env:
+          SANDBOX: ${{ matrix.sandbox }}
+        working-directory: tool/start_app
+      # Only a look: a runner is no normal computer, and its Defender can be off.
+      - name: Scan with Microsoft Defender
+        if: matrix.platform == 'windows'
+        env:
+          MSYS_NO_PATHCONV: 1
+        run: |
+          defender="$PROGRAMFILES\\Windows Defender\\MpCmdRun.exe"
+          if [ ! -f "$defender" ]; then
+            echo "::notice::Not scanned: this runner has no Microsoft Defender."
+            exit 0
+          fi
+          code=0
+          "$defender" -Scan -ScanType 3 -DisableRemediation -File "$(cygpath -wa build/windows/*/runner/Release)" || code=$?
+          echo "::notice::Microsoft Defender ended with $code. 0 is no finding, 2 is a finding or an error of the scan."
+        working-directory: tool/start_app
+      - name: Keep the x64 app for the Arm runner
+        if: matrix.name == 'Windows x64'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: start_app_x64
+          path: tool/start_app/build/windows/x64/runner/Release
+          if-no-files-found: error
+          retention-days: 1
+
+  x64_on_arm:
+    name: Start the x64 app on Windows Arm64
+    needs: start
+    if: ${{ !cancelled() }}
+    runs-on: windows-11-arm
+    timeout-minutes: 25
+    strategy:
+      matrix:
+        app: [x64/start_app.exe]
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: start_app_x64
+          path: tool/start_app/x64
+      - *start
+      - name: Compare copies with another signature
+        timeout-minutes: 10
+        shell: powershell
+        run: ./own_copy_windows.ps1 -Release x64 -Architecture x64
+        working-directory: tool/start_app
+      - name: Attach a debugger and hook libraries
+        timeout-minutes: 10
+        shell: powershell
+        run: ./tools_windows.ps1 -Release x64
+        working-directory: tool/start_app
+      - name: Compare the computer and its network
+        timeout-minutes: 10
+        shell: powershell
+        run: ./computer_windows.ps1 -Release x64
+        working-directory: tool/start_app
+      - name: Compare the device record
+        timeout-minutes: 10
+        shell: powershell
+        run: ./device_windows.ps1 -Release x64
+        working-directory: tool/start_app
+      - name: Compare the facts
+        timeout-minutes: 10
+        shell: powershell
+        run: ./facts_windows.ps1 -Release x64 -Architecture x64
+        working-directory: tool/start_app
+
+  # The native code in a loop with a count of its handles and its memory, then with
+  # the memory tool of the system. Each tool must also find a planted error, and a
+  # missing tool stops the job. See tool/soak/soak.dart.
+  memory:
+    name: Memory on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26, ubuntu-24.04, windows-2025, windows-11-arm]
+    env:
+      # The setting of the page heap counts for each program with this name.
+      SOAK: ./rg_soak.exe
+      # Git Bash would read /p as a path.
+      MSYS_NO_PATHCONV: 1
+    steps:
+      - *checkout
+      - *flutter
+      - run: flutter pub get
+      - name: Compile
+        run: dart compile exe tool/soak/soak.dart -o rg_soak.exe
+      - name: 10,000 scans, then with a planted leak
+        run: |
+          DART_VM_OPTIONS=--old_gen_heap_size=12 $SOAK 10000
+          $SOAK 10000 --in-main
+          $SOAK 10000 --calls
+          if $SOAK 10000 --leak > soak.log; then exit 1; fi
+          grep SOAK_FAILED soak.log
+      - name: leaks
+        if: runner.os == 'macOS'
+        run: |
+          leaks --atExit -- $SOAK 200
+          leaks --atExit -- $SOAK 200 --in-main
+          if leaks --atExit -- $SOAK 200 --in-main --leak > leaks.log; then exit 1; fi
+          grep -E '[1-9][0-9]* leaks for' leaks.log
+          # AppKit keeps some objects of the first copy, 5 or 6 of them. 2,000 calls must not lose more.
+          for calls in 1 2000; do
+            leaks --atExit -- $SOAK $calls --calls > leaks.log || true
+            grep SOAK_OK leaks.log
+            grep -oE '[0-9]+ leaks? for .*' leaks.log | tee "leaks_$calls.log"
+          done
+          (( $(cut -d' ' -f1 leaks_2000.log) <= $(cut -d' ' -f1 leaks_1.log) + 10 ))
+      - name: Guard Malloc
+        if: runner.os == 'macOS'
+        env:
+          DYLD: /usr/lib/libgmalloc.dylib
+        run: |
+          for calls in --in-main --calls; do
+            DYLD_INSERT_LIBRARIES=$DYLD $SOAK 200 $calls 2>&1 | tee soak.log
+            grep -q 'GuardMalloc.*version' soak.log
+          done
+          if DYLD_INSERT_LIBRARIES=$DYLD $SOAK --bad-write > soak.log 2>&1; then exit 1; fi
+          grep BAD_WRITE soak.log
+          if grep BAD_WRITE_NOT_FOUND soak.log; then exit 1; fi
+      # Flutter does not have the parts for it, so this needs the same version of
+      # the Dart SDK. The loop counts the leaks: Dart itself ends with open memory.
+      - name: AddressSanitizer
+        if: runner.os == 'Linux'
+        env:
+          DART_VERSION: 3.14.3
+          DART_SHA256: 648ebde962aab334099dcb5f9bbbce7c58e7b89a343ae8b28290c9723bfabe02
+          ASAN_OPTIONS: detect_leaks=0
+        run: |
+          flutter --version | grep -F "Dart $DART_VERSION"
+          curl -sSfo "$RUNNER_TEMP/dart.zip" "https://storage.googleapis.com/dart-archive/channels/stable/release/$DART_VERSION/sdk/dartsdk-linux-x64-release.zip"
+          echo "$DART_SHA256  $RUNNER_TEMP/dart.zip" | sha256sum --check
+          unzip -q "$RUNNER_TEMP/dart.zip" -d "$RUNNER_TEMP"
+          dart="$RUNNER_TEMP/dart-sdk/bin"
+          "$dart/dart" compile aot-snapshot --target-sanitizer=asan tool/soak/soak.dart -o rg_soak.aot
+          "$dart/dartaotruntime_asan" rg_soak.aot 200 --in-main
+          "$dart/dartaotruntime_asan" rg_soak.aot 200
+          "$dart/dartaotruntime_asan" rg_soak.aot 200 --calls
+          if "$dart/dartaotruntime_asan" rg_soak.aot --bad-write > soak.log 2>&1; then exit 1; fi
+          grep 'ERROR: AddressSanitizer: heap-buffer-overflow' soak.log
+      - name: Page heap
+        if: matrix.runner == 'windows-2025'
+        run: |
+          gflags='C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\gflags.exe'
+          test -f "$gflags"
+          "$gflags" /p /enable rg_soak.exe /full
+          $SOAK 200 --in-main
+          $SOAK 200
+          $SOAK 200 --calls
+          if $SOAK --bad-write > soak.log 2>&1; then exit 1; fi
+          grep BAD_WRITE soak.log
+          if grep BAD_WRITE_NOT_FOUND soak.log; then exit 1; fi
+          "$gflags" /p /disable rg_soak.exe
 
   package:
     name: Package
@@ -157,4 +608,4 @@ jobs:
       - name: Check the archive for pub.dev
         run: |
           flutter pub publish --dry-run 2>&1 | tee "$RUNNER_TEMP/archive.txt"
-          ! grep -E 'start_app|\.github|ci\.yml' "$RUNNER_TEMP/archive.txt"
+          ! grep -E 'start_app|start_web|soak|\.github|ci\.yml' "$RUNNER_TEMP/archive.txt"

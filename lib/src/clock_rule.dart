@@ -1,4 +1,7 @@
-import 'messages.g.dart';
+import 'dart:math';
+
+// This file and the other clock files import no Flutter library, so plain Dart
+// can compile them for the memory tools in tool/soak.
 
 /// The saved trusted time. All times are in milliseconds. A tick is the time
 /// since the start of the device: the user cannot set it.
@@ -68,14 +71,21 @@ class ClockRecord {
 
   static int _drift(int milliseconds) => milliseconds ~/ 10000;
 
-  ClockRecord _copyWith({int? lastTick, bool? isExact, String? boot}) => ClockRecord(
+  /// Adds the hashes that this record does not have yet. Only for a record of
+  /// this process: for another one, they can be from another run of the device.
+  ClockRecord withIds({required String boot, required String device}) => _copyWith(
+        boot: this.boot.isEmpty ? boot : null,
+        device: this.device.isEmpty ? device : null,
+      );
+
+  ClockRecord _copyWith({int? lastTick, bool? isExact, String? boot, String? device}) => ClockRecord(
         trusted: trusted,
         error: error,
         trustedTick: trustedTick,
         lastTick: lastTick ?? this.lastTick,
         isExact: isExact ?? this.isExact,
         boot: boot ?? this.boot,
-        device: device,
+        device: device ?? this.device,
         salt: salt,
         counter: counter,
         counterFloor: counterFloor,
@@ -114,8 +124,22 @@ class ClockReading {
   final int? counter;
 }
 
+/// The states of the time check, as in `CheckState`, which needs Flutter.
+enum ClockState {
+  /// The clock is right.
+  clean,
+
+  /// The clock is wrong.
+  detected,
+
+  /// There is no proof.
+  unknown,
+}
+
 /// The answer of the rule. [record] is the record to save, null when there is none.
-typedef ClockAnswer = ({CheckState state, String? reason, ClockRecord? record});
+/// [rest] is for a detected answer: the reason why the check could not be clean here,
+/// also with a right clock. Null when it could.
+typedef ClockAnswer = ({ClockState state, String? reason, String? rest, ClockRecord? record});
 
 /// Two reads can come in the wrong order, so a tick that is a little lower proves nothing.
 const int _tickMargin = 5000;
@@ -128,10 +152,10 @@ const int _tickMargin = 5000;
 /// tick can stop while the device sleeps: a clock that is ahead then proves
 /// nothing.
 ClockAnswer assessClock(ClockRecord? saved, ClockReading now, int tolerance, {bool countsSleep = true}) {
-  if (saved == null) return (state: CheckState.unknown, reason: 'no_trusted_time', record: null);
+  if (saved == null) return (state: ClockState.unknown, reason: 'no_trusted_time', rest: null, record: null);
 
   final record = _prepare(saved, now);
-  final isSameBoot = now.isSameProcess || (record.boot.isNotEmpty && record.boot == now.boot);
+  final isSameBoot = _isSameBoot(record, now);
   final error = record.error + record.drift(now.tick);
   final isBehind = now.wall < record.floor(now.tick) - tolerance;
   final isAhead = now.wall > record.trusted + (now.tick - record.trustedTick) + tolerance + error;
@@ -139,32 +163,55 @@ ClockAnswer assessClock(ClockRecord? saved, ClockReading now, int tolerance, {bo
 
   if (record.isExact && isSameBoot) {
     return switch ((isBehind, isAhead)) {
-      (true, _) => (state: CheckState.detected, reason: 'clock_behind', record: moved),
-      (_, false) => (state: CheckState.clean, reason: null, record: moved),
-      _ when countsSleep => (state: CheckState.detected, reason: 'clock_ahead', record: moved),
-      _ => (state: CheckState.unknown, reason: 'clock_ahead_not_proved', record: moved),
+      (true, _) => (state: ClockState.detected, reason: 'clock_behind', rest: null, record: moved),
+      (_, false) => (state: ClockState.clean, reason: null, rest: null, record: moved),
+      _ when countsSleep => (state: ClockState.detected, reason: 'clock_ahead', rest: null, record: moved),
+      _ => (state: ClockState.unknown, reason: 'clock_ahead_not_proved', rest: null, record: moved),
     };
   }
   // An exact record with no proof of the same run stays as it is.
   final next = record.isExact ? record : moved;
   final counterFloor = record.floorOfCounter(now.counter);
+  final unproved = record.isExact && !isAhead ? 'same_boot_not_proved' : 'not_verified_since_reboot';
   if (isBehind || (counterFloor != null && now.wall < counterFloor - tolerance)) {
-    return (state: CheckState.detected, reason: 'clock_behind', record: next);
+    return (state: ClockState.detected, reason: 'clock_behind', rest: unproved, record: next);
   }
   if (record.isExact && !isAhead) {
     return (
-      state: CheckState.unknown,
-      reason: 'same_boot_not_proved',
+      state: ClockState.unknown,
+      reason: unproved,
+      rest: null,
       // A new run can look like this one when the trusted time came soon after a start.
       record: record.trustedTick > 2 * (tolerance + error) ? moved : record,
     );
   }
-  return (state: CheckState.unknown, reason: 'not_verified_since_reboot', record: next);
+  return (state: ClockState.unknown, reason: unproved, rest: null, record: next);
 }
+
+/// The earliest and the latest possible real time. [record] is the record that
+/// [assessClock] gave for this run of the device. The latest time is null when
+/// the same run is not proved, and when the tick can stop while the device
+/// sleeps. The device clock is not in the answer.
+({int earliest, int? latest}) rangeOf(ClockRecord record, ClockReading now, {bool countsSleep = true}) {
+  final floor = record.floor(now.tick);
+  final isProved = countsSleep && record.isExact && _isSameBoot(record, now);
+  return (
+    earliest: max(floor, record.floorOfCounter(now.counter) ?? floor),
+    latest: isProved ? record.trusted + (now.tick - record.trustedTick) + record.error + record.drift(now.tick) : null,
+  );
+}
+
+bool _isSameBoot(ClockRecord record, ClockReading now) =>
+    now.isSameProcess || (record.boot.isNotEmpty && record.boot == now.boot);
 
 /// Makes the record a lower limit when the device or its run is not surely the same.
 ClockRecord _prepare(ClockRecord record, ClockReading now) {
-  final isOtherDevice = !now.isSameProcess && (now.device.isEmpty || now.device != record.device);
+  // One failed read of the identifier must not cost the user the trusted time:
+  // the same run of a device is also the same device.
+  final isDeviceKnown = record.device.isNotEmpty && now.device.isNotEmpty;
+  final isOtherDevice = isDeviceKnown
+      ? !now.isSameProcess && now.device != record.device
+      : !_isSameBoot(record, now);
   final isTickLower = now.tick < record.lastTick - _tickMargin;
   final isBootKnown = record.boot.isNotEmpty && now.boot.isNotEmpty;
 

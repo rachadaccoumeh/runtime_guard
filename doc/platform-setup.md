@@ -152,3 +152,213 @@ signal is off and the other signals still work.
 An app that links with the iOS 27 SDK can declare
 [25 names at most](https://developer.apple.com/documentation/uikit/uiapplication/canopenurl(_:)), and this list uses 7.
 Apple deprecated the call that reads them in iOS 27.
+
+## Desktop and web
+
+[Web](web.md) has the headers for your server and the values for `WebGuardConfig`. [Desktop and web apps](desktop-and-web.md)
+has the steps for storage, signing, one copy of the app and the sign-out.
+
+Before you publish, run `dart run runtime_guard:check_build <path>` on the finished build. It finds a missing
+signature, a Hardened Runtime that is off (the Flutter template does not turn it on), a debug build, public source maps,
+files with the names of your code and files with keys. [Check a finished build](build-check.md) also has the steps to sign a macOS app and a Windows app.
+
+### Who signed the app
+
+`appIntegrity` on Windows and macOS needs your values. Read them one time from the build that you give to your users:
+
+```dart
+debugPrint('${await RuntimeGuard.instance.appSigners()}');
+debugPrint('${await RuntimeGuard.instance.installSource()}');
+```
+
+A build of `flutter build` has no signature, so sign it first: see [Check a finished build](build-check.md).
+
+| System | Value | Field |
+|---|---|---|
+| Windows, `.exe` with a signature | `CN=Example Ltd; O=Example Ltd` | `WindowsGuardConfig.signers` |
+| Windows, MSIX package | The package family name, for example `Example.App_8wekyb3d8bbwe` | `WindowsGuardConfig.signers` |
+| macOS | The Team ID, for example `ABCDE12345` | `MacosGuardConfig.teamIds` |
+| Linux | The Flatpak identifier or the Snap name, as you gave it to the store. No call reads it | `LinuxGuardConfig.packageNames` |
+
+- **Start with `report`.** When the reports of your real users show no problem, raise a key with `reasonStrengths`, for
+  example `win_other_signer` or `mac_signature_mismatch`.
+- **A new certificate with the same name** needs no change. When your company gets a new name, add the new text in an
+  update before you sign with the new certificate, and keep the old one for the copies that are out there.
+- **The Microsoft Store signs a package again,** but the family name stays. Read it from an install of the store.
+- `allowedSources` is for an app that comes only from a store or a package. On Windows, each copy that is not an MSIX
+  package is then a sign.
+
+### Debugger and hook tools
+
+`debug` and `hooks` on a desktop need no value from you, only their name in the `checks` of the system:
+
+```dart
+RuntimeGuardConfig(
+  enforce: false,
+  checks: {Threat.debug: ThreatAction.report, Threat.hooks: ThreatAction.report},
+  windows: WindowsGuardConfig(checks: {Threat.debug, Threat.hooks}),
+  macos: MacosGuardConfig(
+    checks: {Threat.debug, Threat.hooks},
+    allowedLibraries: ['Driver.dylib'], // from your reports, or leave it out
+  ),
+  linux: LinuxGuardConfig(checks: {Threat.debug, Threat.hooks}),
+)
+```
+
+- **macOS: read your reports before you raise `mac_library_outside_app`.** An audio plug-in, an input method, a printer
+  driver or a tool of a company can put a library into an honest app. Add its file name to `allowedLibraries`.
+- **macOS: turn on the Hardened Runtime.** macOS itself then refuses a debugger and a foreign library, and no check does
+  more. See [Check a finished build](build-check.md#sign-a-macos-app).
+- The package does not refuse a debugger on a desktop: `denyDebugger` is for iOS only.
+- What each check does not see is in [Limits](limits.md#checks-for-desktop-and-web).
+
+### The computer and its network
+
+These checks need only their name in the `checks` of the system. `malware` also needs your list:
+
+```dart
+RuntimeGuardConfig(
+  enforce: false,
+  checks: {
+    Threat.privilegedAccess: ThreatAction.report,
+    Threat.systemVPN: ThreatAction.report,
+    Threat.malware: ThreatAction.report,
+  },
+  windows: WindowsGuardConfig(
+    checks: {Threat.privilegedAccess, Threat.systemVPN, Threat.malware},
+    watchedPrograms: ['example-remote.exe'], // the file name with .exe and no path, as in "Details" of the Task Manager
+  ),
+  macos: MacosGuardConfig(
+    checks: {Threat.privilegedAccess, Threat.systemVPN, Threat.malware},
+    watchedPrograms: ['com.example.remote'], // the bundle identifier
+  ),
+  linux: LinuxGuardConfig(checks: {Threat.privilegedAccess, Threat.systemVPN}),
+)
+```
+
+| Check | Windows | macOS | Linux |
+|---|---|---|---|
+| `privilegedAccess` | The app has administrator rights | The app runs as root, or macOS started with an option against its signature tests | The app runs as root |
+| `simulator` | Name of the hardware, Windows Sandbox | The answer of macOS | Name of the hardware, WSL |
+| `bootloader` | Test signatures, kernel debugger, no signature test | - | - |
+| `passcode` | - | The account has no password | - |
+| `malware` | `watchedPrograms` | `watchedPrograms` | - |
+| `systemVPN` | The main route | The main interface | The main route |
+| `proxy` | Settings and environment | Settings | Environment |
+| `unsecureWifi` | - | Open network or WEP | - |
+
+- **They are for your reports.** Honest users have a virtual machine, a VPN or a proxy, and support staff use remote
+  control tools. Never block for one of these signs alone.
+- **macOS with the App Sandbox:** `unsecureWifi` needs the right `com.apple.security.network.client`, which an app with
+  internet has already. The other checks need no right.
+- **Keep `watchedPrograms` short, or empty.** A list of program names inside an app can raise the score of an antivirus
+  product. On Windows the check also asks for the list of the running programs, as some harmful programs do.
+- **Tell your users** when you use `watchedPrograms`: see [Privacy](privacy.md).
+- **System Integrity Protection** of macOS has no public function. For an app that you give only to your own computers, build
+  with `--dart-define=RUNTIME_GUARD_SIP=true`: `privilegedAccess` then also has `mac_sip_debug_off` and `mac_sip_partial`.
+  **Never do this in a build for the App Store**, because Apple refuses functions that are not public. A normal build does
+  not have the name of the function, and the CI of this package looks for it.
+
+### Facts about the computer
+
+`systemFacts` reads only the facts that you name. It needs no configuration and no `start()`. A fact is information and
+never a threat, and it is not in `serverReport()`.
+
+```dart
+final facts = await RuntimeGuard.instance.systemFacts({SystemFact.remoteSession, SystemFact.secureHardware});
+if (facts[SystemFact.remoteSession] == true) {
+  // For example: do not show the secret on this screen.
+}
+```
+
+A fact that is **not in the answer** does not exist on this system. **Null** means that it could not be read: never read
+it as false.
+
+| Fact | Windows | macOS | Linux |
+|---|---|---|---|
+| `secureBoot`: only signed systems start | yes | no | yes, not in a sandbox |
+| `memoryIntegrity`: protects the memory of Windows | yes | no | no |
+| `secureHardware`: a TPM 2.0 or a Secure Enclave is there | yes | yes | yes |
+| `developerMode` | yes | no | no |
+| `antivirusActive` | yes | no | no |
+| `addedRootCertificates`: a number | this user | this user and the administrator | no |
+| `remoteSession` | yes | yes | no |
+| `screenLocked` | yes | no | no |
+| `microphoneInUse` | no | yes | no |
+| `emulatedProcessor`: an app for Intel on an Arm processor | yes | yes | no |
+| `sandbox`: its name | yes | yes | yes |
+| `foreignLibraries`: at most 10 file names | yes | yes | yes |
+| `appFolderWritable`: this user can change the app folder | yes | no | yes |
+| `programReplaced`: an update came while the app runs | no | no | yes, not in a Snap or an AppImage |
+| `displayServer`: `wayland` or `x11` | no | no | yes |
+| `loaderVariables`: the names of settings that put a library into the app | no | no | yes |
+| `storageEncrypted`: true or null, never false | no | no | yes |
+| `changedAppCode`: `.exe` and `flutter_windows.dll` in the memory | yes | no | no |
+
+- **Do not block a user for a fact.** Each value is normal on many honest computers. The comment of each `SystemFact` has
+  its limit.
+- **A person who controls the computer can change each answer.**
+- **Do not send all facts together.** They can identify a computer. `foreignLibraries` shows which programs a person has.
+  See [Privacy](privacy.md).
+- The call waits at most 15 seconds. A fact that needs longer is null.
+
+### Protect the files of the app
+
+A check inside the app cannot protect the files of the app: who can change them can also change the check. The system can.
+
+- **Windows:** without MSIX, install the app in a folder that a normal user cannot write, such as `C:\Program Files`.
+  With MSIX, `AppxManifest.xml` can ask Windows to compare the files with their signature at each start:
+
+  ```xml
+  <Package xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+      IgnorableNamespaces="uap10">
+    <Properties>
+      <uap10:PackageIntegrity>
+        <uap10:Content Enforcement="on" />
+      </uap10:PackageIntegrity>
+    </Properties>
+  </Package>
+  ```
+
+  It needs [Windows 10 2004](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-uap10-packageintegrity).
+  Without the `Content` element Windows enforces nothing, and the Flutter tool `msix` 3.18.0 does not write it:
+  [The lines for MSIX](desktop-and-web.md#the-lines-for-msix) tells where to add it. For a
+  changed file Windows can refuse the start and offer a repair. We did not test it.
+- **macOS:** the Hardened Runtime and the notarization of Apple, see [Check a finished build](build-check.md). macOS
+  compares all files of the app at the first start of a download, and not at each later one. `checkFiles: true` finds a
+  damaged Dart file later.
+- **Linux:** give the app as a Flatpak, a Snap or a package of the system. The user then cannot write its files with no
+  administrator right.
+- **All:** compare the files with your release from outside the app when you must know that nobody changed them.
+
+### Limit the process
+
+`hardenProcess()` works on Windows and Linux. Call it before all other code, because it changes nothing that already
+loaded:
+
+```dart
+Future<void> main() async {
+  await RuntimeGuard.instance.hardenProcess();
+  runApp(const MyApp());
+}
+```
+
+- It returns `false` on each other system, and when one part did not work. Do not stop the app for it.
+- **Windows:** start each function of your app that uses a plugin with a library, one time, before you release. A plugin
+  that finds its library through `PATH` or in the current folder stops to work, and nothing can undo that while the app
+  runs. Install the app in a folder that a normal user cannot write: this call does not protect the folder of the app.
+- **Linux:** the soft limit of the core file becomes 1. You also get no memory image for your own search of an error.
+
+### Close a file for other users
+
+On Linux and macOS, a new file of an app can often be read by each user of the computer. Close it before you write the
+secret:
+
+```dart
+final file = await File(path).create(recursive: true);
+final mustClose = Platform.isLinux || Platform.isMacOS;
+if (mustClose && !await RuntimeGuard.instance.protectFile(path)) {
+  throw FileSystemException('Other users can possibly read this file', path);
+}
+await file.writeAsString(text);
+```

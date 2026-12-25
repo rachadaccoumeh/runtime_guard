@@ -16,7 +16,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first `setTrustedTime`, see [Desktop and web](#desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except these checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). With `WebGuardConfig`, web has 4 more checks: see [Web](web.md). With `WindowsGuardConfig`, `MacosGuardConfig` or `LinuxGuardConfig`, that system has more checks: see [What works where](../README.md#what-works-where) and [Checks for desktop and web](#checks-for-desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
 
 ## What an attacker can change
 
@@ -322,7 +322,7 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   what the app reads from its memory map hides the sign, and LSPosed 2.2.3 did not make this
   memory in a test on Android 14. A hook framework is in the app process only when one of its modules is set for this app.
 - **`hooks`: a current hook framework can give only a weak sign.** Own test with LSPosed 2.2.3 and ReZygisk
-  1.0.0 with a module that hooked the app: the weak `system_code_changed:libart.so` was the only sign, so no
+  1.0.0 or NeoZygisk 2.4, with a module that hooked the app: the weak `system_code_changed:libart.so` was the only sign, so no
   block. Before this sign existed, `hooks` was `clean` there. `runtime_compiler_replaced` did not fire,
   because the app did not see the mount. A clean result never proves that no hook is there: use a server check
   for each action that matters.
@@ -399,10 +399,12 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
 
 ## Changed clock
 
-`timeSpoofing` compares the device clock with the last time that your server gave (`setTrustedTime`). The
+`timeSpoofing` compares the device clock with the last time that your server gave (`updateTrustedTime`
+or `setTrustedTime`). The
 package saves that time together with the time since the start of the device, which the user cannot set. A
 clock is wrong when the difference is above `timeTolerance` plus one minute and plus 100 parts in a million
-(about 4 minutes in 30 days).
+(about 4 minutes in 30 days). After `updateTrustedTime` on desktop and web it is not one minute, but half of the
+request time plus 2 seconds.
 
 | Situation | Android | iOS |
 |---|---|---|
@@ -425,7 +427,7 @@ clock and for one that is ahead, and `clock_behind` for one that is behind.
 
 ### Desktop and web
 
-On Linux, macOS, Windows and web the check is `notSupported` until the first `setTrustedTime`. After it, each
+On Linux, macOS, Windows and web the check is `notSupported` until the first trusted time. After it, each
 reason is weak, because the user can change or delete the saved time. So nothing blocks, unless
 `Threat.timeSpoofing` is in `strictThreats` or, for `unknown`, in `unknownIsThreat`.
 
@@ -435,9 +437,13 @@ reason is weak, because the user can change or delete the saved time. So nothing
 | The app started again, the device stayed on | The same. On Windows only until the user signs out | The same as in the next row, also for a second tab and after a reload |
 | The device started again, no new trusted time | A clock before the earliest possible time is found (`clock_behind`). Each other clock, also a right one, is `unknown` (`not_verified_since_reboot`). A Mac also counts the time when it was off | The same, with no time when the page was closed |
 
-- **When it checks:** at a scan, at `setTrustedTime`, and when the app comes back from the background. When its
+- **When it checks:** at a scan, at each new trusted time, and when the app comes back from the background. When its
   window only lost the focus, it checks only if the app is blocked or the last scan started 30 seconds ago or earlier. There is no live
   listener, and no check on the way to the background as on a phone.
+- **A slow computer.** On a desktop the file, the registry and the identifiers are read in a helper isolate, so the
+  window does not wait. A disk or a system service that does not answer before `scanTimeout` gives `unknown`
+  (`scan_timeout`). The run of the app that got the trusted time needs no file: it gives its normal answer after half
+  of `scanTimeout`. The package never starts a second read while the first one still runs.
 - **A computer or virtual machine that pauses.** When its timer stops, a right clock looks ahead (`clock_ahead`).
   Windows can also set an old time after a start with no network (`clock_behind`). A new trusted time corrects
   the first one, the network time the second one.
@@ -479,6 +485,10 @@ Do not put `Threat.timeSpoofing` in `unknownIsThreat` for this: it blocks each h
 trusted time, after a restart of the device and, on iOS, after a restart of the app. How to give a good
 server time: see [Network and storage](network-and-storage.md#a-server-time-for-timespoofing).
 
+On desktop and web, `trustedNow()` gives the earliest possible real time also when the answer is not `clean`. It has
+[two rules](network-and-storage.md#the-time-for-an-expiry-or-an-unlock-date) for an expiry and for an unlock date. On
+Android and iOS it is always empty in this version.
+
 **Honest users who can get an alarm:**
 
 - **Empty battery.** The clock can start at an old date, so `clock_behind`, `clock_before_build` or, on
@@ -490,10 +500,135 @@ server time: see [Network and storage](network-and-storage.md#a-server-time-for-
 - **A clock that the user set by hand to correct a wrong time zone.** A good text is: "Turn on the automatic
   time zone."
 - **A wrong server time.** It makes each right clock wrong, for all users at once. A time that your app gives
-  some minutes late does the same for one user (`clock_skew`, strong). It stays on the device until
-  the next `setTrustedTime`, also after a restart of the app. A new trusted time always replaces the old one.
+  some minutes late does the same for one user (`clock_skew`, strong): `updateTrustedTime` refuses such a time,
+  `setTrustedTime` cannot. It stays on the device until the next trusted time, also after a restart of the app. A new
+  trusted time always replaces the old one.
 - **A device timer that stops,** for example in a paused emulator or virtual machine. A right clock then looks
   ahead (`clock_skew`, strong). A new trusted time clears it.
+
+## Checks for desktop and web
+
+The rules for the checks of `WindowsGuardConfig`, `MacosGuardConfig`, `LinuxGuardConfig` and `WebGuardConfig`. For the
+ones of a page, see [Web](web.md).
+
+- **Nothing blocks before you raise a key.** Each reason that starts with `win_`, `mac_`, `linux_` or `web_` is
+  weak, `strictThreats` does not count for it, and an `unknown` result does not block.
+- **Two exceptions, as before:**
+  - `dart_not_obfuscated` is strong on desktop. A desktop build without `--obfuscate` is a threat when
+    `obfuscationIssues` is selected.
+  - `timeSpoofing` in `unknownIsThreat` can block. On web it is `unknown` for an honest user after each load of the
+    page, until the next trusted time. `strictThreats` also counts for its reasons.
+- **A failed read is `unknown` and never `clean`.** A missing library of the system and a refused read take only the
+  result of their own check. But Dart cannot catch a crash in native code.
+- **The time limit ends the wait and not the read.** Dart cannot stop a call of the system. The package does not
+  start the same read again while it still runs. When the user closes the app while a read hangs, the window goes away,
+  but the process stays until the system answers. The close action of the package waits one second for the read and then
+  ends the process.
+- **The reads of a desktop wait for each other.** A read that hangs, for example on a network disk that is gone, stops the
+  next ones for 5 seconds at most. When four reads hang at the same time, the others give `unknown` (`scan_timeout`) until
+  one of them ends.
+- `FakeRuntimeGuard` for your tests uses the rules of a phone, also in a test for desktop: `unknownIsThreat` counts
+  for each check there.
+- **A person with your files can remove a check from them.** `appIntegrity` on a desktop finds a copy that somebody
+  signed again or damaged, and not a skilled attacker.
+- **`appIntegrity` on Windows, for an app that is not an MSIX package,** checks only the `.exe`. Your Dart code
+  (`data\app.so`), the libraries and the assets have no such seal: a clean result says it with `win_only_exe_checked`. It
+  compares the name in the certificate and not the certificate. It asks no server, so a certificate that was withdrawn
+  is not found. A computer that does not trust the certificate gives `unknown` for your own name.
+- **`appIntegrity` on Windows, for an MSIX package,** compares only the package family name. In the developer mode of
+  Windows, a person can start a changed copy from a folder with your manifest: it has your family name and no signature, and
+  the check is clean. `installSource()` gives `development` for it, so `allowedSources` finds it. A changed package that
+  somebody signs again with a certificate of the same subject also keeps the name, on a computer that trusts this
+  certificate. The check is then clean, and `allowedSources` finds it only when `packageFile` is not permitted.
+- **`unofficialStore` on Windows** reports each copy that is not an MSIX package (`win_source_not_allowed:no_package`),
+  because you gave a list of sources.
+- **`appIntegrity` on macOS** compares the certificate of the running program. It asks no server. `developerId` as the
+  source says who signed the app and not where the user got it.
+- **`checkFiles` on macOS** compares only `App.framework`: the Dart code and the assets. It does not see the Flutter
+  engine, the plugins, a file that somebody only added, or older files of your own team. It says "changed" only after a
+  second scan one minute later or more, and then keeps the answer. An app with no Apple team has nothing to compare, and
+  a copy from the App Store or TestFlight stays `unknown`.
+- **`appIntegrity` and `unofficialStore` on Linux** read values that the user can change, and a copy that keeps the name of
+  the package is clean. Linux has no signature of a running app.
+- **`clean` for `hooks` on a desktop means that no known sign was found, and not that no tool is there.** A tool with
+  another file name passes on Linux. The names are the ones of Frida: other tools are not looked for. On Linux, Frida can
+  also hide its threads, so the libraries are the main read, and `debug` sees only a tool that stays attached.
+- **`hooks` on Windows** also reports a library in the memory that Windows did not load, with any name. A tool that removes
+  the header of its library, or that writes only small pieces of code, passes. A library that Windows mapped from its file
+  but that is not in the list of the loaded libraries passes too. A security program or a copy protection
+  can put such a library into an honest app, so read the reports before you raise `win_unlisted_library`.
+- **`hooks` on Windows** does not read the threads. A list of all threads of the computer looks like the work of a
+  harmful program to an antivirus product.
+- **`hooks` on macOS** reports each library that is not from the app and not from macOS, also an honest one: an audio
+  plug-in, an input method, a printer driver, a tool of a company. `mac_unnamed_executable_memory` runs only in a release
+  build on Apple silicon, and an app with its own script compiler has this sign too. A tool that uses the file name of
+  your program or a name of `allowedLibraries` passes. When somebody moves or replaces the running app, the answer stays
+  `clean`.
+- **`debug` on Windows** asks only `IsDebuggerPresent`. A debugger can change this answer with one write. It does not see
+  a debugger that came and went between two scans, and no kernel debugger.
+- **`debug` on macOS** also has `mac_was_debugged`, which stays until the app ends. An app that itself debugs another
+  program gets it too. After somebody deletes or replaces the files of the running app, for example an update, the answer
+  can be `unknown`, because macOS then does not tell if a debugger was there.
+- **`debug` on Linux** sees only a process that traces the app at the moment of the scan. An honest crash tool can do that
+  too. In a Flatpak or another container the answer is `notSupported`, because Linux hides the debugger there.
+- **`privilegedAccess` on a desktop is about the app and not about the user.** Clean means that the app itself has no
+  administrator rights. The user can still be an administrator, and most are. On macOS it does not read if System
+  Integrity Protection is on, and a clean result says it with `mac_sip_not_checked`.
+- **Never block for `simulator` alone on a desktop.** Cloud computers, Windows on a Mac and the computers of many
+  companies are virtual machines. A virtual machine that hides its name is not found.
+  The name Oracle Corporation alone is no sign, because real servers of Oracle also have it. Many Linux computers with an ARM
+  processor have no name of the hardware, and there the answer is `notSupported`.
+- **`systemVPN` on a desktop asks only for the main way to the internet.** It does not find a VPN that takes only a part of
+  the traffic (split tunnel), IPsec with no interface of its own, a VPN in the router, or a VPN inside one program, as a
+  browser has it. On macOS a VPN that adds its own routes and leaves the main interface as it is can also be missing.
+  On Linux it knows only WireGuard and TUN, so a VPN with PPP (L2TP, PPTP) is not found.
+  **On Windows, a VPN program whose adapter has the type Ethernet, for example Cisco AnyConnect or GlobalProtect, is not
+  found, and the answer is `clean`.** Normal network cards and Hyper-V have the same type.
+  On Windows, a PPPoE connection at home looks like a VPN. A computer with no network is `unknown`.
+- **`proxy` on Windows and macOS reads the setting, and Dart does not use it.** `HttpClient` of `dart:io` reads only
+  environment variables. On macOS a proxy that is only in these variables gives `clean`.
+  So the sign says something about a browser and native plugins, and a tool that changes the
+  traffic in another way is not found. Windows gives the same answer for a user with no settings and for a failed read
+  of the user, so `clean` there can also be a failed read. On Linux only the environment of the app is read, and not the
+  setting of the desktop.
+- **`unsecureWifi` works on macOS only.** `mac_wifi_unavailable` also comes for a Mac with no Wi-Fi, and in
+  an App Sandbox with no right `com.apple.security.network.client`. When you raise `mac_open_network` or
+  `mac_wep_network` to block, a user who then turns the Wi-Fi off and uses a cable gets this `unknown`, so the block screen
+  stays until the Mac joins a protected Wi-Fi or the app starts again. `dismiss(Threat.unsecureWifi)` ends it too.
+- **`passcode` on macOS** says that the account has a password, and not that the screen locks after some time.
+- **`deviceBinding` on a desktop finds app data from another computer, and only with its record.** The record is a plain file
+  in the app data. **Who deletes this file gets `clean`,** and so does a person who copies the app data and leaves the file
+  out. On Windows it is in `%LOCALAPPDATA%`: a plugin can keep its data in `%APPDATA%`, and a copy of only that folder
+  gives no sign. A person who knows the form of the file can also write a new one.
+- **`deviceBinding` for an app with no identifier in the system:** each Windows app that is not an MSIX package has its
+  record under a hash of the path of its program. When the program is in another folder on the new computer, for example
+  below another user name, or when an update puts the version into the path, the old record is not read and the answer is
+  `clean`.
+- **Honest users get the sign of `deviceBinding` on a desktop too:** a new Mac with Migration Assistant, a new PC with the
+  old home folder, a backup on another computer, a Mac with a new logic board, a new installation of Windows or Linux with
+  the old data. So report it, ask the user to sign in again, and then call `resetDeviceBinding()`. A new install of the app
+  does not help the user, because the file stays.
+- **When more than one computer uses the same home folder,** for example on the network of a school or a company, the sign
+  of `deviceBinding` comes at each change of the computer, and `resetDeviceBinding()` does not end it. Use only `report`
+  there, and do not ask for a new sign-in each time.
+- **`deviceBinding` on a desktop gives no sign between two users of one computer,** and between computers from one disk
+  image with the same identifier. Two containers can have the same one too.
+- **`bootloader` on Windows** reads how Windows tests the signatures of drivers. Secure Boot is not a part of it. A
+  changed system can give a false answer.
+- **`malware` on Windows and macOS** finds only the names of your own list `watchedPrograms`, and only a program that runs
+  at the moment of the scan. On Windows a service counts too, and a program of another person who is signed in at the same
+  time does not. Somebody who renames the file passes. A program with the same name can be another one.
+- **No desktop refuses a debugger with this package.** On Windows this can stop Narrator and other tools for people with
+  a disability, on Linux it can break the file dialog, and on macOS the refused debugger itself can crash. The Hardened
+  Runtime of macOS does it better.
+- **On web the visitor can change each answer.** Only `appIntegrity` can be `clean`, and an attacker who prepares a copy
+  of your site can remove the check from it. `automation`, `debug` and `obfuscationIssues` tell what they see and never
+  say that all is good.
+- **`automation` on Windows, macOS and Linux** does not exist. A desktop has no honest sign for it: a screen reader, a
+  keyboard on the screen, a password manager and a remote help program use the same way as a test tool or an AI agent.
+- **A frame on web** with the `sandbox` attribute hides its address (`web_address_hidden`, `unknown`). A browser with no
+  list of the parent pages, for example an older Firefox, tells only that the page is in a frame, and not of which site.
+  With a list of permitted sites the result is then `unknown` (`web_frame_not_readable`).
 
 ## Protections
 
@@ -503,16 +638,73 @@ server time: see [Network and storage](network-and-storage.md#a-server-time-for-
 - **`setScreenControlBlocked(true)`** hides the content from such services and refuses their accessibility
   actions. It does not stop touches that a service injects at a place on the screen: before Android 16 the
   system has no such filter, and in Android 16 the filter depends on a switch of the system.
-- **`setScreenCaptureBlocked`** has no effect on iOS: the system has no public interface for it.
+- **`setScreenCaptureBlocked`** has no effect on iOS, macOS, Linux and web: these systems have no public call for it.
+- **`setScreenCaptureBlocked` on Windows** hides each window of the app also from support staff in a remote session, from
+  screen sharing and from a magnifier. So use it only while a secret is on the screen, and give the user a switch to turn
+  it off. Microsoft says that the setting [is not a security feature](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowdisplayaffinity).
+  A new window or a native dialog has no block until the next scan or until the app comes back to the front. **In an app
+  with one Flutter engine for each window,** for example with `desktop_multi_window`, each engine counts only its own
+  secret pages, but the block is for all windows of the process. So the end of a secret page in one window removes the
+  block of the other windows. Make the calls only in one window of your app.
+- **Keys under the block screen.** The covered page gets no key, also not for the shortcut of a menu. What is above
+  `RuntimeGuardScope` still gets them: `MaterialApp.shortcuts`, a handler of `HardwareKeyboard` and a
+  `PlatformMenuBar`. Let that code look at `blockingThreats` first.
 - **The back action under the block screen** leaves the app, also when the covered page has a `PopScope` that
   stops it. Android can then end the screen of the app, so the user can lose data that is not saved. Two things
   can still get the back action first: a `WidgetsBindingObserver` that your app added before the
   `RuntimeGuardScope`, and the back gesture when the scope is around the `MaterialApp` and the covered app opens a
   page by itself. With the scope around the `MaterialApp`, back on the first page can also end the screen of the
   app after a block, until the app opens or closes a page. So put the scope in `MaterialApp.builder`.
+- **The question of your app at the exit is under the block screen too.** When `onExitRequested` waits for a dialog, for
+  example "Save your changes?", nobody can answer it, and the window does not close. So look at
+  `RuntimeGuard.instance.blockingThreats` first: when it is not empty, save a draft and return `AppExitResponse.exit` with
+  no dialog. A block can also come while the question is open.
 - **`copySensitive`** gives the system a mark or a time limit. It does not stop an app that can read the
   clipboard, for example a keyboard. On Android the mark only hides the text in the copy preview of Android 13
   and later: the text has no time limit, and the package does not delete it later, because that could delete
   other data of the user.
+- **`copySensitive` on Windows and macOS:** the removal is a timer of the app. When the app ends or crashes first, the
+  text stays. Call `clearSensitiveCopy()` when your app closes. A sleep of the computer or a window in the background can
+  delay the timer. Other programs can read the text until then, and a clipboard program can ignore the marks. On
+  Windows the package needs an open window of the app: before the first frame the call copies nothing and gives `false`.
+  When a mark cannot be set, the old content of the clipboard is lost too.
+- **`RuntimeGuardProtectedKeyboard`** stops also honest programs that read the keys, for example text tools and shortcuts
+  of other apps, while the field has the focus. Use it only around password fields.
+- **`closeApp: true` on a desktop** ends the app also when the user has data that is not saved. Save it in `beforeClose`,
+  or use `blockScreen` and look at the point about the question at the exit above.
+- **`closeAddress` on web** leaves the page. It does not end the session on your server, and the visitor can open the app
+  again. An address with no `https` or inside the app is ignored, and the block screen stays.
+- **`setPrintHidden(true)`** is a style rule of the page. It does not stop a screenshot, and a visitor can remove it.
+- **`deviceKey()` works only on web, and it is no proof of a genuine page.** It shows your server that the same browser signs
+  again.
+  - A script in your page can use the key while the page is open, also when it cannot copy it. So can a browser extension
+    and a program that controls the browser.
+  - A false client can register a key of its own. The key is only as good as the sign-in where your server saved it.
+  - The key is not in a security chip. A copy of the full browser profile can have the key too.
+  - Honest users lose the key. Safari [deletes the storage of a page](https://webkit.org/tracking-prevention/) after 7
+    days with no use of the site, except for an app on the Home Screen. A private window loses it at its end, and the
+    user can clear the site data. So a lost key means "sign in again" and never "attack".
+  - Two apps on one host in the same folder of `<base href>` share a key with the same name. Each script of the site can
+    also delete the key, or save a key that it knows under the same name before the sign-in.
+  - After `deleteDeviceKey()`, a tab that has the key open can still sign until its page closes. So end the session on the
+    server first.
+- **`acrossTabs: true`** trusts a time in `localStorage` that each script of the site and the visitor can change, so it can
+  only help an honest user. A time in the future does not count. When the browser refuses the storage, each tab counts
+  alone. A tab writes the time at most each 5 seconds, so another tab can time out up to 5 seconds
+  early. Use the same `timeout` in each tab: a pause is only found when it is longer than the `timeout` of the tab that
+  is used.
+- **`hardenProcess()` on Windows** cannot be undone. A plugin that finds its library through `PATH` or in the current folder
+  stops to work. A library in the folder of the app still loads, so a user must not be able to write in that folder. The
+  libraries that Windows opened before `main()` are not checked again. A crash report has less data for your own search.
+- **`hardenProcess()` on Linux** only asks the system to keep no memory image after a crash. A crash program can ignore the
+  limit, and the administrator can still read the memory of the app. Programs that the app starts get the limit too.
+- **`protectFile()`** does not encrypt. Each program of the same user and the administrator can still read the file. A copy
+  of the file gets its own rights. On Windows it does nothing and returns `false`.
+- **`coverWhenInactive`** is not a lock, and it does not stop a screenshot of the active window. The system can take its
+  picture of a window or a tab before the cover shows. It also comes for an honest user who reads the app next to another
+  window, and during a file dialog. On web it does not come when the user clicks into a frame of the page, for example a
+  payment form, also when the user then goes to another window.
+- **`lockWithSystem`** works only on Windows. The package asks Windows each 2 seconds, so the app can be open for a few
+  seconds after the lock. Use it together with `timeout`, because Windows can give no answer.
 - **`RuntimeGuardSecrets`:** the key of the hidden values is in the same file. `binding` and `toolCheck`
   protect the use of the values in the app, not the file. See [Hidden values](hidden-values.md).

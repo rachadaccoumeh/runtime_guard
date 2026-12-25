@@ -3,4 +3,11 @@
 !/.gitignore
 !/.pubignore
 !/lib/
+!/attach_frida.py
+!/frida.txt
+!/computer_*
+!/device_*
+!/facts_*
+!/own_copy_*
+!/tools_*
 !/pubspec.yaml

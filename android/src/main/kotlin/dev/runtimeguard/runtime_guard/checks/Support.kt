@@ -59,7 +59,7 @@ internal fun File.replaceText(text: String) {
  * removes these entries. It needs them when the app ignores each signal:
  * the result is then unknown, not clean.
  */
-internal const val UNREAD_PREFIX = "unread:"
+internal const val UNREAD_PREFIX = "?"
 
 /**
  * The result for a check that reads several sources: detected when a

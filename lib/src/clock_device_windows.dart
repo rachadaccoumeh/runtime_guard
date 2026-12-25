@@ -3,13 +3,16 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'clock_file_device.dart';
+import 'device_record_windows.dart';
 import 'sha256.dart';
+import 'system_call.dart';
+import 'windows_native.dart';
 
 /// The clocks of Windows.
 ///
 /// The names and the types are from the Microsoft reference. `BOOL`, `LONG`
 /// and `LSTATUS` have 32 bits, a handle has the size of a pointer.
-class WindowsClockDevice extends ClockFileDevice {
+class WindowsClockDevice extends ClockFileDevice with WindowsAppFiles {
   /// Counts the time in sleep and in hibernation.
   @override
   int tick() => _tickCount();
@@ -18,21 +21,35 @@ class WindowsClockDevice extends ClockFileDevice {
   /// it goes away when the user signs out. A shut down with Fast Startup also
   /// removes it, but the tick goes on: a new value proves no restart.
   @override
-  String bootId() => _withMemory((memory) {
+  String bootId() => withMemory((memory) {
         final handle = memory<IntPtr>(sizeOf<IntPtr>());
-        final path = _wide(memory, 'Software\\runtime_guard_$appName');
-        final opened =
-            _createKey(_currentUser, path, 0, nullptr, _volatile, _queryAndSetValue, nullptr, handle, nullptr);
+        final path = memory.wide('Software\\runtime_guard_$appName');
+        final opened = systemCall(
+          'RegCreateKeyExW',
+          _accessDenied,
+          () => _createKey(_currentUser, path, 0, nullptr, _volatile, _queryAndSetValue, nullptr, handle, nullptr),
+        );
         if (opened != 0) throw StateError('RegCreateKeyExW gave $opened');
         try {
-          final name = _wide(memory, 'session');
+          final name = memory.wide('session');
           final size = memory<Uint32>(sizeOf<Uint32>())..value = _sessionBytes;
           final data = memory<Uint8>(_sessionBytes);
-          final found = _queryValue(handle.value, name, nullptr, nullptr, data, size) == 0;
-          if (!found || size.value != _sessionBytes) {
+          final read = systemCall(
+            'RegQueryValueExW',
+            _accessDenied,
+            () => _queryValue(handle.value, name, nullptr, nullptr, data, size),
+          );
+          // Each other error must not replace a session that is there.
+          if (read == _notFound || size.value != _sessionBytes) {
             data.asTypedList(_sessionBytes).setAll(0, randomHex().codeUnits);
-            final saved = _setValue(handle.value, name, 0, _binary, data, _sessionBytes);
+            final saved = systemCall(
+              'RegSetValueExW',
+              _accessDenied,
+              () => _setValue(handle.value, name, 0, _binary, data, _sessionBytes),
+            );
             if (saved != 0) throw StateError('RegSetValueExW gave $saved');
+          } else if (read != 0) {
+            throw StateError('RegQueryValueExW gave $read');
           }
           return String.fromCharCodes(data.asTypedList(_sessionBytes));
         } finally {
@@ -46,35 +63,31 @@ class WindowsClockDevice extends ClockFileDevice {
   String deviceId() => Platform.localHostname;
 
   @override
-  String? get dataFolder => Platform.environment['LOCALAPPDATA'];
-
-  /// The family name of an app from the store or from an MSIX file: its path
-  /// changes with each update. Null for each other app.
-  @override
-  String? get appId => _withMemory((memory) {
-        const characters = 128;
-        final size = memory<Uint32>(sizeOf<Uint32>())..value = characters;
-        final name = memory<Uint16>(characters * sizeOf<Uint16>());
-        if (_packageFamilyName(size, name) != 0) return null;
-        // The size includes the zero at the end.
-        return String.fromCharCodes(name.asTypedList(size.value - 1));
-      });
-
-  @override
   Uint8List seal(Uint8List bytes) =>
-      _convert(bytes, (input, output) => _protectData(input, nullptr, nullptr, nullptr, nullptr, _noWindow, output)) ??
+      _convert(
+        bytes,
+        (input, output) => systemCall(
+          'CryptProtectData',
+          0,
+          () => _protectData(input, nullptr, nullptr, nullptr, nullptr, _noWindow, output),
+        ),
+      ) ??
       (throw StateError('CryptProtectData failed'));
 
   @override
   Uint8List unseal(Uint8List bytes) =>
       _convert(
         bytes,
-        (input, output) => _unprotectData(input, nullptr, nullptr, nullptr, nullptr, _noWindow, output),
+        (input, output) => systemCall(
+          'CryptUnprotectData',
+          0,
+          () => _unprotectData(input, nullptr, nullptr, nullptr, nullptr, _noWindow, output),
+        ),
       ) ??
       Uint8List(0);
 
   static Uint8List? _convert(Uint8List bytes, int Function(Pointer<_DataBlob>, Pointer<_DataBlob>) call) =>
-      _withMemory((memory) {
+      withMemory((memory) {
         final input = memory<_DataBlob>(sizeOf<_DataBlob>());
         final output = memory<_DataBlob>(sizeOf<_DataBlob>());
         input.ref
@@ -83,37 +96,9 @@ class WindowsClockDevice extends ClockFileDevice {
         input.ref.data.asTypedList(bytes.length).setAll(0, bytes);
         if (call(input, output) == 0) return null;
         final result = Uint8List.fromList(output.ref.data.asTypedList(output.ref.size));
-        _localFree(output.ref.data.cast());
+        localFree(output.ref.data.cast());
         return result;
       });
-
-  static Pointer<Uint16> _wide(_Memory memory, String text) {
-    final units = memory<Uint16>((text.length + 1) * sizeOf<Uint16>());
-    units.asTypedList(text.length).setAll(0, text.codeUnits);
-    return units;
-  }
-
-  /// Frees all memory of [action] at its end.
-  static T _withMemory<T>(T Function(_Memory memory) action) {
-    final memory = _Memory();
-    try {
-      return action(memory);
-    } finally {
-      memory.blocks.forEach(_localFree);
-    }
-  }
-}
-
-/// Memory with zeros that Windows can read and write.
-class _Memory {
-  final List<Pointer<Void>> blocks = [];
-
-  Pointer<T> call<T extends NativeType>(int bytes) {
-    final block = _localAlloc(_zeros, bytes);
-    if (block == nullptr) throw const OutOfMemoryError();
-    blocks.add(block);
-    return block.cast();
-  }
 }
 
 /// `DATA_BLOB`
@@ -130,23 +115,14 @@ const int _volatile = 1; // REG_OPTION_VOLATILE
 const int _queryAndSetValue = 0x0001 | 0x0002; // KEY_QUERY_VALUE | KEY_SET_VALUE
 const int _binary = 3; // REG_BINARY
 const int _sessionBytes = 32;
+const int _notFound = 2; // ERROR_FILE_NOT_FOUND
+const int _accessDenied = 5; // ERROR_ACCESS_DENIED
 const int _noWindow = 1; // CRYPTPROTECT_UI_FORBIDDEN
-const int _zeros = 0x0040; // LPTR
 
-final DynamicLibrary _kernel32 = DynamicLibrary.open('kernel32.dll');
-final DynamicLibrary _advapi32 = DynamicLibrary.open('advapi32.dll');
-final DynamicLibrary _crypt32 = DynamicLibrary.open('crypt32.dll');
+final DynamicLibrary _advapi32 = openSystemLibrary('advapi32.dll');
+final DynamicLibrary _crypt32 = openSystemLibrary('crypt32.dll');
 
-final _tickCount = _kernel32.lookupFunction<Uint64 Function(), int Function()>('GetTickCount64');
-
-final _packageFamilyName = _kernel32.lookupFunction<Int32 Function(Pointer<Uint32>, Pointer<Uint16>),
-    int Function(Pointer<Uint32>, Pointer<Uint16>)>('GetCurrentPackageFamilyName');
-
-final _localAlloc = _kernel32
-    .lookupFunction<Pointer<Void> Function(Uint32, Size), Pointer<Void> Function(int, int)>('LocalAlloc');
-
-final _localFree = _kernel32
-    .lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('LocalFree');
+final _tickCount = kernel32.lookupFunction<Uint64 Function(), int Function()>('GetTickCount64');
 
 final _createKey = _advapi32.lookupFunction<
     Int32 Function(IntPtr key, Pointer<Uint16> path, Uint32 reserved, Pointer<Uint16> type, Uint32 options,
