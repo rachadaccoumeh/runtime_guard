@@ -57,7 +57,10 @@ const _notReasons = {
     'clock_gettime', 'clock_gettime_nsec_np', 'sysctlbyname', 'gethostuuid', //
     'g_application_get_default', 'g_application_get_application_id', 'session', 'sealed', 'runtime_guard_', 'clock',
   },
-  ReasonSource.windows: <String>{},
+  ReasonSource.windows: {
+    // Signals of installSource().
+    'win_no_package', 'win_origin',
+  },
   ReasonSource.macos: {
     // System functions.
     'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctlbyname', 'notarized', //

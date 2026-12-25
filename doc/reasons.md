@@ -126,6 +126,14 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `bad_team_id_configuration` | iOS | unknown |  | A value of `teamIds` does not have the form of a Team ID. |
 | `team_identifier_unavailable` | iOS | unknown |  | The Team ID of the app could not be read. |
 | `not_configured` | Android, iOS | unknown |  | The configuration has no expected value to compare with. |
+| `win_other_signer` | Windows | detected | weak | The program has a signature of a name that is not in `signers`. |
+| `win_other_package` | Windows | detected | weak | The app is an MSIX package, and its family name is not in `signers`. |
+| `win_not_signed` | Windows | detected | weak | The program has no signature. Each app has none after `flutter build windows`. |
+| `win_signature_broken` | Windows | detected | weak | The program is not as signed: it is damaged or changed. |
+| `win_only_exe_checked` | Windows | each | weak | Information in a `clean` result: only the `.exe` was checked. The signature does not cover your Dart code (`data\app.so`), the libraries and the assets. |
+| `win_not_configured` | Windows | notSupported |  | `signers` is empty, so there is nothing to compare. |
+| `win_root_missing` | Windows | unknown |  | This computer does not trust the certificate, so the name in it proves nothing. The name is a permitted one, or could not be read. |
+| `win_signer_unreadable` | Windows | unknown |  | Windows gave another status, for example for a certificate that ended and has no time stamp. |
 | `mac_signature_mismatch` | macOS | detected | weak | Another team signed the app, or it has no signature of Apple, or its identifier is not in `bundleIds`. A build on your own computer also gives it. |
 | `mac_development_build` | macOS | detected | weak | A permitted team signed the app, but with a certificate for development. |
 | `mac_code_invalid` | macOS | detected | weak | macOS says that the running code is no longer valid. |
@@ -173,6 +181,9 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `distributor_error` | iOS | unknown |  | The system gave an error for the question about the source. |
 | `no_answer` | iOS | unknown |  | The system did not answer the question about the source in time. |
 | `needs_ios_17_4` | iOS | unknown |  | The system tells the source only from iOS 17.4. |
+| `win_source_not_allowed` | Windows | detected | weak | The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`, or `no_package` for an app that is not an MSIX package. |
+| `win_not_configured` | Windows | notSupported |  | `allowedSources` is empty, so there is nothing to compare. |
+| `win_source_unreadable` | Windows | unknown |  | Windows gave a source that the package does not know. |
 | `mac_source_not_allowed` | macOS | detected | weak | The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`. |
 | `mac_not_configured` | macOS | notSupported |  | `allowedSources` is empty, so there is nothing to compare. |
 | `mac_source_unreadable` | macOS | unknown |  | The kind of `installSource()` is `unknown`. |

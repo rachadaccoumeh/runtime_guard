@@ -1,20 +1,53 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 
 import 'guard_config.dart';
+import 'messages.g.dart';
 import 'slow_reads.dart';
 import 'system_checks.dart';
 import 'windows_protections.dart';
+import 'windows_signature.dart';
+import 'windows_signature_rules.dart';
 
-/// The checks of Windows. This version has none yet.
+/// The checks of Windows. The rules are in `windows_signature_rules.dart`.
 class WindowsChecks extends SystemChecks {
-  /// Creates the checks that [config] selects.
-  WindowsChecks(WindowsGuardConfig config) : super(config.checks, closesApp: config.closeApp);
+  /// Creates the checks that the configuration selects.
+  WindowsChecks(this._config) : super(_config.checks, closesApp: _config.closeApp);
+
+  final WindowsGuardConfig _config;
+
+  @override
+  Future<SystemAnswer?> check(Threat threat, {required Duration limit}) async => switch (threat) {
+        Threat.appIntegrity => await _checkSigner(limit),
+        Threat.unofficialStore => await _checkSource(limit),
+        _ => null,
+      };
+
+  Future<SystemAnswer> _checkSigner(Duration limit) async {
+    final signers = _config.signers;
+    if (signers.isEmpty) return _notConfigured;
+    return firstAnswer('signer $signers', () async => checkWindowsSigner(await _readCopy(limit), signers));
+  }
+
+  Future<SystemAnswer> _checkSource(Duration limit) async {
+    final allowed = _config.allowedSources;
+    return allowed.isEmpty ? _notConfigured : checkWindowsSource(await _readSource(limit), allowed);
+  }
+
+  static const SystemAnswer _notConfigured = (state: CheckState.notSupported, reasons: ['win_not_configured']);
 
   @override
   Future<void> closeApp() => closeWindowsApp();
 }
+
+Future<WindowsCopy> _readCopy(Duration limit) => SlowReads.shared.run(_readCopyNow, _readCopyNow, limit: limit);
+
+WindowsCopy _readCopyNow() => readWindowsCopy(Platform.resolvedExecutable);
+
+Future<InstallSourceMessage> _readSource(Duration limit) async =>
+    windowsInstallSource(await SlowReads.shared.run(readWindowsOrigin, readWindowsOrigin, limit: limit));
 
 /// The calls of Windows.
 class WindowsCalls extends SystemCalls {
@@ -47,4 +80,10 @@ class WindowsCalls extends SystemCalls {
   @override
   Future<bool?> isLocked() =>
       SlowReads.shared.run(isWindowsLocked, isWindowsLocked, limit: const Duration(seconds: 5));
+
+  @override
+  Future<InstallSourceMessage> installSource() => _readSource(slowCallLimit);
+
+  @override
+  Future<List<String>> appSigners() async => windowsSigners(await _readCopy(slowCallLimit));
 }

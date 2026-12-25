@@ -131,6 +131,7 @@ const _both = {ReasonSource.android, ReasonSource.ios};
 const _dart = {ReasonSource.dart};
 const _macos = {ReasonSource.macos};
 const _web = {ReasonSource.web};
+const _windows = {ReasonSource.windows};
 const _desktopAndWeb = {ReasonSource.desktopAndWeb};
 const _allClocks = {..._both, ..._desktopAndWeb};
 
@@ -233,6 +234,14 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.appIntegrity, 'bad_team_id_configuration', _ios, _unknown, 'A value of `teamIds` does not have the form of a Team ID.'),
   ReasonInfo(Threat.appIntegrity, 'team_identifier_unavailable', _ios, _unknown, 'The Team ID of the app could not be read.'),
   ReasonInfo(Threat.appIntegrity, 'not_configured', _both, _unknown, 'The configuration has no expected value to compare with.'),
+  ReasonInfo(Threat.appIntegrity, 'win_other_signer', _windows, _detected, 'The program has a signature of a name that is not in `signers`.'),
+  ReasonInfo(Threat.appIntegrity, 'win_other_package', _windows, _detected, 'The app is an MSIX package, and its family name is not in `signers`.'),
+  ReasonInfo(Threat.appIntegrity, 'win_not_signed', _windows, _detected, 'The program has no signature. Each app has none after `flutter build windows`.'),
+  ReasonInfo(Threat.appIntegrity, 'win_signature_broken', _windows, _detected, 'The program is not as signed: it is damaged or changed.'),
+  ReasonInfo(Threat.appIntegrity, 'win_only_exe_checked', _windows, null, 'Information in a `clean` result: only the `.exe` was checked. The signature does not cover your Dart code (`data\\app.so`), the libraries and the assets.'),
+  ReasonInfo(Threat.appIntegrity, 'win_not_configured', _windows, _notSupported, '`signers` is empty, so there is nothing to compare.'),
+  ReasonInfo(Threat.appIntegrity, 'win_root_missing', _windows, _unknown, 'This computer does not trust the certificate, so the name in it proves nothing. The name is a permitted one, or could not be read.'),
+  ReasonInfo(Threat.appIntegrity, 'win_signer_unreadable', _windows, _unknown, 'Windows gave another status, for example for a certificate that ended and has no time stamp.'),
   ReasonInfo(Threat.appIntegrity, 'mac_signature_mismatch', _macos, _detected, 'Another team signed the app, or it has no signature of Apple, or its identifier is not in `bundleIds`. A build on your own computer also gives it.'),
   ReasonInfo(Threat.appIntegrity, 'mac_development_build', _macos, _detected, 'A permitted team signed the app, but with a certificate for development.'),
   ReasonInfo(Threat.appIntegrity, 'mac_code_invalid', _macos, _detected, 'macOS says that the running code is no longer valid.'),
@@ -276,6 +285,9 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.unofficialStore, 'distributor_error', _ios, _unknown, 'The system gave an error for the question about the source.'),
   ReasonInfo(Threat.unofficialStore, 'no_answer', _ios, _unknown, 'The system did not answer the question about the source in time.'),
   ReasonInfo(Threat.unofficialStore, 'needs_ios_17_4', _ios, _unknown, 'The system tells the source only from iOS 17.4.'),
+  ReasonInfo(Threat.unofficialStore, 'win_source_not_allowed', _windows, _detected, 'The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`, or `no_package` for an app that is not an MSIX package.'),
+  ReasonInfo(Threat.unofficialStore, 'win_not_configured', _windows, _notSupported, '`allowedSources` is empty, so there is nothing to compare.'),
+  ReasonInfo(Threat.unofficialStore, 'win_source_unreadable', _windows, _unknown, 'Windows gave a source that the package does not know.'),
   ReasonInfo(Threat.unofficialStore, 'mac_source_not_allowed', _macos, _detected, 'The source is not in `allowedSources`. The part after `:` is the kind of `installSource()`.'),
   ReasonInfo(Threat.unofficialStore, 'mac_not_configured', _macos, _notSupported, '`allowedSources` is empty, so there is nothing to compare.'),
   ReasonInfo(Threat.unofficialStore, 'mac_source_unreadable', _macos, _unknown, 'The kind of `installSource()` is `unknown`.'),

@@ -238,8 +238,12 @@ class IosGuardConfig {
 
 /// Checks and expected values for Windows.
 ///
-/// **This version has no check for it yet**, so each threat in [checks] still
-/// gives [CheckState.notSupported]. Only [closeApp] has an effect.
+/// It has [Threat.appIntegrity] (the signer of the app) and [Threat.unofficialStore].
+/// Each other threat in [checks] gives [CheckState.notSupported], and
+/// [watchedPrograms] has no effect in this version.
+///
+/// A person who changes the app can also remove the checks. An MSIX package or a folder
+/// that the user cannot write protects the files more, see `doc/platform-setup.md`.
 ///
 /// Each reason of a system check starts with `win_` and is weak: it is reported,
 /// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
@@ -269,11 +273,26 @@ class WindowsGuardConfig {
   /// refuses this, for example to ask about a file, ends 3 seconds later.
   final bool closeApp;
 
-  /// The sources that are permitted. Used by [Threat.unofficialStore].
+  /// The sources that are permitted. Used by [Threat.unofficialStore]. Windows has
+  /// [InstallSourceKind.microsoftStore], [InstallSourceKind.packageFile],
+  /// [InstallSourceKind.enterprise] and [InstallSourceKind.development]. Empty means no
+  /// check, and [InstallSourceKind.unknown] has no effect here.
+  ///
+  /// **An app that is not an MSIX package is then always detected**, so leave it empty
+  /// in a build that you give as a ZIP file or with a setup program.
   final Set<InstallSourceKind> allowedSources;
 
-  /// Who can sign the app: the publisher as `CN=<name>; O=<organization>`, or
-  /// the package family name of an MSIX app. Used by [Threat.appIntegrity].
+  /// Who can sign the app: the owner of the certificate as `CN=<name>; O=<organization>`,
+  /// or the package family name of an MSIX app. Used by [Threat.appIntegrity]. Empty
+  /// means no check.
+  ///
+  /// The value is in [RuntimeGuard.appSigners] of a signed build, on a computer that
+  /// trusts the certificate. When the company gets a new name, give the old and the new
+  /// one. Another certificate with the same name is also permitted.
+  ///
+  /// For an app that is not an MSIX package, only the `.exe` is checked. **The signature
+  /// does not cover the Dart code (`app.so`), the libraries and the assets**, and a clean
+  /// result tells it with `win_only_exe_checked`.
   final List<String> signers;
 
   /// File names of programs that the app wants to know about, for example remote

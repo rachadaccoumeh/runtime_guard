@@ -39,7 +39,7 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `GetTickCount64` | Windows | The time since the start of the computer | The time check |
-| `GetCurrentPackageFamilyName` | Windows | The name of a store or MSIX app, for the name of its record | The time check |
+| `GetCurrentPackageFamilyName` | Windows | The name of a store or MSIX app, for the name of its record and for `signers` | The time check, the own signature |
 | `GetSystemDirectoryW` | Windows | The system folder, so that no library comes from the folder of the app | Each call of this table |
 | `RegCreateKeyExW` | Windows | Opens the registry key of this app below `HKEY_CURRENT_USER\Software`. Windows keeps it only in memory | The time check |
 | `RegQueryValueExW` | Windows | Reads the random value of this sign-in | The time check |
@@ -74,6 +74,14 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | `WerGetFlags` | Windows | Reads this setting back | `hardenProcess()` |
 | `WTSQuerySessionInformationW` | Windows | Asks each 2 seconds if the user locked the computer | `RuntimeGuardIdleTimeout(lockWithSystem: true)` |
 | `WTSFreeMemory` | Windows | Frees the answer | `RuntimeGuardIdleTimeout(lockWithSystem: true)` |
+| `GetCurrentPackageFullName` | Windows | The name of an MSIX app with its version, for the next two rows | The own signature |
+| `GetCurrentPackagePath` | Windows | The folder of an MSIX app | The own signature |
+| `GetStagedPackageOrigin` | Windows | Tells if the store, a file or a company installed an MSIX app | `installSource()`, `unofficialStore` |
+| `WinVerifyTrust` | Windows | Tests the signature in the `.exe` of this app, with no window and no request to a server | `appIntegrity`, `appSigners()` |
+| `WTHelperProvDataFromStateData` | Windows | Opens the answer of this test | `appIntegrity`, `appSigners()` |
+| `WTHelperGetProvSignerFromChain` | Windows | Finds the signer in the answer | `appIntegrity`, `appSigners()` |
+| `WTHelperGetProvCertFromChain` | Windows | Finds the certificate of the signer | `appIntegrity`, `appSigners()` |
+| `CertGetNameStringW` | Windows | Reads the name and the organization in the certificate | `appIntegrity`, `appSigners()` |
 | `LocalAlloc` | Windows | Memory for these calls | Each call of this table |
 | `LocalFree` | Windows | Frees this memory | Each call of this table |
 

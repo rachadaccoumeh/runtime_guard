@@ -69,3 +69,11 @@ final _localAlloc =
 /// Frees memory that Windows made for the caller.
 final Pointer<Void> Function(Pointer<Void>) localFree = kernel32
     .lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('LocalFree');
+
+/// Gives the family name of the MSIX package of the app, or [noPackage].
+final int Function(Pointer<Uint32> size, Pointer<Uint16> name) packageFamilyName = kernel32.lookupFunction<
+    Int32 Function(Pointer<Uint32>, Pointer<Uint16>),
+    int Function(Pointer<Uint32>, Pointer<Uint16>)>('GetCurrentPackageFamilyName');
+
+/// The answer for an app with no package.
+const int noPackage = 15700; // APPMODEL_ERROR_NO_PACKAGE

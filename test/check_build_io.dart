@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:runtime_guard/src/certificate_table.dart';
 import 'package:runtime_guard/src/secrets_file.dart';
 
 import '../bin/check_build.dart';

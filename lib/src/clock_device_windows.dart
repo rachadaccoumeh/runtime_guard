@@ -71,7 +71,7 @@ class WindowsClockDevice extends ClockFileDevice {
         const characters = 128;
         final size = memory<Uint32>(sizeOf<Uint32>())..value = characters;
         final name = memory<Uint16>(characters * sizeOf<Uint16>());
-        if (systemCall('GetCurrentPackageFamilyName', _noPackage, () => _packageFamilyName(size, name)) != 0) return null;
+        if (systemCall('GetCurrentPackageFamilyName', noPackage, () => packageFamilyName(size, name)) != 0) return null;
         // The size includes the zero at the end.
         return String.fromCharCodes(name.asTypedList(size.value - 1));
       });
@@ -131,16 +131,12 @@ const int _binary = 3; // REG_BINARY
 const int _sessionBytes = 32;
 const int _notFound = 2; // ERROR_FILE_NOT_FOUND
 const int _accessDenied = 5; // ERROR_ACCESS_DENIED
-const int _noPackage = 15700; // APPMODEL_ERROR_NO_PACKAGE
 const int _noWindow = 1; // CRYPTPROTECT_UI_FORBIDDEN
 
 final DynamicLibrary _advapi32 = openSystemLibrary('advapi32.dll');
 final DynamicLibrary _crypt32 = openSystemLibrary('crypt32.dll');
 
 final _tickCount = kernel32.lookupFunction<Uint64 Function(), int Function()>('GetTickCount64');
-
-final _packageFamilyName = kernel32.lookupFunction<Int32 Function(Pointer<Uint32>, Pointer<Uint16>),
-    int Function(Pointer<Uint32>, Pointer<Uint16>)>('GetCurrentPackageFamilyName');
 
 final _createKey = _advapi32.lookupFunction<
     Int32 Function(IntPtr key, Pointer<Uint16> path, Uint32 reserved, Pointer<Uint16> type, Uint32 options,
