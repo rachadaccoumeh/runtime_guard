@@ -23,8 +23,9 @@ void main() {
     for (final desktop in ['windows', 'macos', 'linux']) {
       expect(checksOn(desktop), containsAll([Threat.obfuscationIssues, Threat.timeSpoofing]));
     }
-    expect(checksOn('web'), contains(Threat.timeSpoofing));
-    expect(checksOn('web'), isNot(contains(Threat.obfuscationIssues)));
+    expect(checksOn('web'), {
+      Threat.timeSpoofing, Threat.appIntegrity, Threat.automation, Threat.debug, Threat.obfuscationIssues, //
+    });
     expect(checksOn('tvos'), {Threat.obfuscationIssues});
   });
 

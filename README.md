@@ -77,10 +77,11 @@ Let real users run this first. Then turn on one action for one check at a time: 
 is ready, not after the slowest check. It does not throw when the platform side
 fails: the checks then report `unknown`. On web, desktop and each other system that is not Android
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
-`notSupported`. Two checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
-web), and `timeSpoofing` works on Linux, macOS, Windows and web after the first trusted time, see
-[Changed clock](doc/limits.md#desktop-and-web). [What works where](#what-works-where) has the full table for the six
-systems. For the rules of the other checks, see [Desktop and web](#desktop-and-web).
+`notSupported`. These checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
+web), `timeSpoofing` works on Linux, macOS, Windows and web after the first trusted time, see
+[Changed clock](doc/limits.md#desktop-and-web), and a web app can turn on 4 checks for its page.
+[What works where](#what-works-where) has the full table for the six systems. For the rules of the other checks, see
+[Desktop and web](#desktop-and-web).
 
 The block screen needs this widget above the pages of the app. Without it, `blockScreen` covers nothing:
 
@@ -160,8 +161,8 @@ reason `web_or_new_distribution` is not such a check. It is strong.)
 ### Desktop and web
 
 `RuntimeGuardConfig` has the fields `windows`, `macos`, `linux` and `web`. All are null by default.
-**This version has no check that uses them:** each check that needs them still gives `notSupported`. The fields
-exist now because their rules must be fixed before the first check comes:
+**This version has such checks for web only.** On Windows, macOS and Linux each check that needs the field still gives
+`notSupported`. These fields exist now because their rules must be fixed before the first check comes:
 
 ```dart
 RuntimeGuardConfig(
@@ -169,6 +170,7 @@ RuntimeGuardConfig(
   checks: {Threat.appIntegrity: ThreatAction.report},
   windows: WindowsGuardConfig(checks: {Threat.appIntegrity}, signers: ['CN=Example Ltd; O=Example Ltd']),
   macos: MacosGuardConfig(checks: {Threat.appIntegrity}, teamIds: ['ABCDE12345']),
+  web: WebGuardConfig(checks: {Threat.appIntegrity}, allowedOrigins: ['https://app.example.com']),
 );
 ```
 
@@ -178,7 +180,7 @@ RuntimeGuardConfig(
   `unknownIsThreat` counts only for `timeSpoofing`.
 - An app that does not create such a configuration does not have the code of the system checks in its release
   file.
-- `timeSpoofing` and `obfuscationIssues` need no entry. They work as before.
+- `timeSpoofing` needs no entry, and on a desktop `obfuscationIssues` neither. They work as before.
 
 ### Block screen
 
@@ -362,11 +364,11 @@ example with `false`. A test compares this table with the code. It does not say 
 |---|---|---|---|---|---|---|
 | `privilegedAccess` | yes | yes | no | no | no | no |
 | `hooks` | yes | yes | no | no | no | no |
-| `debug` | yes | yes | no | no | no | no |
+| `debug` | yes | yes | no | no | no | debug build |
 | `simulator` | yes | yes | no | no | no | no |
-| `appIntegrity` | yes | yes | no | no | no | no |
+| `appIntegrity` | yes | yes | no | no | no | address, frame |
 | `unofficialStore` | yes | yes | no | no | no | no |
-| `obfuscationIssues` | yes | Dart only | yes | yes | yes | no |
+| `obfuscationIssues` | yes | Dart only | yes | yes | yes | readable names |
 | `deviceBinding` | yes | yes | no | no | no | no |
 | `secureHardwareNotAvailable` | yes | yes | no | no | no | no |
 | `systemVPN` | yes | heuristic | no | no | no | no |
@@ -379,7 +381,7 @@ example with `false`. A test compares this table with the code. It does not say 
 | `ongoingCall` | yes | yes | no | no | no | no |
 | `timeSpoofing` | yes | yes | yes | yes | yes | partly |
 | `locationSpoofing` | yes | yes | no | no | no | no |
-| `automation` | yes | yes | no | no | no | no |
+| `automation` | yes | yes | no | no | no | partly |
 | `riskyAccessibilityService` | yes | no | no | no | no | no |
 | `bootloader` | yes | no | no | no | no | no |
 | `passcode` | yes | yes | no | no | no | no |
@@ -410,6 +412,8 @@ example with `false`. A test compares this table with the code. It does not say 
 
 - **Desktop and web:** `timeSpoofing` starts after the first trusted time. The web never finds a clock that is ahead.
   There, `trustedNow()` gives only the earliest time.
+- **Web:** the 4 other checks need `WebGuardConfig`. Only `appIntegrity` can be `clean`: the others tell what they see
+  and never say that all is good.
 - Each other call works on each system, for example `scan()`, `serverReport()`, the block screen and the idle timeout.
   For the hidden values, see [their page](doc/hidden-values.md).
 - **In a debug build, `start()` prints one line** with your checks that this version has on the system, and the ones

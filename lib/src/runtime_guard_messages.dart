@@ -33,6 +33,9 @@ class RuntimeGuardMessages {
             ? 'This page is not the original app, for example because it was translated. '
                 'Please open the app from its original address.'
             : 'This copy of the app was changed. Please install the app from its publisher.',
+        // On web these two checks look at the build and at the browser.
+        Threat.debug when kIsWeb => 'This build of the app is not ready for use.',
+        Threat.automation when kIsWeb => 'Software controls this browser. Please open the page in a normal browser.',
         // A new install on a computer does not remove the data.
         Threat.deviceBinding => 'The app data came from a different device. Please sign in again.',
         Threat.unsecureWifi => 'This Wi-Fi network is not secure. Please use a different network.',

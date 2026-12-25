@@ -32,11 +32,12 @@ Blocks fewer users:
 - `RuntimeGuardSecrets` with a binding: only a strong sign closes the values.
 - New lists for apps and systems that you permit: `acceptedApps` and `trustedBootKeys`.
 
-Changes for nobody: the new fields `windows`, `macos`, `linux` and `web`. Without them, and also with them in this version, no app blocks a user that it did not block before.
+Changes for nobody: the new fields `windows`, `macos`, `linux` and `web`. Without them no app blocks a user that it did not block before. With `WebGuardConfig`, 4 checks report on web, and they block only after you raise a key in `reasonStrengths`.
 
 All changes:
 
 - **Fix:** `timeSpoofing` on desktop: one failed read of the identifier of the computer reduced the saved trusted time for good, and the check then stayed `unknown` until the next `setTrustedTime`. Now the same boot identifier is enough.
+- **New checks on web**, only with `WebGuardConfig(checks: {...})`. All reasons are weak and start with `web_`. `appIntegrity` compares the address of the page with `allowedOrigins`, and the site that shows it in a frame with `allowedFrameOrigins`. `automation` reports `web_driver` and `web_headless`. `debug` reports a debug or profile build, and `obfuscationIssues` a build with the real names of your classes: these three are never `clean`.
 - `RuntimeGuardIdleTimeout(acrossTabs: true)` also counts the actions in the other tabs of a web app. It saves the time of the last action in `localStorage`.
 - `setPrintHidden(true)` hides a web app on a printed page and in a PDF. On each other system it returns `false`.
 - `systemFacts(wanted)` reads the facts that you name (`SystemFact`), for example if a passkey is possible or if the `Content-Security-Policy` works. It is information only and never a threat. This version has facts for web only.

@@ -70,7 +70,7 @@ const _notReasons = {
     // The name of the system and of our values in the storage.
     'web', 'runtime_guard_', //
     // Values of the browser.
-    'https', 'http', 'resource', 'script', 'ran', 'div', 'x',
+    'https', 'http', 'null', 'minified', 'resource', 'script', 'ran', 'div', 'x',
   },
 };
 

@@ -17,10 +17,43 @@ void _breaks(String owner, String name) {
   addTearDown(() => _run('window.undoBreak()'));
 }
 
+Future<ThreatResult> _check(Threat threat, WebGuardConfig web) => RuntimeGuard.instance
+    .checkOnce(threat, RuntimeGuardConfig(checks: const {}, enforce: true, strictThreats: {threat}, web: web));
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final own = Uri.base.origin;
   setUp(() => _run('localStorage.clear()'));
+
+  group('the checks', () {
+    test('compare the address and the frame of the page', () async {
+      const threat = Threat.appIntegrity;
+      // The page of the test itself can be in a frame of the same address.
+      final good = await _check(threat, WebGuardConfig(checks: {threat}, allowedOrigins: [own], allowedFrameOrigins: []));
+      expect((good.state, '${good.reasons}'), (CheckState.clean, '[]'));
+
+      final bad = await _check(threat, WebGuardConfig(checks: {threat}, allowedOrigins: ['https://shop.example']));
+      expect((bad.state, bad.isThreat), (CheckState.detected, false));
+      expect(bad.reasons, ['web_other_address:$own']);
+
+      final none = await _check(threat, const WebGuardConfig(checks: {threat}));
+      expect(none.reasons, ['web_not_configured']);
+    });
+
+    test('a browser that refuses a read gives unknown', () async {
+      _breaks('navigator', 'webdriver');
+      _breaksUserAgent();
+      final result = await _check(Threat.automation, const WebGuardConfig(checks: {Threat.automation}));
+      expect((result.state, '${result.reasons}'), (CheckState.unknown, '[web_automation_not_readable]'));
+    });
+
+    test('see that this is no release build', () async {
+      const web = WebGuardConfig(checks: {Threat.debug, Threat.obfuscationIssues, Threat.hooks});
+      expect((await _check(Threat.debug, web)).reasons, ['web_debug_build']);
+      expect((await _check(Threat.obfuscationIssues, web)).reasons, ['web_names_readable']);
+      expect((await _check(Threat.hooks, web)).reasons, ['platform_not_supported']);
+    });
+  });
 
   group('setPrintHidden', () {
     int rules() => (_run('[...document.adoptedStyleSheets].reduce((sum, s) => sum + s.cssRules.length, 0)')! as JSNumber)
@@ -205,4 +238,11 @@ void main() {
       expect(timeouts, 2);
     });
   });
+}
+
+/// The two reads of [Threat.automation] fail in one test, so each needs its own undo.
+void _breaksUserAgent() {
+  _run("Object.defineProperty(navigator, 'userAgent', "
+      "{configurable: true, get() { throw new DOMException('off', 'SecurityError'); }})");
+  addTearDown(() => _run('delete navigator.userAgent'));
 }

@@ -16,7 +16,7 @@ The checks are made for phones and tablets. **No TV, watch, car, headset or Chro
 | Chromebook | The Android checks run. In developer mode, `bootloader` can report the open system. `secureHardwareNotAvailable` can be `clean` with keys in software, because the system says that they are secure. It is not known what `passcode` gives |
 | Google Play Games on a computer | `simulator` reports the strong reason `computer_player_feature`. It is an [official way to run an app](https://developer.android.com/games/playgames/pc-compatibility). When you publish there, add it to `ignoredReasons` |
 | iPad app on a Vision Pro | The iOS checks run. Nothing was tested |
-| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except two checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). The fields `windows`, `macos`, `linux` and `web` of the configuration change nothing in this version, see [Checks for desktop and web](#checks-for-desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
+| Apple TV, Apple Watch, Tizen, webOS, Linux, Windows, macOS, web | `notSupported`, except these checks. `obfuscationIssues` works on all of them but web, so a build without `--obfuscate` is a threat there too. `timeSpoofing` works on Linux, Windows, macOS and web after the first trusted time, see [Desktop and web](#desktop-and-web). With `WebGuardConfig`, web has 4 more checks. The fields `windows`, `macos` and `linux` have no check in this version, see [Checks for desktop and web](#checks-for-desktop-and-web). A build tool that names such a system `ios` or `android` gives `unknown` (`native_side_missing`) |
 
 ## What an attacker can change
 
@@ -420,7 +420,7 @@ Android and iOS it is always empty in this version.
 ## Checks for desktop and web
 
 The rules for the checks of `WindowsGuardConfig`, `MacosGuardConfig`, `LinuxGuardConfig` and `WebGuardConfig`. This
-version has no such check yet.
+version has such checks for web only.
 
 - **Nothing blocks before you raise a key.** Each reason that starts with `win_`, `mac_`, `linux_` or `web_` is
   weak, `strictThreats` does not count for it, and an `unknown` result does not block.
@@ -435,6 +435,12 @@ version has no such check yet.
   start the same read again while it still runs.
 - `FakeRuntimeGuard` for your tests uses the rules of a phone, also in a test for desktop: `unknownIsThreat` counts
   for each check there.
+- **On web the visitor can change each answer.** Only `appIntegrity` can be `clean`, and an attacker who prepares a copy
+  of your site can remove the check from it. `automation`, `debug` and `obfuscationIssues` tell what they see and never
+  say that all is good.
+- **A frame on web** with the `sandbox` attribute hides its address (`web_address_hidden`, `unknown`). A browser with no
+  list of the parent pages, for example an older Firefox, tells only that the page is in a frame, and not of which site.
+  With a list of permitted sites the result is then `unknown` (`web_frame_not_readable`).
 
 ## Protections
 

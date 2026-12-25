@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
@@ -157,7 +158,7 @@ void main() {
       expectNotSupported();
     });
 
-    test('a filled configuration blocks nobody, because the package has no check yet', () async {
+    test('a filled configuration blocks nobody', () async {
       await guard.start(
         _strictest(
           windows: WindowsGuardConfig(checks: _all, signers: const ['CN=Example'], watchedPrograms: const ['a.exe']),
@@ -166,7 +167,11 @@ void main() {
           web: WebGuardConfig(checks: _all, allowedOrigins: const ['https://example.com']),
         ),
       );
-      expectNotSupported();
+      if (!kIsWeb) return expectNotSupported();
+      // The page of the test has another address, so the real check finds it.
+      expect(guard.latestResults[Threat.appIntegrity]!.reasonKeys, ['web_other_address']);
+      expect(guard.latestResults.values.where((result) => result.isThreat), isEmpty);
+      expect(guard.blockingThreats.value, isEmpty);
     });
 
     test('a configuration with no checks starts no check', () async {
@@ -332,6 +337,15 @@ void main() {
       expect((await guard.deviceId()).signals, ['platform_error']);
       expect(await guard.appSigners(), isEmpty);
     });
+  });
+
+  test('a wrong address of the web configuration is an error in a debug build', () async {
+    for (final web in [
+      const WebGuardConfig(allowedOrigins: ['app.example.com']),
+      const WebGuardConfig(allowedFrameOrigins: ['https://bücher.example']),
+    ]) {
+      await expectLater(guard.start(_strictest(web: web)), throwsAssertionError);
+    }
   });
 
   group('the hidden values', () {

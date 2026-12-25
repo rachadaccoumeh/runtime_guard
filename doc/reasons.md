@@ -86,6 +86,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `process_status_unreadable` | Android | unknown |  | The process status of the app could not be read. |
 | `traced` | iOS | detected | strong | A debugger traces the app. |
 | `process_info_unavailable` | iOS | unknown |  | The system gave no process information. |
+| `web_debug_build` | web | detected | weak | The page is a debug or profile build. The check cannot see the developer tools of a browser, so a release build gives `notSupported`. |
 
 ## `simulator`
 
@@ -125,6 +126,15 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `bad_team_id_configuration` | iOS | unknown |  | A value of `teamIds` does not have the form of a Team ID. |
 | `team_identifier_unavailable` | iOS | unknown |  | The Team ID of the app could not be read. |
 | `not_configured` | Android, iOS | unknown |  | The configuration has no expected value to compare with. |
+| `web_other_address` | web | detected | weak | The address of the page is not in `allowedOrigins`. The part after `:` is the address. |
+| `web_translated_page` | web | detected | weak | Google Translate shows the page under its own address. |
+| `web_company_proxy` | web | detected | weak | Microsoft Defender for Cloud Apps shows the page under its own address. A company sets this for its workers. |
+| `web_framed` | web | detected | weak | A site that is not in `allowedFrameOrigins` shows the page in a frame. The part after `:` is its address, `null` when it hides it. An old browser gives no address. |
+| `web_not_configured` | web | notSupported |  | `allowedOrigins` is empty and `allowedFrameOrigins` is null, so there is nothing to compare. |
+| `web_page_not_readable` | web | unknown |  | The browser gave no address of the page. |
+| `web_address_hidden` | web | unknown |  | The page has no web address of its own, for example in a frame with the `sandbox` attribute. |
+| `web_bad_address_configuration` | web | unknown |  | A value of `allowedOrigins` or `allowedFrameOrigins` is not a full address, for example `https://app.example.com`. |
+| `web_frame_not_readable` | web | unknown |  | The browser did not tell which site shows the page in a frame. |
 
 ## `unofficialStore`
 
@@ -152,6 +162,7 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 |---|---|---|---|---|
 | `android_not_obfuscated` | Android | detected | strong | The Kotlin and Java code of the build is not obfuscated. |
 | `dart_not_obfuscated` | all | detected | strong | The Dart code of the build is not obfuscated. |
+| `web_names_readable` | web | detected | weak | The build has the real names of the classes in your code. A build with short names gives `notSupported`: that is not obfuscation. |
 
 ## `deviceBinding`
 
@@ -293,6 +304,10 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `package` | Android | detected | strong | An app of the test tool Appium is installed. The part after `:` is its package name. |
 | `test_configuration` | iOS | detected | strong | The app was started with a test configuration of Xcode. |
 | `test_library` | iOS | detected | strong | A test library of Xcode is loaded in the app. |
+| `web_driver` | web | detected | weak | The browser says that software controls it (`navigator.webdriver`). A test tool can hide this. |
+| `web_headless` | web | detected | weak | The browser says that it is Chrome with no window. |
+| `web_automation_not_readable` | web | unknown |  | The browser gave no answer about its automation or its name. |
+| `web_automation_not_proved` | web | notSupported |  | The browser shows no sign. That proves nothing, so the result is not `clean`. |
 
 ## `riskyAccessibilityService`
 

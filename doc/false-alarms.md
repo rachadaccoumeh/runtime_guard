@@ -134,6 +134,15 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `document.baseURI` | Web | The address of the app, for the name of a saved value | The time check, `acrossTabs: true` |
 | `localStorage` | Web | The storage of the record and of the time of the last action | The time check, `acrossTabs: true` |
 | `document.activeElement` | Web | Tells if a frame of the page has the focus. It reads only the kind of the element | `RuntimeGuardScope(coverWhenInactive: true)` |
+| `location.origin` | Web | The address of the page | `appIntegrity` in `WebGuardConfig` |
+| `window.origin` | Web | The same, as the browser uses it for its own rules | `appIntegrity` in `WebGuardConfig` |
+| `location.ancestorOrigins` | Web | The addresses of the pages that show this one in a frame | `allowedFrameOrigins` |
+| `window.top` | Web | Tells if the page is in a frame | `allowedFrameOrigins` |
+| `window.self` | Web | The same | `allowedFrameOrigins` |
+| `window.top.location.origin` | Web | Tells if the top page is from the same site | `allowedFrameOrigins` |
+| `Object.is` | Web | Compares two windows | `allowedFrameOrigins` |
+| `navigator.webdriver` | Web | Tells if software controls the browser | `automation` in `WebGuardConfig` |
+| `navigator.userAgent` | Web | Looks for the name of Chrome with no window | `automation` in `WebGuardConfig` |
 | `CSSStyleSheet` | Web | Makes one rule for a printed page | `setPrintHidden()` |
 | `document.adoptedStyleSheets` | Web | Adds this rule to the page | `setPrintHidden()` |
 | `isSecureContext` | Web | A fact | `systemFacts()` |

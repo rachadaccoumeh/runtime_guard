@@ -129,6 +129,7 @@ const _android = {ReasonSource.android};
 const _ios = {ReasonSource.ios};
 const _both = {ReasonSource.android, ReasonSource.ios};
 const _dart = {ReasonSource.dart};
+const _web = {ReasonSource.web};
 const _desktopAndWeb = {ReasonSource.desktopAndWeb};
 const _allClocks = {..._both, ..._desktopAndWeb};
 
@@ -199,6 +200,7 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.debug, 'process_status_unreadable', _android, _unknown, 'The process status of the app could not be read.'),
   ReasonInfo(Threat.debug, 'traced', _ios, _detected, 'A debugger traces the app.'),
   ReasonInfo(Threat.debug, 'process_info_unavailable', _ios, _unknown, 'The system gave no process information.'),
+  ReasonInfo(Threat.debug, 'web_debug_build', _web, _detected, 'The page is a debug or profile build. The check cannot see the developer tools of a browser, so a release build gives `notSupported`.'),
 
   ReasonInfo(Threat.simulator, 'emulator_device_file', _android, _detected, 'A file of the Android emulator or of Genymotion exists.'),
   ReasonInfo(Threat.simulator, 'app_player_file', _android, _detected, 'A file of an app player exists. The part after `:` is its path.'),
@@ -230,6 +232,15 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.appIntegrity, 'bad_team_id_configuration', _ios, _unknown, 'A value of `teamIds` does not have the form of a Team ID.'),
   ReasonInfo(Threat.appIntegrity, 'team_identifier_unavailable', _ios, _unknown, 'The Team ID of the app could not be read.'),
   ReasonInfo(Threat.appIntegrity, 'not_configured', _both, _unknown, 'The configuration has no expected value to compare with.'),
+  ReasonInfo(Threat.appIntegrity, 'web_other_address', _web, _detected, 'The address of the page is not in `allowedOrigins`. The part after `:` is the address.'),
+  ReasonInfo(Threat.appIntegrity, 'web_translated_page', _web, _detected, 'Google Translate shows the page under its own address.'),
+  ReasonInfo(Threat.appIntegrity, 'web_company_proxy', _web, _detected, 'Microsoft Defender for Cloud Apps shows the page under its own address. A company sets this for its workers.'),
+  ReasonInfo(Threat.appIntegrity, 'web_framed', _web, _detected, 'A site that is not in `allowedFrameOrigins` shows the page in a frame. The part after `:` is its address, `null` when it hides it. An old browser gives no address.'),
+  ReasonInfo(Threat.appIntegrity, 'web_not_configured', _web, _notSupported, '`allowedOrigins` is empty and `allowedFrameOrigins` is null, so there is nothing to compare.'),
+  ReasonInfo(Threat.appIntegrity, 'web_page_not_readable', _web, _unknown, 'The browser gave no address of the page.'),
+  ReasonInfo(Threat.appIntegrity, 'web_address_hidden', _web, _unknown, 'The page has no web address of its own, for example in a frame with the `sandbox` attribute.'),
+  ReasonInfo(Threat.appIntegrity, 'web_bad_address_configuration', _web, _unknown, 'A value of `allowedOrigins` or `allowedFrameOrigins` is not a full address, for example `https://app.example.com`.'),
+  ReasonInfo(Threat.appIntegrity, 'web_frame_not_readable', _web, _unknown, 'The browser did not tell which site shows the page in a frame.'),
 
   ReasonInfo(Threat.unofficialStore, 'installer', _android, _detected, 'An installer outside your list installed the app. The part after `:` is its package name.'),
   ReasonInfo(Threat.unofficialStore, 'installer_unknown', _android, _detected, 'The system knows no installer of the app.'),
@@ -249,6 +260,7 @@ const List<ReasonInfo> reasonTable = [
 
   ReasonInfo(Threat.obfuscationIssues, 'android_not_obfuscated', _android, _detected, 'The Kotlin and Java code of the build is not obfuscated.'),
   ReasonInfo(Threat.obfuscationIssues, 'dart_not_obfuscated', _dart, _detected, 'The Dart code of the build is not obfuscated.'),
+  ReasonInfo(Threat.obfuscationIssues, 'web_names_readable', _web, _detected, 'The build has the real names of the classes in your code. A build with short names gives `notSupported`: that is not obfuscation.'),
 
   ReasonInfo(Threat.deviceBinding, 'device_key_missing', _both, _detected, 'The app data is here, but the key of the device is not. The data can be from another device.'),
   ReasonInfo(Threat.deviceBinding, 'device_key_changed', _both, _detected, 'The key of the device is not the one that the app data names.'),
@@ -338,6 +350,10 @@ const List<ReasonInfo> reasonTable = [
   ReasonInfo(Threat.automation, 'package', _android, _detected, 'An app of the test tool Appium is installed. The part after `:` is its package name.'),
   ReasonInfo(Threat.automation, 'test_configuration', _ios, _detected, 'The app was started with a test configuration of Xcode.'),
   ReasonInfo(Threat.automation, 'test_library', _ios, _detected, 'A test library of Xcode is loaded in the app.'),
+  ReasonInfo(Threat.automation, 'web_driver', _web, _detected, 'The browser says that software controls it (`navigator.webdriver`). A test tool can hide this.'),
+  ReasonInfo(Threat.automation, 'web_headless', _web, _detected, 'The browser says that it is Chrome with no window.'),
+  ReasonInfo(Threat.automation, 'web_automation_not_readable', _web, _unknown, 'The browser gave no answer about its automation or its name.'),
+  ReasonInfo(Threat.automation, 'web_automation_not_proved', _web, _notSupported, 'The browser shows no sign. That proves nothing, so the result is not `clean`.'),
 
   ReasonInfo(Threat.riskyAccessibilityService, 'service', _android, _detected, 'A service that is not an assistive tool can read or control the screen. The part after `:` is its name.'),
   ReasonInfo(Threat.riskyAccessibilityService, 'service_not_listed', _android, _detected, 'A service is on in the settings, but the system leaves it out of its list. The part after `:` is its name.'),

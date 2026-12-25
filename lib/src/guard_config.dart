@@ -403,15 +403,18 @@ class LinuxGuardConfig {
 
 /// Checks and expected values for a browser page.
 ///
-/// **This version has no check for it yet**, so each threat in [checks] still
-/// gives [CheckState.notSupported], and no value has an effect.
+/// It has [Threat.appIntegrity] (the address and the frame of the page),
+/// [Threat.automation], [Threat.debug] and [Threat.obfuscationIssues] (mistakes of the
+/// release). Each other threat in [checks] gives [CheckState.notSupported].
 ///
 /// Each reason of a system check starts with `web_` and is weak: it is reported,
 /// and nothing blocks. [RuntimeGuardConfig.strictThreats] and
 /// [RuntimeGuardConfig.unknownIsThreat] do not change that. To block, raise one
 /// key with [RuntimeGuardConfig.reasonStrengths].
 ///
-/// The visitor owns the page and can change each check.
+/// The visitor owns the page and can change each check. One case is different: a
+/// foreign site that shows the app in a frame cannot change its code. See
+/// `doc/web.md`.
 @immutable
 class WebGuardConfig {
   /// Creates the configuration for a browser page. It selects no check.
@@ -429,12 +432,18 @@ class WebGuardConfig {
   final Set<Threat> checks;
 
   /// The addresses that the app can have, for example
-  /// `https://app.example.com`, with no path. Used by [Threat.appIntegrity].
+  /// `https://app.example.com`, with no path. Used by [Threat.appIntegrity], which
+  /// compares the scheme, the host and the port. Empty means no check of the address.
+  ///
+  /// Name each host: with and without `www`, the test hosts, and `http://localhost:5000`
+  /// for your own computer. It finds a simple copy of your site. A prepared attacker
+  /// can remove it from the copy.
   final List<String> allowedOrigins;
 
   /// The addresses of other sites that can show the app in a frame. An empty
   /// list permits only the site of the app. Null means no check of the frame.
-  /// Used by [Threat.appIntegrity].
+  /// Used by [Threat.appIntegrity]. The header `frame-ancestors` of your server is
+  /// stronger, because the browser then does not show the app at all.
   final List<String>? allowedFrameOrigins;
 
   /// The full `https` address that the page opens for [ThreatAction.close]. Null

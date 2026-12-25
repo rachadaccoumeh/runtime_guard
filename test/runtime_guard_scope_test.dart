@@ -275,6 +275,8 @@ void main() {
       expect(text(Threat.simulator), contains(isPhone ? 'emulator' : 'virtual machine'));
       expect(text(Threat.deviceBinding), contains(isPhone ? 'install the app again' : 'sign in again'));
       expect(text(Threat.appIntegrity), contains(kIsWeb ? 'translated' : 'changed'));
+      expect(text(Threat.automation), contains(kIsWeb ? 'normal browser' : 'this device'));
+      expect(text(Threat.debug), contains(kIsWeb ? 'not ready' : 'developer tool'));
       if (isPhone) continue;
       // A computer has no Developer options and no USB debugging.
       for (final threat in Threat.values.toSet().difference({Threat.devMode, Threat.adbEnabled})) {

@@ -14,6 +14,7 @@ import 'installed_app.dart';
 import 'messages.g.dart';
 import 'reason_table.dart';
 import 'result_judge.dart';
+import 'page_rules_web.dart';
 import 'system_checks.dart';
 import 'system_fact.dart';
 import 'system_name_io.dart' if (dart.library.js_interop) 'system_name_web.dart';
@@ -630,6 +631,11 @@ class RuntimeGuard with WidgetsBindingObserver {
     assert(
       config.timeTolerance >= const Duration(seconds: 1),
       'timeTolerance must be one second or more.',
+    );
+    assert(
+      [...?config.web?.allowedOrigins, ...?config.web?.allowedFrameOrigins].every((entry) => originOf(entry) != null),
+      'allowedOrigins and allowedFrameOrigins must be full addresses, for example https://app.example.com. '
+      'Write a name with other letters in its xn-- form.',
     );
     assert(debugCheckReasonKeys([...config.reasonStrengths.keys, ...config.ignoredReasons]));
     // Not for the guard of a test.

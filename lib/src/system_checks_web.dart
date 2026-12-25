@@ -1,6 +1,11 @@
 import 'dart:js_interop';
 
+import 'package:flutter/foundation.dart';
+
 import 'guard_config.dart';
+import 'messages.g.dart';
+import 'obfuscation_canary.dart';
+import 'page_rules_web.dart';
 import 'system_checks.dart';
 import 'system_fact.dart';
 import 'system_facts_web.dart';
@@ -20,10 +25,41 @@ SystemCalls systemCalls() => WebCalls();
 /// The checks of a browser page.
 SystemChecks? webChecks(WebGuardConfig config) => WebChecks(config);
 
-/// The checks of a browser page. This version has none yet.
+/// The checks of a browser page. The rules are in `page_rules_web.dart`.
 class WebChecks extends SystemChecks {
-  /// Creates the checks that [config] selects.
-  WebChecks(WebGuardConfig config) : super(config.checks);
+  /// Creates the checks that the configuration selects.
+  WebChecks(this._config) : super(_config.checks);
+
+  final WebGuardConfig _config;
+
+  @override
+  SystemAnswer? check(Threat threat, {required Duration limit}) => switch (threat) {
+        Threat.appIntegrity => _checkPage(),
+        Threat.automation =>
+          checkAutomation(driver: orNull<bool?>(() => _driver), userAgent: orNull(() => _userAgent)),
+        Threat.debug => checkDebugBuild(isRelease: kReleaseMode),
+        Threat.obfuscationIssues => checkNames(canaryName),
+        _ => null,
+      };
+
+  SystemAnswer _checkPage() {
+    final page = orNull(() => _pageOrigin);
+    final frames = _config.allowedFrameOrigins;
+    return joinAnswers([
+      checkAddress(_config.allowedOrigins, page: page, security: orNull(() => _securityOrigin)),
+      if (frames != null) checkFrames(frames, own: page, frame: orNull(_readFrame)),
+    ]);
+  }
+
+  static PageFrame _readFrame() {
+    final origins = _frameOrigins;
+    return (
+      parents: origins == null ? null : [for (var i = 0; i < origins.length; i++) origins.item(i)!],
+      // Never compare two windows with ==: in the JavaScript build that throws for a
+      // foreign one. The address of a foreign top page also throws.
+      isOwnTop: _isSame(_top, _self) || orNull(() => _topOrigin) != null,
+    );
+  }
 }
 
 /// The calls of a browser page.
@@ -43,11 +79,43 @@ class WebCalls extends SystemCalls {
   Future<Map<SystemFact, Object?>> systemFacts(Set<SystemFact> wanted) => readPageFacts(wanted);
 }
 
+@JS('location.origin')
+external String get _pageOrigin;
+
+@JS('window.origin')
+external String get _securityOrigin;
+
+@JS('location.ancestorOrigins')
+external _Origins? get _frameOrigins;
+
+@JS('window.top')
+external JSAny? get _top;
+
+@JS('window.self')
+external JSAny? get _self;
+
+@JS('window.top.location.origin')
+external String get _topOrigin;
+
+@JS('Object.is')
+external bool _isSame(JSAny? a, JSAny? b);
+
+@JS('navigator.webdriver')
+external bool? get _driver;
+
+@JS('navigator.userAgent')
+external String get _userAgent;
+
 @JS('document.adoptedStyleSheets')
 external _Sheets get _sheets;
 
 @JS('document.adoptedStyleSheets')
 external set _sheets(_Sheets sheets);
+
+extension type _Origins(JSObject _) implements JSObject {
+  external int get length;
+  external String? item(int index);
+}
 
 extension type _Sheets(JSObject _) implements JSObject {
   external bool includes(_StyleSheet sheet);

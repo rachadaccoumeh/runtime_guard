@@ -19,8 +19,8 @@ them.
 |---|---|---|
 | `privilegedAccess` | Android: known files, mounts, system values, 9 names of root apps. iOS: known paths outside the app folder, 7 URL schemes, class names in your app, and one write test outside the app folder | Diagnostics. With an app name: Installed apps |
 | `hooks`, `debug` | Threads, memory, open files, libraries and debugger state of your own app. Android also: the mount table | Diagnostics |
-| `simulator`, `automation` | Model and build values, known files, system values and libraries of your app. Android also: 5 names of test and emulator apps. | Diagnostics. With an app name: Installed apps |
-| `appIntegrity`, `appSigners()` | Name, file path and certificate of your app (Android), its bundle identifier and Team ID (iOS). | Diagnostics |
+| `simulator`, `automation` | Model and build values, known files, system values and libraries of your app. Android also: 5 names of test and emulator apps. Web: `navigator.webdriver` and the name of the browser | Diagnostics. With an app name: Installed apps |
+| `appIntegrity`, `appSigners()` | Name, file path and certificate of your app (Android), its bundle identifier and Team ID (iOS). Web: the address of the page and of the pages that show it in a frame, only scheme, host and port. The address is in the reason, after the first `:` | Diagnostics |
 | `unofficialStore`, `installSource()` | Android: the names of the apps that installed your app and that can update it. iOS: the distributor, the provisioning profile and the name of the store receipt | Diagnostics. With an app name: Installed apps |
 | `obfuscationIssues` | Names in the code of your app | Nothing about the user |
 | `bootloader` (Android) | Boot values, and the certificate of a key that the check makes and deletes. The certificate also names your app. Android itself can [get certificates for such keys](https://android-developers.googleblog.com/2022/03/upgrading-android-attestation-remote.html) from a server | Diagnostics |
