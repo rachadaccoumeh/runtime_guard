@@ -60,7 +60,7 @@ const _notReasons = {
   ReasonSource.windows: <String>{},
   ReasonSource.macos: {
     // System functions.
-    'calloc', 'free', 'pthread_main_np',
+    'calloc', 'free', 'pthread_main_np', 'new',
   },
   ReasonSource.linux: <String>{},
   // The name of the system.
