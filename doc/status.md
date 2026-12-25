@@ -64,7 +64,8 @@ Windows, macOS and Linux have these system checks: `appIntegrity` and `unofficia
 [`deviceBinding`](#device-id-and-copied-app-data-on-desktop) with `deviceId()`. [Web](#web) has 4 too. The desktop also has the time check and the
 [protections](#protections-on-desktop-and-web).
 "The GitHub runners" are `macos-26`, `windows-2025` (x64), `windows-11-arm` and `ubuntu-24.04`. All jobs passed there on
-2026-12-25 at commit `bc7d173`, **which is older than `debug`, `hooks`, the checks of the computer and its network, and the device record on desktop**. A runner is no normal computer: it
+2026-12-25 at commit `bc7d173`, **which is older than `debug`, `hooks`, the checks of the computer and its network, and the device record on desktop**. The facts of
+`systemFacts()` never ran there, see [below](#facts-about-the-computer). A runner is no normal computer: it
 has an administrator and no person at its screen.
 
 | Part | Tested | Not tested |
@@ -165,6 +166,27 @@ for the 3 systems (`device_*` in `tool/start_app`), but it did not run with this
 | The identifier of the computer is not in the file | Unit test, also for its plain hash. The start app compares the file with the real value | - |
 | Loop of 10,000 calls (`tool/soak --calls`) with 1,000 reads of the record | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
 | Code that the app does not use | Release builds for macOS on this Mac: with no configuration and no call, the name of the record and its reasons are not there. `deviceId()` adds only its own signals and not the reasons of the check | A Windows and a Linux build |
+
+### Facts about the computer
+
+State on 2026-12-25. The 18 facts of `systemFacts()` for a desktop. "This Mac" is one Mac with Apple silicon and macOS
+27.3. **The code for Windows and Linux did not run on Windows or Linux yet**, and `facts_windows.ps1` and
+`facts_linux.sh` in `tool/start_app` did not run at all.
+
+| Part | Tested | Not tested |
+|---|---|---|
+| The rule for each answer. A failed read is null, and a fact of another system is not in the answer | Unit tests on this Mac, for the 3 systems | - |
+| macOS: a real app | Release builds on this Mac, with the App Sandbox and without it, 3 starts each: the same answers as `security dump-trust-settings`, `ioreg` and `codesign`. An Intel start with Rosetta gives `emulatedProcessor` true. Without the App Sandbox, a library from outside is in `foreignLibraries` | One more trusted certificate: only in the CI job. An Intel Mac, a Mac with no Secure Enclave, macOS 26 and earlier |
+| macOS: `microphoneInUse`, `remoteSession` | The read gives false on this Mac | **The value true:** an app that records, a remote login, a second user |
+| Windows: all | Unit tests of the rules on this Mac | **Each run on Windows.** The CI job compares with the tools of Windows, also as a user with no administrator rights. It has no locked screen, antivirus product, remote desktop, AppContainer or MSIX app |
+| Windows: `changedAppCode` | Unit tests of the comparison | **Each run on Windows.** The CI job needs an empty list in clean starts on x64, on Arm64 and for the x64 app on Arm64, and it changes one byte. If a clean start gives a value, this fact goes away before a release |
+| Linux: all | Unit tests on this Mac with texts and files made for the test | **Each run on Linux.** The CI job has X11, a library from outside, a folder that is not writable, an encrypted disk and a removed program. It has no Wayland, Flatpak, Snap or container |
+| Time | This Mac: all facts together 90 to 130 ms, and 312 ms with Rosetta | Windows and Linux |
+| Loop of 10,000 calls (`tool/soak --calls`) with 1,100 reads of each fact | This Mac: no new open file, growth 48 KiB. In a loop of 1,000 calls the program used at most 31.7 MB, and `leaks` found the same 6 objects of AppKit as with 1 call. Guard Malloc found nothing in 200 calls | Windows and Linux, page heap, AddressSanitizer |
+| Code that the app does not use | Release builds for macOS on this Mac: an app that does not call `systemFacts` has none of 4 names of these functions | A Windows and a Linux build |
+
+`check_build` for a finished Linux build has unit tests with folders made for the test. A real Linux build did not run with
+it yet: the CI job does it. The new messages for the entitlements of a macOS app were tested with a real app on this Mac.
 
 ### Web
 
