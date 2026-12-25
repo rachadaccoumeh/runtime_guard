@@ -789,6 +789,24 @@ void main() {
     expect(host.bindingResets, 1);
   });
 
+  test('a scan after a device binding reset does not join the scan that read the old record', () async {
+    host
+      ..states[Threat.deviceBinding] = CheckState.detected
+      ..slowThreats.add(Threat.hooks)
+      ..scanDelay = const Duration(milliseconds: 50);
+    await guard.start(config({Threat.deviceBinding: ThreatAction.blockScreen, Threat.hooks: ThreatAction.report}));
+    final before = guard.scan();
+    await pumpEventQueue();
+    await guard.resetDeviceBinding();
+    host.states[Threat.deviceBinding] = CheckState.clean;
+
+    final results = await guard.scan();
+    expect({for (final result in results) result.threat: result.state}[Threat.deviceBinding], CheckState.clean);
+    expect(guard.blockingThreats.value, isEmpty);
+    await before;
+    expect(guard.blockingThreats.value, isEmpty);
+  });
+
   group('install source', () {
     test('the answer of the platform goes to the app, also before start', () async {
       host.installSourceAnswer = InstallSourceMessage(

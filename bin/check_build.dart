@@ -171,7 +171,8 @@ class _BuildCheck {
   /// Looks for keys, and for the names of the code.
   void _checkSecret(File file, String name) {
     if (_isSealed(file)) return;
-    final base = name.split('/').last.toLowerCase();
+    // `flutter build web --web-content-hash` puts a hash into the name of each asset.
+    final base = name.split('/').last.toLowerCase().replaceFirst(RegExp(r'\.[0-9a-f]{8}(?=(\.[^.]*)?$)'), '');
     if (RegExp(r'^\.env\.(?!(example|sample|template)$)|\.env$').hasMatch(base)) {
       _add(Level.fail, name, 'values as readable text. Each person with the build can read them. Remove the file.');
     } else if (RegExp(r'\.(p12|pfx|jks|keystore)$').hasMatch(base)) {

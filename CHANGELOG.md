@@ -103,6 +103,7 @@ All changes:
 - **Fix:** `ongoingCall` on Android 13 and later did not see a call whose sound goes to another device, and reported `clean` when a call changed to this form. Now it is `detected` (`audio_mode:5` or `audio_mode:6`).
 - **Fix:** `setScreenCaptureBlocked`, `setOverlayWindowsBlocked` and `setScreenControlBlocked` no longer protected an app that keeps its Flutter engine and Android makes a new activity. Now the package sets them again on the new activity.
 - **Fix:** `resetDeviceBinding()` no longer runs on the main thread. On Android it could wait there until a check had made its key.
+- **Fix:** a `scan()` after `resetDeviceBinding()` could give the results of an older scan that still ran, so the block screen stayed. Now it is a new scan.
 - **Fix:** the checks on Android run on their own limited number of threads. Before, a check that hangs kept a thread of the app, and each new scan added one more. Now one check of a threat runs at a time: a new scan waits for it, and gives `unknown` (`scan_timeout`) when it does not end.
 - **Fix:** `unsecureWifi` on Android asked the system for location data that it does not use, so a user could see a location use of the app. Now it reads only the security type. The result and the permissions are the same.
 - **Fix:** `unsecureWifi` on Android reported `clean` when the system gives no details for the active network. Now it is `unknown` (`network_details_unavailable`), as for `systemVPN`. No network is still `clean`.

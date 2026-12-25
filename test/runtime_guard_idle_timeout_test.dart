@@ -169,6 +169,19 @@ void main() {
     }
   });
 
+  testWidgets('the end of the touch that called the timeout starts no new time', (tester) async {
+    var now = DateTime(2026);
+    RuntimeGuardIdleTimeout.debugNow = () => now;
+    await tester.pumpWidget(app());
+    now = now.add(const Duration(hours: 8));
+    final touch = await tester.startGesture(const Offset(100, 100));
+    expect(timeouts, 1);
+    await touch.moveBy(const Offset(5, 0));
+    await touch.up();
+    await tester.pump(const Duration(minutes: 15));
+    expect(timeouts, 1);
+  });
+
   testWidgets('a computer that wakes up calls the timeout with no action of the user', (tester) async {
     var now = DateTime(2026);
     RuntimeGuardIdleTimeout.debugNow = () => now;

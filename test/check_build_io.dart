@@ -349,6 +349,19 @@ void main() {
       await expectLines(1, [for (final name in names) 'FAIL  data/$name: ']);
     });
 
+    test('an asset with a hash in its name, from --web-content-hash', () async {
+      addWindows();
+      for (final name in ['id_rsa.1a2b3c4d', 'server.1a2b3c4d.pem']) {
+        add('data/$name', '-----BEGIN PRIVATE KEY-----\nAA==\n');
+      }
+      for (final name in ['.env.1a2b3c4d', '.env.1a2b3c4d.example']) {
+        add('data/$name', 'KEY=1');
+      }
+      await expectLines(1, [
+        for (final name in ['.env.1a2b3c4d', 'id_rsa.1a2b3c4d', 'server.1a2b3c4d.pem']) 'FAIL  data/$name: ',
+      ]);
+    });
+
     test('a template of an .env file', () async {
       addWindows();
       add('data/.env.example', 'API_URL=');

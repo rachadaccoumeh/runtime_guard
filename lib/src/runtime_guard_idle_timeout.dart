@@ -287,8 +287,9 @@ class _RuntimeGuardIdleTimeoutState extends State<RuntimeGuardIdleTimeout> with 
       behavior: HitTestBehavior.translucent,
       onPointerDown: (_) => _onAction(),
       // A movement with a pressed button is no hover.
-      onPointerMove: _onMove,
-      onPointerUp: (_) => _onAction(),
+      onPointerMove: (event) => _timer == null ? null : _onMove(event),
+      // The end of the touch that called the timeout is no new action.
+      onPointerUp: (_) => _timer == null ? null : _onAction(),
       onPointerSignal: (_) => _onAction(),
       onPointerPanZoomStart: (_) => _onAction(),
       onPointerHover: _onMove,

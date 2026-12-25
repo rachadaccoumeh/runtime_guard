@@ -318,7 +318,11 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// [deviceId]. A damaged record is deleted. When the identifier of the
   /// computer or the disk gives an error, nothing changes and the next scan gives the
   /// same answer.
-  Future<void> resetDeviceBinding() => _host.resetDeviceBinding();
+  Future<void> resetDeviceBinding() async {
+    await _host.resetDeviceBinding();
+    // The running scan can have read the old record, so the next scan() must not join it.
+    _runningScan = null;
+  }
 
   /// Reads how the app came to the device: a store, a test channel, a
   /// package file or a developer tool. The guard does not need to be

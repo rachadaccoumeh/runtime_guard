@@ -486,8 +486,8 @@ ones of a page, see [Web](web.md).
   administrator rights. The user can still be an administrator, and most are. On macOS it does not read if System
   Integrity Protection is on, and a clean result says it with `mac_sip_not_checked`.
 - **Never block for `simulator` alone on a desktop.** Cloud computers, Windows on a Mac and the computers of many
-  companies are virtual machines. A virtual machine that hides its name is not found, and
-  also not one of Oracle Cloud, because Oracle uses the same name for real servers. Many Linux computers with an ARM
+  companies are virtual machines. A virtual machine that hides its name is not found.
+  The name Oracle Corporation alone is no sign, because real servers of Oracle also have it. Many Linux computers with an ARM
   processor have no name of the hardware, and there the answer is `notSupported`.
 - **`systemVPN` on a desktop asks only for the main way to the internet.** It does not find a VPN that takes only a part of
   the traffic (split tunnel), IPsec with no interface of its own, a VPN in the router, or a VPN inside one program, as a

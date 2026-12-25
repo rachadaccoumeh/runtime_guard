@@ -346,5 +346,9 @@ secret:
 
 ```dart
 final file = await File(path).create(recursive: true);
-if (await RuntimeGuard.instance.protectFile(path) || Platform.isWindows) await file.writeAsString(text);
+final mustClose = Platform.isLinux || Platform.isMacOS;
+if (mustClose && !await RuntimeGuard.instance.protectFile(path)) {
+  throw FileSystemException('Other users can possibly read this file', path);
+}
+await file.writeAsString(text);
 ```
