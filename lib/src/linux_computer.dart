@@ -23,9 +23,9 @@ LinuxUser readLinuxUser({String status = '/proc/self/status', String map = '/pro
 int? linuxUserOf(String status) =>
     int.tryParse(RegExp(r'^Uid:\t\d+\t(\d+)\t', multiLine: true).firstMatch(status)?[1] ?? '');
 
-/// The names that the maker gave to the computer and its firmware, only the ones that can
-/// be read. [release] is the text of the running Linux.
-typedef LinuxHardware = ({List<String> names, bool hasFolder, String release, bool isSnap});
+/// The names that the maker gave to the computer and its firmware. Null in the list: a name
+/// that Linux refused. [release] is the text of the running Linux.
+typedef LinuxHardware = ({List<String?> names, bool hasFolder, String release, bool isSnap});
 
 /// Reads the names of the hardware. [program] is the main program, a path with no links.
 /// It reads no serial number.
@@ -37,7 +37,8 @@ LinuxHardware readLinuxHardware(
     (
       names: [
         for (final name in const ['product_name', 'sys_vendor', 'board_vendor', 'bios_vendor', 'product_version'])
-          if (readLinuxText('$folder/$name')?.trim() case final text? when text.isNotEmpty) text,
+          if (File('$folder/$name').existsSync())
+            if (readLinuxText('$folder/$name')?.trim() case final text when text != '') text,
       ],
       hasFolder: Directory(folder).existsSync(),
       release: Platform.operatingSystemVersion,

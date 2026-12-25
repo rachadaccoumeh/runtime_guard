@@ -207,6 +207,15 @@ void _linux() {
       'detected linux_virtual_machine:qemu',
     );
     expect(check((names: const [], hasFolder: true, release: none.release, isSnap: false)), 'unknown linux_dmi_unreadable');
+    // Null is a name that Linux refused: nobody knows if it is the one of a virtual machine.
+    expect(
+      check((names: ['Microsoft Corporation', null], hasFolder: true, release: none.release, isSnap: false)),
+      'unknown linux_dmi_unreadable',
+    );
+    expect(
+      check((names: ['QEMU', null], hasFolder: true, release: none.release, isSnap: false)),
+      'detected linux_virtual_machine:qemu',
+    );
     expect(check((names: const [], hasFolder: true, release: none.release, isSnap: true)), 'notSupported linux_sandbox');
     for (final release in ['Linux 5.15.153.1-microsoft-standard-WSL2 #1', 'Linux 4.4.0-19041-Microsoft #1']) {
       expect(check((names: const [], hasFolder: false, release: release, isSnap: false)), 'detected linux_wsl');
@@ -244,6 +253,11 @@ void _linux() {
       File('${hardware.path}/product_version').writeAsStringSync('\n');
       File('${hardware.path}/product_serial').writeAsStringSync('secret\n');
       expect(read().names, unorderedEquals(['Microsoft Corporation', 'Virtual Machine']));
+      // The root user can read each file.
+      if (Process.runSync('id', ['-u']).stdout != '0\n') {
+        Process.runSync('chmod', ['000', '${hardware.path}/product_name']);
+        expect(read().names, unorderedEquals(['Microsoft Corporation', null]));
+      }
       expect(read().isSnap, isFalse);
       Directory('${folder.path}/snap/app/12').createSync(recursive: true);
       expect(read({'SNAP': '${folder.path}/snap/app/12'}).isSnap, isTrue);

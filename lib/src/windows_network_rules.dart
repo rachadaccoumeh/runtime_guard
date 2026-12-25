@@ -28,6 +28,8 @@ NetworkRoute _routeOf(WindowsRoute route, List<WindowsAdapter>? adapters) {
     23 || 53 => NetworkRoute.vpn,
     // A tunnel. The ones with another number are parts of Windows, for example Teredo.
     131 when adapter.tunnel == 0 || adapter.tunnel == 1 => NetworkRoute.vpn,
+    // The loopback adapter stays inside the computer.
+    24 => NetworkRoute.none,
     _ => NetworkRoute.direct,
   };
 }

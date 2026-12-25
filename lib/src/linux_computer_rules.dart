@@ -22,13 +22,13 @@ SystemAnswer checkLinuxUser(LinuxUser read) => switch (read) {
 /// Looks for the names of a virtual machine and for the Linux of Windows (WSL). A computer
 /// with an ARM processor often has no such names.
 SystemAnswer checkLinuxHardware(LinuxHardware read) {
-  final machine = virtualMachineIn(read.names);
+  final machine = virtualMachineIn([...read.names.nonNulls]);
   final signs = [
     if (machine != null) 'linux_virtual_machine:$machine',
     if (read.release.toLowerCase().contains('microsoft')) 'linux_wsl',
   ];
   if (signs.isNotEmpty) return (state: CheckState.detected, reasons: signs);
-  if (read.names.isNotEmpty) return (state: CheckState.clean, reasons: const []);
+  if (read.names.isNotEmpty && !read.names.contains(null)) return (state: CheckState.clean, reasons: const []);
   if (!read.hasFolder) return (state: CheckState.notSupported, reasons: const ['linux_no_dmi']);
   return read.isSnap
       ? (state: CheckState.notSupported, reasons: const ['linux_sandbox'])

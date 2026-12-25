@@ -96,6 +96,10 @@ void _windows() {
     expect(check([(status: 0, index: 5)], [ethernet]), 'unknown win_route_unreadable');
     expect(check([(status: 0, index: 0)], [(index: 0, longIndex: 0, type: 53, tunnel: 0)]), 'unknown win_route_unreadable');
     expect(check([(status: 0, index: 4)], null), 'unknown win_route_unreadable');
+    // The adapter of the computer itself is no way to the internet.
+    const loopback = (index: 1, longIndex: 1, type: 24, tunnel: 0);
+    expect(check([(status: 0, index: 1), (status: 0, index: 1)], [loopback, ethernet]), 'unknown win_no_route');
+    expect(check([(status: 0, index: 4), (status: 0, index: 1)], [loopback, ethernet]), 'clean');
   });
 
   test('each place of a proxy has its own reason, and the settings with no answer are unknown', () {
