@@ -231,12 +231,12 @@ jobs:
         if: matrix.platform == 'linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev xvfb
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev libstdc++-12-dev xvfb gdb
       # Only the files that read real values. The Dart job runs them on Linux. A
       # document test could fail on Windows because of its line ends.
       - name: Test the native reads
         if: matrix.platform != 'linux'
-        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart test/check_build_test.dart test/macos_signature_test.dart test/windows_signature_test.dart
+        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart test/process_checks_test.dart test/check_build_test.dart test/macos_signature_test.dart test/windows_signature_test.dart
       - name: Create the platform folder
         run: flutter create --empty --platforms=${{ matrix.platform }} .
         working-directory: tool/start_app
@@ -301,6 +301,22 @@ jobs:
         if: matrix.platform == 'linux'
         timeout-minutes: 10
         run: ./own_copy_linux.sh build/linux/x64/release/bundle
+        working-directory: tool/start_app
+      - name: Attach a debugger and hook libraries on macOS
+        if: matrix.platform == 'macos'
+        timeout-minutes: 10
+        run: ./tools_macos.sh build/macos/Build/Products/Release/start_app.app
+        working-directory: tool/start_app
+      - name: Attach a debugger and hook libraries on Windows
+        if: matrix.platform == 'windows'
+        timeout-minutes: 10
+        shell: powershell
+        run: ./tools_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release -Frida:$${{ matrix.architecture == 'x64' }}
+        working-directory: tool/start_app
+      - name: Attach a debugger and hook libraries on Linux
+        if: matrix.platform == 'linux'
+        timeout-minutes: 10
+        run: ./tools_linux.sh build/linux/x64/release/bundle
         working-directory: tool/start_app
       # Linux gives the memory image to a program or writes a file. Both must be there
       # without the limit, and must stay away with it.
@@ -381,6 +397,11 @@ jobs:
         timeout-minutes: 10
         shell: powershell
         run: ./own_copy_windows.ps1 -Release x64 -Architecture x64
+        working-directory: tool/start_app
+      - name: Attach a debugger and hook libraries
+        timeout-minutes: 10
+        shell: powershell
+        run: ./tools_windows.ps1 -Release x64
         working-directory: tool/start_app
 
   # The native code in a loop with a count of its handles and its memory, then with

@@ -9,10 +9,13 @@ import 'package:runtime_guard/src/clock_record_store.dart';
 import 'package:runtime_guard/src/clock_rule.dart';
 import 'package:runtime_guard/src/linux_macos_native.dart';
 import 'package:runtime_guard/src/linux_package.dart';
+import 'package:runtime_guard/src/linux_process.dart';
 import 'package:runtime_guard/src/linux_protections.dart';
+import 'package:runtime_guard/src/macos_process.dart';
 import 'package:runtime_guard/src/macos_protections.dart';
 import 'package:runtime_guard/src/macos_signature.dart';
 import 'package:runtime_guard/src/slow_reads.dart';
+import 'package:runtime_guard/src/windows_process.dart';
 import 'package:runtime_guard/src/windows_protections.dart';
 import 'package:runtime_guard/src/windows_signature.dart';
 
@@ -49,8 +52,8 @@ const _scansPerHandle = 25;
 /// - `soak 10000 --leak`: loses memory and handles, so this run must fail.
 /// - `soak 200 --in-main`: with no helper isolate, for the memory tools: they
 ///   then see each call in the same thread.
-/// - `soak 10000 --calls`: the protection calls and the reads of the own signature in
-///   place of the scans. On Windows it empties the clipboard.
+/// - `soak 10000 --calls`: the protection calls and the reads of the own signature and
+///   the own process in place of the scans. On Windows it empties the clipboard.
 /// - `soak --bad-write`: writes one byte behind a block. A memory tool must stop
 ///   it, so the text `BAD_WRITE_NOT_FOUND` must not come.
 Future<void> main(List<String> arguments) async {
@@ -113,6 +116,8 @@ _Step _protections(String folder) {
           // It reads the whole file, so not each time.
           number % 10 != 0 || readWindowsSignature(signedProgram).status == 0,
           readWindowsOrigin() == null,
+          !hasWindowsDebugger(),
+          number % 10 != 0 || readWindowsLibraries() != null,
         ],
       'macos' => [
           macClipboard.empty(macClipboard.write('a')!)!,
@@ -120,11 +125,15 @@ _Step _protections(String folder) {
           _readsMacSignature(),
           // It reads the files of the app, so not each time.
           number % 10 != 0 || readMacSeal(_macApp, 'anchor apple').control == 0,
+          readMacDebugger().isTraced == false,
+          number % 10 != 0 || readMacCode() != null,
         ],
       _ => [
           limitLinuxCoreFile(),
           setFileMode(file.path, 0x180),
           readLinuxPackage('/usr/bin/env', environment: const {}).format != LinuxFormat.flatpak,
+          readLinuxTracer('/usr/bin/env', environment: const {}).tracer == 0,
+          number % 10 != 0 || readLinuxCode().threads != null,
         ],
     };
     if (!answers.contains(false)) return true;

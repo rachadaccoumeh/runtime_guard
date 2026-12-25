@@ -10,6 +10,7 @@ import 'package:runtime_guard/src/clock_record_store.dart';
 
 import 'own_copy.dart';
 import 'protections.dart';
+import 'tools.dart';
 
 /// Starts the package on a real desktop system, prints one JSON line for each
 /// result and ends with exit code 0 only when the case passed. The environment
@@ -29,6 +30,8 @@ import 'protections.dart';
 ///   after 3 seconds, on macOS and Linux nobody asks it.
 /// - `own_copy`: who signed this copy and where it is from. The scripts `own_copy_*` in
 ///   this folder change the copy and compare the answers.
+/// - `tools`: a debugger or a hook tool in this app. The scripts `tools_*` in this folder
+///   attach one and compare the answers.
 /// - `crash` and `crash_hardened` (Linux): a crash, for a look at the memory image.
 ///
 /// `START_APP_LOG` is a file that gets the lines in place of the output.
@@ -56,6 +59,7 @@ Future<void> main() async {
       'raw' => _printsRawValues(),
       'soak' => _scansOften(),
       'own_copy' => readsOwnCopy(_print),
+      'tools' => watchesTools(_print),
       'protect' => protects(_print),
       'clipboard' => copiesSensitive(_print),
       'close' || 'close_refused' => closes(_print, refuses: name == 'close_refused'),
