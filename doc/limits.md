@@ -429,10 +429,13 @@ ones of a page, see [Web](web.md).
     `obfuscationIssues` is selected.
   - `timeSpoofing` in `unknownIsThreat` can block. On web it is `unknown` for an honest user after each load of the
     page, until the next trusted time. `strictThreats` also counts for its reasons.
-- **A failed read is `unknown` and never `clean`.** A missing library of the system, a refused read and a time limit
-  take only the result of their own check. But Dart cannot catch a crash in native code.
+- **A failed read is `unknown` and never `clean`.** A missing library of the system and a refused read take only the
+  result of their own check. But Dart cannot catch a crash in native code.
 - **The time limit ends the wait and not the read.** Dart cannot stop a call of the system. The package does not
   start the same read again while it still runs.
+- **The reads of a desktop wait for each other.** A read that hangs, for example on a network disk that is gone, stops the
+  next ones for 5 seconds at most. When four reads hang at the same time, the others give `unknown` (`scan_timeout`) until
+  one of them ends.
 - `FakeRuntimeGuard` for your tests uses the rules of a phone, also in a test for desktop: `unknownIsThreat` counts
   for each check there.
 - **A person with your files can remove a check from them.** `appIntegrity` on a desktop finds a copy that somebody
@@ -443,7 +446,9 @@ ones of a page, see [Web](web.md).
   is not found. A computer that does not trust the certificate gives `unknown` for your own name.
 - **`appIntegrity` on Windows, for an MSIX package,** compares only the package family name. In the developer mode of
   Windows, a person can start a changed copy from a folder with your manifest: it has your family name and no signature, and
-  the check is clean. `installSource()` gives `development` for it, so `allowedSources` finds it.
+  the check is clean. `installSource()` gives `development` for it, so `allowedSources` finds it. A changed package that
+  somebody signs again with a certificate of the same subject also keeps the name, on a computer that trusts this
+  certificate. The check is then clean, and `allowedSources` finds it only when `packageFile` is not permitted.
 - **`unofficialStore` on Windows** reports each copy that is not an MSIX package (`win_source_not_allowed:no_package`),
   because you gave a list of sources.
 - **`appIntegrity` on macOS** compares the certificate of the running program. It asks no server. `developerId` as the
@@ -456,9 +461,10 @@ ones of a page, see [Web](web.md).
   the package is clean. Linux has no signature of a running app.
 - **`clean` for `hooks` on a desktop means that no known sign was found, and not that no tool is there.** A tool with
   another file name passes on Linux. The names are the ones of Frida: other tools are not looked for. On Linux, Frida can
-  also hide its threads, so the libraries are the main read, and `debug` there sees only a tool that traces the main thread.
+  also hide its threads, so the libraries are the main read, and `debug` sees only a tool that stays attached.
 - **`hooks` on Windows** also reports a library in the memory that Windows did not load, with any name. A tool that removes
-  the header of its library, or that writes only small pieces of code, passes. A security program or a copy protection
+  the header of its library, or that writes only small pieces of code, passes. A library that Windows mapped from its file
+  but that is not in the list of the loaded libraries passes too. A security program or a copy protection
   can put such a library into an honest app, so read the reports before you raise `win_unlisted_library`.
 - **`hooks` on Windows** does not read the threads. A list of all threads of the computer looks like the work of a
   harmful program to an antivirus product.
@@ -506,13 +512,16 @@ ones of a page, see [Web](web.md).
 - **`bootloader` on Windows** reads how Windows tests the signatures of drivers. Secure Boot is not a part of it. A
   changed system can give a false answer.
 - **`malware` on Windows and macOS** finds only the names of your own list `watchedPrograms`, and only a program that runs
-  at the moment of the scan. Somebody who renames the file passes. A program with the same name can be another one.
+  at the moment of the scan. On Windows a service counts too, and a program of another person who is signed in at the same
+  time does not. Somebody who renames the file passes. A program with the same name can be another one.
 - **No desktop refuses a debugger with this package.** On Windows this can stop Narrator and other tools for people with
   a disability, on Linux it can break the file dialog, and on macOS the refused debugger itself can crash. The Hardened
   Runtime of macOS does it better.
 - **On web the visitor can change each answer.** Only `appIntegrity` can be `clean`, and an attacker who prepares a copy
   of your site can remove the check from it. `automation`, `debug` and `obfuscationIssues` tell what they see and never
   say that all is good.
+- **`automation` on Windows, macOS and Linux** does not exist. A desktop has no honest sign for it: a screen reader, a
+  keyboard on the screen, a password manager and a remote help program use the same way as a test tool or an AI agent.
 - **A frame on web** with the `sandbox` attribute hides its address (`web_address_hidden`, `unknown`). A browser with no
   list of the parent pages, for example an older Firefox, tells only that the page is in a frame, and not of which site.
   With a list of permitted sites the result is then `unknown` (`web_frame_not_readable`).

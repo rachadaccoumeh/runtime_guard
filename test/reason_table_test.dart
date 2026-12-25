@@ -75,6 +75,7 @@ const _notReasons = {
   ReasonSource.macos: {
     // System functions.
     'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctl', 'sysctlbyname', 'proc_pidinfo', 'notarized', //
+    'acl_get_file', 'acl_init', 'acl_set_file', 'acl_free', //
     'link', 'gethostuuid', 'geteuid', 'csr_get_active_config', 'interface', 'security', 'code', 'runtime_guard', //
     // The start arguments behind the key.
     'amfi_get_out_of_my_way', 'amfi_allow_any_signature', 'amfi_unrestrict_task_for_pid', 'cs_enforcement_disable', //

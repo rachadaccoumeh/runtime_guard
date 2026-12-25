@@ -109,6 +109,7 @@ the configuration object of that system.
 | `CreateToolhelp32Snapshot` | Windows | The list of the running programs, to find a name of your own list | `malware` with `watchedPrograms` |
 | `Process32FirstW` | Windows | The first program of this list | `malware` with `watchedPrograms` |
 | `Process32NextW` | Windows | The next one | `malware` with `watchedPrograms` |
+| `ProcessIdToSessionId` | Windows | Leaves out the programs of another person who uses the computer at the same time | `malware` with `watchedPrograms` |
 | `CloseHandle` | Windows | Closes this list | `malware` with `watchedPrograms` |
 | `GetBestInterfaceEx` | Windows | Tells which network adapter the traffic would use. It sends nothing | `systemVPN` |
 | `GetAdaptersAddresses` | Windows | The kind of this adapter | `systemVPN` |
@@ -179,7 +180,7 @@ the configuration object of that system.
 | `/proc/self/status` | Linux | The number of the process that traces this app, and the user of this app | `debug`, `privilegedAccess` |
 | `/proc/self/ns/pid` | Linux | Tells if the app runs in a container, where Linux hides this number | `debug` |
 | `/proc/self/maps` | Linux | The file names of the libraries in this app | `hooks` |
-| `/proc/self/task` | Linux | The names of the threads of this app | `hooks` |
+| `/proc/self/task` | Linux | The names of the threads of this app, and the process that traces one of them | `hooks`, `debug` |
 | `/proc/self/uid_map` | Linux | Tells if the number 0 is the root user of the computer or only of a container | `privilegedAccess` |
 | `/sys/class/dmi/id` | Linux | The names of the maker, the computer and the firmware. No serial number | `simulator` |
 | `/proc/net/if_inet6` | Linux | Tells only if the file is there: Linux has IPv6 | `systemVPN` |
@@ -197,6 +198,10 @@ the configuration object of that system.
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `chmod` | Linux, macOS | Closes a file of the app for other users | `protectFile()`, the device record, on Linux also the time check |
+| `acl_get_file` | macOS | Tells if a file of the app has an access list, which it can get from its folder | `protectFile()`, the device record |
+| `acl_init` | macOS | Makes an empty list | `protectFile()`, the device record |
+| `acl_set_file` | macOS | Gives the file the empty list | `protectFile()`, the device record |
+| `acl_free` | macOS | Frees the memory of a list | `protectFile()`, the device record |
 | `link` | Linux, macOS | Gives the new record its name only when no other process of the app made one | The device record |
 | `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the device record, the own signature, the own package, on macOS also each other check |
 | `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the device record, the own signature, the own package, on macOS also each other check |
@@ -218,6 +223,7 @@ the configuration object of that system.
 | `window.parent.location.origin` | Web | Tells if the parent page is from the same site | `allowedFrameOrigins` |
 | `Object.is` | Web | Compares two windows | `allowedFrameOrigins` |
 | `navigator.webdriver` | Web | Tells if software controls the browser | `automation` in `WebGuardConfig` |
+| `cdc_adoQpoasnfa76pfcZLmcfl_Array` | Web | Looks for the name that ChromeDriver puts in each page | `automation` in `WebGuardConfig` |
 | `navigator.userAgent` | Web | Looks for the name of Chrome with no window | `automation` in `WebGuardConfig` |
 | `location.replace` | Web | Leaves the app | `ThreatAction.close` with `closeAddress` |
 | `CSSStyleSheet` | Web | Makes one rule for a printed page | `setPrintHidden()` |

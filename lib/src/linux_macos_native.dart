@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:ffi';
 import 'dart:io';
 
+import 'macos_access_list.dart';
 import 'slow_reads.dart';
 import 'system_call.dart';
 
@@ -26,7 +27,11 @@ bool _protect(String path) => switch (FileSystemEntity.typeSync(path)) {
 
 /// Sets the rights of the file at [path], or of the target of a link.
 bool setFileMode(String path, int mode) =>
-    withPath(path, (text) => systemCall('chmod', -1, () => _chmod(text, mode))) == 0;
+    withPath(path, (text) {
+      final result = systemCall('chmod', -1, () => _chmod(text, mode));
+      return result != 0 || !Platform.isMacOS || removeMacAccessList(text) ? result : -1;
+    }) ==
+    0;
 
 /// Closes the new [file] for the other users of the computer.
 void closeForOthers(File file) {

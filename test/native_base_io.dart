@@ -106,6 +106,23 @@ void main() {
       expect(modeOf(open.path), 0x1c0); // 0700
     });
 
+    test('an access list from the folder goes away, for a file and for a folder', () async {
+      String listOf(String path) => Process.runSync('ls', ['-lde', path]).stdout as String;
+      const right = 'group:everyone allow read,search,list,file_inherit,directory_inherit';
+      expect(Process.runSync('chmod', ['+a', right, folder.path]).exitCode, 0);
+      final file = File('${folder.path}/a')..writeAsStringSync('a');
+      final inner = Directory('${folder.path}/b')..createSync();
+      for (final path in [file.path, inner.path]) {
+        expect(listOf(path), contains('everyone'));
+        failingSystemCall = 'acl_set_file';
+        expect(setFileMode(path, 0x1c0), isFalse);
+        failingSystemCall = null;
+        expect(await protectFileOfUser(path), isTrue);
+        expect(listOf(path), isNot(contains('everyone')));
+      }
+      expect(file.readAsStringSync(), 'a');
+    }, skip: !Platform.isMacOS);
+
     test('a missing file, a wrong path and a failed call give false', () async {
       addTearDown(() => failingSystemCall = null);
       final file = File('${folder.path}/a')..writeAsStringSync('a');
@@ -290,6 +307,37 @@ void main() {
       expect(ends, ['a', 'b', 'c']);
     });
 
+    test('a read that hangs stops the next reads only for its turn', () async {
+      reads = SlowReads(turn: const Duration(milliseconds: 200));
+      final hangs = reads.run('hangs', _slowRead(folder.path, 'hangs', 3000), limit: _limit);
+      final watch = Stopwatch()..start();
+      expect(await reads.run('next', () => 2, limit: _limit), 2);
+      expect(await reads.run('again', () => 3, limit: _limit), 3);
+      expect(watch.elapsedMilliseconds, inInclusiveRange(150, 2500));
+
+      // An old read gives its error at once, and it is not started again.
+      watch.reset();
+      const limit = Duration(milliseconds: 100);
+      await expectLater(reads.run('hangs', () => 4, limit: limit), throwsA(isA<TimeoutException>()));
+      expect(watch.elapsedMilliseconds, lessThan(90));
+      await hangs;
+      expect(await reads.run('hangs', () => 5, limit: _limit), 5);
+    });
+
+    test('reads that hang take a limited number of threads and of waiting reads', () async {
+      reads = SlowReads(turn: const Duration(milliseconds: 50));
+      final hanging = [
+        for (var i = 0; i < 6; i++) reads.run(i, _slowRead(folder.path, '$i', 1500), limit: _limit),
+      ];
+      await Future<void>.delayed(const Duration(milliseconds: 1000));
+      expect(folder.listSync(), hasLength(4), reason: 'three that had their turn, and the one that has it');
+
+      final waiting = [for (var i = 6; i < 50; i++) reads.run(i, _value, limit: _limit)];
+      await expectLater(reads.run(50, _value, limit: _limit), throwsA(isA<TimeoutException>()));
+      await Future.wait([...hanging, ...waiting]);
+      expect(await reads.run(50, _value, limit: _limit), 1);
+    });
+
     test('an error goes to the caller and does not stop the next read', () async {
       final failed = reads.run('failed', _missingSymbol, limit: _limit);
       final next = reads.run('next', () => 2, limit: _limit);
@@ -336,6 +384,8 @@ int Function() _slowRead(String folder, String name, int milliseconds) => () {
       sleep(Duration(milliseconds: milliseconds));
       return start;
     };
+
+int _value() => 1;
 
 int _missingSymbol() =>
     DynamicLibrary.process().lookupFunction<Int Function(), int Function()>('runtime_guard_missing')();
