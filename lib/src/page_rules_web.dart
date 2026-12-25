@@ -40,7 +40,8 @@ SystemAnswer checkAddress(List<String> allowed, {required String? page, required
 }
 
 /// The pages around this one. [parents] is null in a browser with no list of them.
-/// [isOwnTop] is true when the top page is this one or another one of its site.
+/// [isOwnTop] is true when the page is in no frame, or when the direct parent and the
+/// top page are of its site.
 typedef PageFrame = ({List<String>? parents, bool isOwnTop});
 
 /// Compares the parents of the page with [allowed] and with its [own] address.

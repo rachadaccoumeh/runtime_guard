@@ -140,6 +140,7 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `window.top` | Web | Tells if the page is in a frame | `allowedFrameOrigins` |
 | `window.self` | Web | The same | `allowedFrameOrigins` |
 | `window.top.location.origin` | Web | Tells if the top page is from the same site | `allowedFrameOrigins` |
+| `window.parent.location.origin` | Web | Tells if the parent page is from the same site | `allowedFrameOrigins` |
 | `Object.is` | Web | Compares two windows | `allowedFrameOrigins` |
 | `navigator.webdriver` | Web | Tells if software controls the browser | `automation` in `WebGuardConfig` |
 | `navigator.userAgent` | Web | Looks for the name of Chrome with no window | `automation` in `WebGuardConfig` |

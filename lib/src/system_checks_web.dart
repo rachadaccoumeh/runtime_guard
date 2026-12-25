@@ -57,8 +57,8 @@ class WebChecks extends SystemChecks {
     return (
       parents: origins == null ? null : [for (var i = 0; i < origins.length; i++) origins.item(i)!],
       // Never compare two windows with ==: in the JavaScript build that throws for a
-      // foreign one. The address of a foreign top page also throws.
-      isOwnTop: _isSame(_top, _self) || orNull(() => _topOrigin) != null,
+      // foreign one. The address of a foreign page also throws.
+      isOwnTop: _isSame(_top, _self) || orNull(() => (_topOrigin, _parentOrigin)) != null,
     );
   }
 
@@ -103,6 +103,9 @@ external JSAny? get _self;
 
 @JS('window.top.location.origin')
 external String get _topOrigin;
+
+@JS('window.parent.location.origin')
+external String get _parentOrigin;
 
 @JS('Object.is')
 external bool _isSame(JSAny? a, JSAny? b);

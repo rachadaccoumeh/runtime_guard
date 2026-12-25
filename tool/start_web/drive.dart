@@ -61,11 +61,16 @@ class _Cases {
     if (!isRight) failures.add(name);
   }
 
-  /// Opens the app at [host] and waits for its result.
-  Future<Map<String, Object?>> _open(String name, Map<String, String> query, {String? host, String? frame}) async {
+  /// Opens the app at [host] and waits for its result. [frames] are the pages around it,
+  /// the direct parent first.
+  Future<Map<String, Object?>> _open(String name, Map<String, String> query,
+      {String? host, List<String> frames = const []}) async {
     site.begin(name);
-    final app = Uri.parse(host ?? _own).replace(path: '/', queryParameters: {...query, 'case': name});
-    await browser.goTo(frame == null ? app : Uri.parse(frame).replace(queryParameters: {'app': '$app'}));
+    var page = Uri.parse(host ?? _own).replace(path: '/', queryParameters: {...query, 'case': name});
+    for (final frame in frames) {
+      page = Uri.parse(frame).replace(queryParameters: {'app': '$page'});
+    }
+    await browser.goTo(page);
     final result = await site.next('result');
     if (result['error'] != null || result['isWasm'] != isWasm) _expect('$name starts as ${isWasm ? 'wasm' : 'js'}', false, result);
     return result;
@@ -110,21 +115,23 @@ class _Cases {
 
   Future<void> _frames() async {
     final foreign = '${site.second}/frame';
-    Future<void> frame(String name, String frames, String page, List<String> answer) async => _expectAnswer(
-        name, await _open(name, {'origins': _own, 'frames': frames}, frame: page), 'appIntegrity', answer);
+    Future<void> frame(String name, String listed, List<String> pages, List<String> answer) async => _expectAnswer(
+        name, await _open(name, {'origins': _own, 'frames': listed}, frames: pages), 'appIntegrity', answer);
     // An older Firefox does not tell which site shows the page.
     final hasList = await browser.run("return 'ancestorOrigins' in location") == true;
     stdout.writeln('the browser ${hasList ? 'tells' : 'does not tell'} the parent pages');
-    await frame('foreign frame', '', foreign, ['detected', hasList ? 'web_framed:${site.second}' : 'web_framed']);
-    await frame('listed frame', site.second, foreign, hasList ? ['clean'] : ['unknown', 'web_frame_not_readable']);
-    await frame('own frame', '', '$_own/frame', ['clean']);
+    final framed = ['detected', hasList ? 'web_framed:${site.second}' : 'web_framed'];
+    await frame('foreign frame', '', [foreign], framed);
+    await frame('foreign frame in an own page', '', [foreign, '$_own/frame'], framed);
+    await frame('listed frame', site.second, [foreign], hasList ? ['clean'] : ['unknown', 'web_frame_not_readable']);
+    await frame('own frame', '', ['$_own/frame'], ['clean']);
 
     // The loader of Flutter asks for the service worker, and that throws in this frame. So
     // only an app with an own `flutter_bootstrap.js` starts there.
     site.hasWorkerSettings = false;
     const facts = ['storagePersistent', 'serviceWorker', 'timeZone', 'secureContext'];
     final result =
-        await _open('sandbox', {'origins': _own, 'facts': facts.join(',')}, frame: '${site.second}/sandbox');
+        await _open('sandbox', {'origins': _own, 'facts': facts.join(',')}, frames: ['${site.second}/sandbox']);
     _expectAnswer('sandbox', result, 'appIntegrity', ['unknown', 'web_address_hidden']);
     final values = result['facts'] as Map<String, Object?>? ?? const {};
     _expect('sandbox, facts with no throw', values.length == facts.length && values['serviceWorker'] == null, values);
