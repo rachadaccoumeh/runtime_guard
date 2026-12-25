@@ -359,6 +359,9 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// a desktop store it when the package has no identifier yet, so the users keep
   /// their identifier. Android always gives the identifier of the system.
   ///
+  /// On a desktop, a scan with [Threat.deviceBinding] makes the same file. So make the
+  /// first call before [start] when your app uses [existingId] or [DeviceId.isNew].
+  ///
   /// It does not throw when the platform side fails: the kind is then
   /// [DeviceIdKind.unknown].
   Future<DeviceId> deviceId({String? existingId}) async {

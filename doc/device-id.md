@@ -13,9 +13,10 @@ if (id.value != null) {
 ```
 
 The call needs no permission and shows no prompt. The package sends nothing: your app decides if
-the value leaves the device. An app that does not use the call stores no value of `deviceId()`. Some
-checks store a value of their own on the device. On iOS, `appReinstalled` stores a copy of the vendor
-identifier. On Android, `setTrustedTime` stores a salted hash of the `ANDROID_ID`. The full list is in
+the value leaves the device. An app that does not use the call stores no value of `deviceId()`,
+except on a desktop with the check `deviceBinding`, see [Desktop](#desktop). Some checks store a
+value of their own on the device. On iOS, `appReinstalled` stores a copy of the vendor identifier.
+On Android, `setTrustedTime` stores a salted hash of the `ANDROID_ID`. The full list is in
 [Privacy](privacy.md#what-stays-on-the-device).
 
 | Platform | `kind` | Source of the value | Stays the same after | New value after |
@@ -30,7 +31,7 @@ On web there is no identifier.
 
 | Signal | Meaning |
 |---|---|
-| `new_identifier` | iOS, desktop: this call made the identifier. It is the first call on this device, or the stored value was lost. `isNew` is true. |
+| `new_identifier` | iOS, desktop: this call made the identifier. It is the first call on this device, or the stored value was lost. `isNew` is true. On a desktop it does not come when the check `deviceBinding` was first. |
 | `existing_id_stored` | iOS, desktop: the package stored the identifier that the app gave. |
 | `existing_id_differs` | The app gave an identifier that is not the identifier of the answer. |
 | `existing_id_rejected` | iOS, desktop: the identifier of the app was empty or longer than 128 characters. It was not used. |
@@ -83,7 +84,9 @@ also not as a plain hash.
 - **A copy of the app data on another computer** gives the old identifier with the signal `..._from_other_device`. After
   you verified the user, `resetDeviceBinding()` accepts the new computer and keeps the identifier. It deletes a file
   that is not readable, and the next call then makes a new identifier.
-- The check `deviceBinding` reads the same file, see [Limits](limits.md#checks-for-desktop-and-web).
+- **The check `deviceBinding` uses the same file and also makes it.** Then a later `deviceId()` gives the value with no
+  `new_identifier`, and it does not store your `existingId`. So call `deviceId()` before the first `start()` with this
+  check when your app uses `isNew` or `existingId`. See also [Limits](limits.md#checks-for-desktop-and-web).
 
 ## Limits
 

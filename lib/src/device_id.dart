@@ -41,6 +41,9 @@ class DeviceId {
 
   /// True when this call made the identifier: the first call on this
   /// device, or the first call after the stored value was lost.
+  ///
+  /// On Windows, macOS and Linux it is false when a scan with [Threat.deviceBinding]
+  /// made the identifier before this call.
   bool get isNew => signals.contains('new_identifier');
 
   /// True when the device cannot read the stored identifier now, for
