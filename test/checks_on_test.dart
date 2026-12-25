@@ -34,6 +34,7 @@ void main() {
     debugPrintChecks([Threat.adbEnabled], 'web');
     debugPrintChecks([Threat.adbEnabled], 'android');
     debugPrintChecks([Threat.timeSpoofing, Threat.debug, Threat.hooks], 'linux', turnedOn: {Threat.hooks});
+    debugPrintChecks([Threat.hooks], 'macos', turnedOn: {Threat.hooks, Threat.debug});
 
     expect(messages, [
       startsWith('runtime_guard: your checks on windows: timeSpoofing, obfuscationIssues. Not available here: adbEnabled. '),
@@ -41,6 +42,8 @@ void main() {
       startsWith('runtime_guard: your checks on android: adbEnabled. What '),
       startsWith('runtime_guard: your checks on linux: timeSpoofing, hooks. '
           'Not turned on in the `checks` of the configuration for linux: debug. What '),
+      startsWith('runtime_guard: your checks on macos: hooks. '
+          'Only in the configuration for macos and not in `RuntimeGuardConfig.checks`, so not checked: debug. What '),
     ]);
   });
 

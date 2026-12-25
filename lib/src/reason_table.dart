@@ -123,9 +123,14 @@ bool debugPrintChecks(Iterable<Threat> selected, String system, {Set<Threat>? tu
   final available = names((threat) => here.contains(threat) && !needsSwitch.contains(threat));
   final off = names(needsSwitch.contains);
   final missing = names((threat) => !here.contains(threat));
+  final notSelected = [
+    for (final threat in turnedOn ?? const <Threat>{})
+      if (!selected.contains(threat)) threat.name,
+  ].join(', ');
   debugPrint(
     'runtime_guard: your checks on $system: ${available.isEmpty ? 'none' : available}. '
     '${off.isEmpty ? '' : 'Not turned on in the `checks` of the configuration for $system: $off. '}'
+    '${notSelected.isEmpty ? '' : 'Only in the configuration for $system and not in `RuntimeGuardConfig.checks`, so not checked: $notSelected. '}'
     '${missing.isEmpty ? '' : 'Not available here: $missing. '}'
     'What each one needs: "What works where" in the README. Only a debug build prints this.',
   );
