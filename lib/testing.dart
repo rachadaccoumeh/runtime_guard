@@ -73,6 +73,9 @@ class FakeRuntimeGuard extends RuntimeGuard {
   @override
   Future<bool> hardenProcess() async => appliesProtections;
 
+  @override
+  Future<bool> setPrintHidden(bool hidden) async => appliesProtections;
+
   /// Changes no file.
   @override
   Future<bool> protectFile(String path) async => appliesProtections;

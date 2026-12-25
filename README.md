@@ -267,6 +267,7 @@ Values from a `secrets.env` file that the package encrypts at each build, with a
 | `clearSensitiveCopy()` | Windows and macOS: removes that text now, for example at a sign-out. A text that came later stays. The close action does it too. |
 | `hardenProcess()` | Windows and Linux: limits the process of your app, for the rest of its life. Windows then takes a library that has only a name from the folder of the app or from the system folder, and keeps the heap out of crash reports. Linux is asked to keep no memory image after a crash. Call it as the first line of `main()`, and test each plugin with it: see [Platform setup](doc/platform-setup.md#limit-the-process). |
 | `protectFile(path)` | Linux and macOS: closes a file or a folder for the other users of the computer. It does not encrypt. |
+| `setPrintHidden(bool)` | Web: a printed page or a PDF does not show the app. It does not stop a screenshot. |
 
 Each protection call returns `false` when the device has no such protection. Only `copySensitive` on Android 12 and earlier copies the text and returns `true`: these versions do not use the mark.
 
@@ -396,6 +397,7 @@ example with `false`. A test compares this table with the code. It does not say 
 | `protectFile()` | no | no | no | yes | yes | no |
 | `lockWithSystem` of `RuntimeGuardIdleTimeout` | no | no | yes | no | no | no |
 | `acrossTabs` of `RuntimeGuardIdleTimeout` | no | no | no | no | no | yes |
+| `setPrintHidden()` | no | no | no | no | no | yes |
 | `ThreatAction.close` ends the app | yes | yes | `closeApp: true` | `closeApp: true` | `closeApp: true` | no |
 | `trustedNow()` | no | no | yes | yes | yes | partly |
 | `installSource()` | yes | yes | no | no | no | no |

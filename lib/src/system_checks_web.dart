@@ -1,3 +1,5 @@
+import 'dart:js_interop';
+
 import 'guard_config.dart';
 import 'system_checks.dart';
 
@@ -10,8 +12,8 @@ SystemChecks? macosChecks(MacosGuardConfig config) => null;
 /// Null, as [windowsChecks].
 SystemChecks? linuxChecks(LinuxGuardConfig config) => null;
 
-/// A browser page has none of these calls.
-SystemCalls systemCalls() => const SystemCalls();
+/// The calls of a browser page that need no configuration.
+SystemCalls systemCalls() => WebCalls();
 
 /// The checks of a browser page.
 SystemChecks? webChecks(WebGuardConfig config) => WebChecks(config);
@@ -20,4 +22,35 @@ SystemChecks? webChecks(WebGuardConfig config) => WebChecks(config);
 class WebChecks extends SystemChecks {
   /// Creates the checks that [config] selects.
   WebChecks(WebGuardConfig config) : super(config.checks);
+}
+
+/// The calls of a browser page.
+class WebCalls extends SystemCalls {
+  static final _StyleSheet _printSheet = _StyleSheet();
+
+  /// A sheet of this type also works with a policy that stops a `<style>` element.
+  @override
+  bool setPrintHidden(bool hidden) {
+    _printSheet.replaceSync(hidden ? '@media print{html{display:none!important}}' : '');
+    if (!hidden) return true;
+    if (!_sheets.includes(_printSheet)) _sheets = _sheets.concat(_printSheet);
+    return _sheets.includes(_printSheet);
+  }
+}
+
+@JS('document.adoptedStyleSheets')
+external _Sheets get _sheets;
+
+@JS('document.adoptedStyleSheets')
+external set _sheets(_Sheets sheets);
+
+extension type _Sheets(JSObject _) implements JSObject {
+  external bool includes(_StyleSheet sheet);
+  external _Sheets concat(_StyleSheet sheet);
+}
+
+@JS('CSSStyleSheet')
+extension type _StyleSheet._(JSObject _) implements JSObject {
+  external _StyleSheet();
+  external void replaceSync(String text);
 }

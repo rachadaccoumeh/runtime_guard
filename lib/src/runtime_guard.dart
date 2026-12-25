@@ -536,6 +536,18 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// user, Windows already closes a new file for other users.
   Future<bool> protectFile(String path) => _systemProtection((calls) => calls.protectFile(path));
 
+  /// Web: hides the app on a printed page and in "Save as PDF", or shows it there
+  /// again. Use it only while a page has secret data: a user can need a printed
+  /// receipt. The guard does not need to be started.
+  ///
+  /// It stops a print by mistake. It does not stop a screenshot, a photo or a browser
+  /// extension that removes the rule. Another script of the page that replaces
+  /// `document.adoptedStyleSheets` also removes it.
+  ///
+  /// Returns false when the browser has no such function, and always on each other
+  /// system.
+  Future<bool> setPrintHidden(bool hidden) => _systemProtection((calls) => calls.setPrintHidden(hidden));
+
   /// Windows: true when the user locked the computer. Null when nobody knows it. For
   /// `RuntimeGuardIdleTimeout`.
   @internal

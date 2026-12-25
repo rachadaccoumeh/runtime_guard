@@ -468,6 +468,7 @@ version has no such check yet.
   of other apps, while the field has the focus. Use it only around password fields.
 - **`closeApp: true` on a desktop** ends the app also when the user has data that is not saved. Save it in `beforeClose`,
   or use `blockScreen`.
+- **`setPrintHidden(true)`** is a style rule of the page. It does not stop a screenshot, and a visitor can remove it.
 - **`acrossTabs: true`** trusts a time in `localStorage` that each script of the site and the visitor can change, so it can
   only help an honest user. A time in the future does not count. When the browser refuses the storage, each tab counts
   alone. A tab writes the time at most each 5 seconds, so another tab can time out up to 5 seconds

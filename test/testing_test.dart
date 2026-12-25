@@ -92,9 +92,11 @@ void main() {
     expect(await guard.setScreenCaptureBlocked(true), isTrue);
     expect(await guard.hardenProcess(), isTrue);
     expect(await guard.protectFile('/missing'), isTrue);
+    expect(await guard.setPrintHidden(true), isTrue);
     guard.appliesProtections = false;
     expect(await guard.hardenProcess(), isFalse);
     expect(await guard.protectFile('/missing'), isFalse);
+    expect(await guard.setPrintHidden(true), isFalse);
     expect(await guard.setScreenCaptureBlocked(true), isFalse);
     expect(await guard.copySensitive('1234'), isFalse);
     expect(await guard.clearSensitiveCopy(), isFalse);

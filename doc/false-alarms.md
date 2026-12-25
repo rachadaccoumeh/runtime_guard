@@ -134,6 +134,8 @@ the function. "Each call that needs a window" means `copySensitive()`,
 | `document.baseURI` | Web | The address of the app, for the name of a saved value | The time check, `acrossTabs: true` |
 | `localStorage` | Web | The storage of the record and of the time of the last action | The time check, `acrossTabs: true` |
 | `document.activeElement` | Web | Tells if a frame of the page has the focus. It reads only the kind of the element | `RuntimeGuardScope(coverWhenInactive: true)` |
+| `CSSStyleSheet` | Web | Makes one rule for a printed page | `setPrintHidden()` |
+| `document.adoptedStyleSheets` | Web | Adds this rule to the page | `setPrintHidden()` |
 
 On desktop the time check also reads and writes one file in the data folder of the user, see
 [Privacy](privacy.md#what-stays-on-the-device). A test compares this table with the code.

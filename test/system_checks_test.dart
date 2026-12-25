@@ -70,6 +70,8 @@ class _FakeCalls extends SystemCalls {
   @override
   Future<bool?> isLocked() async => _answer(true);
   @override
+  bool setPrintHidden(bool hidden) => _answer(true);
+  @override
   InstallSourceMessage installSource() =>
       _answer(InstallSourceMessage(kind: InstallSourceKind.localBuild, signals: ['mac_a']));
   @override
@@ -307,6 +309,7 @@ void main() {
       expect(await guard.hardenProcess(), isTrue);
       expect(await guard.protectFile('a'), isTrue);
       expect(await guard.isSystemLocked(), isTrue);
+      expect(await guard.setPrintHidden(true), isTrue);
       expect((await guard.installSource()).kind, InstallSourceKind.localBuild);
       expect((await guard.deviceId()).value, 'id');
       expect(await guard.appSigners(), ['ABCDE12345']);
@@ -320,6 +323,7 @@ void main() {
       expect(await guard.hardenProcess(), isFalse);
       expect(await guard.protectFile('a'), isFalse);
       expect(await guard.isSystemLocked(), isNull);
+      expect(await guard.setPrintHidden(true), isFalse);
       expect((await guard.installSource()).signals, ['platform_error']);
       expect((await guard.deviceId()).signals, ['platform_error']);
       expect(await guard.appSigners(), isEmpty);

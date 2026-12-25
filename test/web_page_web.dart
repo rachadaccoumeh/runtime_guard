@@ -21,6 +21,34 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => _run('localStorage.clear()'));
 
+  group('setPrintHidden', () {
+    int rules() => (_run('[...document.adoptedStyleSheets].reduce((sum, s) => sum + s.cssRules.length, 0)')! as JSNumber)
+        .toDartInt;
+
+    test('adds one rule for print and keeps the other sheets', () async {
+      _run('document.adoptedStyleSheets = [new CSSStyleSheet()]');
+      addTearDown(() => _run('document.adoptedStyleSheets = []'));
+      final guard = RuntimeGuard.instance;
+      expect(await guard.setPrintHidden(true), isTrue);
+      expect(await guard.setPrintHidden(true), isTrue);
+      expect(rules(), 1);
+      expect(_run('document.adoptedStyleSheets.length')!.dartify(), 2);
+      expect(await guard.setPrintHidden(false), isTrue);
+      expect(rules(), 0);
+
+      // Another script of the page can remove the sheet.
+      _run('document.adoptedStyleSheets = []');
+      expect(await guard.setPrintHidden(true), isTrue);
+      expect(rules(), 1);
+      expect(await guard.setPrintHidden(false), isTrue);
+    });
+
+    test('gives false in a browser with no such sheets', () async {
+      _breaks('document', 'adoptedStyleSheets');
+      expect(await RuntimeGuard.instance.setPrintHidden(true), isFalse);
+    });
+  });
+
   group('acrossTabs', () {
     const minute = Duration(minutes: 1);
     late DateTime now;

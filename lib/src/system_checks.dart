@@ -67,6 +67,9 @@ class SystemCalls {
   /// True when the user locked the computer. Null when nobody knows it.
   FutureOr<bool?> isLocked() => null;
 
+  /// True when a printed page is empty, or when it shows the app again.
+  bool setPrintHidden(bool hidden) => false;
+
   /// Null when the system has no such information.
   FutureOr<InstallSourceMessage?> installSource() => null;
 
