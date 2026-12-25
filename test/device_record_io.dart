@@ -168,6 +168,10 @@ void main() {
     expect(await _id(unknown()), 'null unreadable');
     await expectLater(unknown().reset(limit: _limit), throwsStateError);
     expect(bytes(), before);
+
+    file.writeAsStringSync('broken');
+    await expectLater(unknown().reset(limit: _limit), throwsStateError);
+    expect(file.readAsStringSync(), 'broken');
   });
 
   test('with no home folder, or one that nobody can write, there is no answer', () async {

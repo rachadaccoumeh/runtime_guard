@@ -74,6 +74,7 @@ abstract class DeviceRecord with AppFiles {
   void resetNow() {
     final file = this.file;
     if (file == null || !file.existsSync()) return;
+    final machine = machineValue();
     final String id;
     try {
       id = _read(file).id;
@@ -81,7 +82,7 @@ abstract class DeviceRecord with AppFiles {
       file.deleteSync();
       return;
     }
-    final own = _make(id, machineValue());
+    final own = _make(id, machine);
     writeFile(file, () => _encode(own));
   }
 
