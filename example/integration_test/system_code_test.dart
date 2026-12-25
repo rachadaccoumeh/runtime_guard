@@ -26,13 +26,14 @@ void main() {
     expect(before.reasons.where((r) => r.startsWith('system_code_changed')), isEmpty);
 
     final last = _lastCodeByte('libc.so');
-    final old = last.value;
+    // Android 10 can map this code with no read permission, so the first read is after this call.
     if (!_makeWritable(last)) {
       // ignore: avoid_print
       print('CODE skipped: this system does not let an app change its system code.');
       await guard.stop();
       return;
     }
+    final old = last.value;
     last.value = old ^ 0xFF;
     final after = (await guard.scan()).single;
     last.value = old;
@@ -52,7 +53,8 @@ const _pageSize = 16384;
 const _readWriteExecute = 0x7;
 
 Pointer<Uint8> _lastCodeByte(String library) {
-  final line = File('/proc/self/maps').readAsLinesSync().lastWhere((l) => l.contains(' r-xp ') && l.endsWith('/$library'));
+  final code = RegExp(' [r-]-xp .*/${RegExp.escape(library)}\$');
+  final line = File('/proc/self/maps').readAsLinesSync().lastWhere(code.hasMatch);
   return Pointer.fromAddress(int.parse(line.split(' ').first.split('-').last, radix: 16) - 1);
 }
 

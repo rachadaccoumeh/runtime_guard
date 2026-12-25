@@ -59,6 +59,19 @@ internal class SystemCodeTest {
     }
 
     @Test
+    fun `a change is also found when the code around it is not readable`() {
+        val changedPage = content.copyOf().also { it[9000] = (it[9000] + 1).toByte() }
+        fun around(middle: MemoryScan.Mapping, memory: ByteArray) = changed(
+            listOf(code(4096, 8192, permissions = "--xp"), middle, code(12_288, 700_000, permissions = "--xp")),
+            memory(memory),
+        )
+
+        assertEquals(emptyList(), around(code(8192, 12_288), content))
+        assertEquals(listOf("libart.so"), around(code(8192, 12_288), changedPage))
+        assertEquals(listOf("libart.so"), around(code(8192, 12_288, path = ""), content))
+    }
+
+    @Test
     fun `memory or a file that cannot be read is no sign`() {
         assertEquals(emptyList(), changed(listOf(code(0, 700_000)), { _, _, _, _ -> -1 }))
         // The memory map goes past the end of the file.

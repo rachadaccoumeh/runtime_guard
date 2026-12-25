@@ -1,6 +1,6 @@
 # Status
 
-State on 2026-12-24. Read this before you rely on a check.
+State on 2026-12-25. Read this before you rely on a check.
 
 | Word | Meaning |
 |---|---|
@@ -8,7 +8,7 @@ State on 2026-12-24. Read this before you rely on a check.
 | **built** | The code exists and runs clean on the test devices. The threat was not produced yet, so the check is not tested against it. |
 | **no** | The package has no such check on this platform. |
 
-Test devices: Android emulators (Android 7, 8, 9, 11, 12, 14 and 17), a real phone with Android 17, a desktop app
+Test devices: Android emulators (Android 7, 8, 9, 10, 11, 12, 14 and 17), a real phone with Android 17, a desktop app
 player with root on (Android 13), and the iOS 27 simulator. In addition, real phones and iPhones in a cloud
 test lab, with an **older version of the code**: see [Cloud test lab](#cloud-test-lab).
 
@@ -47,16 +47,16 @@ Not available: a jailbroken device, an install from a store, a real phone with M
 The window protections for Android (2026-12-24, emulators): with `setScreenCaptureBlocked` the window has the secure
 flag on Android 12 and 17, and on Android 12 the system then gives no screenshot. With `setOverlayWindowsBlocked` the
 window has the flag that hides windows of other apps, on Android 12 and 17. Both flags go away when the call turns them
-off. `setScreenControlBlocked` gives `false` on Android 7, 8, 9, 11 and 12 and `true` on Android 17; not tested with an
-accessibility service. `copySensitive` puts the text on the clipboard on Android 7, 8, 9, 11, 12 and 17; the preview that hides it was not
+off. `setScreenControlBlocked` gives `false` on Android 7, 8, 9, 10, 11 and 12 and `true` on Android 17; not tested with an
+accessibility service. `copySensitive` puts the text on the clipboard on Android 7, 8, 9, 10, 11, 12 and 17; the preview that hides it was not
 looked at. On iOS, the text and the
 expiry of `copySensitive` are tested on the simulator, not the limit to one device. The back action under the
 block screen has widget tests and was tested in a release build on the Android 12 and 17 emulators, with the
 back button and with the back gesture: it leaves the app, and the page below does not close. It was not
 tested on a phone. The actions `blockScreen` and `close` work
-on devices. Android 7.0, 8.0, 9 and 11 (emulators, 2026-12-24): all checks answer in less than 0.5 seconds, `hooks` and `multiInstance` are clean, and
-a changed certificate is found. Also not tested on a device: iOS 13 to 17, the present code on Android 10
-and on a real iPhone (the cloud lab had an older version), a phone with 16 KB pages that copies an old library, a
+on devices. Android 7.0, 8.0, 9, 10 and 11 (emulators, 2026-12-24 and 25): all checks answer in less than 0.5 seconds, `hooks` and `multiInstance` are clean, and
+a changed certificate is found. Also not tested on a device: iOS 13 to 17, the present code
+on a real iPhone (the cloud lab had an older version), a phone with 16 KB pages that copies an old library, a
 native app that keeps its window after the Flutter page, the
 registration of the location listener after a late location permission, and a `start()` that runs
 while the app is in the background.

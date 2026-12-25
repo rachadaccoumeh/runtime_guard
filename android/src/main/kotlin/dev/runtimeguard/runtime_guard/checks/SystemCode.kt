@@ -12,7 +12,8 @@ import java.io.RandomAccessFile
  *
  * Limits: a hook that changes only data, for example a table of function
  * addresses, is not found. Android 10 can map this code with no read
- * permission: then there is no sign. A tool that gives this process a false
+ * permission: then only a part that an engine made readable, to change it,
+ * is compared. A tool that gives this process a false
  * memory map or false file content hides the sign. An app that has its own
  * hook engine, for example for performance measurements, also reports it.
  */
@@ -51,12 +52,13 @@ internal object SystemCode {
      * The files with executable memory of another source between two parts
      * of their code, in the place of the missing part. A hole, a part that is
      * not executable, or a part of the same file that is not readable is no
-     * sign: a system can have them.
+     * sign: a system can have them. The parts around it can be not readable,
+     * as on Android 10.
      */
     private fun filesWithForeignCode(mappings: List<MemoryScan.Mapping>): List<String> =
         mappings.sortedBy { it.start }.windowed(3).mapNotNull { (before, middle, after) ->
             before.path.takeIf {
-                isSystemCode(before) && isSystemCode(after) && after.path == before.path &&
+                isExecutableSystemFile(before) && isExecutableSystemFile(after) && after.path == before.path &&
                     middle.path != before.path && middle.permissions.getOrNull(2) == 'x' &&
                     before.end == middle.start && middle.end == after.start &&
                     after.offset - before.offset == after.start - before.start
@@ -65,7 +67,10 @@ internal object SystemCode {
 
     /** A hook engine can leave the changed code writable, so only "readable" and "executable" count. */
     internal fun isSystemCode(mapping: MemoryScan.Mapping): Boolean =
-        mapping.permissions.startsWith('r') && mapping.permissions.getOrNull(2) == 'x' &&
+        mapping.permissions.startsWith('r') && isExecutableSystemFile(mapping)
+
+    private fun isExecutableSystemFile(mapping: MemoryScan.Mapping): Boolean =
+        mapping.permissions.getOrNull(2) == 'x' &&
             SYSTEM_FOLDERS.any(mapping.path::startsWith) && fileName(mapping.path) in LIBRARY_NAMES
 
     private fun fileName(path: String): String = path.substringAfterLast('/')

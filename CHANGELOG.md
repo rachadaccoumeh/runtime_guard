@@ -51,6 +51,7 @@ Blocks fewer users:
 
 All changes:
 
+- **Fix:** Android 10: `system_code_changed` also finds other executable memory in the place of system code when the code around it is not readable.
 - **Fix:** `ignoredReasons` on Android and iOS: when it removes each reason of a result and the check could not read a source, the result is `unknown` with that source. Before, it was `clean`.
 - **Change:** `rescanOnResume`: when the app only lost the focus (a permission question, a fingerprint prompt, the quick settings), the checks run only when the app is blocked or when the last scan started 30 seconds ago or earlier. Before, a sign-in with some prompts ran several full scans.
 - **Change:** default texts for `ongoingCall` and `appReinstalled`: they no longer say as a fact that there is a call, or that the user removed the app.

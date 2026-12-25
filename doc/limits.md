@@ -339,8 +339,9 @@ A server proof is stronger, but it is no guarantee either: see [Server report](s
   `reasonStrengths: {if (defaultTargetPlatform == TargetPlatform.android) 'system_code_changed': ReasonStrength.strong}`.
   iOS uses the same key, and there the sign was not run on a real iPhone, so keep it weak. It does not find a hook that changes only
   data and no code, or a tool that shows the app a false memory map or false files. Many phones with
-  Android 10 do not let an app read this code: then there is no sign and no error. It needs the native
-  library of the package.
+  Android 10 do not let an app read this code. There the check compares only a part that a tool made readable to
+  change it (tested on an Android 10 emulator). A tool that closes the part again gives no sign and no error. The
+  check needs the native library of the package.
 - **A tool in the kernel** (for example SUSFS) can hide mounts, paths and mapped files from the app. Then the
   mount, path and library name signs of `privilegedAccess` and `hooks` have nothing to see. This is from the source
   code of the tool and was not tested.
