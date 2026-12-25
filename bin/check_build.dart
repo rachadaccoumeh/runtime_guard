@@ -18,8 +18,8 @@ import 'package:runtime_guard/src/certificate_table.dart';
 import 'package:runtime_guard/src/secrets_file.dart';
 
 const _usage = 'Use: dart run runtime_guard:check_build <path>\n'
-    'The path is a finished build: build/web, build/macos/Build/Products/Release/<name>.app\n'
-    'or build/windows/x64/runner/Release.';
+    'The path is a finished build: build/web, build/macos/Build/Products/Release/<name>.app,\n'
+    'build/windows/x64/runner/Release or build/linux/x64/release/bundle.';
 
 enum Level {
   fail('FAIL'),
@@ -56,7 +56,7 @@ Future<int> checkBuild(List<String> args, void Function(String line) write,
     return 2;
   }
   if (!await check.run()) {
-    write('This folder is not a finished build for web, macOS or Windows: ${_oneLine(args.single)}\n$_usage');
+    write('This folder is not a finished build for web, macOS, Windows or Linux: ${_oneLine(args.single)}\n$_usage');
     return 2;
   }
   final counts = {for (final level in Level.values) level: 0};
@@ -93,6 +93,11 @@ class _BuildCheck {
       _checkFiles(Directory(root), _checkWindowsFile);
       if (_isMissing('data/app.so')) {
         _add(Level.fail, 'data/app.so', 'missing, so this is a debug build. Build with --release.');
+      }
+    } else if (_file('lib/libflutter_linux_gtk.so').existsSync()) {
+      _checkFiles(Directory(root), _checkLinuxFile);
+      if (_isMissing('lib/libapp.so')) {
+        _add(Level.fail, 'lib/libapp.so', 'missing, so this is a debug build. Build with --release.');
       }
     } else if (_file('flutter_bootstrap.js').existsSync() || _file('index.html').existsSync()) {
       _checkFiles(Directory(root), _checkWebFile);
@@ -163,6 +168,7 @@ class _BuildCheck {
     }
   }
 
+  /// Looks for keys, and for the names of the code.
   void _checkSecret(File file, String name) {
     if (_isSealed(file)) return;
     final base = name.split('/').last.toLowerCase();
@@ -174,6 +180,10 @@ class _BuildCheck {
             _contains(file, RegExp('-----BEGIN ([A-Z0-9]+ )*PRIVATE KEY-----')) ||
         base.endsWith('.json') && _contains(file, RegExp(r'"private_key"\s*:\s*"-----BEGIN'))) {
       _add(Level.fail, name, 'it has a private key. Remove the file and replace the key at its provider.');
+    } else if (base.endsWith('.symbols') && !name.startsWith('canvaskit/')) {
+      // The files in canvaskit/ are from Flutter and have only the names of the web engine.
+      _add(Level.warn, name, 'it can have the names of your code, which --obfuscate hides. Keep the file, but do not '
+          'ship it.');
     }
   }
 
@@ -221,6 +231,14 @@ class _BuildCheck {
     if (name.endsWith('/flutter_assets/kernel_blob.bin')) {
       _add(Level.fail, name, 'this is a debug build. Build with --release.');
     } else if (name.endsWith('/App.framework/Versions/A/App')) {
+      _checkProfileBuild(file, name);
+    }
+  }
+
+  void _checkLinuxFile(File file, String name) {
+    if (name == 'data/flutter_assets/kernel_blob.bin') {
+      _add(Level.fail, name, 'it has the Dart code of a debug build. Build with --release.');
+    } else if (name == 'lib/libapp.so') {
       _checkProfileBuild(file, name);
     }
   }
@@ -375,6 +393,24 @@ List<(Level, String text)> signatureFindings(bool? verified, String details, Str
           Level.warn,
           'the entitlement com.apple.security.cs.disable-library-validation permits libraries of other teams. '
               'Remove it if your app loads none.'
+        ),
+      if (_allows(entitlements, 'com.apple.security.cs.allow-dyld-environment-variables'))
+        (
+          Level.warn,
+          'the entitlement com.apple.security.cs.allow-dyld-environment-variables permits a library in the app by an '
+              'environment variable. Remove it.'
+        ),
+      if (_allows(entitlements, 'com.apple.security.cs.allow-unsigned-executable-memory'))
+        (
+          Level.warn,
+          'the entitlement com.apple.security.cs.allow-unsigned-executable-memory permits code in the memory with no '
+              'signature. A Flutter release build does not need it.'
+        ),
+      if (_allows(entitlements, 'com.apple.security.cs.allow-jit'))
+        (
+          Level.info,
+          'the entitlement com.apple.security.cs.allow-jit is for an app that makes code while it runs. Remove it if '
+              "your app does not. If it does and you use hooks, add ignoredReasons: {'mac_unnamed_executable_memory'}."
         ),
       if (team != 'not set')
         (Level.info, "for appIntegrity in MacosGuardConfig: teamIds: ['$team'], bundleIds: ['$identifier'].")

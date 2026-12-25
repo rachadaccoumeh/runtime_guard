@@ -287,7 +287,44 @@ void main() {
     });
   });
 
+  group('Linux:', () {
+    void addLinux() {
+      add('app');
+      add('lib/libflutter_linux_gtk.so');
+      add('lib/libapp.so', '\x00${'0a' * 16}product no-asan ');
+      add('data/flutter_assets/AssetManifest.bin');
+    }
+
+    test('a good build has no line', () async {
+      addLinux();
+      await expectLines(0, []);
+    });
+
+    test('a debug build', () async {
+      addLinux();
+      File('${folder.path}/lib/libapp.so').deleteSync();
+      await expectLines(1, ['FAIL  lib/libapp.so: missing']);
+      add('data/flutter_assets/kernel_blob.bin');
+      await expectLines(1, ['FAIL  data/flutter_assets/kernel_blob.bin: ', 'FAIL  lib/libapp.so: missing']);
+    });
+
+    test('a profile build, and a file with a key', () async {
+      addLinux();
+      add('data/flutter_assets/id.p12');
+      add('lib/libapp.so', '\x00${'0a' * 16}release no-asan ');
+      await expectLines(1, ['FAIL  data/flutter_assets/id.p12: ', 'FAIL  lib/libapp.so: this is a profile build']);
+    });
+  });
+
   group('all kinds:', () {
+    test('the names of the code from --split-debug-info, but not the files of the web engine', () async {
+      addWeb();
+      add('canvaskit/canvaskit.js.symbols');
+      await expectLines(0, []);
+      add('assets/app.web.symbols');
+      await expectLines(0, ['WARN  assets/app.web.symbols: ']);
+    });
+
     test('files with a key, and never their content', () async {
       addWindows();
       const names = ['.env', '.env.production', 'a.p12', 'c.pfx', 'd.jks', 'e.keystore', 'secrets.env'];
@@ -482,6 +519,18 @@ void main() {
         ...signed,
       ]);
       expect(check(entitlements: '<key>$debug</key><false/><key>$libraries</key>\n<false/>'), signed);
+    });
+
+    test('the rights that open the memory of the app', () {
+      const variables = 'com.apple.security.cs.allow-dyld-environment-variables';
+      const memory = 'com.apple.security.cs.allow-unsigned-executable-memory';
+      const jit = 'com.apple.security.cs.allow-jit';
+      expect(check(entitlements: rights([jit, memory, variables])), [
+        startsWith('WARN: the entitlement $variables '),
+        startsWith('WARN: the entitlement $memory '),
+        allOf(startsWith('INFO: the entitlement $jit '), contains("ignoredReasons: {'mac_unnamed_executable_memory'}")),
+        ...signed,
+      ]);
     });
 
     test('an answer with an other form is not checked', () {

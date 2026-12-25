@@ -264,13 +264,40 @@ jobs:
           cat check.log
           test "$code" = 1
           grep 'FAIL  signed.app: the entitlement com.apple.security.get-task-allow' check.log
-          if grep -E 'Hardened Runtime is off|does not accept|NOT CHECKED  ' check.log; then exit 1; fi
+          if grep -E 'Hardened Runtime is off|does not accept|NOT CHECKED  |security\.cs\.' check.log; then exit 1; fi
+          for right in allow-dyld-environment-variables allow-unsigned-executable-memory allow-jit; do
+            /usr/libexec/PlistBuddy -c "Add :com.apple.security.cs.$right bool true" open.entitlements
+          done
+          codesign --force --deep --sign - --options runtime --entitlements open.entitlements signed.app
+          code=0
+          dart run runtime_guard:check_build signed.app > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'WARN  signed.app: the entitlement com.apple.security.cs.allow-dyld-environment-variables' check.log
+          grep 'WARN  signed.app: the entitlement com.apple.security.cs.allow-unsigned-executable-memory' check.log
+          grep 'INFO  signed.app: the entitlement com.apple.security.cs.allow-jit' check.log
         working-directory: tool/start_app
       - name: Check the finished Windows build
         if: matrix.platform == 'windows'
         run: |
           dart run runtime_guard:check_build build/windows/*/runner/Release | tee check.log
           grep 'WARN  start_app.exe: no signature' check.log
+        working-directory: tool/start_app
+      - name: Check the finished Linux build
+        if: matrix.platform == 'linux'
+        run: |
+          dart run runtime_guard:check_build build/linux/x64/release/bundle | tee check.log
+          grep 'check_build: 0 FAIL, 0 WARN, 0 INFO, 0 NOT CHECKED' check.log
+          cp -R build/linux/x64/release/bundle changed
+          rm changed/lib/libapp.so
+          touch changed/data/flutter_assets/kernel_blob.bin changed/data/flutter_assets/app.linux-x64.symbols
+          code=0
+          dart run runtime_guard:check_build changed > check.log || code=$?
+          cat check.log
+          test "$code" = 1
+          grep 'FAIL  lib/libapp.so: missing' check.log
+          grep 'FAIL  data/flutter_assets/kernel_blob.bin: ' check.log
+          grep 'WARN  data/flutter_assets/app.linux-x64.symbols: ' check.log
         working-directory: tool/start_app
       - &start
         name: Start

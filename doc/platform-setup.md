@@ -149,8 +149,8 @@ Apple deprecated the call that reads them in iOS 27.
 has the steps for storage, signing, one copy of the app and the sign-out.
 
 Before you publish, run `dart run runtime_guard:check_build <path>` on the finished build. It finds a missing
-signature, a Hardened Runtime that is off (the Flutter template does not turn it on), a debug build, public source maps
-and files with keys. [Check a finished build](build-check.md) also has the steps to sign a macOS app and a Windows app.
+signature, a Hardened Runtime that is off (the Flutter template does not turn it on), a debug build, public source maps,
+files with the names of your code and files with keys. [Check a finished build](build-check.md) also has the steps to sign a macOS app and a Windows app.
 
 ### Who signed the app
 

@@ -7,6 +7,7 @@ them. It is not a part of your app, so it cannot block a user.
 dart run runtime_guard:check_build build/web
 dart run runtime_guard:check_build "build/macos/Build/Products/Release/My App.app"
 dart run runtime_guard:check_build build/windows/x64/runner/Release
+dart run runtime_guard:check_build build/linux/x64/release/bundle
 ```
 
 It changes nothing and has no network code. For a macOS app it starts `codesign`, the tool of Apple, and macOS can use
@@ -34,6 +35,7 @@ Each line has a level, the file and what to do:
 | All | `FAIL` | A file with values: `.env`, `.env.*` or `*.env`, but not `.env.example`, `.env.sample` or `.env.template`. A file that `RuntimeGuardSecrets` encrypted does not count. |
 | All | `FAIL` | A file type for keys: `*.p12`, `*.pfx`, `*.jks`, `*.keystore` |
 | All | `FAIL` | A private key as text in a `*.pem`, `*.key`, `*.p8`, `*.crt`, `*.cer`, `id_rsa`, `id_dsa`, `id_ecdsa`, `id_ed25519` or JSON file. A public certificate gives no line. |
+| All | `WARN` | A `*.symbols` file, for example from `--split-debug-info`. It can have the names that `--obfuscate` hides. The files of Flutter in `canvaskit/` do not count. |
 | All | `NOT CHECKED` | A file or folder that is not readable, a link that leaves the folder, or a broken program file |
 | Web | `FAIL` | A source map of your app (`main.dart.*.map`), or `main.dart.js.info.json` from `--dump-info` |
 | Web | `FAIL` | `flutter_bootstrap.js` is missing or has no build settings |
@@ -47,10 +49,13 @@ Each line has a level, the file and what to do:
 | macOS | `FAIL` | `App.framework`, which has your Dart code, does not have the Apple team of the app. `checkFiles` would then report the app of each user |
 | macOS | `FAIL` | Another program or library in the app has the entitlement `com.apple.security.get-task-allow`, or an ad hoc signature in an app with an Apple team |
 | macOS | `WARN` | The Hardened Runtime is off, `com.apple.security.cs.disable-library-validation` is on, the certificate has no Apple team, or a Developer ID signature has no secure time stamp |
+| macOS | `WARN` | The entitlement `com.apple.security.cs.allow-dyld-environment-variables`, which permits a library in the app by an environment variable, or `com.apple.security.cs.allow-unsigned-executable-memory`, which permits code with no signature |
+| macOS | `INFO` | The entitlement `com.apple.security.cs.allow-jit`. An app that makes code while it runs needs it, and then `hooks` needs `ignoredReasons: {'mac_unnamed_executable_memory'}` |
 | macOS | `INFO` | The `teamIds` and `bundleIds` for `appIntegrity` in `MacosGuardConfig`, and for a Developer ID certificate the command for the notarization test |
 | Windows | `FAIL` | A debug build (`data/app.so` is missing) or a profile build |
 | Windows | `WARN` | An `.exe` or `.dll` with no signature, or a `*.pdb` file |
 | Windows | `INFO` | `AppxManifest.xml` does not ask Windows to compare the files of the MSIX package at the start. The lines to add are in [Protect the files of the app](platform-setup.md#protect-the-files-of-the-app) |
+| Linux | `FAIL` | A debug build (`lib/libapp.so` is missing, or `kernel_blob.bin` is there) or a profile build |
 
 ## Limits
 
@@ -70,7 +75,9 @@ Each line has a level, the file and what to do:
   gives the `INFO` line.
 - **Notarization:** the command prints the test for you and does not run it. It is useful only after
   the notarization.
-- **Linux and phones:** there is no part for these builds.
+- **Linux:** it reads the folder of `flutter build linux`, and not a Flatpak, Snap, AppImage or deb file. Linux has no
+  signature of the program that it could test.
+- **Phones:** there is no part for these builds.
 - A build with no `FAIL` is not a proof that the app is secure.
 
 ## Sign a macOS app
@@ -109,4 +116,5 @@ On 2026-12-25 with Flutter 3.50.3, on a Mac:
   another signer or an ad hoc signature inside, have a test with a text in the form of `codesign`, not with a real app.
 - **Windows:** one real signed program. The other files, and the manifests, are made in the test. No tool of Microsoft
   read these manifests.
+- **Linux:** files that are made in the test. The CI job for a real build on Linux is new and did not run yet.
 - **Profile and release:** real compiled Dart code of the two modes, made on a Mac.
