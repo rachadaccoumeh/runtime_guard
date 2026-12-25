@@ -116,5 +116,6 @@ On 2026-12-25 with Flutter 3.50.3, on a Mac:
   another signer or an ad hoc signature inside, have a test with a text in the form of `codesign`, not with a real app.
 - **Windows:** one real signed program. The other files, and the manifests, are made in the test. No tool of Microsoft
   read these manifests.
-- **Linux:** files that are made in the test. The CI job for a real build on Linux is new and did not run yet.
+- **Linux:** files that are made in the test. On a GitHub runner also a real build, which gave no line, and a
+  changed copy of it, which gave 2 `FAIL` and 1 `WARN`.
 - **Profile and release:** real compiled Dart code of the two modes, made on a Mac.

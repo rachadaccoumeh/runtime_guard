@@ -64,9 +64,8 @@ Windows, macOS and Linux have these system checks: `appIntegrity` and `unofficia
 [`deviceBinding`](#device-id-and-copied-app-data-on-desktop) with `deviceId()`. [Web](#web) has 4 too. The desktop also has the time check and the
 [protections](#protections-on-desktop-and-web).
 "The GitHub runners" are `macos-26`, `windows-2025` (x64), `windows-11-arm` and `ubuntu-24.04`. All jobs passed there on
-2026-12-25 at commit `bc7d173`, **which is older than `debug`, `hooks`, the checks of the computer and its network, and the device record on desktop**. The facts of
-`systemFacts()` never ran there, see [below](#facts-about-the-computer). A runner is no normal computer: it
-has an administrator and no person at its screen.
+2026-12-25 at commit `3d974a3`, with all parts below. A runner is no normal computer: it is a virtual machine
+with an administrator and no person at its screen.
 
 | Part | Tested | Not tested |
 |---|---|---|
@@ -91,7 +90,7 @@ has an administrator and no person at its screen.
 
 State on 2026-12-25. `appIntegrity`, `unofficialStore`, `appSigners()` and `installSource()` on a desktop. "This Mac" is
 one Mac with Apple silicon and macOS 27.3. **The code for Windows and Linux ran only on the
-GitHub runners**, at commit `bc7d173` (`own_copy_*` in `tool/start_app`).
+GitHub runners**, at commit `3d974a3` (`own_copy_*` in `tool/start_app`).
 
 | Part | Tested | Not tested |
 |---|---|---|
@@ -123,7 +122,7 @@ Windows and Linux ran only on the GitHub runners.
 | Windows: `debug`, `hooks` | GitHub runners, x64 and Arm64: 3 clean starts, a debugger that comes and goes, and a harmless library with the name of Frida. The real Frida 17.32.3 attached to the running app gave `win_unlisted_library` for its three libraries, and `clean` again after it left. The list of the libraries of Windows did not have them | Windows 10, a real security program or copy protection that puts a library into the app |
 | Linux: `debug`, `hooks` | GitHub runner, x64: `gdb`, a container, a library and a thread with the name of Frida, and 3 clean starts. The real Frida 17.32.3 attached to the running app gave `linux_hook_library`, and `clean` again after it left | A Flatpak and a Snap |
 | Each call fails one by one | On this Mac, for the calls of macOS: unknown or an error that becomes unknown | The calls of Windows: the tests need Windows |
-| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
+| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc. The loop also passed on the 4 GitHub runners | - |
 | Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` none of `mac_hook_tool`, `mac_was_debugged`, `proc_pidinfo` and `frida`, also when the app names both checks for phones. With it they are there. Never a name of Windows or Linux | A Windows and a Linux build |
 | `toolCheck` of the hidden values | Unit tests with false checks: a weak reason leaves the values open, a raised one closes them | A release build with a real tool |
 
@@ -131,8 +130,8 @@ Windows and Linux ran only on the GitHub runners.
 
 State on 2026-12-25. `privilegedAccess`, `simulator`, `bootloader`, `passcode`, `malware`, `systemVPN`, `proxy` and
 `unsecureWifi` on a desktop. "This Mac" is one Mac with Apple silicon and macOS 27.3, with Wi-Fi, a password and no VPN.
-**The code for Windows and Linux did not run on Windows or Linux yet.** The CI job has cases for the 3 systems
-(`computer_*` in `tool/start_app`), but it did not run with this code.
+**The code for Windows and Linux ran only on the GitHub runners**, at commit `3d974a3` (`computer_*` in
+`tool/start_app`).
 
 | Part | Tested | Not tested |
 |---|---|---|
@@ -140,20 +139,20 @@ State on 2026-12-25. `privilegedAccess`, `simulator`, `bootloader`, `passcode`, 
 | macOS: a clean start | Release builds on this Mac, with the App Sandbox and without it. The answers are the same as the ones of `sysctl`, `scutil` and `csrutil`. `unsecureWifi` in the App Sandbox is `unknown` without the right `com.apple.security.network.client` and `clean` with it | An Intel Mac, macOS 26 and earlier. A Mac with no network |
 | macOS: `malware` | The same builds: the Finder is found when it is in the list, and an identifier that does not run is not | A real remote control tool |
 | macOS: `RUNTIME_GUARD_SIP` | Builds on this Mac with it have the name `csr_get_active_config`, and builds without it do not. The answer with the protection on is `clean`, as `csrutil status` says | The alarm: a Mac with the protection off |
-| macOS: `mac_running_as_root`, `mac_virtual_machine`, `mac_http_proxy` | Unit tests. The CI job has a case for each one | **Each run** |
+| macOS: `mac_running_as_root`, `mac_virtual_machine`, `mac_http_proxy` | Unit tests. On the macOS runner: a start as root, the virtual machine of the runner, and a proxy that comes and goes | A normal Mac with one of them |
 | macOS: `mac_vpn_route`, `mac_open_network`, `mac_wep_network`, `mac_no_password`, `mac_boot_argument`, `mac_socks_proxy`, `mac_automatic_proxy` | **Read tested, alarm not tested.** The rules have unit tests | A real VPN, a company proxy, an open Wi-Fi, an account with no password, changed start arguments |
-| Windows: all | Unit tests of the rules on this Mac. The calls were compared with the official documents, and the sizes of the structures with a test | **Each run on Windows.** The CI job has a start with and without administrator rights, the hardware name, `bcdedit`, a renamed `ping.exe` in the list and each kind of a proxy. It has no case for the alarm of a VPN, a company proxy, a test signature, the Windows Sandbox and an AppContainer |
-| Linux: all | Unit tests on this Mac with texts and files made for the test | **Each run on Linux.** The CI job has `sudo`, a container, `systemd-detect-virt`, a TUN and a TAP interface with and without a route, and a proxy in the environment. WireGuard, WSL, a Snap, a Flatpak and a computer with an ARM processor are not in it |
-| Each call fails one by one | On this Mac, for the calls of macOS: unknown or an error that becomes unknown | The calls of Windows and Linux: the tests need these systems |
+| Windows: all | Unit tests of the rules on this Mac. The calls were compared with the official documents, and the sizes of the structures with a test. On the Windows runners, x64, Arm64 and the x64 app on Arm64: a start with and without administrator rights, the hardware name, `bcdedit`, a renamed `ping.exe` in the list and each kind of a proxy | A normal Windows computer. The alarm of a VPN, a company proxy, a test signature, the Windows Sandbox and an AppContainer |
+| Linux: all | Unit tests on this Mac with texts and files made for the test. On the Linux runner: `sudo`, a container, `systemd-detect-virt`, a TUN and a TAP interface with and without a route, and a proxy in the environment | A normal Linux computer, WireGuard, WSL, a Snap, a Flatpak and an ARM processor |
+| Each call fails one by one | On this Mac, for the calls of macOS: unknown or an error that becomes unknown. The calls of Windows and Linux on their runners | - |
 | Time | This Mac, all checks of the desktop: `start()` took 56 and 72 ms, and 1,000 scans 10 s with the App Sandbox and 29 s without it, with the same answers | Windows and Linux |
-| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
+| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc. The loop also passed on the 4 GitHub runners | - |
 | Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` none of 14 names of these checks, also when the app names all checks for phones. With it they are there. Never a name of Windows or Linux | A Windows and a Linux build |
 
 ### Device id and copied app data on desktop
 
 State on 2026-12-25. `deviceId()`, `deviceBinding` and `resetDeviceBinding()` on a desktop. "This Mac" is one Mac with
-Apple silicon and macOS 27.3. **The code for Windows and Linux did not run on Windows or Linux yet.** The CI job has cases
-for the 3 systems (`device_*` in `tool/start_app`), but it did not run with this code.
+Apple silicon and macOS 27.3. **The code for Windows and Linux ran only on the GitHub runners**, at commit `3d974a3`
+(`device_*` in `tool/start_app`).
 
 | Part | Tested | Not tested |
 |---|---|---|
@@ -161,32 +160,32 @@ for the 3 systems (`device_*` in `tool/start_app`), but it did not run with this
 | Several first calls at the same time | Unit tests on this Mac: 4 calls of one app, and 20 times 6 isolates that each act as an own process. Each time one identifier. With a normal rename in place of the present code, this test fails | Several real processes. A disk that permits no second name for a file: only with a planted error |
 | `existingId` | Unit tests: stored, different, empty, 128 and 129 characters | - |
 | macOS, a real app | Release builds on this Mac, with the App Sandbox and without it: two starts give the same identifier. A changed hash gives `mac_data_from_other_device`, and the reset gives `clean` with the same identifier. Half a file is `unknown` and stays until the reset. Only the user can open the file. A scan that does not select the check makes no file. 1,000 scans gave the same answers | A move to another Mac, Migration Assistant, a new logic board, an Intel Mac, macOS 26 and earlier, a second user |
-| Windows | The calls were compared with the official documents | **Each run on Windows.** The CI job has the same cases, a second user with no administrator rights, a copy of the record for that user, and an MSIX app that is removed and installed again |
-| Linux | Unit tests on this Mac for the form of `machine-id` and for the folder | **Each run on Linux.** The CI job has the same cases and a second user with a copy of the record. A Flatpak and a Snap are not in it |
+| Windows | The calls were compared with the official documents. On the Windows runners, x64, Arm64 and the x64 app on Arm64: the same cases, a second user with no administrator rights, a copy of the record for that user, and an MSIX app that is removed and installed again | A normal Windows computer, a move to another one, a new installation of Windows |
+| Linux | Unit tests on this Mac for the form of `machine-id` and for the folder. On the Linux runner: the same cases and a second user with a copy of the record | A normal Linux computer, a Flatpak and a Snap |
 | The identifier of the computer is not in the file | Unit test, also for its plain hash. The start app compares the file with the real value | - |
-| Loop of 10,000 calls (`tool/soak --calls`) with 1,000 reads of the record | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc | Windows and Linux |
+| Loop of 10,000 calls (`tool/soak --calls`) with 1,000 reads of the record | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc. The loop also passed on the 4 GitHub runners | - |
 | Code that the app does not use | Release builds for macOS on this Mac: with no configuration and no call, the name of the record and its reasons are not there. `deviceId()` adds only its own signals and not the reasons of the check | A Windows and a Linux build |
 
 ### Facts about the computer
 
 State on 2026-12-25. The 18 facts of `systemFacts()` for a desktop. "This Mac" is one Mac with Apple silicon and macOS
-27.3. **The code for Windows and Linux did not run on Windows or Linux yet**, and `facts_windows.ps1` and
-`facts_linux.sh` in `tool/start_app` did not run at all.
+27.3. **The code for Windows and Linux ran only on the GitHub runners**, at commit `3d974a3` (`facts_*` in
+`tool/start_app`).
 
 | Part | Tested | Not tested |
 |---|---|---|
 | The rule for each answer. A failed read is null, and a fact of another system is not in the answer | Unit tests on this Mac, for the 3 systems | - |
-| macOS: a real app | Release builds on this Mac, with the App Sandbox and without it, 3 starts each: the same answers as `security dump-trust-settings`, `ioreg` and `codesign`. An Intel start with Rosetta gives `emulatedProcessor` true. Without the App Sandbox, a library from outside is in `foreignLibraries` | One more trusted certificate: only in the CI job. An Intel Mac, a Mac with no Secure Enclave, macOS 26 and earlier |
+| macOS: a real app | Release builds on this Mac, with the App Sandbox and without it, 3 starts each: the same answers as `security dump-trust-settings`, `ioreg` and `codesign`. An Intel start with Rosetta gives `emulatedProcessor` true. Without the App Sandbox, a library from outside is in `foreignLibraries` | One more trusted certificate: only on the macOS runner. An Intel Mac, a Mac with no Secure Enclave, macOS 26 and earlier |
 | macOS: `microphoneInUse`, `remoteSession` | The read gives false on this Mac | **The value true:** an app that records, a remote login, a second user |
-| Windows: all | Unit tests of the rules on this Mac | **Each run on Windows.** The CI job compares with the tools of Windows, also as a user with no administrator rights. It has no locked screen, antivirus product, remote desktop, AppContainer or MSIX app |
-| Windows: `changedAppCode` | Unit tests of the comparison | **Each run on Windows.** The CI job needs an empty list in clean starts on x64, on Arm64 and for the x64 app on Arm64, and it changes one byte. If a clean start gives a value, this fact goes away before a release |
-| Linux: all | Unit tests on this Mac with texts and files made for the test | **Each run on Linux.** The CI job has X11, a library from outside, a folder that is not writable, an encrypted disk and a removed program. It has no Wayland, Flatpak, Snap or container |
-| Time | This Mac: all facts together 90 to 171 ms, and 315 ms with Rosetta | Windows and Linux |
-| Loop of 10,000 calls (`tool/soak --calls`) with 1,100 reads of each fact | This Mac: no new open file, growth 48 KiB. In a loop of 1,000 calls the program used at most 31.7 MB, and `leaks` found the same 6 objects of AppKit as with 1 call. Guard Malloc found nothing in 200 calls | Windows and Linux, page heap, AddressSanitizer |
+| Windows: all | Unit tests of the rules on this Mac. On the Windows runners the same answers as the tools of Windows, also as a user with no administrator rights. One more root certificate of the user is counted, on x64 only: Windows on Arm64 did not add it | A computer where `secureBoot`, `memoryIntegrity` or `secureHardware` is true: all three were false on the runners. A locked screen, an antivirus product, remote desktop, an AppContainer, an MSIX app |
+| Windows: `changedAppCode` | Unit tests of the comparison. On the Windows runners: an empty list in the clean starts on x64, on Arm64 and for the x64 app on Arm64, and `flutter_windows.dll` after one written byte | A computer with a security product that changes the code of each app |
+| Linux: all | Unit tests on this Mac with texts and files made for the test. On the Linux runner: X11, a library from outside, a folder that is not writable, an encrypted disk, a Btrfs volume with one more disk that is not encrypted, and a removed program | A computer where `secureBoot` or `secureHardware` is true: both were false on the runner. Wayland, a Flatpak, a Snap, a container |
+| Time for all facts together | This Mac: 90 to 171 ms, and 315 ms with Rosetta. The runners: Linux 8 to 12 ms, Windows x64 12 to 35 ms, Windows Arm64 22 to 87 ms, the x64 app on Arm64 49 to 181 ms, macOS 157 to 434 ms and one time 1,123 ms | A slow computer |
+| Loop of 10,000 calls (`tool/soak --calls`) with 1,100 reads of each fact | This Mac: no new open file, growth 48 KiB. In a loop of 1,000 calls the program used at most 31.7 MB, and `leaks` found the same 6 objects of AppKit as with 1 call. Guard Malloc found nothing in 200 calls. The loop also passed on the 4 runners, with page heap on Windows x64 and AddressSanitizer on Linux | Page heap on Windows Arm64 |
 | Code that the app does not use | Release builds for macOS on this Mac: an app that does not call `systemFacts` has none of 4 names of these functions | A Windows and a Linux build |
 
-`check_build` for a finished Linux build has unit tests with folders made for the test. A real Linux build did not run with
-it yet: the CI job does it. The new messages for the entitlements of a macOS app were tested with a real app on this Mac.
+`check_build` for a finished Linux build has unit tests with folders made for the test. On the Linux runner it found nothing in a
+real build, and it found the planted errors in a changed copy. The new messages for the entitlements of a macOS app were tested with a real app on this Mac.
 
 ### Web
 
@@ -215,14 +214,14 @@ Safari on an iPhone has no automatic test.
 
 ### Signing key of a browser
 
-State on 2026-12-25, for `deviceKey()` and `deleteDeviceKey()`. **They ran only in Brave 159 (Chromium) on one Mac, with no
-window, alone and with ChromeDriver 159.** The CI has the same cases for Chrome, Edge, Firefox and Safari, but they did not run there yet.
-**If one of these browsers fails, both calls go away before a release.**
+State on 2026-12-25, for `deviceKey()` and `deleteDeviceKey()`. They ran in Brave 159 (Chromium) on one Mac, with no
+window, alone and with ChromeDriver 159. The cases of `tool/start_web` also passed on the GitHub runners in Chrome, Edge,
+Firefox and Safari, at commit `3d974a3`.
 
 | Part | Tested | Not tested |
 |---|---|---|
-| A key in a release build (`tool/start_web`), as JavaScript and as WebAssembly | The key is there after a new start of the browser. The browser refuses the export of the private key as `jwk` and as `pkcs8`. `openssl` accepts the signature, and refuses it for other bytes. After the delete there is a new key | Chrome, Edge, Firefox, Safari, each browser on a phone. An update of the browser, a page that is open for days |
-| Two tabs | Two real tabs opened 20 names, each at almost the same time: the same 20 keys, each made one time. Mostly the same tab was first | Another browser |
+| A key in a release build (`tool/start_web`), as JavaScript and as WebAssembly | The key is there after a new start of the browser. The browser refuses the export of the private key as `jwk` and as `pkcs8`. `openssl` accepts the signature, and refuses it for other bytes. After the delete there is a new key | Each browser on a phone. An update of the browser, a page that is open for days |
+| Two tabs | Two real tabs opened 20 names, each at almost the same time: the same 20 keys, each made one time. Mostly the same tab was first. The same case passed in the 4 browsers of the runners | A browser on a phone |
 | Storage turned off | The setting of the browser that refuses all cookies: null and no error. The first version gave an error here in a release build only, so this case stays in the CI. A frame with a `sandbox` also gives null | Safari: its driver has no such setting |
 | Errors | In Brave as JavaScript and as WebAssembly, with functions of the browser that we replaced: a read, a write and a delete that fail, an aborted write, no answer for 10 seconds, no `crypto.subtle`, a storage that refuses a key, a saved key that the browser cannot read back, and 7 forms of a damaged record. No case replaced an old key | A real disk with an error, a full disk, a private window of each browser, the deletion by Safari after 7 days |
 | Code of an app that does not use it | Release builds as JavaScript and as WebAssembly, with `WebGuardConfig` and `systemFacts()`: no `generateKey`, `ECDSA` or `indexedDB` in the files. The build that uses the key has them | - |
@@ -232,7 +231,7 @@ window, alone and with ChromeDriver 159.** The CI has the same cases for Chrome,
 ### Protections on desktop and web
 
 State on 2026-12-25. "This Mac" is one Mac with Apple silicon and macOS 27.3. **On Windows and Linux the protections ran
-only on the GitHub runners**, in the start app at commit `bc7d173`.
+only on the GitHub runners**, in the start app at commit `3d974a3`.
 
 | Part | Tested | Not tested |
 |---|---|---|
