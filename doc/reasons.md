@@ -76,7 +76,8 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `loose_library` | iOS | detected | weak | A loaded library of the app is not in a framework, as a tool that changes an app adds it. The part after `:` is its file name. |
 | `security_function_replaced` | iOS | detected | weak | A call of a security function does not go to the system. The part after `:` is the name of the function. Release builds only. |
 | `win_tool_library` | Windows | detected | weak | A library in the app has a file name of Frida. The part after `:` is this name. |
-| `win_library_list_unreadable` | Windows | unknown |  | Windows did not give the list of the libraries in the app. |
+| `win_unlisted_library` | Windows | detected | weak | The memory of the app has code with the header of a Windows library that Windows did not load. Frida enters a running app this way. The part after `:` is the name in the library, when it has one. A security program or a copy protection can be the honest cause. |
+| `win_library_list_unreadable` | Windows | unknown |  | Windows did not give the list of the libraries or of the memory of the app. |
 | `mac_hook_tool` | macOS | detected | weak | A library in the app has a file name of Frida. The part after `:` is this name. `allowedLibraries` does not permit it. |
 | `mac_library_outside_app` | macOS | detected | weak | A library in the app is not from the app, not from macOS and not in `allowedLibraries`. The part after `:` is its file name. An audio plug-in, an input method or a printer driver can be the honest cause. |
 | `mac_unnamed_executable_memory` | macOS | detected | weak | The app has code in its memory that belongs to no file. Only in a release build on Apple silicon. An app with its own script compiler also has it. |

@@ -4,7 +4,7 @@
 #   tools_windows.ps1 -Release build\windows\x64\runner\Release [-Frida]
 param(
   [Parameter(Mandatory)][string] $Release,
-  # Gets a fixed version of Frida for x64 and attaches it to the own app.
+  # Gets a fixed version of Frida for the processor of the computer and attaches it to the own app.
   [switch] $Frida
 )
 $ErrorActionPreference = 'Stop'
@@ -96,28 +96,17 @@ $answers = @(Select-String $log -Pattern '"debug","value":"([^"]+)"' | ForEach-O
 if (($answers -join ', ') -ne 'clean, detected win_debugger, clean') { throw "wrong answers: $answers" }
 
 if ($Frida) {
-  'frida==17.32.3 --hash=sha256:37d1ad053566ef65c33551962df8d734254e64b148aafe3385f94fd157e7df87' |
-    Set-Content (Join-Path $folder 'requirements.txt') -Encoding ascii
   $python = Join-Path $folder 'python'
   python -m venv $python
   if ($LASTEXITCODE -ne 0) { throw 'no Python' }
-  & "$python\Scripts\python.exe" -m pip install --quiet --only-binary :all: --require-hashes -r (Join-Path $folder 'requirements.txt')
+  & "$python\Scripts\python.exe" -m pip install --quiet --only-binary :all: --require-hashes -r (Join-Path $PSScriptRoot 'frida.txt')
   if ($LASTEXITCODE -ne 0) { throw 'no Frida' }
-  @'
-import sys, time
-import frida
-session = frida.attach(int(sys.argv[1]))
-script = session.create_script("send(Process.id);")
-script.on("message", lambda message, data: print(message))
-script.load()
-time.sleep(10)
-session.detach()
-'@ | Set-Content (Join-Path $folder 'attach.py') -Encoding ascii
   $env:START_APP_WAIT = '60'
   Start-App 'Frida that comes and goes'
-  & "$python\Scripts\python.exe" (Join-Path $folder 'attach.py') $app.Id
+  & "$python\Scripts\python.exe" (Join-Path $PSScriptRoot 'attach_frida.py') $app.Id
   if ($LASTEXITCODE -ne 0) { throw 'Frida did not attach' }
-  Wait-Line '"hooks","value":"detected win_tool_library:frida-agent.dll"'
+  # Frida copies its library into the app, so the list of Windows does not have it.
+  Wait-Line '"hooks","value":"detected win_tool_library:frida-agent.dll win_unlisted_library:frida-agent.dll"'
   Wait-End
   # Frida decides if its library goes away. Both answers are honest.
   $last = @(Select-String $log -Pattern '"hooks","value":"([^"]+)"')[-1].Matches[0].Groups[1].Value

@@ -311,7 +311,7 @@ jobs:
         if: matrix.platform == 'windows'
         timeout-minutes: 10
         shell: powershell
-        run: ./tools_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release -Frida:$${{ matrix.architecture == 'x64' }}
+        run: ./tools_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release -Frida
         working-directory: tool/start_app
       - name: Attach a debugger and hook libraries on Linux
         if: matrix.platform == 'linux'

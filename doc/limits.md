@@ -455,8 +455,11 @@ ones of a page, see [Web](web.md).
 - **`appIntegrity` and `unofficialStore` on Linux** read values that the user can change, and a copy that keeps the name of
   the package is clean. Linux has no signature of a running app.
 - **`clean` for `hooks` on a desktop means that no known sign was found, and not that no tool is there.** A tool with
-  another file name passes on Windows and Linux. The names are the ones of Frida: other tools are not looked for. On
-  Linux, Frida can also hide its threads, so the libraries are the main read.
+  another file name passes on Linux. The names are the ones of Frida: other tools are not looked for. On Linux, Frida can
+  also hide its threads, so the libraries are the main read, and `debug` there sees only a tool that traces the main thread.
+- **`hooks` on Windows** also reports a library in the memory that Windows did not load, with any name. A tool that removes
+  the header of its library, or that writes only small pieces of code, passes. A security program or a copy protection
+  can put such a library into an honest app, so read the reports before you raise `win_unlisted_library`.
 - **`hooks` on Windows** does not read the threads. A list of all threads of the computer looks like the work of a
   harmful program to an antivirus product.
 - **`hooks` on macOS** reports each library that is not from the app and not from macOS, also an honest one: an audio

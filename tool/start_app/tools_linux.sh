@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Starts the finished Linux app alone, with a debugger, in a container and with foreign
-# libraries, and compares the answers of `debug` and `hooks`. It needs `gdb` and `sudo`.
+# libraries and with Frida, and compares the answers of `debug` and `hooks`. It needs `gdb`,
+# `sudo` and Python. Run it in this folder.
 #
 #   tools_linux.sh build/linux/x64/release/bundle
 set -euo pipefail
@@ -51,6 +52,20 @@ expect '"debug","value":"clean"' '"hooks","value":"detected linux_hook_library:f
 
 start 'with a debugger' xvfb-run -a gdb -batch -iex 'set debuginfod enabled off' -ex run "$program"
 expect '"debug","value":"detected linux_tracer"'
+
+echo 'copy: Frida that comes and goes'
+python3 -m venv "$folder/python"
+"$folder/python/bin/pip" install --quiet --only-binary :all: --require-hashes -r frida.txt
+START_APP_WAIT=60 xvfb-run -a "$program" > "$log" &
+running=$!
+for _ in $(seq 60); do if grep -qF '"hooks","value":"clean"' "$log"; then break; fi; sleep 1; done
+expect '"hooks","value":"clean"'
+number=$(sed -n 's/.*"process","value":\([0-9]*\).*/\1/p' "$log")
+# Linux lets only the administrator attach to a program that already runs.
+sudo "$folder/python/bin/python" attach_frida.py "$number"
+wait "$running"
+cat "$log"
+expect START_APP_OK '"hooks","value":"detected linux_hook_library:frida-agent-64.so'
 
 # A debugger outside of these process numbers looks like none.
 # shellcheck disable=SC2016

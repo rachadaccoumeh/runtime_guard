@@ -21,7 +21,7 @@ const _tolerance = 300000;
 
 /// The functions that give no error, or whose error leaves nothing to do.
 const _withNoError = {
-  'GetTickCount64', 'LocalFree', 'RegCloseKey', 'GetCurrentProcessId', 'GetCurrentProcess', 'IsWindowVisible', //
+  'GetTickCount64', 'LocalFree', 'RegCloseKey', 'GetCurrentProcessId', 'GetCurrentProcess', 'GetSystemInfo', 'IsWindowVisible', //
   'CloseClipboard', 'IsDebuggerPresent', 'GlobalUnlock', 'GlobalFree', 'WTSFreeMemory', //
   'free', 'CFRelease', 'objc_autoreleasePoolPush', 'objc_autoreleasePoolPop', 'pthread_main_np', 'sel_registerName', //
   'CFGetTypeID', 'CFStringGetTypeID', 'CFNumberGetTypeID', 'CFBooleanGetTypeID', 'CFArrayGetTypeID', //

@@ -1,7 +1,9 @@
 import 'dart:ffi';
+import 'dart:typed_data';
 
 import 'system_call.dart';
 import 'windows_native.dart';
+import 'windows_process_rules.dart';
 
 // Reads the debugger state and the libraries of the running Windows app, never of
 // another process. The rules are in windows_process_rules.dart. No Flutter import, so
@@ -35,6 +37,58 @@ List<String>? readWindowsLibraries() => withMemory((memory) {
       return names.isEmpty ? null : names;
     });
 
+/// The names of the libraries in the memory of this process that Windows did not load, so
+/// that [readWindowsLibraries] does not have them. A tool can copy its library into an app
+/// this way. An empty text is one with no name. Null when Windows did not tell everything.
+List<String>? readUnlistedWindowsLibraries() => withMemory((memory) {
+      final info = memory<Uint8>(_infoSize);
+      _systemInfo(info);
+      final end = (info + 16).cast<IntPtr>().value; // lpMaximumApplicationAddress
+      final block = memory<Uint8>(_maxRead);
+      final done = memory<Size>(sizeOf<Size>());
+      ByteData? read(int address, int length) {
+        // A copy, because a direct read ends the app when another thread frees the memory.
+        final answer =
+            systemCall('ReadProcessMemory', 0, () => _readMemory(currentProcess(), address, block, length, done));
+        return answer == 0 ? null : ByteData.sublistView(Uint8List.fromList(block.asTypedList(length)));
+      }
+
+      final names = <String>[];
+      var start = 0;
+      var isReadable = false;
+      for (var address = 0; address < end;) {
+        if (systemCall('VirtualQuery', 0, () => _query(address, info, _infoSize)) == 0) return null;
+        // `MEMORY_BASIC_INFORMATION` of a 64-bit program.
+        final allocation = (info + 8).cast<IntPtr>().value;
+        final size = (info + 24).cast<IntPtr>().value;
+        final state = (info + 32).cast<Uint32>().value;
+        final protection = (info + 36).cast<Uint32>().value;
+        final type = (info + 40).cast<Uint32>().value;
+        if (size <= 0) return null;
+        final isCommitted = state == _committed && protection & (_noAccess | _guard) == 0;
+        if (allocation == address) {
+          start = allocation;
+          isReadable = isCommitted;
+        }
+        if (isCommitted && isReadable && allocation == start && type != _image && protection & _executable != 0) {
+          if (read(start, 2) == null) return null;
+          final name = nameOfLibraryInMemory((offset, length) => read(start + offset, length));
+          if (name != null) names.add(name);
+          isReadable = false; // One answer for each block.
+        }
+        address += size;
+      }
+      return names;
+    });
+
+const int _infoSize = 48; // MEMORY_BASIC_INFORMATION and SYSTEM_INFO
+const int _maxRead = 256;
+const int _committed = 0x1000; // MEM_COMMIT
+const int _image = 0x1000000; // MEM_IMAGE, a library that Windows loaded
+const int _noAccess = 0x01; // PAGE_NOACCESS
+const int _guard = 0x100; // PAGE_GUARD
+const int _executable = 0xf0; // The four kinds of PAGE_EXECUTE
+
 const int _maxLibraries = 8192;
 const int _maxPath = 32768; // The longest path of Windows.
 const int _allLibraries = 3; // LIST_MODULES_ALL
@@ -48,3 +102,13 @@ final _listLibraries = kernel32.lookupFunction<
 
 final _libraryPath = kernel32.lookupFunction<Uint32 Function(IntPtr library, Pointer<Uint16> path, Uint32 size),
     int Function(int library, Pointer<Uint16> path, int size)>('GetModuleFileNameW');
+
+final _systemInfo =
+    kernel32.lookupFunction<Void Function(Pointer<Uint8>), void Function(Pointer<Uint8>)>('GetSystemInfo');
+
+final _query = kernel32.lookupFunction<Size Function(IntPtr address, Pointer<Uint8> info, Size size),
+    int Function(int address, Pointer<Uint8> info, int size)>('VirtualQuery');
+
+final _readMemory = kernel32.lookupFunction<
+    Int32 Function(IntPtr process, IntPtr address, Pointer<Uint8> block, Size size, Pointer<Size> done),
+    int Function(int process, int address, Pointer<Uint8> block, int size, Pointer<Size> done)>('ReadProcessMemory');

@@ -118,6 +118,7 @@ _Step _protections(String folder) {
           readWindowsOrigin() == null,
           !hasWindowsDebugger(),
           number % 10 != 0 || readWindowsLibraries() != null,
+          number % 10 != 0 || readUnlistedWindowsLibraries() != null,
         ],
       'macos' => [
           macClipboard.empty(macClipboard.write('a')!)!,

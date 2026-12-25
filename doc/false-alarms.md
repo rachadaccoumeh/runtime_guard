@@ -11,7 +11,8 @@ the only scan until now is the one in [Status](status.md#desktop-and-web).**
 On desktop it reads only its own app and the values in the table below. It does not:
 
 - list or read other processes, or look for an antivirus product or another program by its name. With `hooks`, it looks
-  for the file names of Frida in the libraries of your own app;
+  for the names of Frida in the libraries of your own app, and on Windows for libraries in its memory that Windows did not
+  load;
 - list the threads of the computer, open a thread or call `CheckRemoteDebuggerPresent`: such calls are typical for a
   harmful program;
 - start another program, add a library file to your app or change another app;
@@ -95,6 +96,9 @@ the configuration object of that system.
 | `IsDebuggerPresent` | Windows | Tells if a debugger is attached to this app. The Flutter template for Windows calls it too | `debug` |
 | `K32EnumProcessModulesEx` | Windows | Lists the libraries of this app, never of another one | `hooks` |
 | `GetModuleFileNameW` | Windows | The file name of each library | `hooks` |
+| `GetSystemInfo` | Windows | The end of the memory of an app | `hooks` |
+| `VirtualQuery` | Windows | Goes through the memory of this app to find code that belongs to no loaded library | `hooks` |
+| `ReadProcessMemory` | Windows | Copies the header and the name of such a library, at most 256 bytes at a time and only from this app. A direct read would end the app when another thread frees the memory | `hooks` |
 | `LocalAlloc` | Windows | Memory for these calls | Each call of this table |
 | `LocalFree` | Windows | Frees this memory | Each call of this table |
 

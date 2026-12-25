@@ -102,4 +102,19 @@ wait "$running"
 running=
 cat "$log"
 expect START_APP_OK '"debug","value":"detected mac_traced mac_was_debugged"'
+
+# Only on a CI computer: it needs the administrator.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+  echo 'copy: Frida that comes and goes'
+  python3 -m venv "$folder/python"
+  "$folder/python/bin/pip" install --quiet --only-binary :all: --require-hashes -r frida.txt
+  START_APP_WAIT=60 "$program" > "$log" &
+  running=$!
+  wait_for '"hooks","value":"clean"'
+  sudo "$folder/python/bin/python" attach_frida.py "$running"
+  wait "$running"
+  running=
+  cat "$log"
+  expect START_APP_OK '"hooks","value":"detected mac_'
+fi
 echo TOOLS_OK

@@ -26,11 +26,14 @@ class WindowsChecks extends SystemChecks {
         Threat.appIntegrity => await _checkSigner(limit),
         Threat.unofficialStore => await _checkSource(limit),
         Threat.debug => checkWindowsDebugger(isDebugged: hasWindowsDebugger()),
-        Threat.hooks => checkWindowsHooks(
-            await SlowReads.shared.run(readWindowsLibraries, readWindowsLibraries, limit: limit),
-          ),
+        Threat.hooks => await _checkHooks(limit),
         _ => null,
       };
+
+  Future<SystemAnswer> _checkHooks(Duration limit) async {
+    final (libraries, unlisted) = await SlowReads.shared.run(_readLibraries, _readLibraries, limit: limit);
+    return checkWindowsHooks(libraries, unlisted);
+  }
 
   Future<SystemAnswer> _checkSigner(Duration limit) async {
     final signers = _config.signers;
@@ -48,6 +51,8 @@ class WindowsChecks extends SystemChecks {
   @override
   Future<void> closeApp() => closeWindowsApp();
 }
+
+(List<String>?, List<String>?) _readLibraries() => (readWindowsLibraries(), readUnlistedWindowsLibraries());
 
 Future<WindowsCopy> _readCopy(Duration limit) => SlowReads.shared.run(_readCopyNow, _readCopyNow, limit: limit);
 

@@ -15,6 +15,7 @@ import 'package:runtime_guard/src/system_checks_linux.dart';
 import 'package:runtime_guard/src/system_checks_macos.dart';
 import 'package:runtime_guard/src/system_checks_windows.dart';
 import 'package:runtime_guard/src/tool_library.dart';
+import 'package:runtime_guard/src/windows_native.dart';
 import 'package:runtime_guard/src/windows_process.dart';
 import 'package:runtime_guard/src/windows_process_rules.dart';
 
@@ -53,15 +54,82 @@ void _windows() {
   });
 
   test('a library is a tool by its name, a failed list is unknown, and a result has at most 10 names', () {
-    String check(List<String>? names) => textOf(checkWindowsHooks(names));
+    String check(List<String>? names) => textOf(checkWindowsHooks(names, const []));
     expect(check(['app.exe', 'ntdll.dll', 'dbghelp.dll']), 'clean');
     expect(check(['app.exe', 'Frida-Agent.dll', 'Frida-Agent.dll']), 'detected win_tool_library:Frida-Agent.dll');
     expect(check(null), 'unknown win_library_list_unreadable');
-    final many = checkWindowsHooks([for (var i = 0; i < 20; i++) 'frida-agent-$i.dll']);
+    final many = checkWindowsHooks([for (var i = 0; i < 20; i++) 'frida-agent-$i.dll'], const []);
     expect(many.reasons, hasLength(10));
   });
 
+  test('a library that Windows did not load is a sign, also next to a list that is not readable', () {
+    String check(List<String>? names, List<String>? unlisted) => textOf(checkWindowsHooks(names, unlisted));
+    expect(check(['app.exe'], ['']), 'detected win_unlisted_library');
+    expect(check(['app.exe'], ['other.dll']), 'detected win_unlisted_library:other.dll');
+    expect(check(null, ['frida-agent.dll']), 'detected win_tool_library:frida-agent.dll win_unlisted_library:frida-agent.dll');
+    expect(check(['frida-agent.dll'], null), 'detected win_tool_library:frida-agent.dll');
+    expect(check(['app.exe'], null), 'unknown win_library_list_unreadable');
+  });
+
+  test('a library in memory tells its name, and other memory is no library', () {
+    ByteData image({int magic = 0x20b, int exports = 0x300, String name = 'frida-agent.dll'}) => ByteData(0x500)
+      ..setUint16(0, 0x5a4d, Endian.little)
+      ..setUint32(60, 0x100, Endian.little)
+      ..setUint32(0x100, 0x4550, Endian.little)
+      ..setUint16(0x100 + 24, magic, Endian.little)
+      ..setUint32(0x100 + 136, exports, Endian.little)
+      ..setUint32(0x300 + 12, 0x400, Endian.little)
+      ..buffer.asUint8List().setAll(0x400, name.codeUnits);
+    String? nameOf(ByteData bytes) => nameOfLibraryInMemory((offset, length) =>
+        offset + length > bytes.lengthInBytes ? null : ByteData.sublistView(bytes, offset, offset + length));
+    expect(nameOf(image()), 'frida-agent.dll');
+    expect(nameOf(image(exports: 0)), '');
+    expect(nameOf(image(exports: 0xffffff)), '', reason: 'a place outside the memory');
+    expect(nameOf(image(magic: 0x10b)), '', reason: 'a library for 32 bits');
+    expect(nameOf(image(name: r'C:\Users\a\b.dll')), '', reason: 'never a path');
+    expect(nameOf(image()..setUint32(0, 0x464c457f, Endian.little)), isNull, reason: 'app.so has the format ELF');
+    expect(nameOf(image()..setUint32(60, 0xffffffff, Endian.little)), isNull);
+    expect(nameOf(image()..setUint32(0x100, 0, Endian.little)), isNull);
+    expect(nameOf(ByteData(2)), isNull);
+  });
+
   group('on a real computer', () {
+    String hooks() => textOf(checkWindowsHooks(readWindowsLibraries(), readUnlistedWindowsLibraries()));
+
+    test('a copy of a library in memory with code is found, and only while it is there', () {
+      final kernel32 = DynamicLibrary.open('kernel32.dll');
+      final allocate = kernel32.lookupFunction<Pointer<Uint8> Function(IntPtr, Size, Uint32, Uint32),
+          Pointer<Uint8> Function(int, int, int, int)>('VirtualAlloc');
+      final protect = kernel32.lookupFunction<Int32 Function(Pointer<Uint8>, Size, Uint32, Pointer<Uint32>),
+          int Function(Pointer<Uint8>, int, int, Pointer<Uint32>)>('VirtualProtect');
+      final free = kernel32.lookupFunction<Int32 Function(Pointer<Uint8>, Size, Uint32),
+          int Function(Pointer<Uint8>, int, int)>('VirtualFree');
+      final handle = kernel32.lookupFunction<Pointer<Uint8> Function(Pointer<Uint16>),
+          Pointer<Uint8> Function(Pointer<Uint16>)>('GetModuleHandleW');
+      withMemory((memory) {
+        final loaded = handle(memory.wide('kernel32.dll'));
+        final header = loaded + (loaded + 60).cast<Uint32>().value;
+        final size = (header + 80).cast<Uint32>().value; // SizeOfImage
+        final copy = allocate(0, size, 0x3000, 0x04);
+        try {
+          final regionStart = (header + 136).cast<Uint32>().value;
+          copy.asTypedList(4096).setAll(0, loaded.asTypedList(4096));
+          (copy + regionStart).asTypedList(4096).setAll(0, (loaded + regionStart).asTypedList(4096));
+          final name = (loaded + regionStart + 12).cast<Uint32>().value;
+          (copy + name).asTypedList(64).setAll(0, (loaded + name).asTypedList(64));
+          expect(hooks(), 'clean', reason: 'only data');
+          expect(protect(copy + 4096, 4096, 0x20, memory<Uint32>(4)), isNot(0));
+          expect(hooks(), 'detected win_unlisted_library:KERNEL32.dll');
+          failingSystemCall = 'ReadProcessMemory';
+          expect(hooks(), 'unknown win_library_list_unreadable');
+        } finally {
+          failingSystemCall = null;
+          free(copy, 0, 0x8000);
+        }
+      });
+      expect(hooks(), 'clean');
+    });
+
     test('the list has the program and the libraries of the system, with no path', () {
       final names = readWindowsLibraries()!.map((name) => name.toLowerCase());
       expect(names, containsAll([Platform.resolvedExecutable.split(r'\').last.toLowerCase(), 'ntdll.dll', 'kernel32.dll']));
@@ -73,12 +141,12 @@ void _windows() {
       final file = File(r'C:\Windows\System32\version.dll').copySync('${folder.path}\\frida-gadget.dll');
       final library = DynamicLibrary.open(file.path);
       try {
-        expect(textOf(checkWindowsHooks(readWindowsLibraries())), 'detected win_tool_library:frida-gadget.dll');
+        expect(hooks(), 'detected win_tool_library:frida-gadget.dll');
       } finally {
         library.close();
         folder.deleteSync(recursive: true);
       }
-      expect(textOf(checkWindowsHooks(readWindowsLibraries())), 'clean');
+      expect(hooks(), 'clean');
     });
 
     test('a failure of each call is unknown or an error, never clean, and leaves nothing open', () {
@@ -86,10 +154,13 @@ void _windows() {
       for (var i = 0; i < 20; i++) {
         for (final name in ['K32EnumProcessModulesEx', 'GetModuleFileNameW']) {
           failingSystemCall = name;
-          expect(textOf(checkWindowsHooks(readWindowsLibraries())), 'unknown win_library_list_unreadable', reason: name);
+          expect(hooks(), 'unknown win_library_list_unreadable', reason: name);
         }
+        failingSystemCall = 'VirtualQuery';
+        expect(hooks(), 'unknown win_library_list_unreadable');
         failingSystemCall = 'LocalAlloc';
         expect(readWindowsLibraries, throwsA(isA<OutOfMemoryError>()));
+        expect(readUnlistedWindowsLibraries, throwsA(isA<OutOfMemoryError>()));
       }
       expect(openHandles() - handles, lessThan(20));
     });

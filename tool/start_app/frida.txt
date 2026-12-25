@@ -1,0 +1,8 @@
+# The tool that the scripts `tools_*` attach to the own test app. No app gets it.
+# Linux x64 (2 names of one version), macOS arm64, Windows x64 and Windows Arm64.
+frida==17.32.3 \
+  --hash=sha256:67c937509fcf962d2b2d5711f552afd1eaf5fde52b6a0c48651430853923cd64 \
+  --hash=sha256:3225ee095fd0465d0c0876b08c2f1b0635adae9ea571c1508daf14bf0c34e3ac \
+  --hash=sha256:026c63f2a6e242a1c43c7c49547f35175b078ddf3284eb73c6581186650ff8f1 \
+  --hash=sha256:37d1ad053566ef65c33551962df8d734254e64b148aafe3385f94fd157e7df87 \
+  --hash=sha256:3ba77b5c6648b5e63f0641c277ce0001d4cf14f99bcafd356b2bfd73c86f7114

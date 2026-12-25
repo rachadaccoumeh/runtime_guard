@@ -443,7 +443,7 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 | Threat | Notes |
 |---|---|
 | `privilegedAccess` | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
-| `hooks` | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. Windows and Linux look only for the names of Frida, macOS also for libraries from outside the app. |
+| `hooks` | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. Desktop looks for the names of Frida, Windows also for libraries that Windows did not load, macOS also for libraries from outside the app. |
 | `debug` | A debug build always reports `detected` on Android. On desktop only an attached debugger counts, on macOS also an earlier one of the same run. |
 | `simulator` | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). Google Play Games on a computer is reported too, see [Limits](doc/limits.md). |
 | `appIntegrity` | The certificate comparison needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. Android also reports `app_file_in_data_folder` when the app runs from a file in its own folder; this sign needs no configuration. iOS compares the bundle identifier and the Team ID. |
