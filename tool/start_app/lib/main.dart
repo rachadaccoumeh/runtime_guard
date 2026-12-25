@@ -8,6 +8,7 @@ import 'package:runtime_guard/src/clock_device_io.dart';
 import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 
+import 'own_copy.dart';
 import 'protections.dart';
 
 /// Starts the package on a real desktop system, prints one JSON line for each
@@ -26,7 +27,11 @@ import 'protections.dart';
 /// - `close`: `ThreatAction.close` ends the app in less than 1.8 seconds.
 /// - `close_refused`: the same with an app that refuses to close. On Windows it ends
 ///   after 3 seconds, on macOS and Linux nobody asks it.
+/// - `own_copy`: who signed this copy and where it is from. The scripts `own_copy_*` in
+///   this folder change the copy and compare the answers.
 /// - `crash` and `crash_hardened` (Linux): a crash, for a look at the memory image.
+///
+/// `START_APP_LOG` is a file that gets the lines in place of the output.
 ///
 /// It also prints the time of `start()` and of the 1,000 scans, and fails only at
 /// 20 times the budget, because a CI computer can be slow.
@@ -34,7 +39,7 @@ import 'protections.dart';
 /// Build it with `--obfuscate`: without it, `dart_not_obfuscated` blocks the
 /// app by design.
 Future<void> main() async {
-  final name = Platform.environment['START_APP_CASE'] ?? '';
+  final name = settings['START_APP_CASE'] ?? '';
   // It must work before the window is there.
   final isHard = !const {'protect', 'crash_hardened'}.contains(name) || await hardensProcess(_print);
   runApp(RuntimeGuardScope(child: name == 'protect' ? const ProtectedPage() : const SizedBox.expand()));
@@ -50,6 +55,7 @@ Future<void> main() async {
       'new' => _startsWithNoBlock(_strictest(isFilled: true)),
       'raw' => _printsRawValues(),
       'soak' => _scansOften(),
+      'own_copy' => readsOwnCopy(_print),
       'protect' => protects(_print),
       'clipboard' => copiesSensitive(_print),
       'close' || 'close_refused' => closes(_print, refuses: name == 'close_refused'),
@@ -57,15 +63,22 @@ Future<void> main() async {
       final other => throw ArgumentError.value(other, 'START_APP_CASE'),
     };
   } on Object catch (error, stack) {
-    stdout.writeln('$error\n$stack');
+    _write('$error\n$stack');
   }
   passed = passed && isHard;
-  stdout.writeln(passed ? 'START_APP_OK' : 'START_APP_FAILED');
-  await stdout.flush();
+  _write(passed ? 'START_APP_OK' : 'START_APP_FAILED');
+  if (_log == null) await stdout.flush();
   exit(passed ? 0 : 1);
 }
 
-void _print(String name, Object? value) => stdout.writeln(jsonEncode({'name': name, 'value': value}));
+void _print(String name, Object? value) => _write(jsonEncode({'name': name, 'value': value}));
+
+final String? _log = settings['START_APP_LOG'];
+
+void _write(String line) => switch (_log) {
+      null => stdout.writeln(line),
+      final log => File(log).writeAsStringSync('$line\n', mode: FileMode.append, flush: true),
+    };
 
 /// All checks of a start: 50 ms. One later scan: 5 ms.
 const int _maxStart = 20 * 50;

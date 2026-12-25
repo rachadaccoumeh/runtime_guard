@@ -3,4 +3,5 @@
 !/.gitignore
 !/.pubignore
 !/lib/
+!/own_copy_*
 !/pubspec.yaml

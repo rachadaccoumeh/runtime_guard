@@ -213,10 +213,12 @@ jobs:
           - name: Windows x64
             runner: windows-2025
             platform: windows
+            architecture: x64
             app: build/windows/x64/runner/Release/start_app.exe
           - name: Windows Arm64
             runner: windows-11-arm
             platform: windows
+            architecture: arm64
             app: build/windows/arm64/runner/Release/start_app.exe
           - name: Linux
             runner: ubuntu-24.04
@@ -234,7 +236,7 @@ jobs:
       # document test could fail on Windows because of its line ends.
       - name: Test the native reads
         if: matrix.platform != 'linux'
-        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart test/check_build_test.dart
+        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart test/check_build_test.dart test/macos_signature_test.dart test/windows_signature_test.dart
       - name: Create the platform folder
         run: flutter create --empty --platforms=${{ matrix.platform }} .
         working-directory: tool/start_app
@@ -283,6 +285,22 @@ jobs:
           done
         env:
           APP: ${{ matrix.app }}
+        working-directory: tool/start_app
+      - name: Compare copies with another signature on macOS
+        if: matrix.platform == 'macos'
+        timeout-minutes: 10
+        run: ./own_copy_macos.sh build/macos/Build/Products/Release/start_app.app
+        working-directory: tool/start_app
+      - name: Compare copies with another signature on Windows
+        if: matrix.platform == 'windows'
+        timeout-minutes: 10
+        shell: powershell
+        run: ./own_copy_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release -Architecture ${{ matrix.architecture }}
+        working-directory: tool/start_app
+      - name: Compare copies from other places on Linux
+        if: matrix.platform == 'linux'
+        timeout-minutes: 10
+        run: ./own_copy_linux.sh build/linux/x64/release/bundle
         working-directory: tool/start_app
       # Linux gives the memory image to a program or writes a file. Both must be there
       # without the limit, and must stay away with it.
@@ -351,13 +369,19 @@ jobs:
     timeout-minutes: 15
     strategy:
       matrix:
-        app: [./start_app.exe]
+        app: [x64/start_app.exe]
     steps:
+      - *checkout
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: start_app_x64
-          path: tool/start_app
+          path: tool/start_app/x64
       - *start
+      - name: Compare copies with another signature
+        timeout-minutes: 10
+        shell: powershell
+        run: ./own_copy_windows.ps1 -Release x64 -Architecture x64
+        working-directory: tool/start_app
 
   # The native code in a loop with a count of its handles and its memory, then with
   # the memory tool of the system. Each tool must also find a planted error, and a

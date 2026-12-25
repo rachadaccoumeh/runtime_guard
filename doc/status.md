@@ -57,8 +57,9 @@ while the app is in the background.
 
 ## Desktop and web
 
-**This version has no system check for Windows, macOS or Linux.** [Web](#web) has 4. The desktop has only the configuration classes,
-the rules, the time check, the [protections](#protections-on-desktop-and-web), and the native base for the later checks.
+Windows, macOS and Linux have 2 system checks, `appIntegrity` and `unofficialStore`: see
+[the own copy](#who-signed-the-app-and-where-it-is-from). [Web](#web) has 4. The desktop also has the time check and the
+[protections](#protections-on-desktop-and-web).
 "The GitHub runners" are `macos-26`, `windows-2025` (x64), `windows-11-arm` and `ubuntu-24.04`. All jobs passed there on
 2026-12-24 at commit `2d09f5a`, **which is older than the protections**. A runner is no normal computer: it has an
 administrator and no person at its screen.
@@ -81,6 +82,27 @@ administrator and no person at its screen.
 | Line of `start()` with the checks of this system | A debug build for macOS on the same Mac printed it. A release build did not, and its files do not have the text | A look at a build for each other system. The CI job looks at the output of the release builds, but it did not run with this code |
 | [What works where](../README.md#what-works-where) | A test compares it with the code. It reads the code and does not run it on each system | - |
 | Block texts for desktop and web | Unit tests | A look at a real screen |
+
+### Who signed the app and where it is from
+
+State on 2026-12-25. `appIntegrity`, `unofficialStore`, `appSigners()` and `installSource()` on a desktop. "This Mac" is
+one Mac with Apple silicon and macOS 27.3. **The code for Windows and Linux did not run on Windows or Linux yet.** The CI
+job has cases for both (`own_copy_*` in `tool/start_app`), but it did not run with this code.
+
+| Part | Tested | Not tested |
+|---|---|---|
+| The rule for each answer of a system, and an unknown answer is never `clean` | Unit tests on this Mac, for the 3 systems | - |
+| macOS: `appIntegrity` for an app with a certificate of Apple | The Dart VM of Flutter, a program with a Developer ID, on this Mac: its own team and identifier are accepted, and only its entitlement gives `mac_library_validation_off`. `mac_signature_mismatch` for another team and for another identifier, and `developerId` with `mac_notarized` | A Flutter app with a Developer ID, a copy from the App Store or TestFlight, a development certificate |
+| macOS: a build of `flutter build` | A release build on this Mac, with the App Sandbox and without it: `mac_signature_mismatch`, `localBuild`, no signer. The mark of a download is found. After a copy over the files of the running app the answers stay | Another Mac, an Intel Mac, macOS 26 and earlier |
+| macOS: `mac_debug_entitlement`, `mac_library_validation_off`, `mac_hardened_runtime_off` | Unit tests. `mac_library_validation_off` also with the Dart VM | An app with one of these mistakes |
+| macOS: `checkFiles` | The read, on this Mac: a small framework with an ad hoc signature as it is, with an added, a changed and a missing file, with another signer and with no framework. Two installed Flutter apps with a Developer ID are equal to their seal, in 40 to 98 ms. The rule with the second look: unit tests | The whole check in an app with a team: we have no such certificate for the test. A real update, a broken disk, a store copy |
+| macOS: `mac_translocated`, `mac_rosetta` | Unit tests | A real case |
+| Windows: signer, MSIX package, source | Unit tests of the rules on this Mac. The calls were compared with the official documents | **Each run on Windows.** A copy from the Microsoft Store, a company installation, a real certificate with an end date |
+| Linux: Flatpak, Snap, AppImage, package of the system | Unit tests on this Mac with files made for the test | **Each run on Linux.** A copy from Flathub or the Snap Store, a real AppImage, a deb and an rpm file |
+| Each call fails one by one | On this Mac, for the calls of macOS and for `access`: unknown, an error that becomes unknown, or no signer, and never a permitted one | The calls of Windows: the tests need Windows |
+| Loop of 10,000 calls (`tool/soak --calls`) with these reads | This Mac: no new open file, growth below 1 MiB, the same 6 objects of AppKit in `leaks`, nothing in Guard Malloc. 1,000 seals of an installed Flutter app: no new open file and no growth | Windows and Linux |
+| Code that the app does not configure | Release builds for macOS on this Mac: without `MacosGuardConfig` and without the two calls, none of the names `mac_signature_mismatch`, `mac_source_not_allowed`, `mac_notarized` and `SecCodeCopySelf`. With it they are there, and the ones of `checkFiles` only with `checkFiles: true`. Never a name of Windows or Linux | A Windows and a Linux build |
+| The binding of the hidden values | Unit tests with false checks: a weak reason leaves the values open, a raised one closes them | A release build with a real signature |
 
 ### Web
 

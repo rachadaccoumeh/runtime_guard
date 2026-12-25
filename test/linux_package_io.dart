@@ -7,7 +7,9 @@ import 'package:runtime_guard/src/system_call.dart';
 
 import 'answer_text.dart';
 
-void main() {
+void main() => group('Linux', _tests, skip: Platform.isWindows ? 'needs the paths of Linux' : false);
+
+void _tests() {
   late Directory folder;
   setUp(() => folder = Directory(Directory.systemTemp.createTempSync('runtime_guard_package').resolveSymbolicLinksSync()));
   tearDown(() {
@@ -79,7 +81,7 @@ void main() {
     // Without the first question, a failure would look like a folder that nobody can write.
     failingSystemCall = 'access';
     expect(() => read('/usr/bin/env'), throwsStateError);
-  }, skip: Platform.isWindows || Platform.environment['USER'] == 'root' ? 'needs a user of Linux or macOS' : false);
+  }, skip: Platform.environment['USER'] == 'root' ? 'root can write each file' : false);
 
   test('the signer is the name of a Flatpak or a Snap', () {
     String check(LinuxFormat format, String? name) =>
