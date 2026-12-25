@@ -27,19 +27,22 @@ class _FakeDesktop extends WindowsDesktop {
   int number = 40;
   int owner = 0;
   int _window = 0;
+  bool _isOpen = false;
 
   /// Runs when the clipboard closes, as another program that waits for it.
   void Function()? onClose;
 
   @override
   bool openClipboard(int window) {
+    // Windows opens it a second time for the same window, and not for another one.
+    if (!_call('open $window') || _isOpen && window != _window) return false;
     _window = window;
-    return _call('open $window');
+    return _isOpen = true;
   }
 
   @override
   bool emptyClipboard() {
-    if (!_call('empty')) return false;
+    if (!_call('empty') || !_isOpen) return false;
     clipboard.clear();
     owner = _window;
     number++;
@@ -50,7 +53,7 @@ class _FakeDesktop extends WindowsDesktop {
   int formatOf(String name) => _call(name) ? 0xC000 + name.length : 0;
   @override
   bool putOnClipboard(int format, List<int> bytes) {
-    if (!_call('put $format')) return false;
+    if (!_call('put $format') || !_isOpen) return false;
     clipboard[format] = bytes;
     number++;
     return true;
@@ -63,6 +66,7 @@ class _FakeDesktop extends WindowsDesktop {
   @override
   void closeClipboard() {
     _call('closed');
+    _isOpen = false;
     onClose?.call();
   }
 
@@ -198,6 +202,23 @@ void main() {
       expect(desktop.clipboard[13], [0x62, 0, 0, 0]);
       await tester.pump(const Duration(seconds: 10));
       expect(desktop.clipboard, isEmpty);
+    });
+
+    testWidgets('two copies at the same time both work, and the later text stays', (tester) async {
+      final answers = <bool>[];
+      clipboard.copy('a', expiry).then(answers.add);
+      clipboard.copy('b', expiry).then(answers.add);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(answers, [true, true]);
+      expect(desktop.clipboard[13], [0x62, 0, 0, 0]);
+      await tester.pump(expiry);
+      expect(desktop.clipboard, isEmpty);
+    });
+
+    testWidgets('a text with a zero inside is not copied, because a program reads only the part before it',
+        (tester) async {
+      expect(await copy(tester, 'a\x00b'), isFalse);
+      expect(desktop.calls, isEmpty);
     });
 
     testWidgets('clear() removes the text at once', (tester) async {

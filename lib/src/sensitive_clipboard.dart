@@ -20,6 +20,8 @@ abstract class SensitiveClipboard {
 
   /// Copies [text] and removes it after [expiry].
   Future<bool> copy(String text, Duration expiry) async {
+    // The systems end a text at a zero, so only a part of the secret would be there.
+    if (text.contains('\x00')) return false;
     final number = await write(text);
     if (number == null) return false;
     _keep(number == 0 ? null : number, expiry);

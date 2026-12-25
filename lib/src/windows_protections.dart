@@ -144,46 +144,53 @@ class WindowsClipboard extends SensitiveClipboard {
   Future<int?> write(String text) async {
     // Windows takes no data from a program with no window.
     final window = _desktop.windows().firstOrNull;
-    if (window == null || !await _open(window)) return null;
-    try {
-      final units = [...text.codeUnits, 0];
-      final isCopied = _desktop.emptyClipboard() &&
-          _marks.every((mark) => _put(_desktop.formatOf(mark), _zero)) &&
-          _put(_text, [for (final unit in units) ...[unit & 0xff, unit >> 8]]);
-      if (!isCopied) {
-        _desktop.emptyClipboard();
-        return null;
+    if (window == null) return null;
+    return _open(window, () {
+      try {
+        final units = [...text.codeUnits, 0];
+        final isCopied = _desktop.emptyClipboard() &&
+            _marks.every((mark) => _put(_desktop.formatOf(mark), _zero)) &&
+            _put(_text, [for (final unit in units) ...[unit & 0xff, unit >> 8]]);
+        if (!isCopied) {
+          _desktop.emptyClipboard();
+          return null;
+        }
+      } finally {
+        _desktop.closeClipboard();
       }
-    } finally {
-      _desktop.closeClipboard();
-    }
-    // Windows can add other text formats when it closes, so the number comes after
-    // that. With another owner, it belongs to the text of another program.
-    final number = _desktop.clipboardNumber();
-    return _desktop.clipboardOwner() == window ? number : 0;
+      // Windows can add other text formats when it closes, so the number comes after
+      // that. With another owner, it belongs to the text of another program.
+      final number = _desktop.clipboardNumber();
+      return _desktop.clipboardOwner() == window ? number : 0;
+    });
   }
 
   @override
   Future<bool?> empty(int number) async {
     if (_desktop.clipboardNumber() != number) return false;
-    if (!await _open(0)) return null;
-    try {
-      if (_desktop.clipboardNumber() != number) return false;
-      return _desktop.emptyClipboard() ? true : null;
-    } finally {
-      _desktop.closeClipboard();
-    }
+    return _open(0, () {
+      try {
+        if (_desktop.clipboardNumber() != number) return false;
+        return _desktop.emptyClipboard() ? true : null;
+      } finally {
+        _desktop.closeClipboard();
+      }
+    });
   }
 
   bool _put(int format, List<int> bytes) => format != 0 && _desktop.putOnClipboard(format, bytes);
 
-  /// Another program can have the clipboard open for a moment.
-  Future<bool> _open(int window) async {
+  /// Opens the clipboard and runs [action], which closes it. Null when it stays
+  /// closed: another program can have it open for a moment.
+  ///
+  /// [action] is not async: Windows opens the clipboard also for a second call with
+  /// the same window, and two copies would then mix.
+  Future<T?> _open<T>(int window, T? Function() action) async {
     for (var i = 0; i < 5; i++) {
       if (i > 0) await Future<void>.delayed(const Duration(milliseconds: 20));
-      if (_desktop.openClipboard(window)) return true;
+      if (_desktop.openClipboard(window)) return action();
     }
-    return false;
+    return null;
   }
 }
 

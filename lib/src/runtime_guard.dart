@@ -478,7 +478,8 @@ class RuntimeGuard with WidgetsBindingObserver {
   /// other devices. macOS: it does not go to other Apple devices, and it has the
   /// mark of a secret, which some clipboard programs obey. On both, the app
   /// removes it after [expiry], when no other text came. **The text stays when
-  /// the app ends first:** call [clearSensitiveCopy] before.
+  /// the app ends first:** call [clearSensitiveCopy] before. A text with a zero
+  /// character inside is not copied there, because only the part before it would be.
   ///
   /// It does not stop an app that can read the clipboard in that time, for
   /// example the keyboard of the user.
