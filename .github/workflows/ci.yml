@@ -62,6 +62,19 @@ jobs:
       - run: flutter test
       - run: flutter test
         working-directory: example
+      # The names in a web build: short in a release build, readable in a profile build.
+      - &page
+        name: Make the page
+        run: |
+          flutter pub get
+          cd tool/start_web
+          flutter create --empty --platforms=web .
+          flutter build web --no-web-resources-cdn --output build/js
+      - name: Open the page in Chrome
+        run: |
+          dart run tool/start_web/drive.dart chrome tool/start_web/build/js js
+          (cd tool/start_web && flutter build web --no-web-resources-cdn --output build/other --profile)
+          dart run tool/start_web/drive.dart chrome tool/start_web/build/other js names debug
 
   web:
     name: Browser
@@ -86,6 +99,52 @@ jobs:
           test "$code" = 1
           grep 'FAIL  main.dart.js.map: ' check.log
         working-directory: example
+
+  # The checks, the facts, the close address and the header template of doc/web.md in
+  # real browsers. The cases are in tool/start_web/drive.dart.
+  page:
+    name: Page in ${{ matrix.browser }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - browser: chrome
+            runner: ubuntu-24.04
+          - browser: edge
+            runner: ubuntu-24.04
+          - browser: firefox
+            runner: ubuntu-24.04
+          - browser: safari
+            runner: macos-26
+    steps:
+      - *checkout
+      - *flutter
+      - *page
+      - name: Permit the driver of Safari
+        if: matrix.browser == 'safari'
+        run: sudo safaridriver --enable
+      - name: JavaScript
+        run: dart run tool/start_web/drive.dart ${{ matrix.browser }} tool/start_web/build/js js
+      - name: WebAssembly, no window and release mistakes
+        if: matrix.browser == 'chrome'
+        run: |
+          build() { (cd tool/start_web && flutter build web --no-web-resources-cdn --output "build/$1" "${@:2}"); }
+          drive() { dart run tool/start_web/drive.dart "$1" "tool/start_web/build/$2" "${@:3}"; }
+          build wasm --wasm
+          drive chrome wasm wasm
+          drive headless js js
+          drive headless wasm wasm
+          build other --no-minify-js
+          drive chrome other js names
+          # Flutter 3.50.3 keeps the names of WebAssembly only with this level.
+          build other --wasm --no-minify-wasm --optimization-level=1
+          drive chrome other wasm names
+          build other --profile
+          drive chrome other js names debug
+          build other --wasm --profile
+          drive chrome other wasm debug
 
   android:
     name: Android
@@ -398,4 +457,4 @@ jobs:
       - name: Check the archive for pub.dev
         run: |
           flutter pub publish --dry-run 2>&1 | tee "$RUNNER_TEMP/archive.txt"
-          ! grep -E 'start_app|soak|\.github|ci\.yml' "$RUNNER_TEMP/archive.txt"
+          ! grep -E 'start_app|start_web|soak|\.github|ci\.yml' "$RUNNER_TEMP/archive.txt"
