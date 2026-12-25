@@ -12,19 +12,24 @@ import 'package:runtime_guard/src/device_record_linux.dart';
 import 'package:runtime_guard/src/device_record_macos.dart';
 import 'package:runtime_guard/src/device_record_windows.dart';
 import 'package:runtime_guard/src/linux_computer.dart';
+import 'package:runtime_guard/src/linux_facts.dart';
 import 'package:runtime_guard/src/linux_macos_native.dart';
 import 'package:runtime_guard/src/linux_network.dart';
 import 'package:runtime_guard/src/linux_package.dart';
 import 'package:runtime_guard/src/linux_process.dart';
 import 'package:runtime_guard/src/linux_protections.dart';
 import 'package:runtime_guard/src/macos_computer.dart';
+import 'package:runtime_guard/src/macos_facts.dart';
 import 'package:runtime_guard/src/macos_network.dart';
 import 'package:runtime_guard/src/macos_process.dart';
 import 'package:runtime_guard/src/macos_protections.dart';
 import 'package:runtime_guard/src/macos_signature.dart';
 import 'package:runtime_guard/src/network_route.dart';
 import 'package:runtime_guard/src/slow_reads.dart';
+import 'package:runtime_guard/src/system_fact.dart';
+import 'package:runtime_guard/src/windows_app_code.dart';
 import 'package:runtime_guard/src/windows_computer.dart';
+import 'package:runtime_guard/src/windows_facts.dart';
 import 'package:runtime_guard/src/windows_network.dart';
 import 'package:runtime_guard/src/windows_process.dart';
 import 'package:runtime_guard/src/windows_protections.dart';
@@ -64,7 +69,8 @@ const _scansPerHandle = 25;
 /// - `soak 200 --in-main`: with no helper isolate, for the memory tools: they
 ///   then see each call in the same thread.
 /// - `soak 10000 --calls`: the protection calls and the reads of the own signature, the
-///   own process, the computer and its network, and the device record in place of the scans. On Windows it empties the clipboard.
+///   own process, the computer and its network, the facts, and the device record in place of
+///   the scans. On Windows it empties the clipboard.
 /// - `soak --bad-write`: writes one byte behind a block. A memory tool must stop
 ///   it, so the text `BAD_WRITE_NOT_FOUND` must not come.
 Future<void> main(List<String> arguments) async {
@@ -121,6 +127,7 @@ _Step _protections(String folder) {
     if (Platform.isWindows) isWindowsLocked();
     // It writes a file, so not each time.
     if (number % 10 == 0 && !_keepsDevice(device, isNew: number % 100 == 0)) return false;
+    if (number % 10 == 0 && !_readsFacts()) return false;
     final answers = switch (Platform.operatingSystem) {
       'windows' => [
           windows.windows().length < 100,
@@ -170,6 +177,31 @@ _Step _protections(String folder) {
     stdout.writeln('call $number: $answers');
     return false;
   };
+}
+
+/// Reads each fact. This program has no window, and a CI computer has no microphone, so only
+/// the reads that each computer has must give an answer.
+bool _readsFacts() {
+  final reads = switch (Platform.operatingSystem) {
+    'windows' => windowsFacts,
+    'macos' => macosFacts,
+    _ => linuxFacts,
+  };
+  final failed = <String>[];
+  for (final MapEntry(:key, :value) in reads.entries) {
+    try {
+      if (value() == null) failed.add(key.name);
+    } on Object {
+      failed.add(key.name);
+    }
+  }
+  if (Platform.isWindows && readChangedWindowsCode(const [null]) == null) failed.add('code of this program');
+  if (!const [SystemFact.sandbox, SystemFact.foreignLibraries].any((fact) => failed.contains(fact.name)) &&
+      !failed.contains('code of this program')) {
+    return true;
+  }
+  stdout.writeln('facts with no answer: $failed');
+  return false;
 }
 
 /// Makes the device record or reads it, and then binds it to this computer again.
