@@ -11,8 +11,10 @@ import 'dart:io';
 ///
 /// `<browser>` is `chrome`, `edge`, `firefox` or `safari`, each with its WebDriver
 /// program, or `headless`: Chrome with no window and no driver. `names` and `debug`
-/// are the release mistakes that this build must have. With one of them, and for
-/// `headless`, only the case `listed` runs.
+/// are the release mistakes that this build must have. With one of them only the case
+/// `listed` runs, and for `headless` also the cases of the device key.
+///
+/// `openssl` must be there: it verifies the signatures of the device key.
 ///
 /// The program is in the folder of `CHROMEWEBDRIVER`, `EDGEWEBDRIVER` or
 /// `GECKOWEBDRIVER`, as on a GitHub runner. `CHROME_EXECUTABLE` can name another
@@ -22,26 +24,43 @@ import 'dart:io';
 Future<void> main(List<String> arguments) async {
   final [browserName, folder, compiler, ...mistakes] = arguments;
   final site = await _Site.open(folder);
-  final browser = await _Browser.open(browserName);
+  final failures = <String>[];
+  Future<void> run(Future<void> Function(_Cases cases) action, {bool hasStorage = true}) async {
+    final browser = await _Browser.open(browserName, hasStorage: hasStorage);
+    try {
+      await action(_Cases(site, browser, failures, isWasm: compiler == 'wasm', mistakes: mistakes));
+    } finally {
+      await browser.close();
+    }
+  }
+
   try {
-    final cases = _Cases(site, browser, isWasm: compiler == 'wasm', mistakes: mistakes);
-    await (mistakes.isEmpty && browserName != 'headless' ? cases.runAll() : cases.listed());
-    stdout.writeln(cases.failures.isEmpty ? 'START_WEB_OK' : 'START_WEB_FAILED ${cases.failures.toSet().join(', ')}');
-    exitCode = cases.failures.isEmpty ? 0 : 1;
+    await run((cases) async {
+      await (mistakes.isEmpty && browserName != 'headless' ? cases.runAll() : cases.listed());
+      if (mistakes.isEmpty) await cases.deviceKey();
+    });
+    if (mistakes.isEmpty) {
+      if (browserName == 'safari') {
+        stdout.writeln('not tested: this driver cannot turn off the storage');
+      } else {
+        await run((cases) => cases.storageOff(), hasStorage: false);
+      }
+    }
+    stdout.writeln(failures.isEmpty ? 'START_WEB_OK' : 'START_WEB_FAILED ${failures.toSet().join(', ')}');
+    exitCode = failures.isEmpty ? 0 : 1;
   } finally {
-    await browser.close();
     await site.close();
   }
 }
 
 class _Cases {
-  _Cases(this.site, this.browser, {required this.isWasm, required this.mistakes});
+  _Cases(this.site, this.browser, this.failures, {required this.isWasm, required this.mistakes});
 
   final _Site site;
   final _Browser browser;
   final bool isWasm;
   final List<String> mistakes;
-  final List<String> failures = [];
+  final List<String> failures;
 
   String get _own => site.first;
 
@@ -218,6 +237,75 @@ class _Cases {
     };
   }
 
+  Future<void> deviceKey() async {
+    final first = await _open('key', {'key': 'page'});
+    final key = (first['key'] as Map<String, Object?>?) ?? const {};
+    _expect('key, new', first['isNew'] == true && '${key.keys}' == '(kty, crv, x, y)', key);
+    _expect('key, export is refused', first['export'] == 'InvalidAccessError,InvalidAccessError', first['export']);
+
+    // For `headless` it is also a new start of the browser.
+    final again = await _open('key after a new load', {'key': 'page', 'delete': ''});
+    _expect('key after a new load, same key', again['isNew'] == false && '${again['key']}' == '$key', again);
+    for (final (name, text, isRight) in [('right', 'bytes of start_web', true), ('changed', 'bytes of start_wep', false)]) {
+      final answer = await _verifies(key, base64Decode('${again['signature']}'), text);
+      _expect('key after a new load, openssl and the $name bytes', answer.contains(isRight ? 'OK' : 'ailure'), answer);
+    }
+    final next = await _open('key after delete', {'key': 'page', 'delete': ''});
+    _expect('key after delete, new key', next['isNew'] == true && '${next['key']}' != '$key', next);
+
+    const count = 20;
+    site.begin('two tabs');
+    await browser.openTwoTabs(Uri.parse(_own).replace(path: '/', queryParameters: {'case': 'two tabs', 'race': '$count'}));
+    final tabs = await site.nextAll('result', 2);
+    await browser.closeSecondTab();
+    final made = [for (final tab in tabs) tab['made'] as List<Object?>? ?? const []];
+    _expect('two tabs, same keys', '${tabs[0]['x']}' == '${tabs[1]['x']}' && made.first.length == count, tabs);
+    _expect('two tabs, each key made one time',
+        made.every((list) => list.length == count) && [for (var i = 0; i < count; i++) made[0][i] != made[1][i]].every((one) => one),
+        [for (final list in made) list.where((isNew) => isNew == true).length]);
+
+    if (!browser.hasDriver) return;
+    site.hasWorkerSettings = false;
+    final sandbox = await _open('key in a sandbox', {'key': 'page'}, frames: ['${site.second}/sandbox']);
+    _expect('key in a sandbox, null', sandbox.containsKey('key') && sandbox['key'] == null, sandbox);
+    site.hasWorkerSettings = true;
+  }
+
+  Future<void> storageOff() async {
+    // The loader of Flutter asks for the service worker, which is a storage too.
+    site.hasWorkerSettings = false;
+    final result = await _open('storage off', {'key': 'page'});
+    _expect('storage off, null', result['isSecure'] == true && result['key'] == null, result);
+    site.hasWorkerSettings = true;
+  }
+
+  /// What `openssl` says about an ES256 signature.
+  static Future<String> _verifies(Map<String, Object?> jwk, List<int> signature, String text) async {
+    List<int> number(List<int> bytes) {
+      final short = bytes.skipWhile((byte) => byte == 0).toList();
+      final value = [if (short.isEmpty || short.first > 127) 0, ...short];
+      return [2, value.length, ...value];
+    }
+
+    const start = [0x30, 0x59, 0x30, 0x13, 6, 7, 0x2a, 0x86, 0x48, 0xce, 0x3d, 2, 1, 6, 8, 0x2a, 0x86, 0x48, 0xce, 0x3d, //
+      3, 1, 7, 3, 0x42, 0, 4];
+    final public = [for (final name in ['x', 'y']) ...base64Url.decode(base64Url.normalize('${jwk[name]}'))];
+    final numbers = [...number(signature.sublist(0, 32)), ...number(signature.sublist(32))];
+    final folder = Directory.systemTemp.createTempSync('start_web');
+    try {
+      final path = folder.path;
+      File('$path/key.pem').writeAsStringSync(
+          '-----BEGIN PUBLIC KEY-----\n${base64Encode([...start, ...public])}\n-----END PUBLIC KEY-----\n');
+      File('$path/signature').writeAsBytesSync([0x30, numbers.length, ...numbers]);
+      File('$path/text').writeAsStringSync(text);
+      final result = await Process.run(
+          'openssl', ['dgst', '-sha256', '-verify', '$path/key.pem', '-signature', '$path/signature', '$path/text']);
+      return '${result.stdout}${result.stderr}'.split('\n').first.trim();
+    } finally {
+      folder.deleteSync(recursive: true);
+    }
+  }
+
   Future<void> _print() async {
     final result = await _open('print', {'print': ''});
     _expect('print, setPrintHidden', result['print'] == true, result['print']);
@@ -271,12 +359,14 @@ class _Site {
       ];
 
   /// The message [event] of this case, also when it is already there.
-  Future<Map<String, Object?>> next(String event) async {
+  Future<Map<String, Object?>> next(String event) async => (await nextAll(event, 1)).first;
+
+  /// The first [count] messages [event] of this case, as [next].
+  Future<List<Map<String, Object?>>> nextAll(String event, int count) async {
     final end = DateTime.now().add(const Duration(seconds: 90));
     while (true) {
-      for (final message in messages) {
-        if (message['event'] == event) return message;
-      }
+      final found = messages.where((message) => message['event'] == event).take(count).toList();
+      if (found.length == count) return found;
       final left = end.difference(DateTime.now());
       await _arrived.stream.first.timeout(left, onTimeout: () => throw TimeoutException('no $event. Got $messages'));
     }
@@ -337,12 +427,31 @@ class _Site {
   }
 
   /// Tells about the first frame of Flutter and about each violation of the policy.
+  /// `exportKey` tries to read the private part of a device key. `opens` in the address
+  /// opens the page in a second tab.
   static const String _probe = '''
 const send = (event, text) => navigator.sendBeacon('/start_web', JSON.stringify(
   {event, text, case: new URLSearchParams(location.search).get('case')}));
 addEventListener('flutter-first-frame', () => send('flutter-first-frame'));
 document.addEventListener('securitypolicyviolation', (e) =>
   send('violation', [e.disposition, e.effectiveDirective, e.blockedURI].join(' ')));
+const twin = new URL(location);
+if (twin.searchParams.has('opens')) {
+  twin.searchParams.delete('opens');
+  open(twin, '_blank', 'noopener');
+}
+const answer = (request) => new Promise((yes, no) => {
+  request.onsuccess = () => yes(request.result);
+  request.onerror = () => no(request.error);
+});
+async function exportKey(name) {
+  const db = await answer(indexedDB.open('runtime_guard_keys:/'));
+  const pair = await answer(db.transaction('keys').objectStore('keys').get(name));
+  db.close();
+  const names = ['jwk', 'pkcs8'].map((form) =>
+    crypto.subtle.exportKey(form, pair.privateKey).then(() => 'exported', (error) => error.name));
+  return (await Promise.all(names)).join();
+}
 ''';
 }
 
@@ -350,8 +459,20 @@ document.addEventListener('securitypolicyviolation', (e) =>
 class _Browser {
   _Browser._(this._name, this._driver, this._session, [this._profile]);
 
-  static Future<_Browser> open(String name) async {
-    if (name == 'headless') return _Browser._(name, null, null, Directory.systemTemp.createTempSync('start_web'));
+  /// With no [hasStorage], the browser refuses cookies and all other storage.
+  static Future<_Browser> open(String name, {bool hasStorage = true}) async {
+    const chromium = {
+      'profile': {
+        'default_content_setting_values': {'cookies': 2},
+      },
+    };
+    if (name == 'headless') {
+      final profile = Directory.systemTemp.createTempSync('start_web');
+      if (!hasStorage) {
+        (File('${profile.path}/Default/Preferences')..createSync(recursive: true)).writeAsStringSync(jsonEncode(chromium));
+      }
+      return _Browser._(name, null, null, profile);
+    }
     final socket = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
     final port = socket.port;
     await socket.close();
@@ -361,6 +482,7 @@ class _Browser {
           'browserName': 'chrome',
           'goog:chromeOptions': {
             'args': ['--headless=new'],
+            if (!hasStorage) 'prefs': chromium,
             'binary': ?environment['CHROME_EXECUTABLE'],
           },
         }),
@@ -368,12 +490,14 @@ class _Browser {
           'browserName': 'MicrosoftEdge',
           'ms:edgeOptions': {
             'args': ['--headless=new'],
+            if (!hasStorage) 'prefs': chromium,
           },
         }),
       'firefox' => ('${environment['GECKOWEBDRIVER']}/geckodriver', {
           'browserName': 'firefox',
           'moz:firefoxOptions': {
             'args': ['-headless'],
+            if (!hasStorage) 'prefs': {'network.cookie.cookieBehavior': 2},
           },
         }),
       'safari' => ('/usr/bin/safaridriver', {'browserName': 'safari'}),
@@ -397,6 +521,7 @@ class _Browser {
   final Directory? _profile;
   final HttpClient _client = HttpClient();
   Process? _alone;
+  Object? _firstTab;
 
   bool get hasDriver => _driver != null;
   bool get isChromeDriver => _name == 'chrome';
@@ -439,13 +564,34 @@ class _Browser {
   Future<void> goTo(Uri address) async {
     if (hasDriver) {
       await _send('POST', Uri.parse('$_session/url'), {'url': '$address'});
-    } else {
-      final program = Platform.environment['CHROME_EXECUTABLE'] ?? 'google-chrome';
-      final alone = _alone = await Process.start(
-          program, ['--headless=new', '--no-first-run', '--user-data-dir=${_profile!.path}', '$address']);
-      unawaited(alone.stdout.drain<void>());
-      unawaited(alone.stderr.drain<void>());
+      return;
     }
+    // Two programs cannot use one profile.
+    _alone?.kill();
+    await _alone?.exitCode;
+    final program = Platform.environment['CHROME_EXECUTABLE'] ?? 'google-chrome';
+    final alone = _alone = await Process.start(program, [
+      '--headless=new', '--no-first-run', '--disable-popup-blocking', '--user-data-dir=${_profile!.path}', '$address', //
+    ]);
+    unawaited(alone.stdout.drain<void>());
+    unawaited(alone.stderr.drain<void>());
+  }
+
+  /// The first tab stays open while the second one loads.
+  Future<void> openTwoTabs(Uri address) async {
+    // Chrome with no window takes only one address, so the page opens the second tab.
+    if (!hasDriver) return goTo(address.replace(queryParameters: {...address.queryParameters, 'opens': ''}));
+    await goTo(address);
+    _firstTab = await _send('GET', Uri.parse('$_session/window'));
+    final second = await _send('POST', Uri.parse('$_session/window/new'), {'type': 'tab'});
+    await _send('POST', Uri.parse('$_session/window'), {'handle': (second! as Map<String, Object?>)['handle']});
+    await goTo(address);
+  }
+
+  Future<void> closeSecondTab() async {
+    if (!hasDriver) return;
+    await _send('DELETE', Uri.parse('$_session/window'));
+    await _send('POST', Uri.parse('$_session/window'), {'handle': _firstTab});
   }
 
   /// The `display` of the page on `screen` or in `print`.

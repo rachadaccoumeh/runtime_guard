@@ -40,6 +40,12 @@ jobs:
           git clone --quiet --depth 1 --branch "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = "$FLUTTER_COMMIT"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      # Its test is only skipped on the computer of a developer.
+      - &cryptography
+        name: Get the Python package of doc/device_key.py
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-cryptography
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -57,6 +63,7 @@ jobs:
     steps:
       - *checkout
       - *flutter
+      - *cryptography
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -70,6 +77,8 @@ jobs:
           cd tool/start_web
           flutter create --empty --platforms=web .
           flutter build web --no-web-resources-cdn --output build/js
+          # It uses the device key. The example does not, see the job "Browser".
+          grep -q generateKey build/js/main.dart.js
       - name: Open the page in Chrome
         run: |
           dart run tool/start_web/drive.dart chrome tool/start_web/build/js js
@@ -92,6 +101,9 @@ jobs:
           flutter create --platforms=web --project-name runtime_guard_example .
           flutter build web --release
           dart run runtime_guard:check_build build/web
+          # An app that does not use the device key must not have its code.
+          test -s build/web/main.dart.js
+          if grep generateKey build/web/main.dart.js; then exit 1; fi
           flutter build web --release --source-maps
           code=0
           dart run runtime_guard:check_build build/web > check.log || code=$?
@@ -100,8 +112,8 @@ jobs:
           grep 'FAIL  main.dart.js.map: ' check.log
         working-directory: example
 
-  # The checks, the facts, the close address and the header template of doc/web.md in
-  # real browsers. The cases are in tool/start_web/drive.dart.
+  # The checks, the facts, the device key, the close address and the header template of
+  # doc/web.md in real browsers. The cases are in tool/start_web/drive.dart.
   page:
     name: Page in ${{ matrix.browser }}
     runs-on: ${{ matrix.runner }}
