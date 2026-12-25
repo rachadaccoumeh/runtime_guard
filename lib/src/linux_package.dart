@@ -43,8 +43,8 @@ LinuxPackage readLinuxPackage(
 }) {
   final info = File(flatpakInfo);
   if (info.existsSync()) return (format: LinuxFormat.flatpak, name: _flatpakName(info.readAsLinesSync()));
-  final snap = _folder(environment['SNAP']);
-  if (snap != null && program.startsWith('$snap/')) {
+  final snap = snapFolderOf(program, environment);
+  if (snap != null) {
     final isLocal = snap.split('/').last.startsWith('x');
     return (format: isLocal ? LinuxFormat.localSnap : LinuxFormat.snap, name: environment['SNAP_NAME']);
   }
@@ -54,6 +54,12 @@ LinuxPackage readLinuxPackage(
   }
   final isSystem = isInSystemFolder(program) && isReadOnly(program) && isReadOnly(File(program).parent.path);
   return (format: isSystem ? LinuxFormat.system : LinuxFormat.none, name: null);
+}
+
+/// The folder of the Snap that has [program], or null.
+String? snapFolderOf(String program, Map<String, String> environment) {
+  final snap = _folder(environment['SNAP']);
+  return snap != null && program.startsWith('$snap/') ? snap : null;
 }
 
 /// The value of `name` in the part `[Application]`.

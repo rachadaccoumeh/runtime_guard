@@ -7,11 +7,14 @@ import 'guard_config.dart';
 import 'messages.g.dart';
 import 'slow_reads.dart';
 import 'system_checks.dart';
+import 'windows_process.dart';
+import 'windows_process_rules.dart';
 import 'windows_protections.dart';
 import 'windows_signature.dart';
 import 'windows_signature_rules.dart';
 
-/// The checks of Windows. The rules are in `windows_signature_rules.dart`.
+/// The checks of Windows. The rules are in `windows_signature_rules.dart` and
+/// `windows_process_rules.dart`.
 class WindowsChecks extends SystemChecks {
   /// Creates the checks that the configuration selects.
   WindowsChecks(this._config) : super(_config.checks, closesApp: _config.closeApp);
@@ -22,6 +25,10 @@ class WindowsChecks extends SystemChecks {
   Future<SystemAnswer?> check(Threat threat, {required Duration limit}) async => switch (threat) {
         Threat.appIntegrity => await _checkSigner(limit),
         Threat.unofficialStore => await _checkSource(limit),
+        Threat.debug => checkWindowsDebugger(isDebugged: hasWindowsDebugger()),
+        Threat.hooks => checkWindowsHooks(
+            await SlowReads.shared.run(readWindowsLibraries, readWindowsLibraries, limit: limit),
+          ),
         _ => null,
       };
 

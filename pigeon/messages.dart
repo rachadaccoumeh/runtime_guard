@@ -9,10 +9,12 @@ enum Threat {
   /// Root (Android) or jailbreak (iOS).
   privilegedAccess,
 
-  /// A hooking framework, for example Frida.
+  /// A hooking framework, for example Frida. A clean result means only that no
+  /// known sign was found: a tool with another name passes.
   hooks,
 
-  /// A debugger is attached, or the app is debuggable.
+  /// A debugger is attached, or the app is debuggable. On desktop only the first
+  /// one, and a clean result means only that no debugger is seen now.
   debug,
 
   /// The app runs on an emulator or a simulator.

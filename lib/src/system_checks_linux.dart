@@ -5,12 +5,15 @@ import 'guard_config.dart';
 import 'linux_macos_native.dart';
 import 'linux_package.dart';
 import 'linux_package_rules.dart';
+import 'linux_process.dart';
+import 'linux_process_rules.dart';
 import 'linux_protections.dart';
 import 'messages.g.dart';
 import 'slow_reads.dart';
 import 'system_checks.dart';
 
-/// The checks of Linux. The rules are in `linux_package_rules.dart`.
+/// The checks of Linux. The rules are in `linux_package_rules.dart` and
+/// `linux_process_rules.dart`.
 class LinuxChecks extends SystemChecks {
   /// Creates the checks that the configuration selects.
   LinuxChecks(this._config) : super(_config.checks, closesApp: _config.closeApp);
@@ -23,6 +26,10 @@ class LinuxChecks extends SystemChecks {
             ? _notConfigured
             : checkLinuxPackage(await _readPackage(limit), _config.packageNames),
         Threat.unofficialStore => await _checkSource(limit),
+        Threat.debug => checkLinuxTracer(
+            await SlowReads.shared.run(_readTracerNow, _readTracerNow, limit: limit),
+          ),
+        Threat.hooks => checkLinuxHooks(await SlowReads.shared.run(readLinuxCode, readLinuxCode, limit: limit)),
         _ => null,
       };
 
@@ -48,6 +55,8 @@ Future<LinuxPackage> _readPackage(Duration limit) =>
 
 LinuxPackage _readPackageNow() =>
     readLinuxPackage(Platform.resolvedExecutable, environment: Platform.environment);
+
+LinuxTracer _readTracerNow() => readLinuxTracer(Platform.resolvedExecutable, environment: Platform.environment);
 
 /// The calls of Linux.
 class LinuxCalls extends SystemCalls {

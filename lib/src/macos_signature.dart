@@ -54,10 +54,8 @@ typedef MacSeal = ({int control, int framework, bool isAltered});
 
 /// Asks each question of [requirements] about the running app.
 MacSignature readMacSignature(Map<MacRequirement, String> requirements) => _withPool((memory) {
-      final result = memory<Pointer<Void>>(sizeOf<Pointer<Void>>());
-      final status = systemCall('SecCodeCopySelf', _failed, () => _copySelf(0, result));
-      final code = memory.own(result.value);
-      if (status != 0 || code == nullptr) return (validity: null, answers: const {}, info: null);
+      final code = _ownCode(memory);
+      if (code == nullptr) return (validity: null, answers: const {}, info: null);
       int check(Pointer<Void> requirement) =>
           systemCall('SecCodeCheckValidity', _failed, () => _checkCode(code, _noNetwork, requirement));
       final validity = check(nullptr);
@@ -70,6 +68,31 @@ MacSignature readMacSignature(Map<MacRequirement, String> requirements) => _with
         info: _signingInfo(memory, code),
       );
     });
+
+/// The status word that macOS keeps for the running app, or null when it could not be read.
+int? readMacCodeStatus() => _withPool(
+      (memory) => switch (_ownCode(memory)) {
+        final code when code != nullptr =>
+          macNumber(macValue(_information(memory, code, _dynamicInformation), _constant('kSecCodeInfoStatus'))),
+        _ => null,
+      },
+    );
+
+/// The code object of the running app, or a null pointer.
+Pointer<Void> _ownCode(MacMemory memory) {
+  final result = memory<Pointer<Void>>(sizeOf<Pointer<Void>>());
+  final status = systemCall('SecCodeCopySelf', _failed, () => _copySelf(0, result));
+  final code = memory.own(result.value);
+  return status == 0 ? code : nullptr;
+}
+
+/// The dictionary with the [wanted] information about [code], or a null pointer.
+Pointer<Void> _information(MacMemory memory, Pointer<Void> code, int wanted) {
+  final result = memory<Pointer<Void>>(sizeOf<Pointer<Void>>());
+  final status = systemCall('SecCodeCopySigningInformation', _failed, () => _copyInformation(code, wanted, result));
+  final info = memory.own(result.value);
+  return status == 0 ? info : nullptr;
+}
 
 /// Asks where the running app comes from. [bundle] is its folder.
 MacOrigin readMacOrigin(String bundle, Map<MacRequirement, String> requirements) => (
@@ -140,12 +163,9 @@ Pointer<Void> _requirement(MacMemory memory, String text) {
 }
 
 MacSigningInfo? _signingInfo(MacMemory memory, Pointer<Void> code) {
-  final result = memory<Pointer<Void>>(sizeOf<Pointer<Void>>());
-  final status =
-      systemCall('SecCodeCopySigningInformation', _failed, () => _copyInformation(code, _signingInformation, result));
-  final info = memory.own(result.value);
+  final info = _information(memory, code, _signingInformation);
   final flags = macNumber(macValue(info, _constant('kSecCodeInfoFlags')));
-  if (status != 0 || flags == null) return null;
+  if (flags == null) return null;
   // An app with no entitlements does not have this value.
   final rights = macValue(info, _constant('kSecCodeInfoEntitlementsDict'));
   return (
@@ -176,6 +196,7 @@ const int _noNetwork = 1 << 29; // kSecCSNoNetworkAccess
 const int _allArchitectures = 1; // kSecCSCheckAllArchitectures
 const int _noResources = 1 << 2; // kSecCSDoNotValidateResources
 const int _signingInformation = 1 << 1; // kSecCSSigningInformation
+const int _dynamicInformation = 1 << 3; // kSecCSDynamicInformation
 const int _posixPath = 0; // kCFURLPOSIXPathStyle
 
 final DynamicLibrary _security = openFramework('Security');

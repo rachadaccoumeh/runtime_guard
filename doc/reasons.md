@@ -75,6 +75,17 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `untrusted_location` | iOS | detected | strong | A loaded library is not from the system and not from the app. The part after `:` is its file name. |
 | `loose_library` | iOS | detected | weak | A loaded library of the app is not in a framework, as a tool that changes an app adds it. The part after `:` is its file name. |
 | `security_function_replaced` | iOS | detected | weak | A call of a security function does not go to the system. The part after `:` is the name of the function. Release builds only. |
+| `win_tool_library` | Windows | detected | weak | A library in the app has a file name of Frida. The part after `:` is this name. |
+| `win_library_list_unreadable` | Windows | unknown |  | Windows did not give the list of the libraries in the app. |
+| `mac_hook_tool` | macOS | detected | weak | A library in the app has a file name of Frida. The part after `:` is this name. `allowedLibraries` does not permit it. |
+| `mac_library_outside_app` | macOS | detected | weak | A library in the app is not from the app, not from macOS and not in `allowedLibraries`. The part after `:` is its file name. An audio plug-in, an input method or a printer driver can be the honest cause. |
+| `mac_unnamed_executable_memory` | macOS | detected | weak | The app has code in its memory that belongs to no file. Only in a release build on Apple silicon. An app with its own script compiler also has it. |
+| `mac_library_insert_variable` | macOS | detected | weak | Somebody started the app with `DYLD_INSERT_LIBRARIES`, which puts a library into it. With the Hardened Runtime, macOS ignores and removes this value. |
+| `mac_library_list_unreadable` | macOS | unknown |  | macOS did not give the full list of the code in the memory of the app. |
+| `linux_hook_library` | Linux | detected | weak | A library in the app has a file name of Frida. The part after `:` is this name. |
+| `linux_hook_thread` | Linux | detected | weak | A thread of the app has a name that Frida uses. The part after `:` is this name. |
+| `linux_maps_unreadable` | Linux | unknown |  | The list of the libraries in the app could not be read. |
+| `linux_threads_unreadable` | Linux | unknown |  | The threads of the app could not be read. |
 
 ## `debug`
 
@@ -86,6 +97,14 @@ This page is made from `lib/src/reason_table.dart`. To make it again:
 | `process_status_unreadable` | Android | unknown |  | The process status of the app could not be read. |
 | `traced` | iOS | detected | strong | A debugger traces the app. |
 | `process_info_unavailable` | iOS | unknown |  | The system gave no process information. |
+| `win_debugger` | Windows | detected | weak | A debugger is attached to the app. |
+| `mac_traced` | macOS | detected | weak | A debugger is attached to the app. |
+| `mac_was_debugged` | macOS | detected | weak | A debugger was attached to this run of the app. The mark stays until the app ends. An app that itself debugs another program also gets it. |
+| `mac_process_info_unavailable` | macOS | unknown |  | macOS did not tell if a debugger is or was attached. |
+| `linux_tracer` | Linux | detected | weak | Another process traces the app, for example a debugger. |
+| `linux_tracer_hidden_by_sandbox` | Linux | notSupported |  | A Flatpak, a container or a Snap does not show the app who traces it. |
+| `linux_status_unreadable` | Linux | unknown |  | The process status of the app could not be read. |
+| `linux_namespace_unreadable` | Linux | unknown |  | No tracer was found, but the app could not read if a container hides it. |
 | `web_debug_build` | web | detected | weak | The page is a debug or profile build. The check cannot see the developer tools of a browser, so a release build gives `notSupported`. |
 
 ## `simulator`

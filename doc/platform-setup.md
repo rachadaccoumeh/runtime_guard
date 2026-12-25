@@ -178,6 +178,30 @@ A build of `flutter build` has no signature, so sign it first: see [Check a fini
 - `allowedSources` is for an app that comes only from a store or a package. On Windows, each copy that is not an MSIX
   package is then a sign.
 
+### Debugger and hook tools
+
+`debug` and `hooks` on a desktop need no value from you, only their name in the `checks` of the system:
+
+```dart
+RuntimeGuardConfig(
+  enforce: false,
+  checks: {Threat.debug: ThreatAction.report, Threat.hooks: ThreatAction.report},
+  windows: WindowsGuardConfig(checks: {Threat.debug, Threat.hooks}),
+  macos: MacosGuardConfig(
+    checks: {Threat.debug, Threat.hooks},
+    allowedLibraries: ['Driver.dylib'], // from your reports, or leave it out
+  ),
+  linux: LinuxGuardConfig(checks: {Threat.debug, Threat.hooks}),
+)
+```
+
+- **macOS: read your reports before you raise `mac_library_outside_app`.** An audio plug-in, an input method, a printer
+  driver or a tool of a company can put a library into an honest app. Add its file name to `allowedLibraries`.
+- **macOS: turn on the Hardened Runtime.** macOS itself then refuses a debugger and a foreign library, and no check does
+  more. See [Check a finished build](build-check.md#sign-a-macos-app).
+- The package does not refuse a debugger on a desktop: `denyDebugger` is for iOS only.
+- What each check does not see is in [Limits](limits.md#checks-for-desktop-and-web).
+
 ### Protect the files of the app
 
 A check inside the app cannot protect the files of the app: who can change them can also change the check. The system can.

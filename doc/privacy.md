@@ -18,7 +18,7 @@ them.
 | Check or call | What it reads | If your app sends it |
 |---|---|---|
 | `privilegedAccess` | Android: known files, mounts, system values, 9 names of root apps. iOS: known paths outside the app folder, 7 URL schemes, class names in your app, and one write test outside the app folder | Diagnostics. With an app name: Installed apps |
-| `hooks`, `debug` | Threads, memory, open files, libraries and debugger state of your own app. Android also: the mount table | Diagnostics |
+| `hooks`, `debug` | Threads, memory, open files, libraries and debugger state of your own app. Android also: the mount table. macOS also: if `DYLD_INSERT_LIBRARIES` is set. On desktop a reason can hold the file names of at most 10 libraries or threads in your app, never a path. On macOS such a name can show which program or device the user has | Diagnostics. With the name of a library: Installed apps |
 | `simulator`, `automation` | Model and build values, known files, system values and libraries of your app. Android also: 5 names of test and emulator apps. Web: `navigator.webdriver` and the name of the browser | Diagnostics. With an app name: Installed apps |
 | `appIntegrity`, `appSigners()` | Name, file path and certificate of your app (Android), its bundle identifier and Team ID (iOS). macOS: the signature of your app, with its Team ID, and with `checkFiles` the files of its Dart code and assets. Windows: the name in the certificate of your app, or the family name of its MSIX package. Linux: the name of its Flatpak or Snap. Web: the address of the page and of the pages that show it in a frame, only scheme, host and port. The address is in the reason, after the first `:` | Diagnostics |
 | `unofficialStore`, `installSource()` | Android: the names of the apps that installed your app and that can update it. iOS: the distributor, the provisioning profile and the name of the store receipt. macOS: the kind of certificate, the folder of your app and its mark of a download. Windows: the source of the MSIX package. Linux: the kind of package and the folder of your app. The answer never holds the folder | Diagnostics. With an app name: Installed apps |
@@ -45,7 +45,7 @@ them.
 with no name and no cookie. Privacy law treats this as an identifier. So read only the facts that you need, use them in
 the page, and do not send or save them together.
 
-**Send `reasonKeys`, not `reasons`.** A reason can hold the name of another app after the first `:`.
+**Send `reasonKeys`, not `reasons`.** A reason can hold the name of another app or of its library after the first `:`.
 
 ## What stays on the device
 

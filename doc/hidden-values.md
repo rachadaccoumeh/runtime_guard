@@ -171,6 +171,12 @@ if (secrets.status.tools == CheckState.detected) {
 - Start with `report` and read the reasons from real users before you change to `enforce`. A wrong
   sign on an honest phone closes the values for that user.
 
+**On a desktop,** give the same `windows`, `macos` and `linux` configuration as for `start()`, with `hooks` and `debug` in
+its `checks`. Without it `status.tools` is `notSupported` and the values open. Each sign there is weak, so `enforce`
+closes the values only for a key that you raise, for example
+`reasonStrengths: {'win_debugger': ReasonStrength.strong}`. A clean answer says only that no known sign was found: see
+[Limits](limits.md#checks-for-desktop-and-web).
+
 Tested on a release build (Android 12 emulator): the values open in the clean app, and stay closed in a
 changed copy with Frida Gadget (`frida_thread`, and the text of Frida that now has the name `frida_marker_in_app_file`).
 

@@ -454,6 +454,25 @@ ones of a page, see [Web](web.md).
   a copy from the App Store or TestFlight stays `unknown`.
 - **`appIntegrity` and `unofficialStore` on Linux** read values that the user can change, and a copy that keeps the name of
   the package is clean. Linux has no signature of a running app.
+- **`clean` for `hooks` on a desktop means that no known sign was found, and not that no tool is there.** A tool with
+  another file name passes on Windows and Linux. The names are the ones of Frida: other tools are not looked for. On
+  Linux, Frida can also hide its threads, so the libraries are the main read.
+- **`hooks` on Windows** does not read the threads. A list of all threads of the computer looks like the work of a
+  harmful program to an antivirus product.
+- **`hooks` on macOS** reports each library that is not from the app and not from macOS, also an honest one: an audio
+  plug-in, an input method, a printer driver, a tool of a company. `mac_unnamed_executable_memory` runs only in a release
+  build on Apple silicon, and an app with its own script compiler has this sign too. A tool that uses the file name of
+  your program or a name of `allowedLibraries` passes. When somebody moves or replaces the running app, the answer stays
+  `clean`.
+- **`debug` on Windows** asks only `IsDebuggerPresent`. A debugger can change this answer with one write. It does not see
+  a debugger that came and went between two scans, and no kernel debugger.
+- **`debug` on macOS** also has `mac_was_debugged`, which stays until the app ends. An app that itself debugs another
+  program gets it too.
+- **`debug` on Linux** sees only a process that traces the app at the moment of the scan. An honest crash tool can do that
+  too. In a Flatpak or another container the answer is `notSupported`, because Linux hides the debugger there.
+- **No desktop refuses a debugger with this package.** On Windows this can stop Narrator and other tools for people with
+  a disability, on Linux it can break the file dialog, and on macOS the refused debugger itself can crash. The Hardened
+  Runtime of macOS does it better.
 - **On web the visitor can change each answer.** Only `appIntegrity` can be `clean`, and an attacker who prepares a copy
   of your site can remove the check from it. `automation`, `debug` and `obfuscationIssues` tell what they see and never
   say that all is good.

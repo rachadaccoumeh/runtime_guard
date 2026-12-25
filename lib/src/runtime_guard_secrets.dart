@@ -124,8 +124,8 @@ class RuntimeGuardSecrets {
   /// values open. **Each reason is weak on desktop, so
   /// [SecretsCheck.enforce] closes the values there only for a key that you
   /// raise with [reasonStrengths]**, for example `win_other_signer`,
-  /// `mac_signature_mismatch` or `linux_other_package`. This version has no
-  /// [toolCheck] there.
+  /// `mac_signature_mismatch` or `linux_other_package`, and for [toolCheck] for
+  /// example `win_debugger`, `mac_hook_tool` or `linux_tracer`.
   static Future<RuntimeGuardSecrets> load({
     String asset = 'secrets.env',
     SecretsCheck binding = SecretsCheck.off,

@@ -205,9 +205,15 @@ class FlutterError (
 enum class Threat(val raw: Int) {
   /** Root (Android) or jailbreak (iOS). */
   PRIVILEGED_ACCESS(0),
-  /** A hooking framework, for example Frida. */
+  /**
+   * A hooking framework, for example Frida. A clean result means only that no
+   * known sign was found: a tool with another name passes.
+   */
   HOOKS(1),
-  /** A debugger is attached, or the app is debuggable. */
+  /**
+   * A debugger is attached, or the app is debuggable. On desktop only the first
+   * one, and a clean result means only that no debugger is seen now.
+   */
   DEBUG(2),
   /** The app runs on an emulator or a simulator. */
   SIMULATOR(3),

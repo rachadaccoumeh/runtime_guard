@@ -238,9 +238,13 @@ class IosGuardConfig {
 
 /// Checks and expected values for Windows.
 ///
-/// It has [Threat.appIntegrity] (the signer of the app) and [Threat.unofficialStore].
-/// Each other threat in [checks] gives [CheckState.notSupported], and
-/// [watchedPrograms] has no effect in this version.
+/// It has [Threat.appIntegrity] (the signer of the app), [Threat.unofficialStore],
+/// [Threat.debug] and [Threat.hooks]. Each other threat in [checks] gives
+/// [CheckState.notSupported], and [watchedPrograms] has no effect in this version.
+///
+/// [Threat.debug] asks Windows if a debugger is attached now. A debugger can change this
+/// answer. [Threat.hooks] looks for the file names of Frida in the libraries of the app:
+/// clean means only that no known name was found.
 ///
 /// A person who changes the app can also remove the checks. An MSIX package or a folder
 /// that the user cannot write protects the files more, see `doc/platform-setup.md`.
@@ -313,9 +317,15 @@ class WindowsGuardConfig {
 /// Checks and expected values for macOS.
 ///
 /// It has [Threat.appIntegrity] (the signer of the app, and its files with
-/// [checkFiles]) and [Threat.unofficialStore]. Each other threat in [checks] gives
-/// [CheckState.notSupported], and [watchedPrograms] and [allowedLibraries] have no
-/// effect in this version.
+/// [checkFiles]), [Threat.unofficialStore], [Threat.debug] and [Threat.hooks]. Each other
+/// threat in [checks] gives [CheckState.notSupported], and [watchedPrograms] has no effect
+/// in this version.
+///
+/// [Threat.debug] also finds a debugger that was attached before the scan, since the start
+/// of the app. [Threat.hooks] looks for libraries from outside the app, for the file names
+/// of Frida and for code that belongs to no file. An audio plug-in or an input method can
+/// also be such a library: see [allowedLibraries]. Clean means only that nothing of this
+/// was found.
 ///
 /// A person who changes the app can also remove the checks. The Hardened Runtime and
 /// the notarization of Apple protect more, see `doc/platform-setup.md`.
@@ -378,8 +388,12 @@ class MacosGuardConfig {
   /// product. Give a short list, or none.
   final List<String> watchedPrograms;
 
-  /// File names of libraries from outside the app that are permitted. Used by
-  /// [Threat.hooks].
+  /// File names of libraries from outside the app that are permitted, for example
+  /// `Driver.dylib`, with no path. Used by [Threat.hooks]. A library of macOS needs no
+  /// entry, and a file name of Frida is reported also when it is here.
+  ///
+  /// The value is the part after `mac_library_outside_app:` in your reports. A tool with a
+  /// name of this list passes.
   final List<String> allowedLibraries;
 
   /// When true, [Threat.appIntegrity] also compares the Dart code and the assets of
@@ -404,9 +418,14 @@ class MacosGuardConfig {
 
 /// Checks and expected values for Linux.
 ///
-/// It has [Threat.appIntegrity] (the name of the Flatpak or of the Snap) and
-/// [Threat.unofficialStore]. Each other threat in [checks] gives
-/// [CheckState.notSupported].
+/// It has [Threat.appIntegrity] (the name of the Flatpak or of the Snap),
+/// [Threat.unofficialStore], [Threat.debug] and [Threat.hooks]. Each other threat in
+/// [checks] gives [CheckState.notSupported].
+///
+/// [Threat.debug] finds a process that traces the app now, for example a debugger. A
+/// Flatpak or a container hides it, and the answer there is [CheckState.notSupported].
+/// [Threat.hooks] looks for the names of Frida in the libraries and the threads of the app:
+/// clean means only that no known name was found.
 ///
 /// **Linux has no proof of who made the running app**: the user can change the values
 /// that these checks read. They find a wrong package, and not an attacker.

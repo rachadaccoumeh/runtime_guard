@@ -192,9 +192,11 @@ private func nilOrValue<T>(_ value: Any?) -> T? {
 enum Threat: Int, CaseIterable {
   /// Root (Android) or jailbreak (iOS).
   case privilegedAccess = 0
-  /// A hooking framework, for example Frida.
+  /// A hooking framework, for example Frida. A clean result means only that no
+  /// known sign was found: a tool with another name passes.
   case hooks = 1
-  /// A debugger is attached, or the app is debuggable.
+  /// A debugger is attached, or the app is debuggable. On desktop only the first
+  /// one, and a clean result means only that no debugger is seen now.
   case debug = 2
   /// The app runs on an emulator or a simulator.
   case simulator = 3

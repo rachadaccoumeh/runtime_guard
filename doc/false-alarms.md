@@ -10,7 +10,10 @@ the only scan until now is the one in [Status](status.md#desktop-and-web).**
 
 On desktop it reads only its own app and the values in the table below. It does not:
 
-- list or read other processes, or look for an antivirus product or a tool by its name;
+- list or read other processes, or look for an antivirus product or another program by its name. With `hooks`, it looks
+  for the file names of Frida in the libraries of your own app;
+- list the threads of the computer, open a thread or call `CheckRemoteDebuggerPresent`: such calls are typical for a
+  harmful program;
 - start another program, add a library file to your app or change another app;
 - encode or hide the name of a system function;
 - open a network connection. But Windows can open one for `CryptProtectData` and `CryptUnprotectData`: on a company
@@ -35,6 +38,10 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 "The own package" means the same on Linux, but there `appSigners()` reads nothing. This also reads the environment values
 `SNAP`, `SNAP_NAME`, `APPIMAGE` and `APPDIR`.
 
+"`debug`" and "`hooks`" mean: this check is in the `checks` of the desktop configuration, or `RuntimeGuardSecrets.load`
+has a `toolCheck` with this configuration. The names of the functions and the text `frida` are then in each app that has
+the configuration object of that system.
+
 "No check in this version" is code for later checks.
 
 ### Windows
@@ -56,7 +63,7 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | `IsWindowVisible` | Windows | Leaves out the windows that nobody sees | Each call that needs a window |
 | `PostMessageW` | Windows | Asks a window of this app to close | `closeApp: true` |
 | `TerminateProcess` | Windows | Ends this app, never another one | `closeApp: true` |
-| `GetCurrentProcess` | Windows | This app, for the calls that need it | `closeApp: true`, `hardenProcess()` |
+| `GetCurrentProcess` | Windows | This app, for the calls that need it | `closeApp: true`, `hardenProcess()`, `hooks` |
 | `SetWindowDisplayAffinity` | Windows | Hides the windows of this app in screenshots and recordings | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` |
 | `GetWindowDisplayAffinity` | Windows | Reads this setting back | `setScreenCaptureBlocked()`, `RuntimeGuardCaptureBlock` |
 | `OpenClipboard` | Windows | Opens the clipboard to write or to empty it. The package never reads it | `copySensitive()` |
@@ -85,6 +92,9 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | `WTHelperGetProvSignerFromChain` | Windows | Finds the signer in the answer | `appIntegrity`, `appSigners()` |
 | `WTHelperGetProvCertFromChain` | Windows | Finds the certificate of the signer | `appIntegrity`, `appSigners()` |
 | `CertGetNameStringW` | Windows | Reads the name and the organization in the certificate | `appIntegrity`, `appSigners()` |
+| `IsDebuggerPresent` | Windows | Tells if a debugger is attached to this app. The Flutter template for Windows calls it too | `debug` |
+| `K32EnumProcessModulesEx` | Windows | Lists the libraries of this app, never of another one | `hooks` |
+| `GetModuleFileNameW` | Windows | The file name of each library | `hooks` |
 | `LocalAlloc` | Windows | Memory for these calls | Each call of this table |
 | `LocalFree` | Windows | Frees this memory | Each call of this table |
 
@@ -97,24 +107,26 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | `gethostuuid` | macOS | The identifier of the computer, only as a salted hash in the record | The time check |
 | `CFBundleGetMainBundle` | macOS | The bundle of this app | The time check |
 | `CFBundleGetIdentifier` | macOS | The bundle identifier, for the name of the record | The time check |
-| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the own signature |
-| `CFStringGetTypeID` | macOS | The same, for a text | The time check, the own signature |
-| `CFStringGetLength` | macOS | The length of a text | The time check, the own signature |
-| `CFStringGetCString` | macOS | Reads a text | The time check, the own signature |
-| `CFRelease` | macOS | Releases an object of the package | `copySensitive()`, the own signature |
-| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()`, the own signature |
-| `CFNumberGetTypeID` | macOS | The type of a number | The own signature |
-| `CFNumberGetValue` | macOS | Reads a number | The own signature |
+| `CFGetTypeID` | macOS | Tests the type of a value before a read | The time check, the own signature, `debug` |
+| `CFStringGetTypeID` | macOS | The same, for a text | The time check, the own signature, `debug` |
+| `CFStringGetLength` | macOS | The length of a text | The time check, the own signature, `debug` |
+| `CFStringGetCString` | macOS | Reads a text | The time check, the own signature, `debug` |
+| `CFRelease` | macOS | Releases an object of the package | `copySensitive()`, the own signature, `debug` |
+| `CFStringCreateWithCString` | macOS | Makes a text | `copySensitive()`, the own signature, `debug` |
+| `CFNumberGetTypeID` | macOS | The type of a number | The own signature, `debug` |
+| `CFNumberGetValue` | macOS | Reads a number | The own signature, `debug` |
 | `CFBooleanGetTypeID` | macOS | The type of a yes or no value | The own signature |
 | `CFBooleanGetValue` | macOS | Reads a yes or no value | The own signature |
 | `CFArrayGetTypeID` | macOS | The type of a list | No check in this version |
 | `CFArrayGetCount` | macOS | The size of a list | No check in this version |
-| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | The own signature |
-| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | The own signature |
-| `SecCodeCopySelf` | macOS | The code object of this app | The own signature |
+| `CFDictionaryGetTypeID` | macOS | The type of a dictionary | The own signature, `debug` |
+| `CFDictionaryGetValue` | macOS | Reads a value of a dictionary | The own signature, `debug` |
+| `SecCodeCopySelf` | macOS | The code object of this app | The own signature, `debug` |
 | `SecCodeCheckValidity` | macOS | Tests the signature of the running app, with no request to a server | The own signature |
 | `SecRequirementCreateWithString` | macOS | Makes the question for this test, for example "a Developer ID certificate" | The own signature |
-| `SecCodeCopySigningInformation` | macOS | Reads the team, the flags and the entitlements of this app | The own signature |
+| `SecCodeCopySigningInformation` | macOS | Reads the team, the flags and the entitlements of this app, and for `debug` if a debugger was attached | The own signature, `debug` |
+| `sysctl` | macOS | Tells if a debugger is attached to this app | `debug` |
+| `proc_pidinfo` | macOS | Lists the code in the memory of this app, with its file names | `hooks` |
 | `getxattr` | macOS | Tells if the folder of this app has the mark of a download | `installSource()`, `unofficialStore` |
 | `SecStaticCodeCreateWithPath` | macOS | The files of this app | `checkFiles: true` |
 | `SecStaticCodeCheckValidityWithErrors` | macOS | Compares the program and `App.framework` with their signature | `checkFiles: true` |
@@ -125,8 +137,8 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | `DisableSecureEventInput` | macOS | Ends this | `RuntimeGuardProtectedKeyboard` |
 | `objc_getClass` | macOS | Finds a class of macOS | `copySensitive()` |
 | `sel_registerName` | macOS | Finds a function of a class | `copySensitive()` |
-| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()`, the own signature |
-| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()`, the own signature |
+| `objc_autoreleasePoolPush` | macOS | Starts a memory pool | `copySensitive()`, the own signature, `debug` |
+| `objc_autoreleasePoolPop` | macOS | Ends a memory pool | `copySensitive()`, the own signature, `debug` |
 | `pthread_main_np` | macOS | Tells if this is the main thread | `copySensitive()`, `RuntimeGuardProtectedKeyboard` |
 
 ### Linux
@@ -138,7 +150,11 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | `/etc/machine-id` | Linux | The identifier of the computer, only as a salted hash in the record | The time check |
 | `g_application_get_default` | Linux | The GTK app | The time check |
 | `g_application_get_application_id` | Linux | The identifier of the GTK app, for the name of the record | The time check |
-| `/.flatpak-info` | Linux | The name of the Flatpak of this app | The own package |
+| `/.flatpak-info` | Linux | The name of the Flatpak of this app, or only if there is one | The own package, `debug` |
+| `/proc/self/status` | Linux | The number of the process that traces this app | `debug` |
+| `/proc/self/ns/pid` | Linux | Tells if the app runs in a container, where Linux hides this number | `debug` |
+| `/proc/self/maps` | Linux | The file names of the libraries in this app | `hooks` |
+| `/proc/self/task` | Linux | The names of the threads of this app | `hooks` |
 | `access` | Linux | Tells if this user can write the program of this app, only for a program in `/usr` or `/opt` | The own package |
 | `getrlimit` | Linux | Reads the limit of the memory image after a crash | `hardenProcess()` |
 | `setrlimit` | Linux | Sets this limit | `hardenProcess()` |
@@ -148,8 +164,8 @@ calls `installSource()` or `appSigners()`. `RuntimeGuardSecrets.load` with a `bi
 | Function or file | System | What the package uses it for | Setting |
 |---|---|---|---|
 | `chmod` | Linux, macOS | Closes a file of the app for other users | `protectFile()`, on Linux also the time check |
-| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package |
-| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package |
+| `calloc` | Linux, macOS | Memory for these calls | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package, on macOS also `debug` and `hooks` |
+| `free` | Linux, macOS | Frees this memory | `protectFile()`, `copySensitive()`, the time check, the own signature, the own package, on macOS also `debug` and `hooks` |
 
 ### Web
 

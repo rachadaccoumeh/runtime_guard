@@ -79,7 +79,8 @@ fails: the checks then report `unknown`. On web, desktop and each other system t
 or iOS (for example tvOS, watchOS, Tizen, webOS), the package has no native checks, and they report
 `notSupported`. These checks work there: `obfuscationIssues` reports a build without `--obfuscate` (not on
 web), `timeSpoofing` works on Linux, macOS, Windows and web after the first trusted time, see
-[Changed clock](doc/limits.md#desktop-and-web), and a web app can turn on 4 [checks for its page](doc/web.md).
+[Changed clock](doc/limits.md#desktop-and-web), a desktop app can turn on 4
+[checks of the app itself](doc/platform-setup.md#desktop-and-web), and a web app 4 [checks for its page](doc/web.md).
 [What works where](#what-works-where) has the full table for the six systems. For the rules of the other checks, see
 [Desktop and web](#desktop-and-web).
 
@@ -370,8 +371,8 @@ example with `false`. A test compares this table with the code. It does not say 
 | Check or call | Android | iOS | Windows | macOS | Linux | Web |
 |---|---|---|---|---|---|---|
 | `privilegedAccess` | yes | yes | no | no | no | no |
-| `hooks` | yes | yes | no | no | no | no |
-| `debug` | yes | yes | no | no | no | debug build |
+| `hooks` | yes | yes | known names | yes | known names | no |
+| `debug` | yes | yes | yes | yes | not in Flatpak | debug build |
 | `simulator` | yes | yes | no | no | no | no |
 | `appIntegrity` | yes | yes | `signers` | `teamIds` | Flatpak, Snap | address, frame |
 | `unofficialStore` | yes | yes | `allowedSources` | `allowedSources` | `allowedSources` | no |
@@ -419,8 +420,9 @@ example with `false`. A test compares this table with the code. It does not say 
 
 - **Desktop and web:** `timeSpoofing` starts after the first trusted time. The web never finds a clock that is ahead.
   There, `trustedNow()` gives only the earliest time.
-- **Windows, macOS and Linux:** `appIntegrity` and `unofficialStore` need the configuration of that system. The table
-  names the value that each one compares.
+- **Windows, macOS and Linux:** `appIntegrity`, `unofficialStore`, `hooks` and `debug` need the configuration of that
+  system. For the first two, the table names the value that each one compares. A clean `hooks` there says only that no
+  known sign was found, see [Limits](doc/limits.md#checks-for-desktop-and-web).
 - **Web:** the 4 other checks need `WebGuardConfig`. Only `appIntegrity` can be `clean`: the others tell what they see
   and never say that all is good. See [Web](doc/web.md).
 - Each other call works on each system, for example `scan()`, `serverReport()`, the block screen and the idle timeout.
@@ -430,7 +432,7 @@ example with `false`. A test compares this table with the code. It does not say 
   can still give `notSupported`, for example in a simulator.
 
   ```
-  runtime_guard: your checks on windows: timeSpoofing. Not available here: hooks, debug. ...
+  runtime_guard: your checks on windows: timeSpoofing. Not available here: simulator, proxy. ...
   ```
 
 ## Checks
@@ -441,8 +443,8 @@ The checks are made for phones and tablets. No TV, watch, car, headset or Chrome
 | Threat | Notes |
 |---|---|
 | `privilegedAccess` | Root or jailbreak. `notSupported` on the iOS simulator and on a Mac. |
-| `hooks` | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. |
-| `debug` | A debug build always reports `detected` on Android. |
+| `hooks` | Instrumentation frameworks inside the process. Android also searches the process memory for texts of an injected agent. Windows and Linux look only for the names of Frida, macOS also for libraries from outside the app. |
+| `debug` | A debug build always reports `detected` on Android. On desktop only an attached debugger counts, on macOS also an earlier one of the same run. |
 | `simulator` | Android uses a score of several signals. A desktop app player that shows the build values of a real phone is found by its own files and system properties: BlueStacks (tested), and LDPlayer, Nox and MuMu (from public sources, not tested on those players). Google Play Games on a computer is reported too, see [Limits](doc/limits.md). |
 | `appIntegrity` | The certificate comparison needs the expected values in the configuration. A value that is not a SHA-256 hash gives `unknown`. Android also reports `app_file_in_data_folder` when the app runs from a file in its own folder; this sign needs no configuration. iOS compares the bundle identifier and the Team ID. |
 | `unofficialStore` | An install with `adb` reports `detected`. Since Android 11, a written installer name with no real installer (`adb install -i com.android.vending`) reports `detected` with the strong reason `installer_of_record_only`. An app installed before the phone updated to Android 11 and never installed again also gets it: install it again from the store, or make the reason weak with `reasonStrengths`. iOS: a build with a provisioning profile reports `detected` on each version; the answer of the system about the distributor needs iOS 17.4. On a Mac the check reads the profile and the store receipt, see [Limits](doc/limits.md). |

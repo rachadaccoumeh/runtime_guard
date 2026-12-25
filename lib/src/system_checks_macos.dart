@@ -1,9 +1,14 @@
 import 'dart:async';
+import 'dart:ffi';
 import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 
 import 'exit_app.dart';
 import 'guard_config.dart';
 import 'linux_macos_native.dart';
+import 'macos_process.dart';
+import 'macos_process_rules.dart';
 import 'macos_protections.dart';
 import 'macos_signature.dart';
 import 'macos_signature_rules.dart';
@@ -11,7 +16,8 @@ import 'messages.g.dart';
 import 'slow_reads.dart';
 import 'system_checks.dart';
 
-/// The checks of macOS. The rules are in `macos_signature_rules.dart`.
+/// The checks of macOS. The rules are in `macos_signature_rules.dart` and
+/// `macos_process_rules.dart`.
 class MacosChecks extends SystemChecks {
   /// Creates the checks that the configuration selects.
   MacosChecks(this._config) : super(_config.checks, closesApp: _config.closeApp);
@@ -26,6 +32,8 @@ class MacosChecks extends SystemChecks {
   Future<SystemAnswer?> check(Threat threat, {required Duration limit}) async => switch (threat) {
         Threat.appIntegrity => await _checkIntegrity(limit),
         Threat.unofficialStore => await _checkSource(limit),
+        Threat.debug => checkMacDebugger(await SlowReads.shared.run(readMacDebugger, readMacDebugger, limit: limit)),
+        Threat.hooks => await _checkCode(limit),
         _ => null,
       };
 
@@ -65,6 +73,15 @@ class MacosChecks extends SystemChecks {
       unreadable: 'mac_source_unreadable',
     );
   }
+
+  Future<SystemAnswer> _checkCode(Duration limit) async => checkMacCode(
+        await SlowReads.shared.run(readMacCode, readMacCode, limit: limit),
+        program: Platform.resolvedExecutable.split('/').last,
+        allowedLibraries: _config.allowedLibraries,
+        hasInsertVariable: Platform.environment['DYLD_INSERT_LIBRARIES']?.isNotEmpty ?? false,
+        // A debug build and Rosetta make code with no file. No Intel Mac was measured.
+        checksMemory: kReleaseMode && Abi.current() == Abi.macosArm64,
+      );
 
   @override
   Future<void> closeApp() => closeFlutterApp();

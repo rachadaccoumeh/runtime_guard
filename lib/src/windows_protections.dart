@@ -42,7 +42,7 @@ class WindowsDesktop {
   bool askToClose(int window) => systemCall('PostMessageW', 0, () => _postMessage(window, _close, 0, 0)) != 0;
 
   /// Ends this process at once, with the exit code 0.
-  bool endProcess() => systemCall('TerminateProcess', 0, () => _terminate(_currentProcess(), 0)) != 0;
+  bool endProcess() => systemCall('TerminateProcess', 0, () => _terminate(currentProcess(), 0)) != 0;
 
   /// Sets who can see the window in a picture of the screen.
   bool setAffinity(int window, int value) =>
@@ -219,7 +219,7 @@ bool hardenWindowsProcess() => withMemory((memory) {
 /// the name of a system library from the system folder.
 bool _limitImages(Pointer<Uint32> flags) {
   bool read() =>
-      systemCall('GetProcessMitigationPolicy', 0, () => _getPolicy(_currentProcess(), _imageLoad, flags, 4)) != 0;
+      systemCall('GetProcessMitigationPolicy', 0, () => _getPolicy(currentProcess(), _imageLoad, flags, 4)) != 0;
   if (!read()) return false;
   flags.value |= _imageFlags;
   if (systemCall('SetProcessMitigationPolicy', 0, () => _setPolicy(_imageLoad, flags, 4)) == 0) return false;
@@ -228,7 +228,7 @@ bool _limitImages(Pointer<Uint32> flags) {
 
 /// Keeps the heap out of the crash reports of Windows.
 bool _limitCrashReport(Pointer<Uint32> flags) {
-  bool read() => systemCall('WerGetFlags', -1, () => _getReportFlags(_currentProcess(), flags)) == 0;
+  bool read() => systemCall('WerGetFlags', -1, () => _getReportFlags(currentProcess(), flags)) == 0;
   // Before the first WerSetFlags of the process, this read gives an error.
   final present = read() ? flags.value : 0;
   if (systemCall('WerSetFlags', -1, () => _setReportFlags(present | _noHeap)) != 0) return false;
@@ -271,9 +271,6 @@ const int _moveable = 0x0002; // GMEM_MOVEABLE
 final DynamicLibrary _user32 = openSystemLibrary('user32.dll');
 
 final _processId = kernel32.lookupFunction<Uint32 Function(), int Function()>('GetCurrentProcessId');
-
-/// Not a real handle, so nothing closes it.
-final _currentProcess = kernel32.lookupFunction<IntPtr Function(), int Function()>('GetCurrentProcess');
 
 final _terminate =
     kernel32.lookupFunction<Int32 Function(IntPtr, Uint32), int Function(int, int)>('TerminateProcess');

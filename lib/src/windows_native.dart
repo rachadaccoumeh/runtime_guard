@@ -70,6 +70,10 @@ final _localAlloc =
 final Pointer<Void> Function(Pointer<Void>) localFree = kernel32
     .lookupFunction<Pointer<Void> Function(Pointer<Void>), Pointer<Void> Function(Pointer<Void>)>('LocalFree');
 
+/// This process. It is not a real handle, so nothing closes it.
+final int Function() currentProcess =
+    kernel32.lookupFunction<IntPtr Function(), int Function()>('GetCurrentProcess');
+
 /// Gives the family name of the MSIX package of the app, or [noPackage].
 final int Function(Pointer<Uint32> size, Pointer<Uint16> name) packageFamilyName = kernel32.lookupFunction<
     Int32 Function(Pointer<Uint32>, Pointer<Uint16>),

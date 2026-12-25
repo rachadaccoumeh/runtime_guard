@@ -63,7 +63,7 @@ const _notReasons = {
   },
   ReasonSource.macos: {
     // System functions.
-    'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctlbyname', 'notarized', //
+    'calloc', 'free', 'chmod', 'pthread_main_np', 'new', 'getxattr', 'sysctl', 'sysctlbyname', 'proc_pidinfo', 'notarized', //
     // Signals of installSource().
     'mac_notarized', 'mac_quarantined', 'mac_translocated', 'mac_outside_applications', 'mac_rosetta',
   },
@@ -72,8 +72,8 @@ const _notReasons = {
     'getrlimit', 'setrlimit', 'access', //
     // Signals of installSource().
     'linux_snap_local', 'linux_no_package', //
-    // The start of the revision of a local Snap.
-    'x',
+    // The start of the revision of a local Snap, and of a namespace.
+    'x', 'pid',
   },
   ReasonSource.web: {
     // The name of the system and of our values in the storage.
