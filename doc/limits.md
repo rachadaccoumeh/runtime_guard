@@ -571,7 +571,7 @@ ones of a page, see [Web](web.md).
     days with no use of the site, except for an app on the Home Screen. A private window loses it at its end, and the
     user can clear the site data. So a lost key means "sign in again" and never "attack".
   - Two apps on one host in the same folder of `<base href>` share a key with the same name. Each script of the site can
-    also delete the key.
+    also delete the key, or save a key that it knows under the same name before the sign-in.
   - After `deleteDeviceKey()`, a tab that has the key open can still sign until its page closes. So end the session on the
     server first.
 - **`acrossTabs: true`** trusts a time in `localStorage` that each script of the site and the visitor can change, so it can

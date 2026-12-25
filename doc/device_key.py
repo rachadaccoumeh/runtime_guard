@@ -68,7 +68,7 @@ def check_request(session, action, body, challenge, signature, now=None):
     session:   from the cookie of the request.
     action:    what this address of your server does, not a text from the request.
     body:      the bytes that the server received, not changed and not read before.
-    signature: the 64 bytes that sign() gave.
+    signature: the 64 bytes that sign() gave. None: the request has no signature.
     """
     if session not in sessions:
         return "refuse: session"
@@ -82,7 +82,7 @@ def check_request(session, action, body, challenge, signature, now=None):
         return "refuse: old challenge"
     if key is None:
         return "ask_more: no key"
-    if len(signature) != 64:
+    if signature is None or len(signature) != 64:
         return "refuse: signature"
     numbers = (int.from_bytes(signature[:32], "big"), int.from_bytes(signature[32:], "big"))
     try:
@@ -134,7 +134,7 @@ def test():
     expect("refuse: signature", answer(body=BODY.replace(b"20.00", b"90.00")))
     expect("refuse: signature", answer(body=BODY + b" "))
     expect("refuse: signature", answer(signature=SIGNATURE[:-1] + b"\0"))
-    for signature in (b"", SIGNATURE[:-1], SIGNATURE + b"\0", bytes(64), b"\xff" * 64):
+    for signature in (None, b"", SIGNATURE[:-1], SIGNATURE + b"\0", bytes(64), b"\xff" * 64):
         expect("refuse: signature", answer(signature=signature))
 
     # Another account: with its own key, and in a browser that uses one key for two accounts.
