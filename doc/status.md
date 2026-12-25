@@ -213,6 +213,22 @@ Chromium. The CI has a job for each of these browsers. No browser on a phone ran
 
 Safari on an iPhone has no automatic test.
 
+### Signing key of a browser
+
+State on 2026-12-25, for `deviceKey()` and `deleteDeviceKey()`. **They ran only in Brave 159 (Chromium) on one Mac, with no
+window and no WebDriver.** The CI has the same cases for Chrome, Edge, Firefox and Safari, but they did not run there yet.
+**If one of these browsers fails, both calls go away before a release.**
+
+| Part | Tested | Not tested |
+|---|---|---|
+| A key in a release build (`tool/start_web`), as JavaScript and as WebAssembly | The key is there after a new start of the browser. The browser refuses the export of the private key as `jwk` and as `pkcs8`. `openssl` accepts the signature, and refuses it for other bytes. After the delete there is a new key | Chrome, Edge, Firefox, Safari, each browser on a phone. An update of the browser, a page that is open for days |
+| Two tabs | Two real tabs opened 20 names, each at almost the same time: the same 20 keys, each made one time. Mostly the same tab was first | Another browser |
+| Storage turned off | The setting of the browser that refuses all cookies: null and no error. The first version gave an error here in a release build only, so this case stays in the CI | Safari: its driver has no such setting. The `sandbox` frame needs a WebDriver, so it did not run |
+| Errors | In Brave as JavaScript and as WebAssembly, with functions of the browser that we replaced: a read, a write and a delete that fail, an aborted write, no answer for 10 seconds, no `crypto.subtle`, a storage that refuses a key, and 7 forms of a damaged record. No case replaced an old key | A real disk with an error, a full disk, a private window of each browser, the deletion by Safari after 7 days |
+| Code of an app that does not use it | Release builds as JavaScript and as WebAssembly, with `WebGuardConfig` and `systemFacts()`: no `generateKey`, `ECDSA` or `indexedDB` in the files. The build that uses the key has them | - |
+| Server sample [device_key.py](device_key.py) | Its own tests on this Mac, with Python 3 and `cryptography` 46.0.3: an old request again, another action, changed bytes, another account. Its fixed signature is from the package in Brave | A real server |
+| Memory and time | A JavaScript release build in Brave: to open a key took about 0.5 ms and a signature 0.05 ms. After a forced cleanup, the memory of the page was 7.1 MiB after 2,000 and 7.2 MiB after 20,000 opens and signatures | WebAssembly, another browser, a slow phone |
+
 ### Protections on desktop and web
 
 State on 2026-12-25. "This Mac" is one Mac with Apple silicon and macOS 27.3. **On Windows and Linux the protections ran
