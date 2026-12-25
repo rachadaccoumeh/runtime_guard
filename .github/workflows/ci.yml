@@ -194,7 +194,7 @@ jobs:
   start:
     name: Start on ${{ matrix.name }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -236,7 +236,7 @@ jobs:
       # document test could fail on Windows because of its line ends.
       - name: Test the native reads
         if: matrix.platform != 'linux'
-        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart test/process_checks_test.dart test/check_build_test.dart test/macos_signature_test.dart test/windows_signature_test.dart
+        run: flutter test test/clock_device_test.dart test/native_base_test.dart test/system_fault_test.dart test/process_checks_test.dart test/computer_checks_test.dart test/network_checks_test.dart test/check_build_test.dart test/macos_signature_test.dart test/windows_signature_test.dart
       - name: Create the platform folder
         run: flutter create --empty --platforms=${{ matrix.platform }} .
         working-directory: tool/start_app
@@ -318,6 +318,28 @@ jobs:
         timeout-minutes: 10
         run: ./tools_linux.sh build/linux/x64/release/bundle
         working-directory: tool/start_app
+      # A normal build must not have the name of the function for System Integrity
+      # Protection, so this needs a second build.
+      - name: Compare the computer and its network on macOS
+        if: matrix.platform == 'macos'
+        timeout-minutes: 15
+        run: |
+          app=build/macos/Build/Products/Release/start_app.app
+          cp -R "$app" normal.app
+          flutter build macos --release --obfuscate --split-debug-info=build/symbols --dart-define=RUNTIME_GUARD_SIP=true
+          ./computer_macos.sh normal.app "$app"
+        working-directory: tool/start_app
+      - name: Compare the computer and its network on Windows
+        if: matrix.platform == 'windows'
+        timeout-minutes: 15
+        shell: powershell
+        run: ./computer_windows.ps1 -Release build/windows/${{ matrix.architecture }}/runner/Release
+        working-directory: tool/start_app
+      - name: Compare the computer and its network on Linux
+        if: matrix.platform == 'linux'
+        timeout-minutes: 10
+        run: ./computer_linux.sh build/linux/x64/release/bundle
+        working-directory: tool/start_app
       # Linux gives the memory image to a program or writes a file. Both must be there
       # without the limit, and must stay away with it.
       - name: Crash with and without the limit of the memory image
@@ -382,7 +404,7 @@ jobs:
     needs: start
     if: ${{ !cancelled() }}
     runs-on: windows-11-arm
-    timeout-minutes: 15
+    timeout-minutes: 25
     strategy:
       matrix:
         app: [x64/start_app.exe]
@@ -402,6 +424,11 @@ jobs:
         timeout-minutes: 10
         shell: powershell
         run: ./tools_windows.ps1 -Release x64
+        working-directory: tool/start_app
+      - name: Compare the computer and its network
+        timeout-minutes: 10
+        shell: powershell
+        run: ./computer_windows.ps1 -Release x64
         working-directory: tool/start_app
 
   # The native code in a loop with a count of its handles and its memory, then with

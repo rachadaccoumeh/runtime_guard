@@ -8,6 +8,7 @@ import 'package:runtime_guard/src/clock_device_io.dart';
 import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 
+import 'computer.dart';
 import 'own_copy.dart';
 import 'protections.dart';
 import 'tools.dart';
@@ -32,6 +33,8 @@ import 'tools.dart';
 ///   this folder change the copy and compare the answers.
 /// - `tools`: a debugger or a hook tool in this app. The scripts `tools_*` in this folder
 ///   attach one and compare the answers.
+/// - `computer`: the rights of this app, the computer and its network. The scripts
+///   `computer_*` in this folder change a setting and compare the answers.
 /// - `crash` and `crash_hardened` (Linux): a crash, for a look at the memory image.
 ///
 /// `START_APP_LOG` is a file that gets the lines in place of the output.
@@ -60,6 +63,7 @@ Future<void> main() async {
       'soak' => _scansOften(),
       'own_copy' => readsOwnCopy(_print),
       'tools' => watchesTools(_print),
+      'computer' => readsComputer(_print),
       'protect' => protects(_print),
       'clipboard' => copiesSensitive(_print),
       'close' || 'close_refused' => closes(_print, refuses: name == 'close_refused'),
