@@ -23,17 +23,19 @@ enum LinuxSandbox {
 /// process numbers. Null for a failed read.
 typedef LinuxTracer = ({int? tracer, String? namespace, LinuxSandbox sandbox});
 
-/// Reads who traces this process. [program] is the main program, a path with no links.
+/// Reads who traces this process. A tool can also trace only one thread. [program] is the main program, a path with no links.
 LinuxTracer readLinuxTracer(
   String program, {
   required Map<String, String> environment,
   String status = '/proc/self/status',
+  String threads = '/proc/self/task',
   String namespace = '/proc/self/ns/pid',
   String flatpakInfo = '/.flatpak-info',
 }) {
   final text = readLinuxText(status);
+  final tracer = text == null ? null : linuxTracerOf(text);
   return (
-    tracer: text == null ? null : linuxTracerOf(text),
+    tracer: tracer == 0 ? _threadTracer(threads) : tracer,
     namespace: _orNull(Link(namespace).targetSync),
     sandbox: File(flatpakInfo).existsSync()
         ? LinuxSandbox.flatpak
@@ -41,6 +43,15 @@ LinuxTracer readLinuxTracer(
             ? LinuxSandbox.snap
             : LinuxSandbox.none,
   );
+}
+
+/// The process that traces a thread in [threads], or 0. A thread can end after the list.
+int _threadTracer(String threads) {
+  for (final thread in _orNull(Directory(threads).listSync) ?? const <FileSystemEntity>[]) {
+    final tracer = linuxTracerOf(readLinuxText('${thread.path}/status') ?? '') ?? 0;
+    if (tracer != 0) return tracer;
+  }
+  return 0;
 }
 
 /// The number in the line `TracerPid` of [status], or null.

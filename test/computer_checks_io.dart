@@ -109,6 +109,8 @@ void _windows() {
 
   test('the names are compared with no look at the letter case, and no other name leaves the read', () {
     expect(watchedIn(const ['AnyTool.exe', 'b.exe'], ['private.exe', 'ANYTOOL.EXE']), ['AnyTool.exe']);
+    expect([for (final session in [2, 0, null, 3]) isSessionSeen(session, own: 2)], [true, true, true, false]);
+    expect(isSessionSeen(3, own: null), isTrue);
     expect(watchedIn(const ['b.exe'], ['private.exe', 'ab.exe', 'b.exe.exe']), isEmpty);
   });
 

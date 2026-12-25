@@ -109,9 +109,8 @@ GitHub runners**, at commit `bc7d173` (`own_copy_*` in `tool/start_app`).
 
 ### Debugger and hook tools on desktop
 
-State on 2026-12-25. `debug` and `hooks` on a desktop. "This Mac" is one Mac with Apple silicon and macOS 27.3. **The code
-for Windows and Linux did not run on Windows or Linux yet.** The CI job has cases for the 3 systems (`tools_*` in
-`tool/start_app`), but it did not run with this code.
+State on 2026-12-25. `debug` and `hooks` on a desktop. "This Mac" is one Mac with Apple silicon and macOS 27.3. The code for
+Windows and Linux ran only on the GitHub runners.
 
 | Part | Tested | Not tested |
 |---|---|---|
@@ -179,7 +178,8 @@ Chromium. The CI has a job for each of these browsers. No browser on a phone ran
 |---|---|---|
 | `appIntegrity`, address | An address of the list is `clean`, another port gives `web_other_address`. The names of Google Translate and of the company proxy: unit tests | A real translated page, a real company proxy |
 | `appIntegrity`, frame | A frame of another port gives `web_framed` and is `clean` when it is in the list. A frame of the own site is `clean`. A foreign frame in a page of the own site gives `web_framed`. A `sandbox` frame gives `web_address_hidden`, and the facts there throw no error. The normal start file of Flutter did not start in that frame, so the test removes the service worker from it | A real browser with no list of the parent pages, as Firefox before 148: only unit tests, and a JavaScript build in which we removed the list |
-| `automation` | `web_driver` with ChromeDriver. `web_headless` with and without a driver. With no driver the browser gave no `web_driver` | `navigator.webdriver` in a normal browser of a person |
+| `automation` | `web_driver` with ChromeDriver. `web_headless` with and without a driver. With no driver the browser gave no `web_driver` | `navigator.webdriver` in a normal browser of a person. ChromeDriver with a browser that a person started |
+| Memory after 20,000 scans | Brave 159 with no window on this Mac, a JavaScript release build, after a forced cleanup: 20,000 scans added 0.5 MiB and 20,000 calls of `setTrustedTime` and `trustedNow` added 0.5 MiB, and both numbers became flat | WebAssembly, another browser, a page that is open for days |
 | `debug`, `obfuscationIssues` | Release: no sign. `--no-minify-js`: `web_names_readable`. `--profile` as JavaScript: both signs. `--profile` as WebAssembly: only `web_debug_build`. WebAssembly gives `web_names_readable` only with `--no-minify-wasm` and `--optimization-level=1` | The lowest Flutter: the CI job has it |
 | `closeAddress` | A raised key in a release build: `beforeClose` ran one time and the browser opened the address. With no address, and with an address that is not permitted, the page stays | A server with a certificate at that address, the back button |
 | `acrossTabs` | Widget tests with the real `localStorage` of a Chromium browser, a false clock, two widgets as two tabs, and a storage that throws | Two real tabs, a tab that the browser stopped, private windows, Safari |

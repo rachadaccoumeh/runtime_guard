@@ -20,10 +20,11 @@ class WindowsDesktop {
   static const int _maxSteps = 10000;
 
   /// The visible windows of this process, also a second window and a native dialog.
+  /// With [hidden], also the windows that the user does not see now.
   ///
   /// shortcut: a window of another app that closes during the loop ends it early.
   /// Then a window can be missing until the next call. Use a callback when that is seen.
-  List<int> windows() => withMemory((memory) {
+  List<int> windows({bool hidden = false}) => withMemory((memory) {
         final process = memory<Uint32>(sizeOf<Uint32>());
         final own = _processId();
         final found = <int>{};
@@ -33,7 +34,7 @@ class WindowsDesktop {
           window = systemCall('FindWindowExW', 0, () => _findWindow(0, previous, nullptr, nullptr));
           if (window == 0) break;
           final thread = systemCall('GetWindowThreadProcessId', 0, () => _windowProcess(window, process));
-          if (thread != 0 && process.value == own && _isVisible(window) != 0) found.add(window);
+          if (thread != 0 && process.value == own && (hidden || _isVisible(window) != 0)) found.add(window);
         }
         return [...found];
       });
@@ -103,7 +104,8 @@ class WindowsCaptureBlock {
   final WindowsDesktop _desktop;
   bool _isOn = false;
 
-  /// True only when Windows gives the setting back for each window.
+  /// True only when Windows gives the setting back for each window. At the end of the
+  /// block, true when no window has it.
   bool set({required bool isOn}) {
     _isOn = isOn;
     return _apply();
@@ -115,12 +117,13 @@ class WindowsCaptureBlock {
   }
 
   bool _apply() {
-    final value = _isOn ? _onlyMonitor : 0;
-    final windows = _desktop.windows();
+    bool hasBlock(int window) => _desktop.affinityOf(window) == _onlyMonitor;
+    // A window that is hidden now keeps the setting, and shows an empty picture later.
+    final windows = _desktop.windows(hidden: !_isOn);
     for (final window in windows) {
-      _desktop.setAffinity(window, value);
+      if (_isOn || hasBlock(window)) _desktop.setAffinity(window, _isOn ? _onlyMonitor : 0);
     }
-    return windows.isNotEmpty && windows.every((window) => _desktop.affinityOf(window) == value);
+    return _isOn ? windows.isNotEmpty && windows.every(hasBlock) : !windows.any(hasBlock);
   }
 }
 

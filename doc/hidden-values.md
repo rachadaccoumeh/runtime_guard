@@ -125,7 +125,7 @@ final secrets = await RuntimeGuardSecrets.load(
 ```
 
 Do this only when each copy that you give to a user has your signature. On Linux the binding compares only the name of
-the Flatpak or the Snap (`linux_other_package`), and a copy can keep it. This version has no tool check on a desktop.
+the Flatpak or the Snap (`linux_other_package`), and a copy can keep it.
 
 If a key is lost or changes:
 

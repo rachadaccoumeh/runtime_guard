@@ -258,6 +258,7 @@ void _linux() {
             program.path,
             environment: environment,
             status: status.path,
+            threads: '${folder.path}/task',
             namespace: namespace.path,
             flatpakInfo: info.path,
           );
@@ -265,6 +266,16 @@ void _linux() {
       status.writeAsStringSync(_status(0));
       namespace.createSync(_first);
       expect(read(), (tracer: 0, namespace: _first, sandbox: LinuxSandbox.none));
+      // A tool can trace one thread, and a thread can end after the list.
+      Directory('${folder.path}/task/9').createSync(recursive: true);
+      File('${folder.path}/task/12/status')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(_status(0));
+      expect(read().tracer, 0);
+      File('${folder.path}/task/13/status')
+        ..createSync(recursive: true)
+        ..writeAsStringSync(_status(4711));
+      expect(read().tracer, 4711);
       expect(read({'SNAP': '${folder.path}/snap/app/12'}).sandbox, LinuxSandbox.snap);
       // A Snap that started this program gives it its values.
       Directory('${folder.path}/other').createSync();

@@ -26,8 +26,19 @@ class LinuxClockDevice extends ClockFileDevice with LinuxAppFiles {
   String deviceId() => File('/etc/machine-id').readAsStringSync().trim();
 
   @override
-  String? get dataFolder => linuxFolder(Platform.environment, 'XDG_STATE_HOME', '.local/state');
+  String? get dataFolder => linuxStateFolder(Platform.environment);
 }
+
+/// The folder for the state of apps. A Flatpak before 1.14 gives no `XDG_STATE_HOME`, and its
+/// home folder can be a new one at each start. Later versions give this folder.
+String? linuxStateFolder(Map<String, String> environment) => linuxFolder(
+      environment,
+      'XDG_STATE_HOME',
+      switch (environment['FLATPAK_ID']) {
+        final id? when id.isNotEmpty => '.var/app/$id/.local/state',
+        _ => '.local/state',
+      },
+    );
 
 final class _Timespec extends Struct {
   @Long()

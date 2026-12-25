@@ -10,13 +10,17 @@ class _FakeDesktop extends WindowsDesktop {
   final Set<String> failing = {};
   List<int> open = [7, 8];
 
+  /// The windows that the user does not see.
+  List<int> closed = [];
+
   bool _call(String name) {
     calls.add(name);
     return !failing.contains(name);
   }
 
   @override
-  List<int> windows() => _call('windows') ? open : throw StateError('planted');
+  List<int> windows({bool hidden = false}) =>
+      _call('windows') ? [...open, if (hidden) ...closed] : throw StateError('planted');
   @override
   bool askToClose(int window) => _call('close $window');
   @override
@@ -285,6 +289,16 @@ void main() {
       desktop.open = [7, 9];
       block.renew();
       expect(desktop.affinities, {7: 1, 9: 1});
+    });
+
+    test('goes away from a window that is hidden at its end, and an own setting of the app stays', () {
+      desktop.affinities[5] = 0x11;
+      expect(block.set(isOn: true), isTrue);
+      desktop
+        ..open = []
+        ..closed = [5, 7, 8];
+      expect(block.set(isOn: false), isTrue);
+      expect(desktop.affinities, {5: 0x11, 7: 0, 8: 0});
     });
 
     test('is not applied again after its end', () {

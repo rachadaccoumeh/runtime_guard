@@ -5,6 +5,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:runtime_guard/runtime_guard.dart';
+import 'package:runtime_guard/src/clock_device_linux.dart';
 import 'package:runtime_guard/src/device_record.dart';
 import 'package:runtime_guard/src/device_record_linux.dart';
 import 'package:runtime_guard/src/device_record_macos.dart';
@@ -275,5 +276,9 @@ void main() {
     expect(linuxFolder({'HOME': '/home/a', 'XDG_DATA_HOME': '/b'}, 'XDG_DATA_HOME', '.local/share'), '/b');
     expect(linuxFolder({'HOME': '/home/a', 'XDG_DATA_HOME': 'b'}, 'XDG_DATA_HOME', '.local/share'), '/home/a/.local/share');
     expect(linuxFolder({'HOME': ''}, 'XDG_DATA_HOME', '.local/share'), isNull);
+    expect(linuxStateFolder({'HOME': '/home/a'}), '/home/a/.local/state');
+    const flatpak = {'HOME': '/home/a', 'FLATPAK_ID': 'org.example.App'};
+    expect(linuxStateFolder(flatpak), '/home/a/.var/app/org.example.App/.local/state', reason: 'Flatpak before 1.14');
+    expect(linuxStateFolder({...flatpak, 'XDG_STATE_HOME': '/b'}), '/b');
   });
 }

@@ -47,8 +47,8 @@ String? _hardwareName(String name) => windowsRegistryText(r'HARDWARE\DESCRIPTION
 /// true in an AppContainer, where Windows does not show the other programs.
 typedef WindowsPrograms = ({bool? isContained, List<String>? running});
 
-/// Looks for the file names [watched] in the running programs. **No other name leaves
-/// this function.**
+/// Looks for the file names [watched] in the running programs of this user session and in
+/// the services of Windows. **No other name leaves this function.**
 WindowsPrograms readWindowsPrograms(List<String> watched) {
   final isContained = isInWindowsAppContainer();
   return (isContained: isContained, running: isContained == false ? _running(watched) : null);
@@ -60,11 +60,16 @@ List<String>? _running(List<String> watched) => withMemory((memory) {
       try {
         final program = memory<_Program>(sizeOf<_Program>())..ref.size = sizeOf<_Program>();
         final names = <String>{};
+        final session = memory<Uint32>(sizeOf<Uint32>());
+        final own = _sessionOf(pid, session);
         var hasOwn = false;
         var hasNext = systemCall('Process32FirstW', 0, () => _firstProgram(list, program)) != 0;
         while (hasNext) {
           final name = program.ref.name;
-          names.add(String.fromCharCodes([for (var i = 0; i < _nameUnits && name[i] != 0; i++) name[i]]));
+          // Another person can use the same computer at the same time.
+          if (isSessionSeen(_sessionOf(program.ref.id, session), own: own)) {
+            names.add(String.fromCharCodes([for (var i = 0; i < _nameUnits && name[i] != 0; i++) name[i]]));
+          }
           hasOwn = hasOwn || program.ref.id == pid;
           hasNext = systemCall('Process32NextW', 0, () => _nextProgram(list, program)) != 0;
         }
@@ -74,6 +79,15 @@ List<String>? _running(List<String> watched) => withMemory((memory) {
         _closeHandle(list);
       }
     });
+
+/// The user session of a program, or null. Each person who is signed in has a session.
+int? _sessionOf(int program, Pointer<Uint32> value) =>
+    systemCall('ProcessIdToSessionId', 0, () => _programSession(program, value)) == 0 ? null : value.value;
+
+/// True for a program of the [own] session and for a service, which has the session 0: some
+/// remote tools run as a service. Also true when Windows does not tell the session.
+bool isSessionSeen(int? session, {required int? own}) =>
+    session == null || own == null || session == own || session == 0;
 
 /// The names of [watched] that are in [running], with no look at the letter case.
 List<String> watchedIn(List<String> watched, Iterable<String> running) {
@@ -136,4 +150,6 @@ final _firstProgram = kernel32
     .lookupFunction<Int32 Function(IntPtr, Pointer<_Program>), int Function(int, Pointer<_Program>)>('Process32FirstW');
 final _nextProgram = kernel32
     .lookupFunction<Int32 Function(IntPtr, Pointer<_Program>), int Function(int, Pointer<_Program>)>('Process32NextW');
+final _programSession = kernel32.lookupFunction<Int32 Function(Uint32, Pointer<Uint32>),
+    int Function(int, Pointer<Uint32>)>('ProcessIdToSessionId');
 final _closeHandle = kernel32.lookupFunction<Int32 Function(IntPtr), int Function(int)>('CloseHandle');

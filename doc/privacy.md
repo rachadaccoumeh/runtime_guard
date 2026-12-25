@@ -33,7 +33,7 @@ them.
 | `multiInstance` | Folder, process and header of your app. Android also: its loaded files, user id, profile, environment names and the class that starts its screens | Diagnostics. The part after `:` of `host_screen_starter` can name another app: Installed apps |
 | `riskyAccessibilityService` (Android) | Names and rights of the accessibility services | Best: do not send it. If you do: Installed apps, and possible health data |
 | `malware`, `installedApp()` (Android) | Name, permissions, installer, certificate and icon of other apps that your manifest makes visible | Installed apps |
-| `malware` (Windows, macOS) | If a program of your own list `watchedPrograms` runs. Windows gives the names of all running programs: the package compares them and keeps none. macOS is asked only for the names of your list. The reason has the name from your list | Installed apps |
+| `malware` (Windows, macOS) | If a program of your own list `watchedPrograms` runs. Windows gives the names of all running programs: the package leaves out the ones of other people who are signed in, compares the rest and keeps none. macOS is asked only for the names of your list. The reason has the name from your list | Installed apps |
 | `deviceBinding` | A key (Android) or a random value (iOS) that the package made. Desktop: the record of the next table, and the identifier of the computer (`MachineGuid` on Windows, `gethostuuid` on macOS, `/etc/machine-id` on Linux), only to compare it. It is never in a result | Diagnostics |
 | `appReinstalled` (iOS) | The vendor identifier. It is not in the result | Diagnostics |
 | `screenshot`, `screenRecording`, `ongoingCall` | That it happens. Never the picture, the sound or the number | App activity |
