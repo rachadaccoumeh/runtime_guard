@@ -155,6 +155,24 @@ Start-Package 'an MSIX file' @(
   '"appIntegrity","value":"detected win_other_package"', '"unofficialStore","value":"clean"')
 Get-AppxPackage RuntimeGuard.StartApp | Remove-AppxPackage
 
+# Windows deletes the data of an MSIX app with the app, so the next one gets a new identifier.
+@('START_APP_CASE=device', "START_APP_LOG=$log") | Set-Content (Join-Path $layout 'start_app.env') -Encoding ascii
+Remove-Item $file
+& $tool.FullName pack /d $layout /p $file
+if ($LASTEXITCODE -ne 0) { throw 'makeappx failed' }
+& $signtool sign /fd SHA256 /sha1 $a.Thumbprint $file
+if ($LASTEXITCODE -ne 0) { throw 'signtool failed' }
+$ids = foreach ($number in 1, 2) {
+  Add-AppxPackage $file
+  # The package has an identifier, so no signal names the path.
+  Start-Package "the identifier of installation $number" @('"device_mark","value":"new_identifier"', '"deviceBinding","value":"clean"')
+  $id = (Select-String $log -Pattern '"device_id","value":"([0-9a-f]{32})"').Matches.Groups[1].Value
+  Start-Package "the second start of installation $number" @("`"device_id`",`"value`":`"$id`"", '"device_mark","value":""')
+  Get-AppxPackage RuntimeGuard.StartApp | Remove-AppxPackage
+  $id
+}
+if ($ids[0] -eq $ids[1]) { throw 'the identifier stayed after the uninstall' }
+
 # It also makes the key when it is missing.
 reg add HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock /f /v AllowDevelopmentWithoutDevLicense /t REG_DWORD /d 1 | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'reg add failed' }

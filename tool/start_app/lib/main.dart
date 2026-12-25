@@ -9,6 +9,7 @@ import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 
 import 'computer.dart';
+import 'device.dart';
 import 'own_copy.dart';
 import 'protections.dart';
 import 'tools.dart';
@@ -35,6 +36,8 @@ import 'tools.dart';
 ///   attach one and compare the answers.
 /// - `computer`: the rights of this app, the computer and its network. The scripts
 ///   `computer_*` in this folder change a setting and compare the answers.
+/// - `device`: the identifier of this app and the record of this computer. The scripts
+///   `device_*` in this folder change the record and compare the answers.
 /// - `crash` and `crash_hardened` (Linux): a crash, for a look at the memory image.
 ///
 /// `START_APP_LOG` is a file that gets the lines in place of the output.
@@ -64,6 +67,7 @@ Future<void> main() async {
       'own_copy' => readsOwnCopy(_print),
       'tools' => watchesTools(_print),
       'computer' => readsComputer(_print),
+      'device' => readsDevice(_print),
       'protect' => protects(_print),
       'clipboard' => copiesSensitive(_print),
       'close' || 'close_refused' => closes(_print, refuses: name == 'close_refused'),
@@ -134,7 +138,7 @@ Future<bool> _startsWithNoBlock(RuntimeGuardConfig config) async {
   _print('start_milliseconds', milliseconds);
   final results = guard.latestResults;
   for (final result in results.values) {
-    stdout.writeln(jsonEncode(result.toJson()));
+    _write(jsonEncode(result.toJson()));
   }
   final blocking = guard.blockingThreats.value;
   _print('blocking', [for (final result in blocking) result.threat.name]);

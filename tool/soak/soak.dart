@@ -7,6 +7,10 @@ import 'package:runtime_guard/src/clock_device_windows.dart';
 import 'package:runtime_guard/src/clock_file_device.dart';
 import 'package:runtime_guard/src/clock_record_store.dart';
 import 'package:runtime_guard/src/clock_rule.dart';
+import 'package:runtime_guard/src/device_record.dart';
+import 'package:runtime_guard/src/device_record_linux.dart';
+import 'package:runtime_guard/src/device_record_macos.dart';
+import 'package:runtime_guard/src/device_record_windows.dart';
 import 'package:runtime_guard/src/linux_computer.dart';
 import 'package:runtime_guard/src/linux_macos_native.dart';
 import 'package:runtime_guard/src/linux_network.dart';
@@ -60,7 +64,7 @@ const _scansPerHandle = 25;
 /// - `soak 200 --in-main`: with no helper isolate, for the memory tools: they
 ///   then see each call in the same thread.
 /// - `soak 10000 --calls`: the protection calls and the reads of the own signature, the
-///   own process, the computer and its network in place of the scans. On Windows it empties the clipboard.
+///   own process, the computer and its network, and the device record in place of the scans. On Windows it empties the clipboard.
 /// - `soak --bad-write`: writes one byte behind a block. A memory tool must stop
 ///   it, so the text `BAD_WRITE_NOT_FOUND` must not come.
 Future<void> main(List<String> arguments) async {
@@ -111,9 +115,12 @@ _Step _protections(String folder) {
   final file = File('$folder/file')..createSync();
   final macClipboard = MacClipboard(name: 'runtime_guard_soak_$pid');
   const windows = WindowsDesktop();
+  final device = _record(folder);
   return (number) async {
     // Each answer is right: a CI computer can have no user at its screen.
     if (Platform.isWindows) isWindowsLocked();
+    // It writes a file, so not each time.
+    if (number % 10 == 0 && !_keepsDevice(device, isNew: number % 100 == 0)) return false;
     final answers = switch (Platform.operatingSystem) {
       'windows' => [
           windows.windows().length < 100,
@@ -163,6 +170,18 @@ _Step _protections(String folder) {
     stdout.writeln('call $number: $answers');
     return false;
   };
+}
+
+/// Makes the device record or reads it, and then binds it to this computer again.
+bool _keepsDevice(DeviceRecord device, {required bool isNew}) {
+  final file = device.file!;
+  if (isNew && file.existsSync()) file.deleteSync();
+  final first = device.openNow(null);
+  device.resetNow();
+  final second = device.openNow(null);
+  if (first.id != null && first.id == second.id && second.state == DeviceRecordState.same) return true;
+  stdout.writeln('device record: ${first.state}, ${second.state}');
+  return false;
 }
 
 /// An app of macOS. It has no `App.framework`, so this is not the way of a Flutter app.
@@ -253,6 +272,30 @@ class _Macos extends MacosClockDevice {
 
 class _Windows extends WindowsClockDevice {
   _Windows(this.dataFolder);
+  @override
+  final String dataFolder;
+}
+
+DeviceRecord _record(String folder) => switch (Platform.operatingSystem) {
+      'macos' => _MacosRecord(folder),
+      'windows' => _WindowsRecord(folder),
+      _ => _LinuxRecord(folder),
+    };
+
+class _LinuxRecord extends LinuxDeviceRecord {
+  _LinuxRecord(this.dataFolder);
+  @override
+  final String dataFolder;
+}
+
+class _MacosRecord extends MacosDeviceRecord {
+  _MacosRecord(this.dataFolder);
+  @override
+  final String dataFolder;
+}
+
+class _WindowsRecord extends WindowsDeviceRecord {
+  _WindowsRecord(this.dataFolder);
   @override
   final String dataFolder;
 }

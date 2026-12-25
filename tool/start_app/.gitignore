@@ -6,6 +6,7 @@
 !/attach_frida.py
 !/frida.txt
 !/computer_*
+!/device_*
 !/own_copy_*
 !/tools_*
 !/pubspec.yaml
