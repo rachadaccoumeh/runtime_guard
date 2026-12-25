@@ -12,7 +12,8 @@ frame and a mistake in your release. [Status](status.md#web) tells which browser
    Never upload a source map: it shows your code. See [Check a finished build](build-check.md).
 3. Send the [headers](#headers-for-your-server), first only as a report.
 4. Keep the session in a cookie with `HttpOnly`, `Secure` and `SameSite`, which your server sets. A value in
-   `localStorage` or in Dart code can be read by each script of the page.
+   `localStorage` or in Dart code can be read by each script of the page. Ask the server for the session each time the
+   visitor comes back, see [The session](desktop-and-web.md#the-session).
 5. Offer passkeys for the sign-in. A passkey works only on your real address, so a copy of your site cannot use it.
 6. Do not use `RuntimeGuardSecrets` on web. Each visitor downloads the hidden values and their key, see
    [Hidden values](hidden-values.md).

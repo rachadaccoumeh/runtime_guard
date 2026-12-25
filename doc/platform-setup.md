@@ -145,7 +145,8 @@ Apple deprecated the call that reads them in iOS 27.
 
 ## Desktop and web
 
-[Web](web.md) has the headers for your server and the values for `WebGuardConfig`.
+[Web](web.md) has the headers for your server and the values for `WebGuardConfig`. [Desktop and web apps](desktop-and-web.md)
+has the steps for storage, signing, one copy of the app and the sign-out.
 
 Before you publish, run `dart run runtime_guard:check_build <path>` on the finished build. It finds a missing
 signature, a Hardened Runtime that is off (the Flutter template does not turn it on), a debug build, public source maps
@@ -196,7 +197,8 @@ A check inside the app cannot protect the files of the app: who can change them 
   ```
 
   It needs [Windows 10 2004](https://learn.microsoft.com/en-us/uwp/schemas/appxpackage/uapmanifestschema/element-uap10-packageintegrity).
-  Without the `Content` element Windows enforces nothing, and the Flutter tool `msix` 3.18.0 does not write it. For a
+  Without the `Content` element Windows enforces nothing, and the Flutter tool `msix` 3.18.0 does not write it:
+  [The lines for MSIX](desktop-and-web.md#the-lines-for-msix) tells where to add it. For a
   changed file Windows can refuse the start and offer a repair. We did not test it.
 - **macOS:** the Hardened Runtime and the notarization of Apple, see [Check a finished build](build-check.md). macOS
   compares all files of the app at the first start of a download, and not at each later one. `checkFiles: true` finds a

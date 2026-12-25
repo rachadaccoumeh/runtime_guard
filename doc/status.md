@@ -149,6 +149,22 @@ yet:** the CI job has cases for `closeApp`, the sensitive copy, the capture bloc
 | Loop of 10,000 calls (`tool/soak --calls`) | This Mac, for the clipboard with its own name and for `protectFile()`: no new open file, growth below 1 MiB, also after 50,000 calls. `leaks` finds the same 6 objects of AppKit after 1 and after 2,000 calls. Guard Malloc found nothing | Windows and Linux |
 | Code of another system | A release build for macOS has no name of the Windows and Linux functions | A Windows and a Linux build |
 
+### Guide for desktop and web
+
+State on 2026-12-25, for [Desktop and web apps](desktop-and-web.md). "This Mac" is one Mac with Apple silicon and macOS
+27.3.
+
+| Part | Tested | Not tested |
+|---|---|---|
+| The storage rule | Tests with a false store: it throws, then it gives nothing or an empty text, it loses a new value, the marker is not readable, and an old version had no marker. In no case a second key is written. In the Dart VM and in a Chromium browser | A real store: Windows, a keyring on Linux, the Keychain |
+| The clipboard at the exit | A widget test asks the app to exit and looks for the text | A real window that closes, on each system |
+| The question at each return | Widget tests: yes, no network, no. In Brave 159 on this Mac, a small Flutter release build as JavaScript came back with the back button: the same page with its memory, and `resumed` came before `pageshow` | Chrome, Edge, Firefox, Safari, a phone, WebAssembly. How long the old picture can be seen |
+| Sign out in all tabs | In a Chromium browser, a message to another channel and one from it. In Brave 159, a page that waited for the back button did not come back when it had got a message: the browser loaded it new | Two real tabs, Firefox and Safari |
+| The `curl` lines | A local server with the headers and one without them, on this Mac | A real server with `https` |
+| Links between the documents | A test looks for each file and title | Links to other sites. The ones of the guide answered one time on this day |
+| The lines for MSIX | `check_build` on this Mac reads the manifest text of `msix` 3.18.0: with the lines its message goes away | The tool `msix`, and a start of a changed package. Nothing ran on Windows |
+| One copy of the app, the rights of Flatpak and Snap, the packages that the page names | Nothing ran. The text comes from the official documents and the code of Flutter, GTK and the tools | **All of it** |
+
 ## Cloud test lab
 
 On 2026-12-13 and 14 the example app ran on devices of Firebase Test Lab. A robot opened the app and

@@ -185,6 +185,8 @@ RuntimeGuardConfig(
 - [Platform setup](doc/platform-setup.md#who-signed-the-app) tells how to get the values, and
   [Limits](doc/limits.md#checks-for-desktop-and-web) what these checks do not see.
 - [Web](doc/web.md) has the checks of a browser page, the headers for your server and what a page cannot do.
+- [The guide for desktop and web apps](doc/desktop-and-web.md) has the work that no check can do for you: keys that must
+  not get lost, the signature, the install folder and the session on your server.
 
 ### Block screen
 
@@ -489,6 +491,8 @@ What the checks cannot find, and why a server check is the proof. See [doc/limit
 
 - [Reasons](doc/reasons.md): each reason, with its platform, its strength and what it means.
 - [Rollout](doc/rollout.md): from `report` to a block, step by step.
+- [Desktop and web apps](doc/desktop-and-web.md): what your app must do itself, with tested samples: store a key, sign,
+  protect the files, run one copy, clear the clipboard, sign out in all tabs.
 - [Server report](doc/server.md): a fresh report for one sensitive action, and a tested sample for the server.
 - [Web](doc/web.md): the checks of a browser page, a tested header template, and what only your server can do.
 - [False alarms](doc/false-alarms.md): each system call on desktop and web, and what to do when an antivirus product

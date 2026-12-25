@@ -111,6 +111,8 @@ final isOpen = earliest != null && !earliest.isBefore(unlockDate);
 - **Tokens:** use a package that keeps them in the Android Keystore and the iOS Keychain, for example
   [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage). A key can be lost. Catch the
   error and ask for a new sign-in.
+- **A key that opens data of the user:** a new sign-in does not bring the data back. After a failed or empty read, never
+  make a new key: see [the storage rule](desktop-and-web.md#do-not-lose-the-keys-of-the-user).
 - **Logs:** never print a token or a password.
 - **Android backups:** by default, Android copies the preferences, files and databases of an app to the
   cloud and to a new phone. Write a rule for both kinds in `dataExtractionRules`: when the section
